@@ -133,6 +133,10 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   way you can step through everything the session made, switch between full
   width and side panel, or open it in your browser. N opens and closes the
   side panel, M switches it to full width and back, ← and → step through the files.
+  Ctrl+F (or the magnifier in the preview's header) finds words in a previewed
+  page, from the window or with the page focused: every match is lit, Enter and
+  Shift+Enter (or F3) step through them, and Esc closes the bar. Text selected in
+  the page is searched for straight away.
 - The window opens where you left it, at the size you left it (and maximized,
   if it was).
 - Links in replies open in your browser. A GitHub pull request or issue shows as

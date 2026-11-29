@@ -993,8 +993,8 @@ async function namedPath(s, raw) {
 const inside = (file, dir) => file === dir || file.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 const real = async p => { try { return await fs.realpath(p); } catch { return null; } };
 
-let helper = null;
-const readHelper = async () => helper ??= (await fs.readFile(path.join(UI, 'preview-read.js'), 'utf8')).replace(/<\/(script)/gi, '<\\/$1');
+const helpers = new Map();
+const helper = async name => { if (!helpers.has(name)) helpers.set(name, (await fs.readFile(path.join(UI, name), 'utf8')).replace(/<\/(script)/gi, '<\\/$1')); return helpers.get(name); };
 const previews = http.createServer((req, res) => {
   const host = (req.headers.host || '').split(':')[0];
   if (host !== '127.0.0.1' && host !== 'localhost') { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Not available.'); }
@@ -1020,9 +1020,11 @@ async function servePreview(req, res, pathname, sandboxed) {
     if (!st.isFile()) return deny(404);
     const head = { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes' };
     if (sandboxed) head['content-security-policy'] = SANDBOX_CSP;
-    // A page shown in the window's preview gets the read-aloud helper added at its end, as it is sent; the file is untouched.
-    if (/\.html?$/i.test(file) && new URL(req.url, 'http://localhost').searchParams.has('ra')) {
-      const body = Buffer.concat([await fs.readFile(file), Buffer.from(`\n<script>${await readHelper()}</script>\n`)]);
+    // A page shown in the window's preview gets helpers added at its end, as it is sent: find (Ctrl+F) and, with read
+    // aloud on, read aloud. The file is untouched.
+    const qs = new URL(req.url, 'http://localhost').searchParams, add = [qs.has('find') && 'preview-find.js', qs.has('ra') && 'preview-read.js'].filter(Boolean);
+    if (/\.html?$/i.test(file) && add.length) {
+      const body = Buffer.concat([await fs.readFile(file), ...await Promise.all(add.map(async n => Buffer.from(`\n<script>${await helper(n)}</script>\n`)))]);
       delete head['accept-ranges']; head['content-length'] = body.length; res.writeHead(200, head);
       return res.end(req.method === 'HEAD' ? undefined : body);
     }

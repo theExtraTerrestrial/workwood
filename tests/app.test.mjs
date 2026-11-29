@@ -3031,6 +3031,44 @@ ui('window: a previewed page is read aloud from its header, open questions first
   await page.waitForTimeout(300); assert.equal(await page.locator('#bRead').isHidden(), true);
 });
 
+ui('window: Ctrl+F finds in a previewed page, across tags, from the window or inside the page; Enter steps, Esc clears', async () => {
+  await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3');
+  const file = await page.locator('.hero .hc:has-text("light.html")').getAttribute('data-open');
+  fs.writeFileSync(file, `<h1>Round 9</h1><p>The <b>gre</b>en button.</p><p hidden>green hidden</p><p>A second green one,</p><p>and a GREEN third.</p>`);
+  await page.click('.hero .hc:has-text("light.html")');
+  const fr = page.frameLocator('#stage iframe');
+  await fr.locator('h1:has-text("Round 9")').waitFor();
+  const lit = () => fr.locator('body').evaluate(() => { const h = CSS.highlights.get('ww-find-now'), a = CSS.highlights.get('ww-find'); return [h ? [...h][0].toString() : null, a ? a.size : 0]; });
+  await page.locator('#input').focus(); await page.keyboard.press('Control+f');
+  await page.waitForSelector('#pfBar:not([hidden])');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pfQ');
+  await page.keyboard.type('green');
+  await page.waitForSelector('#pfN:has-text("1 of 3")');                       // the hidden one is not counted
+  assert.deepEqual(await lit(), ['green', 3]);                                   // "gre" + "en" across the <b>
+  await page.keyboard.press('Enter'); await page.waitForSelector('#pfN:has-text("2 of 3")');
+  await page.keyboard.press('Enter'); await page.waitForSelector('#pfN:has-text("3 of 3")');
+  assert.deepEqual(await lit(), ['GREEN', 3]);
+  await page.keyboard.press('Enter'); await page.waitForSelector('#pfN:has-text("1 of 3")');   // round again
+  await page.keyboard.press('Shift+Enter'); await page.waitForSelector('#pfN:has-text("3 of 3")');
+  await page.fill('#pfQ', 'purple'); await page.waitForSelector('#pfBar.none #pfN:has-text("No results")');
+  // Esc closes the bar and unlights the page, and leaves the preview open
+  await page.keyboard.press('Escape'); await page.waitForSelector('#pfBar', { state: 'hidden' });
+  await until(async () => (await lit())[1] === 0, 'the page to be unlit');
+  assert.equal(await page.locator('#pvw').isVisible(), true);
+  // inside the page, Ctrl+F opens the window's bar, with what you selected there
+  await fr.locator('p:has-text("second")').dblclick({ position: { x: 20, y: 5 } });   // a word of it
+  const sel = await fr.locator('body').evaluate(() => String(getSelection()).trim());
+  assert.ok(sel.length > 0);
+  await page.keyboard.press('Control+f'); await page.waitForSelector('#pfBar:not([hidden])');
+  assert.equal(await page.inputValue('#pfQ'), sel);
+  await page.fill('#pfQ', 'button'); await page.waitForSelector('#pfN:has-text("1 of 1")');
+  // the page changes and is found again; the magnifier closes the bar
+  fs.writeFileSync(file, '<h1>Round 10</h1><p>button, button, button</p>');
+  await page.click('#bRefresh'); await fr.locator('h1:has-text("Round 10")').waitFor();
+  await page.waitForSelector('#pfN:has-text("1 of 3")');
+  await page.click('#bPFind'); await page.waitForSelector('#pfBar', { state: 'hidden' });
+});
+
 ui('window: rewind from the arrow beside a message, Esc Esc or /rewind, and the outline\'s ⋮; the strip offers Undo until the next message', async () => {
   await startNew('WRITES plan.md first plan'); await page.waitForSelector('.ai:has-text("Wrote plan.md")');
   const id = await page.locator('.sess.sel').getAttribute('data-id'), plan = path.join((await state()).sessions.find(s => s.id === id).cwd, 'plan.md');

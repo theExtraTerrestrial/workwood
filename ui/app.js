@@ -31,6 +31,7 @@ const P={
   cog:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   'chev-d':'<path d="m6 9 6 6 6-6"/>',
+  'chev-u':'<path d="m6 15 6-6 6 6"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
   'chev-r':'<path d="m9 6 6 6-6 6"/>',
   'chev-l':'<path d="m15 6-6 6 6 6"/>',
@@ -669,18 +670,18 @@ function renderPanel(){
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();
   $('split').classList.toggle('full',!!(open||cm)&&V.full);markCards();fitSide();
-  if(!open){if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();return}
+  if(!open){if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
   $('pName').textContent=f.name;$('pCnt').textContent=W.length>1?`${i+1} of ${W.length}`:'';
   $('pPrev').disabled=$('pNext').disabled=W.length<2;
   $('menu').innerHTML=W.map(w=>`<button data-pick="${esc(w.path)}" class="${w.path===V.pv?'cur':''}" data-tip-path="${esc(w.path)}"><b>${esc(w.name)}</b><span>${w.ts?ago(Date.parse(w.ts)/1000)==='now'?'just now':ago(Date.parse(w.ts)/1000)+' ago':''}</span></button>`).join('');
   $('bFull').dataset.i=V.full?'min':'max';$('bFull').dataset.tip=V.full?'Show conversation':'Full width';$('bFull').classList.toggle('on',V.full);hydrate($('bFull').parentNode);
   const key=f.path+'|'+f.v+'|'+(f.sid||'');
   if(key!==staged){staged=key;$('stage').innerHTML=stageOf(f);pvGone()}
-  raHead();
+  raHead();pfStage();
   fitThumbs();if(PHONE)phFit();
 }
 const stageOf=f=>{const u=esc(fileUrl(f));
-  return f.kind==='page'?`<iframe class="pvf" src="${u}${A.tts?'&amp;ra':''}" sandbox="${SANDBOX}" title="${esc(f.name)}"></iframe>`
+  return f.kind==='page'?`<iframe class="pvf" data-find src="${u}&amp;find${A.tts?'&amp;ra':''}" sandbox="${SANDBOX}" title="${esc(f.name)}"></iframe>`
     :f.kind==='image'?`<div class="pvbox"><img src="${u}" alt="${esc(f.name)}"></div>`
     :f.kind==='video'?`<div class="pvbox v"><video src="${u}" controls></video></div>`
     :`<iframe class="pvf" src="${u}" title="${esc(f.name)}"></iframe>`};
@@ -1219,6 +1220,32 @@ addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='ra'||e.source!==pvW
   else if(m.t==='key'&&raHere()){if(m.key==='Escape')raStop();else if(m.key===' ')raToggle();else raStep(m.key==='ArrowRight'?1:-1,m.shift)}});
 // a page that loads says hello back with what it can read; the accent comes along so the lit sentence matches
 $('stage').addEventListener('load',e=>{if(e.target.matches?.('iframe.pvf'))e.target.contentWindow.postMessage({ww:'ra',t:'hello',acc:getComputedStyle(document.body).getPropertyValue('--accent').trim()},'*')},true);
+// Find in a previewed page (Ctrl+F, or the header's magnifier). A helper the service adds to the page (preview-find.js)
+// finds and lights the matches; the bar sits over the page's top right corner, so nothing moves.
+const PF={n:0,i:0,on:null};
+const pvPage=()=>!$('pvw').hidden&&!!$('stage').querySelector('iframe[data-find]');
+const pfSend=m=>pvWin()?.postMessage({ww:'find',...m},'*');
+function pfCount(){const q=$('pfQ').value.trim();$('pfN').textContent=q?PF.n?`${PF.i} of ${PF.n}`:'No results':'';
+  $('pfBar').classList.toggle('none',!!q&&!PF.n);$('pfUp').disabled=$('pfDn').disabled=!PF.n}
+function pfOpen(sel){if(!pvPage())return false;const q=$('pfQ');$('pfBar').hidden=false;$('bPFind').classList.add('on');
+  if(sel)q.value=sel;q.focus();q.select();if(q.value.trim())pfSend({t:'q',q:q.value});pfCount();return true}
+function pfClose(){if($('pfBar').hidden)return;$('pfBar').hidden=true;$('bPFind').classList.remove('on');pfSend({t:'clear'});PF.n=PF.i=0;pfCount()}
+const pfStep=d=>{if($('pfQ').value.trim())pfSend({t:'step',dir:d})};
+// a new page in the preview: the bar stays open over another page (which finds again once loaded), and goes with the rest
+function pfStage(){const pg=pvPage();$('bPFind').disabled=!pg;const k=pg?staged:null;if(k===PF.on)return;PF.on=k;PF.n=PF.i=0;pfCount();if(!pg)pfClose()}
+$('bPFind').onclick=()=>$('pfBar').hidden?pfOpen():pfClose();
+$('pfX').onclick=()=>pfClose();
+$('pfUp').onclick=()=>pfStep(-1);$('pfDn').onclick=()=>pfStep(1);
+$('pfQ').oninput=()=>{PF.n=PF.i=0;pfSend({t:'q',q:$('pfQ').value});pfCount()};
+$('pfQ').onkeydown=e=>{if(e.key==='Enter'||e.key==='F3'){e.preventDefault();pfStep(e.shiftKey?-1:1)}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();pfClose()}};
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),mod=(e.ctrlKey||e.metaKey)&&!e.altKey;if(e.target.closest?.('#xt,#lgx'))return;
+  if(mod&&!e.shiftKey&&k==='f'){if(!pvPage())return;e.preventDefault();pfOpen(String(getSelection()||'').trim().slice(0,200))}   // otherwise the browser's own
+  else if((e.key==='F3'||mod&&k==='g')&&!$('pfBar').hidden&&e.target!==$('pfQ')){e.preventDefault();pfStep(e.shiftKey?-1:1)}});
+addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='find'||e.source!==pvWin())return;
+  if(m.t==='n'){if(!$('pfBar').hidden&&m.q!==$('pfQ').value)return;PF.n=m.n;PF.i=m.i;pfCount()}
+  else if(m.t==='ready'){if(!$('pfBar').hidden&&$('pfQ').value.trim())pfSend({t:'q',q:$('pfQ').value})}
+  else if(m.t==='key'){if(m.key==='f')pfOpen(m.sel);else if(m.key==='next'){if($('pfBar').hidden)pfOpen();else pfStep(m.shift?-1:1)}else if(m.key==='Escape')pfClose()}});
 // The mini player: a card over the conversation, in one of six spots, bottom center unless you dragged it elsewhere.
 const raSpot=()=>localStorage.getItem('ww.raSpot')||'bottom-center';
 function raMini(){let m=$('raMini');const show=raHere()&&!raInHead()&&raPlace()==='mini';

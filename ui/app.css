@@ -2070,3 +2070,13 @@ html.ph .side-foot kbd,html.ph kbd{display:none}
 .pcline i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--faint)}.pcline.a i{background:var(--go)}
 .pcline span{display:flex;flex-direction:column;color:var(--dim)}.pcline b{color:var(--text);font-weight:600}
 @media (prefers-reduced-motion:reduce){.pcb .wv{animation:none}}
+
+/* find in a previewed page: a bar over the page's top right corner, under the header */
+.pfind{position:absolute;top:calc(100% + 8px);right:12px;z-index:8;display:flex;align-items:center;gap:2px;height:38px;padding:0 4px 0 10px;
+  background:var(--pop);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);width:min(340px,calc(100% - 24px))}
+.pfind[hidden]{display:none}
+.pfind>i{display:inline-flex;color:var(--faint);flex:none}.pfind>i svg{width:14px;height:14px}
+.pfind input{flex:1;min-width:0;height:30px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;outline:none;padding:0 6px}
+.pfind .pfn{flex:none;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap}
+.pfind.none .pfn{color:#e5484d}
+.pfind .ib{width:26px;height:26px}.pfind .ib svg{width:14px;height:14px}

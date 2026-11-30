@@ -1275,54 +1275,56 @@ function phoneNews(type, data) {
     }
   }, 50);
 }
-// At this PC a notification waits (prefs.pcHold) until a minute has passed with no input here, so it is not sent while
-// you are busy at the PC (writing an answer, say); it is dropped if you handle it meanwhile: you answer what it asks,
-// or open its session; one about a limit, if you used the PC while it waited. Going away sends what waits.
-const holds = new Map();   // tag -> { kind, msg, looking, session, pending, at, until }
+// At this PC (prefs.pcHold 'wait'): a notification that comes while you are using the PC (input within pc.QUIET_MS)
+// is not sent at all; you are there. One that comes while the PC is quiet waits a minute, then goes. It is dropped,
+// and its mark with it, as soon as you use the PC again, or handle it here: a page shows its session (one already
+// showing it is not held), or you answer what it asks. Going away sends what waits.
+const holds = new Map();   // tag -> { kind, msg, looking, session, pending, start, until }
 let pcWas = null, pcSince = Date.now();
 function pcNotify(kind, msg, looking = () => false) {
   if (!phone.wants(kind)) return;
   if (pc.now(prefs.awayMin).away || prefs.pcHold === 'now') return phone.notify(kind, msg, looking);
   if (prefs.pcHold === 'never') return;
-  const old = holds.get(msg.tag); if (old) clearTimeout(old.timer);
+  const old = holds.get(msg.tag); if (old) { clearTimeout(old.timer); holds.delete(msg.tag); }
+  if (msg.session && pc.viewing().has(msg.session)) return pushState();   // in front of you already
+  const idle = pc.now(prefs.awayMin).idle;
+  if (idle != null && idle * 1000 < pc.QUIET_MS) return pushState();          // you are using the PC: you are there
   const r = msg.session && runs.get(msg.session);
-  const h = { kind, msg, looking, session: msg.session || null, pending: kind === 'needs' ? r?.pending?.id ?? null : null, at: performance.now(), until: Date.now() + pc.HOLD_MS };
+  const h = { kind, msg, looking, session: msg.session || null, pending: kind === 'needs' ? r?.pending?.id ?? null : null, start: performance.now(), until: Date.now() + pc.HOLD_MS };
   holds.set(msg.tag, h); holdOn(msg.tag); pushState();
 }
-// How long it still waits: a minute from when it came or from the last input here, whichever is later.
-function holdLeft(h) {
-  const t = performance.now(), idle = pc.now(prefs.awayMin).idle;
-  return Math.max(h.at, idle == null ? h.at : t - idle * 1000) + pc.HOLD_MS - t;
+// Handled here while it waits, or you are back at the PC: not sent, and its mark goes at once. Input counts from a
+// second after its minute started: the PC's idle time is told in whole seconds.
+function seenHere(h) {
+  if (h.seen) return true;
+  const idle = pc.now(prefs.awayMin).idle;
+  if (idle != null && idle * 1000 + 1000 < performance.now() - h.start) return true;
+  return h.kind === 'needs' && (() => { const r = runs.get(h.session); return !(r?.status === 'waiting' && r.pending?.id === h.pending); })();
 }
 function holdOn(tag) {
   const h = holds.get(tag); if (!h) return;
-  clearTimeout(h.timer); const left = holdLeft(h);
+  clearTimeout(h.timer);
+  if (seenHere(h)) { holds.delete(tag); return; }
+  const left = h.start + pc.HOLD_MS - performance.now();
   if (left <= 0) return release(tag);
-  h.until = Date.now() + left;
   h.timer = setTimeout(() => holdOn(tag), left); h.timer.unref?.();
-}
-function handled(h) {
-  if (h.seen) return true;
-  if (h.kind === 'needs') { const r = runs.get(h.session); return !(r?.status === 'waiting' && r.pending?.id === h.pending); }
-  if (!h.session) { const p = pc.now(prefs.awayMin); return p.idle != null && p.idle * 1000 < performance.now() - h.at; }
-  return false;
 }
 function release(tag) {
   const h = holds.get(tag); if (!h) return;
   holds.delete(tag); clearTimeout(h.timer);
-  if (!handled(h)) phone.notify(h.kind, h.msg, h.looking);
+  if (!seenHere(h)) phone.notify(h.kind, h.msg, h.looking);
   pushState();
 }
 // What a page shows marks what waits for that session as seen; away (or a hold no longer asked for) sends what waits.
 function pcTick() {
   const p = pc.now(prefs.awayMin), seen = pc.viewing();
   for (const h of holds.values()) if (h.session && seen.has(h.session)) h.seen = true;
-  if (!p.away && prefs.pcHold === 'wait') for (const tag of [...holds.keys()]) holdOn(tag);   // input meanwhile puts it off
+  if (!p.away && prefs.pcHold === 'wait') for (const tag of [...holds.keys()]) holdOn(tag);
   if (p.away || prefs.pcHold !== 'wait') for (const tag of [...holds.keys()]) { if (prefs.pcHold === 'never' && !p.away) { clearTimeout(holds.get(tag).timer); holds.delete(tag); } else release(tag); }
   const k = p.away + p.why; if (k !== pcWas) { pcWas = k; pcSince = Date.now(); }
   pushState();
 }
-const pcState = () => { const p = pc.now(prefs.awayMin); return { away: p.away, why: p.why, since: pcSince, push: phone.wants(), hold: prefs.pcHold, awayMin: prefs.awayMin, holdMs: pc.HOLD_MS,
+const pcState = () => { const p = pc.now(prefs.awayMin); return { away: p.away, why: p.why, since: pcSince, push: phone.wants(), hold: prefs.pcHold, awayMin: prefs.awayMin, holdMs: pc.HOLD_MS, quietMs: pc.QUIET_MS,
   held: [...holds.values()].map(h => ({ kind: h.kind, session: h.session, title: h.msg.title, until: h.until })) }; };
 setInterval(pcTick, 3000).unref();
 

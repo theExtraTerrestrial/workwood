@@ -1,11 +1,12 @@
-// Whether you are at this PC, for the phone's notifications. At the PC a notification waits until a minute passes with
-// no input here, and one you handle here meanwhile is never sent; away, it goes at once. Each Workwood page on this PC reports how long since the
+// Whether you are at this PC, for the phone's notifications. At the PC a notification that comes while you use it is
+// not sent; one that comes while it is quiet waits a minute, and one you handle here meanwhile is never sent; away, it goes at once. Each Workwood page on this PC reports how long since the
 // last input (to the whole computer where its window can read that, else to the page itself), whether the screen is
 // locked, and which session it shows. With no page reporting, Workwood is not open here: you are away.
 // Times are performance.now(): this computer's clock steps back now and then (WSL).
 export const HOLD_MS = Number(process.env.WORKWOOD_PC_HOLD) || 60_000;
+export const QUIET_MS = Number(process.env.WORKWOOD_PC_QUIET) || 10_000;   // input this recent means you are using the PC: a notification is not sent
 export const HOLDS = ['wait', 'never', 'now'], AWAY_MINS = [2, 5, 15];
-const FRESH = 45_000;          // a page reports every 15 seconds; one silent for longer is gone
+const FRESH = 45_000;          // a page reports every 5 seconds; one silent for longer is gone
 const reports = new Map();     // page -> { idle (s), locked, viewing, at }
 let manual = null;             // Away now, by hand: { at }. It ends at the next input a minute after it was set.
 

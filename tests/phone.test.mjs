@@ -47,7 +47,7 @@ before(async () => {
   pushSrv = http.createServer((q, s) => { const c = []; q.on('data', d => c.push(d)); q.on('end', () => { got.push({ path: q.url, headers: q.headers, body: Buffer.concat(c) }); s.writeHead(q.url.includes('gone') ? 410 : 201); s.end(); }); });
   await new Promise(r => pushSrv.listen(0, '127.0.0.1', r));
   svc = await startService(sb, { WORKWOOD_PHONE_DIR: path.join(sb.root, 'phone'), WORKWOOD_PHONE_PORT: String(PORT), WORKWOOD_PHONE_INNER: String(INNER), WORKWOOD_PHONE_HOST: '127.0.0.1',
-    WORKWOOD_PHONE_WSL: '1', WORKWOOD_PUSH_HTTP: '1', WORKWOOD_PREVIEW_KEY: 'pvkey', WORKWOOD_PC_HOLD: '4000' });
+    WORKWOOD_PHONE_WSL: '1', WORKWOOD_PUSH_HTTP: '1', WORKWOOD_PREVIEW_KEY: 'pvkey', WORKWOOD_PC_HOLD: '4000', WORKWOOD_PC_QUIET: '5000' });
 });
 after(() => { svc?.stop(); pushSrv?.close(); if (sb && !process.env.KEEP_SANDBOX) removeSandbox(sb); });
 
@@ -221,7 +221,7 @@ test('a turn that ends is told to the phone, encrypted and signed; not while the
   assert.equal((await api(key, 'phone/me')).body.kinds.turn, false);
 });
 
-test('at this PC a notification waits while you use it, and one seen here is not sent; away, it goes at once', async () => {
+test('at this PC a notification is not sent while you use it, waits a minute while it is quiet, and one seen here is not sent; away, it goes at once', async () => {
   const { key } = await pair(), k = phoneKeys(), me = (await api(key, 'phone/me')).body;
   await api(key, 'phone/me', { push: { endpoint: `http://127.0.0.1:${pushSrv.address().port}/push/pc-${me.id}`, keys: { p256dh: k.e.getPublicKey().toString('base64url'), auth: k.auth.toString('base64url') } } });
   const mine = () => got.filter(g => g.path === '/push/pc-' + me.id).map(g => decrypt(k, g.body));
@@ -233,31 +233,40 @@ test('at this PC a notification waits while you use it, and one seen here is not
     assert.equal((await api(key, 'presence', { away: true })).status, 403);   // the phone cannot say where you are
     let st = (await here()).body;
     assert.equal(st.away, false); assert.equal(st.why, 'here'); assert.equal(st.push, true); assert.equal(st.hold, 'wait');
-    // at the PC: the turn's end waits, then goes
+    // at the PC but quiet: the turn's end waits a minute, then goes
+    const quiet = (b = {}) => here({ idle: 20, ...b });   // no input for 20 seconds: at the PC, not using it
+    await quiet();
     const t0 = performance.now(), id = (await svc.call('sessions', { cwd: sb.projects.alpha, profile: 'live', text: 'Say hello' })).body.sessionId;
-    await until(async () => (await here()).body.held.some(h => h.session === id && h.kind === 'turn'), 'the push to wait');
+    await until(async () => (await quiet()).body.held.some(h => h.session === id && h.kind === 'turn'), 'the push to wait');
     assert.equal(mine().length, 0);
     await until(() => mine()[0], 'the push after the wait', 15000);
     assert.ok(performance.now() - t0 > 3500, 'it waited');
-    assert.equal(mine()[0].session, id); assert.equal((await here()).body.held.length, 0);
-    // input at the PC while it waits puts it off: it goes only after the wait passes with no input
-    await turn(id, 'Busy here');
-    const t2 = performance.now(); let held;
-    while (performance.now() - t2 < 7000) { held = (await here()).body.held; assert.equal(mine().length, 1, 'not sent while in use'); await sleep(500); }
-    assert.equal(held.length, 1); assert.ok(held[0].until - Date.now() > 3000, 'the ring starts again from the last input');
-    await until(() => mine().length === 2, 'the push once the PC is left alone', 15000);
-    // seen here while it waits: never sent
-    await turn(id, 'Again'); await here({ viewing: id });
-    await sleep(5000); assert.equal(mine().length, 2);
+    assert.equal(mine()[0].session, id); assert.equal((await quiet()).body.held.length, 0);
+    // using the PC during its minute drops it, and its mark goes at once
+    await quiet(); await turn(id, 'Steady');
+    await until(async () => (await quiet()).body.held.length === 1, 'the push to wait');
+    await sleep(1500); assert.equal((await here()).body.held.length, 0, 'input drops it');
+    await sleep(5000); assert.equal(mine().length, 1, 'not sent once you are back');
+    // one that comes while you use the PC is not sent at all, and nothing counts down
+    await here(); await turn(id, 'Busy here');
+    await sleep(300);   // the push is decided just after the turn ends
+    assert.equal((await here()).body.held.length, 0, 'no countdown while in use');
+    await sleep(5000); assert.equal(mine().length, 1, 'not sent while in use');
+    // seen here while it waits: never sent, and its mark goes at once
+    await quiet(); await turn(id, 'Again'); assert.equal((await quiet({ viewing: id })).body.held.length, 0);
+    await sleep(5000); assert.equal(mine().length, 1);
+    // already in front of you when it comes: not sent
+    await quiet({ viewing: id }); await turn(id, 'Watching'); assert.equal((await quiet({ viewing: id })).body.held.length, 0);
+    await sleep(5000); assert.equal(mine().length, 1);
     // Don't send: nothing while here
     await svc.call('settings', { pcHold: 'never' }); await here();
     await turn(id, 'Once more'); assert.equal((await here()).body.held.length, 0);
-    await sleep(5000); assert.equal(mine().length, 2);
+    await sleep(5000); assert.equal(mine().length, 1);
     await svc.call('settings', { pcHold: 'wait' });
     // Away now, by hand: at once
     st = (await svc.call('presence', { away: true })).body; assert.equal(st.away, true); assert.equal(st.why, 'manual');
     const t1 = performance.now(); await turn(id, 'And again');
-    await until(() => mine().length === 3, 'the push at once', 15000); assert.ok(performance.now() - t1 < 3500, 'not held');
+    await until(() => mine().length === 2, 'the push at once', 15000); assert.ok(performance.now() - t1 < 3500, 'not held');
     // I'm here: back at once
     assert.equal((await svc.call('presence', { away: false })).body.away, false);
     // no input for longer than Away after, or the screen locked: away
@@ -581,7 +590,7 @@ test('after a restart the phone reconnects with its key, the same certificates, 
   svc.stop();
   await until(async () => { try { await req('/phone/ping'); return false; } catch { return true; } }, 'the old service to go');
   svc = await startService(sb, { WORKWOOD_PHONE_DIR: path.join(sb.root, 'phone'), WORKWOOD_PHONE_PORT: String(PORT), WORKWOOD_PHONE_INNER: String(INNER), WORKWOOD_PHONE_HOST: '127.0.0.1',
-    WORKWOOD_PHONE_WSL: '1', WORKWOOD_PUSH_HTTP: '1', WORKWOOD_PREVIEW_KEY: 'pvkey', WORKWOOD_PC_HOLD: '4000' });
+    WORKWOOD_PHONE_WSL: '1', WORKWOOD_PUSH_HTTP: '1', WORKWOOD_PREVIEW_KEY: 'pvkey', WORKWOOD_PC_HOLD: '4000', WORKWOOD_PC_QUIET: '5000' });
   assert.equal((await svc.call('phone')).body.on, true, 'Phone stays on');
   await relay();   // the Windows window, opened again
   await until(async () => (await svc.call('phone')).body.listening, 'the phone port');

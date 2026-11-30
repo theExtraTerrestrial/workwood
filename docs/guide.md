@@ -273,9 +273,11 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   PC's address: Workwood passes it through a port of its own (from 47453), and lets in only a paired
   phone's browser, so the server is not open to the rest of the Wi-Fi. Inside WSL the Windows window
   opens those ports too.
-- **At the PC or away.** While you are at the PC, a notification waits until a minute passes with no
-  input there (so it is not sent while you are typing an answer), and one you handle there meanwhile
-  (you answer it, or open its session) is never sent. With no keyboard or mouse input
+- **At the PC or away.** While you are at the PC, a notification that comes while you are using it
+  (input in the last 10 seconds) is not sent at all: you are there. One that comes while the PC is
+  quiet waits a minute, then goes. If you use the PC during that minute, or handle it there (you answer
+  it, or open its session), it is never sent and its ring goes at once; one for the session already
+  open in front of you is not sent. With no keyboard or mouse input
   anywhere on the PC for 5 minutes (or 2, or 15), or with the PC locked or asleep, you are away and
   notifications go at once. A mark in the sidebar's footer says which: Here, a ring running down to one
   that waits, or Away; click it for Away now or I'm here. Settings, Phone can make it Don't send or Send

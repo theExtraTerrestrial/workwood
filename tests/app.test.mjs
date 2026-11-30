@@ -688,9 +688,18 @@ test('work left in the background keeps the session open: an agent with its own 
   const starts = () => readLog(sb).filter(l => l.startsWith('session ')).length;
   const before = starts();
   await until(async () => (await session(id)).run.lingering, 'the woken turn to end');
-  assert.equal((await svc.call(`sessions/${id}/send`, { text: 'still there?' })).status, 200);
-  s = await until(async () => { const s = await session(id); return lastText(s) === 'Echo: still there?' && s.run.lingering && s; }, 'the reply in the same session');
-  assert.equal(starts(), before, 'no second Claude Code was started');
+  // the pool lists this Claude Code as busy while the monitor runs: the session is still Workwood's, not a terminal's.
+  // The outside session going idle in the same list shows when the turn's end has had the pool read again.
+  const was = fs.readFileSync(sb.agents, 'utf8');
+  setLive(sb, [...JSON.parse(was).map(a => ({ ...a, status: 'idle' })), { pid: 2, kind: 'sdk', sessionId: id, name: 'ours', status: 'busy' }]);
+  try {
+    assert.equal((await svc.call(`sessions/${id}/send`, { text: 'still there?' })).status, 200);
+    s = await until(async () => { const s = await session(id); return lastText(s) === 'Echo: still there?' && s.run.lingering && s; }, 'the reply in the same session');
+    assert.equal(starts(), before, 'no second Claude Code was started');
+    await until(async () => (await listed(sb.sessions.alphaOutside)).locked === false, 'the pool to be read again');
+    const l = await listed(id);
+    assert.deepEqual([l.locked, l.outside], [false, false]);
+  } finally { fs.writeFileSync(sb.agents, was); }
   // stopping the last task closes the session after a moment
   assert.equal((await svc.call(`sessions/${id}/stop-step`, { id: 'toolu_mon' })).status, 200);
   s = await until(async () => { const s = await session(id); return !s.run.lingering && !s.run.bg.length && s; }, 'the session to close');

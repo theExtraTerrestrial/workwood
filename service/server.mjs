@@ -212,7 +212,9 @@ function decorate(s) {
   const run = runs.get(s.id), live = state.live.get(s.id);
   const mine = run && (run.status === 'working' || run.status === 'waiting');
   const term = !mine && terms.has(s.id);                 // open in this app's terminal view
-  const outside = !mine && !term && !!live;
+  // Work left running in the background keeps Workwood's own Claude Code open after the turn; the pool lists it as
+  // busy, but it is still ours and takes what you write.
+  const outside = !mine && !term && !run?.q && !!live;
   const elsewhere = where => { status = live?.status === 'busy' ? 'work' : live?.status === 'waiting' ? 'wait' : 'idle';
     line = where + ' · ' + (live?.status === 'busy' ? 'working' : live?.status === 'waiting' ? 'waiting for you' : 'idle'); };
   let status = 'idle', line = '';

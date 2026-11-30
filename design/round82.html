@@ -1,0 +1,121 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Round 82 — A New session button</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
+<link rel="stylesheet" href="../ui/app.css">
+<style>
+html,body{height:auto}
+body{overflow:auto;background:var(--bg);padding:36px 24px 80px}
+.top{max-width:1040px;margin:0 auto 8px;display:flex;align-items:baseline;gap:12px}
+.top h1{font-size:17px;margin:0;font-weight:750}.top>span{color:var(--faint);font-size:12.5px}
+.tg{margin-left:auto;font-size:12px;color:var(--faint);padding:4px 10px;border-radius:8px;box-shadow:0 0 0 1px var(--line2)}
+.lede{max-width:1040px;margin:0 auto 28px;color:var(--faint);font-size:12.5px;line-height:1.55}.lede b{color:var(--dim);font-weight:650}
+.rw{max-width:1040px;margin:0 auto 34px}
+.rw h2{font-size:13px;margin:0 0 10px;font-weight:700;display:flex;gap:8px;align-items:baseline}.rw h2 span{font-weight:500;color:var(--faint);font-size:12px}
+.rw h2 em{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:1px 6px;border-radius:5px;box-shadow:0 0 0 1px var(--accent-soft);background:var(--accent-soft)}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* three placements, low-fi */
+.wf{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.wf figure{margin:0}
+.wf figcaption{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.45}.wf figcaption b{color:var(--text);font-weight:650}
+.wf figure.chosen .sb{box-shadow:0 0 0 2px var(--accent)}
+
+/* a sidebar's top */
+.sb{width:268px;max-width:100%;border-radius:12px;background:var(--side,var(--surface));box-shadow:0 0 0 1px var(--line2);padding-bottom:10px;overflow:hidden;font-size:13px}
+.sh{display:flex;align-items:center;padding:10px 8px 8px 16px;gap:2px}.sh b{font-weight:600;flex:1}
+.ic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--dim);flex:none}.ic svg{width:15px;height:15px}
+.ic.x{color:var(--text);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.rowb{display:flex;gap:6px;margin:0 8px 4px}
+.nb{height:32px;flex:1;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:8px;color:var(--dim);font-weight:500;box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+.nb svg{width:15px;height:15px;flex:none}
+.nb.on{background:var(--sel);color:var(--text);box-shadow:none}
+.nb.new{color:var(--text)}
+.nb.new.fill{background:var(--btn);color:var(--btn-ink);box-shadow:none;font-weight:600}
+.nb.sq{flex:none;width:32px;padding:0;justify-content:center}
+.nb kbd{margin-left:auto;font:10.5px Manrope;color:var(--faint);opacity:.8}
+.g{padding:12px 17px 5px;font-weight:600;font-size:12.5px}
+.s{padding:6px 9px 6px 37px;margin:0 8px 1px;border-radius:8px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s.cur{background:var(--sel);color:var(--text)}
+.ln{height:7px;border-radius:4px;background:var(--line2);margin:9px 17px 9px 46px}
+
+/* the pick, full size */
+.big{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.cmp{width:58px;border-radius:12px;background:var(--side,var(--surface));box-shadow:0 0 0 1px var(--line2);padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.cmp .nb{flex:none;width:34px;padding:0;justify-content:center}
+.cmp .t{width:28px;height:28px;border-radius:8px;margin-top:6px;opacity:.55}
+.lab{font-size:11px;color:var(--faint);margin-top:7px;text-align:center}
+.tipx{position:relative;overflow:visible}
+.tipx .tp{position:absolute;left:150px;top:84px;z-index:2;background:var(--pop,var(--surface2));border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow);padding:5px 9px;font-size:12px;white-space:nowrap;display:flex;gap:12px}
+.tipx .tp span{color:var(--faint)}
+
+/* what New does */
+.mainf{flex:1;min-width:380px;height:300px;border-radius:12px;box-shadow:0 0 0 1px var(--line2);background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.mainf .hm{flex:1;padding:22px 26px;opacity:.35;display:flex;flex-direction:column;gap:10px}
+.mainf .hm i{display:block;height:9px;border-radius:5px;background:var(--line2)}
+.mainf .hm .cd{display:flex;gap:10px}.mainf .hm .cd i{height:54px;flex:1;border-radius:10px}
+.bx{margin:0 18px 8px;border-radius:14px;padding:12px 14px 9px;background:var(--surface);box-shadow:0 0 0 1.5px var(--accent),0 0 0 5px var(--accent-soft);animation:up .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{transform:translateY(14px);opacity:.3}}
+.bx .ph{color:var(--faint);font-size:13.5px;display:flex;align-items:center}
+.bx .ph::before{content:"";width:1.5px;height:17px;background:var(--text);margin-right:2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.bx .r{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--dim)}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;box-shadow:inset 0 0 0 1px var(--line2)}
+.chip svg{width:11px;height:11px}
+.chip.p{color:var(--text)}
+.bx .snd{margin-left:auto;width:28px;height:28px;border-radius:8px;background:var(--btn);opacity:.35}
+.sup{margin:0 26px 14px;font-size:11.5px;color:var(--faint);display:flex;gap:8px}
+.what{font-size:12px;color:var(--dim);line-height:1.7;margin:10px 0 0;padding:0;list-style:none}.what li{list-style:none;border:0;padding:0;margin:0}
+.what b{color:var(--text);font-weight:650}
+
+.oq{max-width:1040px;margin:34px auto 0;font-size:12.5px;color:var(--dim)}
+.oq h3{font-size:14px;margin:0 0 6px;color:var(--text)}.oq li{margin:6px 0;line-height:1.55;max-width:860px}
+@media (max-width:900px){.wf{grid-template-columns:1fr}}
+</style></head><body>
+<div class="top"><h1>A New session button</h1><span>round 82 · mockup</span><button class="tg" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<div class="lede">Since Home took the sidebar's top button, nothing says <b>New session</b>. Home's message box still starts one, but you have to know that. The button comes back beside Home, in the same row, so the sidebar loses no height.</div>
+
+<div class="rw"><h2>Where it goes <span>three placements</span></h2><div class="wf" id="wf"></div></div>
+
+<div class="rw"><h2>Home | New <em>Recommended</em> <span>full sidebar, compact, and what a click does</span></h2>
+  <div class="big" id="big"></div>
+</div>
+
+<div class="oq"><h3>Open questions</h3><ol>
+  <li>A shortcut: <b>Ctrl N</b>? It works in the Windows window, but in a browser tab the browser takes it for a new window. Or <b>Alt N</b> in both?</li>
+  <li>When you are already on Home, New does the same: the box gets a fresh draft and the focus. Should a half-typed draft there be kept as a draft of its own, or just stay in the box?</li>
+  <li>The project's <b>+</b> (on hover in the sidebar) stays as it is. Fine?</li>
+</ol></div>
+
+<script>
+const P={home:'<path d="m3 10.5 9-7.5 9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',chev:'<path d="m6 9 6 6 6-6"/>',fold:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'};
+const s=k=>`<svg viewBox="0 0 24 24">${P[k]}</svg>`;
+const head=(x='')=>`<div class="sh"><b>Sessions</b>${x}<span class="ic">${s('search')}</span><span class="ic">${s('panel')}</span></div>`;
+const list=`<div class="g">workwood</div><div class="s cur">Header actions</div><div class="s">Find in previewed page</div><div class="ln" style="width:55%"></div><div class="g">claudius</div><div class="ln" style="width:62%"></div><div class="ln" style="width:44%"></div>`;
+const home=(on)=>`<span class="nb${on?' on':''}">${s('home')}Home</span>`;
+const W=[
+ [false,`${head()}<div class="rowb">${home()}<span class="nb new">${s('plus')}New</span></div>${list}`,
+  '<b>Home | New.</b> Two halves of the old row, both named. Plain to see, no new height.'],
+ [false,`${head()}<div class="rowb">${home()}<span class="nb new sq">${s('pen')}</span></div>${list}`,
+  '<b>Home + a pen.</b> Home keeps the row; a square pen button at its right. Quieter, but it is an icon again.'],
+ [false,`${head(`<span class="ic x">${s('pen')}</span>`)}<div class="rowb">${home()}</div>${list}`,
+  '<b>Pen in the heading.</b> Beside Find and Compact. Out of the way, easy to miss.'],
+];
+W[0][0]=true;
+document.getElementById('wf').innerHTML=W.map(([p,h,c])=>`<figure class="${p?'chosen':''}"><div class="sb">${h}</div><figcaption>${c}</figcaption></figure>`).join('');
+
+document.getElementById('big').innerHTML=`
+<div><div class="sb tipx">${head()}<div class="rowb">${home()}<span class="nb new">${s('plus')}New</span></div>
+  <div class="tp">New session<span>Ctrl N</span></div>${list}</div><div class="lab">full</div></div>
+<div><div class="cmp"><span class="nb">${s('home')}</span><span class="nb new">${s('plus')}</span><span class="t" style="background:hsl(150 45% 45%)"></span><span class="t" style="background:hsl(260 45% 60%)"></span><span class="t" style="background:hsl(30 60% 55%)"></span></div><div class="lab">compact</div></div>
+<div style="flex:1;min-width:380px">
+  <div class="mainf"><div class="hm"><i style="width:30%"></i><div class="cd"><i></i><i></i><i></i></div><i style="width:70%"></i><i style="width:52%"></i></div>
+    <div class="bx"><div class="ph">What should the agent do?</div>
+      <div class="r"><span class="chip p">${s('fold')}workwood${s('chev')}</span><span class="snd"></span></div></div>
+    <div class="sup"><span>Max · work</span></div>
+  </div>
+  <div class="what"><li><b>New</b> opens Home with the message box lit and focused, empty, in the last project.</li>
+  <li>On the Wall it slides the box up, as today.</li></div>
+</div>`;
+</script>
+</body></html>

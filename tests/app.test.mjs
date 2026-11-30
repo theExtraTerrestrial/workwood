@@ -1863,6 +1863,26 @@ ui('window: the message box keeps a draft per session: it never follows you to a
   await page.waitForFunction(() => localStorage.getItem('ww.drafts') === '{}');
 });
 
+ui('window: New beside Home starts a session: Home with the message box focused and lit, what was typed there kept; Ctrl N does the same', async () => {
+  const row = id => page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`);
+  await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
+  await page.click('#newSess');
+  await page.waitForSelector('#newBtn.on');
+  await page.waitForSelector('#box.lit');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'input');
+  await page.fill('#input', 'Half typed');
+  await page.click('#newSess');   // on Home already: the words stay
+  assert.equal(await page.inputValue('#input'), 'Half typed');
+  await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
+  await page.locator('#scroll').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+n');
+  await page.waitForSelector('#newBtn.on');
+  assert.equal(await page.inputValue('#input'), 'Half typed');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'input');
+  await page.fill('#input', '');
+  await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
+});
+
 ui('window: the line under the message box lets things go as it narrows, and never overflows', async () => {
   const at = w => page.evaluate(async w => {
     const c = document.querySelector('.composer'); c.style.width = w + 'px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

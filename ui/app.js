@@ -395,6 +395,12 @@ $('dim').onclick=async e=>{
   catch(err){$('dim').hidden=true;oops(err.message)}
 };
 $('newBtn').onclick=()=>startNew();   // on the Wall, the message box slides up over it
+// New: Home with the message box focused and lit for a moment; what was typed there stays
+function newFromButton(){startNew();if(PHONE)return;const b=$('box');b.classList.remove('lit');void b.offsetWidth;b.classList.add('lit');$('input').focus()}
+$('newSess').onclick=newFromButton;
+$('box').addEventListener('animationend',e=>{if(e.animationName==='boxlit')$('box').classList.remove('lit')});
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.repeat||e.key.toLowerCase()!=='n'||e.target.closest?.('#xt,#lgx')||PHONE||!$('fdim').hidden||!$('sdim').hidden)return;
+  e.preventDefault();newFromButton()});
 
 // The profile last used in a project: the one that ran its most recent session, if that profile is still here.
 const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.profile).sort((a,b)=>b.mts-a.mts)[0]?.profile;return A.profiles.some(x=>x.name===p)?p:null};

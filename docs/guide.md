@@ -70,7 +70,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Live status: sessions working or waiting in this app, and sessions running in
   any terminal (these carry a terminal badge, and are locked while busy).
 - Open a session to read its conversation. Very long ones show the recent part.
-- Start a new session: pick a project and a profile, type, send.
+- Start a new session: New beside Home at the top of the sidebar (or Ctrl+N in the window) opens Home with the
+  message box lit and ready; what you had typed there stays. Pick a project and a profile, type, send.
 - Send follow-up messages and stop a turn. The model and effort menus show what
   the session last ran on (read from its history, wherever it was run) and the
   next message uses the same unless you pick another; the choice is per session.

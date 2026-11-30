@@ -7,8 +7,10 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - The sidebar is an inbox, grouped by project: sessions that are working, waiting
   for you, finished but not yet looked at, or still open. A session leaves it
   when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
-  itself after 7 days untouched (Settings, "Clear quiet sessions"). New work in a
-  done session brings it back. Sessions started in a terminal appear only while
+  itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
+  running (a dev server, a background task) keeps it in until you mark it done;
+  marked done, it leaves and the servers go on in the tray. New work in a done
+  session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K, or the Done row, finds any session by its
   name or project.
   While a session is working in the app, a faint second line under its name says
@@ -109,8 +111,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the model under the action changes it for one handoff. From 400k tokens (or ¾
   of a smaller window) a strip above the message box offers it; `/handoff`
   works any time, and words after it become the new session's first message.
-- Threads: the sessions of a handoff read as one conversation. The one before
-  shows above, dimmed; older ones wait behind a line. The outline groups the
+- Threads: the sessions of a handoff read as one conversation, listed once in
+  the sidebar by the newest, which also counts the servers and background work
+  the earlier ones left running. The one before shows above, dimmed; older ones wait behind a line. The outline groups the
   turns by session and searches all of them; picking an old turn shows its
   session on its own, with "Back to now".
 - Files a shell command made (a screenshot, a page written by a script) get

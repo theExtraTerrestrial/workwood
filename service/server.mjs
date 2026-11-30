@@ -77,6 +77,8 @@ const modeOf = m => !m ? null : src.MODES.includes(m) && (m !== 'bypassPermissio
 // Threads: a session handed off goes on in a new one. Each new session points at the one it continues.
 const prevOf = new Map(Object.entries(kept.chains || {}));
 const keep = () => src.writeKept({ done: Object.fromEntries(done), own: [...(own || [])], unread: [...unread], chains: Object.fromEntries(prevOf), ...prefs });
+/** Whether a newer session of a thread goes on from this one (the thread's newest then counts what it left running). */
+const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.has(c)) return true; return false; };
 /** The sessions of a thread, oldest first, ending with `id`. */
 function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevOf.get(id); p && !seen.has(p); p = prevOf.get(p)) { seen.add(p); out.unshift(p); } return out; }
 const handing = new Map();   // session -> { model, effort, at }: its handoff is being written
@@ -225,7 +227,7 @@ function decorate(s) {
   if (handing.has(s.id)) { status = 'work'; line = 'Writing the handoff'; }
   return { id: s.id, title: s.title, project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
     root: s.root || s.cwd, profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
-    unread: status === 'idle' && unread.has(s.id), done: isDone(s, status), bg: run?.bg?.size || 0, ...serversOf(s.id),
+    unread: status === 'idle' && unread.has(s.id), done: isDone(s, status), ...workOf(s.id),
     auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length } : {}),
     ...(mine && run.status === 'waiting' && run.pending ? { ask: askOf(run.pending) } : {}) };
 }
@@ -242,13 +244,28 @@ function serversOf(id) {
   }
   return nets.length ? { srv, nets } : {};
 }
-// Out of the inbox: marked done with nothing new since, never worked on here and not running anywhere, or left
-// untouched for longer than the setting allows. Anything working, waiting or unread is always in.
+// What a session's row counts as still running: its background tasks and its servers. A thread's newest session also
+// counts those its earlier sessions left running, and they count none of their own, so each shows once.
+function workOf(id) {
+  if (continued(id)) return { bg: 0 };
+  let bg = 0, srv = 0; const nets = [];
+  for (const x of prevOf.has(id) ? chainOf(id) : [id]) {
+    bg += runs.get(x)?.bg?.size || 0;
+    const o = serversOf(x); srv += o.srv || 0; nets.push(...(o.nets || []));
+  }
+  return { bg, ...(nets.length ? { srv, nets } : {}) };
+}
+// Out of the inbox: marked done (or handed off) with nothing new since, never worked on here and not running anywhere,
+// or left untouched for longer than the setting allows. Anything working, waiting or unread is always in. Work left
+// running (background tasks, servers) keeps a session in until you mark it done; its servers still show in the
+// project's heading and the tray.
 function isDone(s, status) {
-  if (status !== 'idle' || runs.get(s.id)?.status === 'stopped' || runs.get(s.id)?.bg?.size || serversOf(s.id).nets) return false;
+  if (status !== 'idle' || runs.get(s.id)?.status === 'stopped') return false;
   const at = done.get(s.id);
   if (at != null && s.mts <= at + 2) return true;
   if (unread.has(s.id)) return false;
+  const w = workOf(s.id);
+  if (w.bg || w.nets) return false;
   if (own && !own.has(s.id)) return true;
   return prefs.doneDays > 0 && nowS() - s.mts > prefs.doneDays * 86400;
 }

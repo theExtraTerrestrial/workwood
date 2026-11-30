@@ -251,6 +251,25 @@ async function turn(prompt, said = prompt, uuid) {
     }, 2200);
     return;
   }
+  if (/\bQUIETBG\b/.test(prompt)) {   // one server left running after the turn, quiet until it is stopped
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const dir = path.join(home, '.tasks', sessionId); fs.mkdirSync(dir, { recursive: true });
+    const devOut = path.join(dir, 'task_q.output'); fs.writeFileSync(devOut, 'ready\n');
+    bgAlive = true;
+    say([{ type: 'tool_use', id: 'toolu_q', name: 'Bash', input: { command: 'npm run dev', description: 'Start the dev server', run_in_background: true } }]);
+    sys('task_started', { task_id: 'task_q', tool_use_id: 'toolu_q', description: 'Start the dev server', task_type: 'local_bash', is_backgrounded: true });
+    sys('background_tasks_changed', { tasks: [{ task_id: 'task_q', task_type: 'local_bash', description: 'Start the dev server' }] });
+    result('toolu_q', `Command running in background with ID: task_q. Output is being written to: ${devOut}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_q' });
+    text('Started.');
+    finish('ok');
+    stopTask = id => {
+      if (id !== 'task_q') return;
+      bgAlive = false;
+      sys('task_notification', { task_id: 'task_q', tool_use_id: 'toolu_q', status: 'stopped', output_file: devOut, summary: 'Background command "Start the dev server" was stopped' });
+      sys('background_tasks_changed', { tasks: [] });
+    };
+    return;
+  }
   if (/\bQUEUE\b/.test(prompt)) {      // does not look up until the turn is over: what you write runs as the next turn
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_busy', name: 'Bash', input: { command: 'make part', description: 'Build one part' } }]);

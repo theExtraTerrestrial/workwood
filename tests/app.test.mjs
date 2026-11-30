@@ -1074,6 +1074,26 @@ test('done: takes a session out of the inbox in Workwood only, remembers it, and
   assert.equal((await listed(id)).done, false);
 });
 
+test('done: work left running keeps a session in the inbox until you mark it done; handed off, it counts on the thread\'s newest session', async () => {
+  const id = await newSession('start QUIETBG work');
+  await until(async () => { const s = await session(id); return s.run?.lingering && s.run.bg.length === 1; }, 'the server left running');
+  await svc.call(`sessions/${id}/seen`, {});
+  assert.deepEqual([(await listed(id)).done, (await listed(id)).bg], [false, 1]);
+  await svc.call(`sessions/${id}/done`, {});
+  assert.deepEqual([(await listed(id)).done, (await listed(id)).bg], [true, 1]);   // marked done, it leaves though the server runs
+  await svc.call(`sessions/${id}/done`, { on: false });
+  assert.equal((await listed(id)).done, false);
+  assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low' })).status, 200);
+  const next = await until(async () => (await state()).sessions.find(s => s.thread === 2 && s.bg === 1)?.id, 'the new session of the thread, counting the old one\'s server');
+  await idle(next); await svc.call(`sessions/${next}/seen`, {});
+  assert.deepEqual([(await listed(id)).done, (await listed(id)).bg], [true, 0]);   // handed off, it leaves though its server runs
+  assert.deepEqual([(await listed(next)).done, (await listed(next)).bg], [false, 1]);   // the old session's server counts here, once
+  assert.equal((await svc.call(`sessions/${id}/stop-step`, { id: 'toolu_q' })).status, 200);
+  await until(async () => !(await session(id)).run.lingering, 'the old session to close');
+  assert.equal((await listed(next)).bg, 0);
+  await svc.call(`sessions/${next}/done`, {});
+});
+
 test('inbox: a finished turn is unread until seen; untouched sessions clear themselves; outside sessions show only while they run', async () => {
   const id = await newSession('read me later'); await idle(id);
   await until(async () => (await listed(id)).unread, 'the unread mark');

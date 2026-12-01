@@ -307,7 +307,7 @@ async function serveNote(cwd) {
 }
 
 const snapshot = () => ({
-  profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
+  profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
   sessions: state.sessions.map(decorate), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), pc: pcState(),
 });
 let lastSent = '';

@@ -193,6 +193,36 @@ test('links: pull requests and issues say what they are now, asked of gh once in
   assert.deepEqual(s.prs, [pr(6), pr(5)]);
 });
 
+test('a Team seat and a personal plan on one email are two accounts: neither borrows the other\'s sign-in', () => {
+  // One person, one accountUuid and email, in two organisations. ~/.claude is signed in to the Team one with a newer
+  // sign-in; the personal profile must keep its own, be renewed in its own folder, and not count ~/.claude's.
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workwood-orgs.')));
+  try {
+    const person = { emailAddress: 'me@example.com', accountUuid: '66666666-6666-4666-8666-666666666666' };
+    const id = org => JSON.stringify({ oauthAccount: { ...person, organizationUuid: org, organizationName: org } });
+    const creds = (tok, at) => JSON.stringify({ claudeAiOauth: { accessToken: tok, refreshToken: 'rt-' + tok, expiresAt: at, subscriptionType: tok } });
+    const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t, { mode: 0o600 }); };
+    const R = path.join(home, '.claude-profiles'), soon = Date.now() + 600e3, later = Date.now() + 7200e3;
+    put(path.join(home, '.claude.json'), id('team-org')); put(path.join(home, '.claude', '.credentials.json'), creds('team', later));
+    put(path.join(R, 'work', '.claude.json'), id('team-org')); put(path.join(R, 'work', '.credentials.json'), creds('team', soon));
+    put(path.join(R, 'mine', '.claude.json'), id('pro-org')); put(path.join(R, 'mine', '.credentials.json'), creds('pro', soon));
+    put(path.join(R, '.active_profile'), 'work\n');
+    const url = new URL('../service/profiles.mjs', import.meta.url).href;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      const p = await import(${JSON.stringify(url)});
+      const list = await p.list(), by = n => list.find(x => x.name === n);
+      const homes = {}; for (const x of list) homes[x.name] = await p.homeOf(x);
+      const adopted = { mine: await p.adoptLive(by('mine')), work: await p.adoptLive(by('work')) };
+      console.log(JSON.stringify({ subs: Object.fromEntries(list.map(x => [x.name, x.sub])), homes, adopted }));`], { env: { ...process.env, HOME: home }, encoding: 'utf8' });
+    const r = JSON.parse(out.trim().split('\n').pop());
+    assert.deepEqual(r.subs, { mine: 'pro', work: 'team' });
+    assert.deepEqual(r.homes, { mine: path.join(R, 'mine'), work: path.join(home, '.claude') });
+    assert.deepEqual(r.adopted, { mine: false, work: true });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(R, 'mine', '.credentials.json'), 'utf8')).claudeAiOauth.accessToken, 'pro');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(R, 'work', '.credentials.json'), 'utf8')).claudeAiOauth.accessToken, 'team');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('starts a session on the global profile without touching Claudius', async () => {
   const before = readLog(sb).length;
   const id = await newSession('plain hello');

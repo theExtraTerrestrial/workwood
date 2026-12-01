@@ -55,14 +55,14 @@ export async function loadProfiles() {
   if (PLAIN) {
     let who = null; try { who = JSON.parse(await fs.readFile(path.join(HOME, '.claude.json'), 'utf8')).oauthAccount || null; } catch {}
     const name = String(who?.emailAddress || '').split('@')[0].replace(/[^\w.-]/g, '') || 'claude';
-    return [{ name, global: true, account: who?.accountUuid || null, email: who?.emailAddress || '', org: who?.organizationName || '', plan: null, lapsed: false, h5: null, d7: null, r5: null, r7: null, at: null }];
+    return [{ name, global: true, account: who?.accountUuid || null, orgId: who?.organizationUuid || null, email: who?.emailAddress || '', org: who?.organizationName || '', plan: null, lapsed: false, h5: null, d7: null, r5: null, r7: null, at: null }];
   }
   const list = await prof.list();
   const now = Date.now() / 1000;
   const out = [];
   for (const p of list) {
     out.push({
-      name: p.name, global: !!p.active, account: p.account, email: p.email || '', org: p.org || '', plan: p.sub || null, lapsed: !!p.expired,
+      name: p.name, global: !!p.active, account: p.account, orgId: p.orgId || null, email: p.email || '', org: p.org || '', plan: p.sub || null, lapsed: !!p.expired,
       h5: p.r5 && p.r5 < now ? 0 : (p.u5 ?? null), d7: p.r7 && p.r7 < now ? 0 : (p.u7 ?? null),
       r5: p.r5 && p.r5 > now ? p.r5 : null, r7: p.r7 && p.r7 > now ? p.r7 : null, at: p.uts || null,
     });
@@ -254,7 +254,10 @@ async function scanSessions() {
 /** Tags each session with the profile that last ran it. */
 export async function tagSessions(list, profiles) {
   if (!list) return null;
-  const byAccount = new Map(profiles.filter(p => p.account).map(p => [p.account, p.name]));
+  // A session names only the person who ran it, not the organisation, so when two profiles are the same person
+  // (a Team seat and a personal plan on one email) it goes to the global one if that is one of them.
+  const byAccount = new Map();
+  for (const p of profiles) if (p.account && (!byAccount.has(p.account) || p.global)) byAccount.set(p.account, p.name);
   const fallback = (profiles.find(p => p.global) || profiles[0])?.name || null;
   const keep = list.filter(s => s.exists && !/[\\/]scratchpad[\\/]/.test(s.cwd)); // folders that are gone, and throwaway test runs
   return Promise.all(keep.map(async s => {

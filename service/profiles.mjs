@@ -18,6 +18,14 @@ const writeJson = async (file, data, pretty) => {   // a private file renamed ov
 };
 const identityPath = dir => fss.existsSync(path.join(dir, '.claude.json')) || !fss.existsSync(path.join(dir, 'claude.json')) ? path.join(dir, '.claude.json') : path.join(dir, 'claude.json');
 const liveAccount = async () => (await readJson(CLAUDE_CONFIG))?.oauthAccount || null;
+/**
+ * Whether two sign-ins ({ accountUuid, organizationUuid }, as Claude Code keeps them in `oauthAccount`) are the same
+ * account. One person has one accountUuid (and one email) in every organisation they belong to, so a Team seat and a
+ * personal Pro plan on the same email differ only in organizationUuid; each is an account of its own, with its own
+ * sign-in and limits. A record without an organizationUuid (older ones) is matched on the person alone.
+ */
+export const sameAccount = (a, b) => !!a?.accountUuid && a.accountUuid === b?.accountUuid
+  && (!a.organizationUuid || !b.organizationUuid || a.organizationUuid === b.organizationUuid);
 export const activeName = async () => { try { return (await fs.readFile(path.join(PROFILE_ROOT, '.active_profile'), 'utf8')).trim() || null; } catch { return null; } };
 
 /** The profile folders: everything in ~/.claude-profiles but dotfiles and Claude Code's `<name>.lock` folders. */
@@ -38,7 +46,7 @@ export async function list() {
     const dir = path.join(PROFILE_ROOT, name), acc = (await readJson(identityPath(dir)))?.oauthAccount || {};
     let expired = true, sub = '';
     const sources = [await readCreds(dir)];
-    if (live?.emailAddress && acc.emailAddress === live.emailAddress) sources.push(liveCreds);
+    if (sameAccount(acc, live)) sources.push(liveCreds);
     for (const c of sources) {
       const o = c?.claudeAiOauth; if (!o) continue;
       if (!sub || fresh(o)) sub = o.subscriptionType || sub;
@@ -49,7 +57,7 @@ export async function list() {
       const p = (await fs.readFile(path.join(dir, '.usage'), 'utf8')).trim().split(/\s+/), n = x => x == null || x === '-' ? null : parseInt(x, 10);
       if (p.length >= 3) [u5, u7, uts, r5, r7] = [n(p[0]), n(p[1]), n(p[2]), n(p[3]), n(p[4])];
     } catch {}
-    out.push({ name, account: acc.accountUuid || null, email: acc.emailAddress || '', org: acc.organizationName || '', sub, active: name === active, u5, u7, uts, r5, r7, expired });
+    out.push({ name, account: acc.accountUuid || null, orgId: acc.organizationUuid || null, email: acc.emailAddress || '', org: acc.organizationName || '', sub, active: name === active, u5, u7, uts, r5, r7, expired });
   }
   return out;
 }
@@ -199,7 +207,7 @@ async function copyProjects(dir) {
 export async function homeOf(p) {
   if (p.global) return CLAUDE_DIR;
   const live = await liveAccount();
-  return p.account && live?.accountUuid === p.account ? CLAUDE_DIR : path.join(PROFILE_ROOT, p.name);
+  return sameAccount({ accountUuid: p.account, organizationUuid: p.orgId }, live) ? CLAUDE_DIR : path.join(PROFILE_ROOT, p.name);
 }
 
 /**
@@ -297,8 +305,7 @@ async function tidy(name, claudeVersion) {
   await fs.chmod(path.join(dir, '.claude.json'), 0o600).catch(() => {});
   await link(name, claudeVersion).catch(() => {});
   if ((await activeName()) !== name) return;
-  const mine = (await readJson(identityPath(dir)))?.oauthAccount?.accountUuid, live = (await liveAccount())?.accountUuid;
-  if (!mine || mine !== live) return;
+  if (!sameAccount((await readJson(identityPath(dir)))?.oauthAccount, await liveAccount())) return;
   const creds = await readCreds(dir);
   await withRenewLock(CLAUDE_DIR, () => writeCreds(CLAUDE_DIR, creds)).catch(() => {});
 }

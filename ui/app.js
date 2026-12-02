@@ -1735,7 +1735,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey&&e.shiftKey&&!e.altKey&&!
   e.preventDefault();if(R){if(!R.done)stopVoice();return}startVoice(document.activeElement?.id==='qText'?'qText':'input')});
 
 /* ---------- settings dialog ---------- */
-const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone'],SORDER=[0,5,6,7,4,-1,1,2,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
+const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications'],SORDER=[0,5,6,8,7,4,-1,1,2,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null; // PSel: the profile open on the Profiles page; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
  // L: the sign-in terminal on screen {name, term, es, ro}; PE: a profile being renamed or asked about {name, kind}
@@ -1796,6 +1796,7 @@ function renderSettings(){
     <div class="lgrp">Dictation</div><div class="srow"><span>Language<small>What the mic expects to hear.</small></span><select class="sval" id="sLang">${LANGS.map(l=>`<option value="${l}" ${(pf.language||'english')===l?'selected':''}>${cap(l)}</option>`).join('')}</select></div>${speechRow()}${readRows(pf)}`;
   else if(stab===1)renderProfilePage(pg);
   else if(stab===7)renderPhonePage(pg);
+  else if(stab===8)renderNotifyPage(pg);
   else if(stab===4)renderLook(pg);
   else if(stab===2){needSkills();const all=skillList();pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`:all.map(s=>`<div class="srow" data-tip="${esc(s.about)}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">/${esc(s.name)}</span><span class="sstate">${s.from}</span></div>`).join('')+`<div class="cap2" style="padding:10px 8px">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
   else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`<div class="srow"><span>Workwood</span><span class="sstate">${esc(about.version)}</span></div>
@@ -2102,6 +2103,8 @@ $('spage').onclick=async e=>{
   if(lk){const ed=V.lookEdit||'home',d=lk.dataset;
     if(d.th)setTheme(d.th);else if(d.bgp)V.lookEdit=d.bgp;else if(d.bgk)setBg(ed,'bg',d.bgk);else if(d.bgm)setBg(ed,'motion',d.bgm);
     renderSettings();return}
+  const dk=e.target.closest('[data-dk]');if(dk){try{A.prefs=await api('settings',{deskKinds:{[dk.dataset.dk]:!deskOn(dk.dataset.dk)}});renderSettings()}catch(err){oops(err.message)}return}
+  if(e.target.closest('[data-dktest]')){DESK.notify({kind:'test',title:'Workwood',body:'Notifications on this PC are working. A click brings Workwood to the front.',tag:'test'});return}
   const pcs=e.target.closest('[data-pch],[data-pcm]');if(pcs){try{A.prefs=await api('settings',pcs.dataset.pch?{pcHold:pcs.dataset.pch}:{awayMin:+pcs.dataset.pcm});renderSettings()}catch(err){oops(err.message)}return}
   const wc=e.target.closest('[data-wclk]');if(wc){localStorage.setItem('ww.wallclock',wc.dataset.wclk);renderHome();renderSettings();return}
   if(s?.dataset.set==='wall'){localStorage.setItem('ww.wall',wallOn()?'off':'on');renderHome();renderSettings();return}
@@ -3411,12 +3414,34 @@ $('gLogin').hidden=!LOGIN;$('gLoginV').textContent=loginOn?'On':'Off';
 $('gLogin').onclick=()=>setLogin(!loginOn);
 $('gProf').onclick=()=>openSettings(1,startProfile()?.name);
 
+/* ---------- the system's own notifications on this PC (design/round83.html) ----------
+   The service sends each piece of news it would give a phone, for the kinds turned on here (Settings › Notifications);
+   only the Workwood window shows them (see shell/notify.cjs), a browser tab does not. Nothing for what is in front of
+   you: with the window in front, only a session that needs you and is not the one showing. While a question waits, the
+   taskbar button glows, until the window is looked at or the sessions that lit it no longer wait. */
+const DESK=!PHONE&&window.workwood?.notify?window.workwood:null,deskAttn=new Set();   // the sessions whose question lit the taskbar
+const deskOn=k=>!!A.prefs?.deskKinds?.[k];
+function deskNote(m){
+  if(!DESK)return;
+  const front=document.hasFocus()&&!document.hidden,here=!V.isNew&&V.sel===m.session;
+  if(front&&(m.kind!=='needs'||here))return;
+  DESK.notify(m);
+  if(m.kind==='needs'&&!front&&m.session){deskAttn.add(m.session);DESK.attention?.(true)}
+}
+function deskCalm(){if(!deskAttn.size)return;for(const id of deskAttn)if(!A.sessions.some(s=>s.id===id&&s.status==='wait'&&!s.done))deskAttn.delete(id);if(!deskAttn.size)DESK?.attention?.(false)}
+DESK?.onNotifyOpen?.(id=>{if(!A.sessions?.some(s=>s.id===id))return;if(!$('sdim').hidden)closeSettings();openSession(id)});
+function renderNotifyPage(pg){
+  pg.innerHTML=`<div class="pgh">Notifications</div><div class="cap2">${DESK?'Shown by this PC’s own notifications when Workwood is not in front. With it in front, only a session that needs you, when it is not the one showing. Your phone’s are chosen on the phone.':'They show in the Workwood window on this PC, not in a browser tab.'}</div>
+    <div class="lgrp">Notify this PC when</div>${PH_KINDS.map(([k,n,dd])=>`<div class="srow"><span>${n}<small>${dd}</small></span><i class="stog ${deskOn(k)?'on':''}" data-dk="${k}"></i></div>`).join('')}
+    ${DESK?'<div class="srow"><span>Send a test<small>Shows one now, as a session would.</small></span><button class="sval" data-dktest>Send</button></div>':''}`;
+}
+
 /* ---------- live updates from the service ---------- */
 let first=true;
 function connect(){
   const es=new EventSource('/api/events?token='+TOKEN);
   es.addEventListener('state',e=>{
-    Object.assign(A,JSON.parse(e.data));renderPc();
+    Object.assign(A,JSON.parse(e.data));renderPc();deskCalm();
     if(PHONE&&A.preview)A.preview=location.origin+'/preview'+new URL(A.preview).pathname;   // the phone reaches previews through the app's own address
     if(first&&A.ready){first=false;const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else
@@ -3427,6 +3452,7 @@ function connect(){
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
   es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
+  es.addEventListener('notify',e=>deskNote(JSON.parse(e.data)));
   es.addEventListener('handoff',take(d=>{if(d.sessionId!==V.sel)return;
     if(d.state==='writing'){V.handing={model:d.model,effort:d.effort,auto:d.auto};renderThread();renderComposer()}
     else if(d.state==='done'){V.handing=null;openSession(d.to)}

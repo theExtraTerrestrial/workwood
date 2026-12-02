@@ -57,6 +57,8 @@ export function writeApp(appDir, dir, config) {
   fs.copyFileSync(path.join(dir, 'shell', 'page-store.cjs'), path.join(appDir, 'page-store.cjs'));
   fs.copyFileSync(path.join(dir, 'shell', 'zoom.cjs'), path.join(appDir, 'zoom.cjs'));
   fs.copyFileSync(path.join(dir, 'shell', 'pc-idle.cjs'), path.join(appDir, 'pc-idle.cjs'));
+  fs.copyFileSync(path.join(dir, 'shell', 'notify.cjs'), path.join(appDir, 'notify.cjs'));
+  fs.copyFileSync(path.join(dir, 'shell', 'icon.png'), path.join(appDir, 'workwood.png'));   // a notification's picture
   fs.copyFileSync(path.join(dir, 'shell', 'icon.ico'), path.join(appDir, 'workwood.ico'));
   const version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
   fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'workwood', productName: 'Workwood', version, main: 'main.cjs' }));

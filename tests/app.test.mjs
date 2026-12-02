@@ -555,6 +555,41 @@ test('settings: who writes a handoff and when it is offered are kept, and odd va
   await svc.call('settings', { handoff: { model: 'auto', effort: 'medium', offer: 400000 } });
 });
 
+// The news a phone gets also goes to the window on this PC, as a 'notify' event, for the kinds turned on for the PC,
+// with no phone paired at all.
+function notes() {
+  const ctl = new AbortController(), got = [];
+  fetch(new URL('/api/events?token=test-token', svc.address), { signal: ctl.signal }).then(async r => {
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) { const { value, done } = await reader.read(); if (done) return; buf += dec.decode(value, { stream: true });
+      const frames = buf.split('\n\n'); buf = frames.pop();
+      for (const f of frames) if (f.startsWith('event: notify\n')) got.push(JSON.parse(f.slice(f.indexOf('data: ') + 6))); }
+  }).catch(() => {});
+  return { got, stop: () => ctl.abort() };
+}
+test('notifications on this PC: the kinds are kept, odd ones refused; a session that needs you and a turn that ends are told to the window', async () => {
+  assert.deepEqual((await state()).prefs.deskKinds, { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false });
+  assert.deepEqual((await svc.call('settings', { deskKinds: { near: true, turn: 'yes', bogus: true } })).body.deskKinds, { needs: true, turn: true, stopped: true, cleared: true, near: true, cool: false, context: false });
+  await svc.call('settings', { deskKinds: { near: false } });
+  const n = notes(); await sleep(100);
+  try {
+    const id = await newSession('PERMISSION to touch');
+    const p = await pending(id);
+    const need = await until(() => n.got.find(x => x.kind === 'needs' && x.session === id), 'the needs-you notification');
+    assert.ok(need.title && need.body && need.tag);
+    await svc.call(`sessions/${id}/answer`, { requestId: p.id, action: 'allow' });
+    await idle(id);
+    const turn = await until(() => n.got.find(x => x.kind === 'turn' && x.session === id), 'the turn-ended notification');
+    assert.match(turn.body, /RAN/);
+    // turned off for the PC: not told
+    await svc.call('settings', { deskKinds: { needs: false } });
+    const id2 = await newSession('PERMISSION to touch again'); const p2 = await pending(id2);
+    await sleep(300);
+    assert.equal(n.got.filter(x => x.kind === 'needs' && x.session === id2).length, 0);
+    await svc.call(`sessions/${id2}/answer`, { requestId: p2.id, action: 'deny', text: 'no' }); await idle(id2);
+  } finally { n.stop(); await svc.call('settings', { deskKinds: { needs: true } }); }
+});
+
 test('with the setting on, a limit continues by itself on the profile with most room after the wait, unless cancelled', async () => {
   assert.equal((await svc.call('settings', { autoContinue: true })).body.autoContinue, true);
   try {
@@ -1561,12 +1596,12 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 });
 
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
-  const handoff = { model: 'auto', effort: 'medium', offer: 400000 };
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, handoff });
-  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, handoff });
+  const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));
   assert.deepEqual([kept.defaultProfile, kept.language, typeof kept.done], ['other', 'latvian', 'object']);
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const a = (await svc.call('about')).body;
   assert.deepEqual([a.version, a.claude, typeof a.speech.model], [JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, '2.1.322', 'string']);
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);
@@ -3574,7 +3609,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#bGear'); await page.click('#gAll');
   await page.waitForSelector('#spage .pgh:has-text("General")');
   // General, Sessions and Speech come first; a line sets them apart from Profiles, Skills and About
-  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'About']);
+  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'About']);
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
@@ -3891,4 +3926,58 @@ ui('window: the page says you are at this PC, and while a phone has notification
     await svc.call('presence', { away: false });
     await page.evaluate(() => { delete A.pc; delete window.wwPc; $('pcpop').hidden = true; });
   }
+});
+
+ui('window: notifications on this PC show only what is not in front of you, glow the taskbar while a question waits, a click opens the session, and Settings has the switches', async () => {
+  // A second page that has the window's bridge, with a hand on whether it is in front.
+  const wc = await browser.newContext({ viewport: { width: 1400, height: 880 } }), w = await wc.newPage();
+  w.setDefaultTimeout(8000);
+  await w.addInitScript(() => {
+    window.wwNotes = []; window.wwAttn = []; window.wwFront = false;
+    window.workwood = { pathFor: () => '', notify: m => { window.wwNotes.push(m); return Promise.resolve(true); },
+      attention: on => { window.wwAttn.push(on); return Promise.resolve(); }, onNotifyOpen: fn => { window.wwOpen = fn; } };
+    Document.prototype.hasFocus = () => window.wwFront;
+  });
+  const notes = () => w.evaluate(() => window.wwNotes.map(m => m.kind + ' ' + m.session));
+  try {
+    await w.goto(svc.address + '#' + sb.sessions.alphaLive);
+    await w.waitForFunction(() => A.ready && !!A.prefs?.deskKinds);
+    // behind other windows: told, and the taskbar glows until nothing waits
+    let id = await newSession('PERMISSION to touch');
+    let p = await pending(id);
+    await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'needs' && m.session === id), id);
+    assert.deepEqual(await w.evaluate(() => window.wwAttn), [true]);
+    await svc.call(`sessions/${id}/answer`, { requestId: p.id, action: 'allow' }); await idle(id);
+    await w.waitForFunction(() => window.wwAttn.at(-1) === false);
+    await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'turn' && m.session === id), id);
+    // a click on it opens that session
+    await w.evaluate(id => window.wwOpen(id), id);
+    await w.waitForFunction(id => V.sel === id && !V.isNew, id);
+    // in front, on that session: nothing; in front, on another: only what needs you
+    await w.evaluate(() => { window.wwFront = true; window.wwNotes.length = 0; });
+    p = null; const before = (await notes()).length;
+    await w.evaluate(id => deskNote({ kind: 'needs', session: id, title: 't', body: 'b', tag: 'x' }), id);
+    await w.evaluate(id => deskNote({ kind: 'turn', session: 'other', title: 't', body: 'b', tag: 'y' }), id);
+    assert.equal((await notes()).length, before);
+    const id2 = await newSession('PERMISSION to touch again'); p = await pending(id2);
+    await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'needs' && m.session === id), id2);
+    await svc.call(`sessions/${id2}/answer`, { requestId: p.id, action: 'deny', text: 'no' }); await idle(id2);
+    await sleep(300);
+    assert.deepEqual(await notes(), ['needs ' + id2]);   // its turn ending is not told: the window is in front
+    // Settings › Notifications: a switch per kind, and a test
+    await w.evaluate(() => openSettings(STABS.indexOf('Notifications')));
+    await w.waitForSelector('#spage [data-dk="near"]:not(.on)');
+    await w.click('#spage [data-dk="near"]');
+    await until(async () => (await state()).prefs.deskKinds.near === true, 'the switch to be kept');
+    await w.click('#spage [data-dktest]');
+    await w.waitForFunction(() => window.wwNotes.some(m => m.kind === 'test'));
+  } finally {
+    await svc.call('settings', { deskKinds: { near: false } });
+    await wc.close();
+  }
+  // a tab without the window's bridge says where they show, and shows nothing itself
+  await page.evaluate(() => openSettings(STABS.indexOf('Notifications')));
+  await page.waitForSelector('#spage:has-text("not in a browser tab")');
+  assert.equal(await page.locator('#spage [data-dktest]').count(), 0);
+  await page.evaluate(() => closeSettings());
 });

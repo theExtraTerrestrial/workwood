@@ -91,6 +91,13 @@ async function open() {
   ipcMain.on('env:get', e => { e.returnValue = { current, list: envs }; });
   require('./page-store.cjs')();
   require('./pc-idle.cjs')(() => win);
+  require('./notify.cjs')(() => win, path.join(__dirname, 'workwood.png'));
+  // Windows shows this app's notifications only when its Start-menu shortcut carries the app's ID ('Workwood', set
+  // above). A shortcut made before notifications came has none: give it the ID once.
+  try {
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Workwood.lnk');
+    if (fs.existsSync(lnk) && shell.readShortcutLink(lnk).appUserModelId !== 'Workwood') shell.writeShortcutLink(lnk, 'update', { appUserModelId: 'Workwood' });
+  } catch {}
   // Open at login: Windows starts this same program with the app folder, as the Start-menu shortcut does.
   const atLogin = { path: process.execPath, args: [`"${__dirname}"`] };
   ipcMain.on('login:get', e => { try { e.returnValue = !!app.getLoginItemSettings(atLogin).openAtLogin; } catch { e.returnValue = null; } });

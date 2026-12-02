@@ -29,4 +29,8 @@ contextBridge.exposeInMainWorld('workwood', {
   // at this PC or away: input to the whole computer, and the screen locking or the computer sleeping
   pcIdle: () => ipcRenderer.invoke('pc:idle'),
   onPcLock: fn => ipcRenderer.on('pc:lock', (e, locked) => fn(locked)),
+  // the system's own notifications (see notify.cjs): show one; a click on it opens its session; the taskbar glows
+  notify: m => ipcRenderer.invoke('notify:show', m),
+  onNotifyOpen: fn => ipcRenderer.on('notify:open', (e, session) => fn(session)),
+  attention: on => ipcRenderer.invoke('notify:attention', !!on),
 });

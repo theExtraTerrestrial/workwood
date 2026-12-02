@@ -283,6 +283,15 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   notifications go at once. A mark in the sidebar's footer says which: Here, a ring running down to one
   that waits, or Away; click it for Away now or I'm here. Settings, Phone can make it Don't send or Send
   at once while you are at the PC, and the phone's Home says whether the PC has you.
+- **Notifications on this PC.** The Workwood window shows the same news with the system's own
+  notifications (the Windows toast and Action Center), whether or not a phone is paired. Nothing for
+  what is in front of you: with Workwood behind other windows or minimised you hear of everything turned
+  on; with it in front, only a session that needs you and is not the one showing. A click brings
+  Workwood to the front on that session, and a newer one from a session replaces its older one. While a
+  question waits, Workwood's taskbar button glows until you look at the window or it is answered. Settings,
+  Notifications turns each kind on or off for this PC (a phone chooses its own) and sends a test. On
+  Windows they need the Start-menu shortcut to carry Workwood's app ID; the window adds it when it
+  starts. A browser tab and the Linux window under WSLg show none.
 
 Not yet tried on a real machine: the macOS app.
 On Windows, Workwood is installed from WSL only.

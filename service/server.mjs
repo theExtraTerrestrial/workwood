@@ -68,6 +68,8 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   // the phone's notifications while you are at this PC (wait a minute, don't send, send at once), and after how many
   // minutes without input you are away
   pcHold: pc.HOLDS.includes(kept.pcHold) ? kept.pcHold : 'wait', awayMin: pc.AWAY_MINS.includes(kept.awayMin) ? kept.awayMin : 5,
+  // which news the Workwood window on this PC shows as the system's own notifications (the same kinds as a phone's)
+  deskKinds: Object.fromEntries(Object.entries(phone.KINDS).map(([k, d]) => [k, typeof kept.deskKinds?.[k] === 'boolean' ? kept.deskKinds[k] : d])),
   // handing off: who writes the handoff (Auto picks by how much went on), and from how many tokens of context it is offered
   handoff: { model: ho.MODELS.includes(kept.handoff?.model) ? kept.handoff.model : 'auto', effort: ho.EFFORTS.includes(kept.handoff?.effort) ? kept.handoff.effort : 'medium',
     offer: ho.OFFERS.includes(kept.handoff?.offer) ? kept.handoff.offer : 400000 } };   // your choices in the settings dialog
@@ -696,6 +698,7 @@ async function api(req, res, url, who = null) {
       if ('effort' in h) prefs.handoff.effort = ho.EFFORTS.includes(h.effort) ? h.effort : 'medium';
       if ('offer' in h) prefs.handoff.offer = ho.OFFERS.includes(+h.offer) ? +h.offer : 400000;
     }
+    if (b.deskKinds && typeof b.deskKinds === 'object') for (const k of Object.keys(phone.KINDS)) if (typeof b.deskKinds[k] === 'boolean') prefs.deskKinds[k] = b.deskKinds[k];
     if ('pcHold' in b) prefs.pcHold = pc.HOLDS.includes(b.pcHold) ? b.pcHold : 'wait';
     if ('awayMin' in b) prefs.awayMin = pc.AWAY_MINS.includes(+b.awayMin) ? +b.awayMin : 5;
     if ('pcHold' in b || 'awayMin' in b) setTimeout(pcTick, 0);
@@ -1265,13 +1268,13 @@ async function phoneHandler(req, res) {
     if (!res.headersSent) send(res, 500, { error: String(e.message || e).split('\n')[0] }); else res.end();
   }
 }
-// What a phone is told, encrypted end to end (see phone.mjs). Not about the session it is looking at.
+// What a phone is told, encrypted end to end (see phone.mjs), and what the window on this PC shows as a notification
+// of the system's own (see deskNotify). Not about the session it is looking at.
 const pushed = new Map();   // session -> the question it was told about
 const limitSeen = new Map();   // profile -> { full, near }
 const titleOf = id => state.sessions.find(s => s.id === id)?.title || runs.get(id)?.title || 'A session';
 const lastAnswer = run => { const a = [...(run?.builder?.items || [])].reverse().find(i => i.kind === 'assistant'); return a ? a.text.replace(/\s+/g, ' ').trim().slice(0, 160) : ''; };
 function phoneNews(type, data) {
-  if (!phone.isOn()) return;
   const id = data.sessionId, tag = x => x + String(id).slice(0, 12);
   const looking = pid => { const v = viewing.get(pid); return !!v && v.sessionId === id && Date.now() - v.at < 90_000; };
   if (type === 'run' && data.run?.status === 'waiting' && data.run.pending && pushed.get(id) !== data.run.pending.id) {
@@ -1296,9 +1299,15 @@ function phoneNews(type, data) {
 // is not sent at all; you are there. One that comes while the PC is quiet waits a minute, then goes. It is dropped,
 // and its mark with it, as soon as you use the PC again, or handle it here: a page shows its session (one already
 // showing it is not held), or you answer what it asks. Going away sends what waits.
+// The window on this PC shows it at once, if this kind is on for the PC; the window leaves out what is in front of you
+// (see deskNote in ui/app.js). A plain browser tab ignores it.
+function deskNotify(kind, msg) {
+  if (prefs.deskKinds[kind]) emit('notify', { kind, title: msg.title, body: msg.body, session: msg.session || null, tag: msg.tag || null });
+}
 const holds = new Map();   // tag -> { kind, msg, looking, session, pending, start, until }
 let pcWas = null, pcSince = Date.now();
 function pcNotify(kind, msg, looking = () => false) {
+  deskNotify(kind, msg);
   if (!phone.wants(kind)) return;
   if (pc.now(prefs.awayMin).away || prefs.pcHold === 'now') return phone.notify(kind, msg, looking);
   if (prefs.pcHold === 'never') return;
@@ -1347,7 +1356,7 @@ setInterval(pcTick, 3000).unref();
 
 // A session's prompt cache about to go cold (its last ten minutes), once per reply: only sessions in the inbox, at rest.
 function watchCaches() {
-  if (!phone.isOn() || !prefs.cacheMinutes) return;
+  if (!prefs.cacheMinutes) return;
   for (const s of state.sessions) {
     const d = decorate(s), r = s.reply;
     if (d.done || d.status !== 'idle' || !r?.at) continue;
@@ -1360,7 +1369,6 @@ function watchCaches() {
 }
 // A limit that cleared, or one getting near: told once per crossing.
 function watchLimits() {
-  if (!phone.isOn()) return;
   watchCaches();
   for (const p0 of state.profiles) {
     const p = withReadout(p0), h5 = p.h5 ?? null, d7 = p.d7 ?? null;

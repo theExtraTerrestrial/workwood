@@ -201,11 +201,21 @@ function paintLinks(){
   document.querySelectorAll('a[data-port]').forEach(a=>{const k=PORTS.get(+a.dataset.port);if(!k||k.live==null)return;a.classList.toggle('live',k.live);a.classList.toggle('n',!k.live)});
   if(!$('lcard').hidden&&lcFor)lcFill(lcFor);
 }
-// The pull requests this session's answers linked to, the newest last: what the service read from the whole history,
-// then what is on screen (which may have come since).
+// The pull requests this session (and its thread, before it) named, the newest last: what the service read from the whole
+// history, then what is on screen (which may have come since). Read as the service's prsIn() reads them: links in the
+// answers, and the ones the agent worked on with gh (a bare number is in the repository the folder pushes to).
+const PRAPI=/\brepos\/([\w.-]+)\/([\w.-]+)\/pulls\/(\d+)/g,PRGH=/\bgh\s+pr\s+(?:view|checks|merge|ready|review|comment|edit|diff|checkout|close|reopen|update-branch)\b([^;&|\n]*)/g;
+function prRefs(cmd,repo){const out=[],at=(i,u)=>out.push([i,u]);
+  for(const m of cmd.matchAll(PRU))at(m.index,m[0]);
+  for(const m of cmd.matchAll(PRAPI))at(m.index,`https://github.com/${m[1]}/${m[2]}/pull/${m[3]}`);
+  for(const m of cmd.matchAll(PRGH)){const rest=m[1],r=/(?:^|\s)(?:-R|--repo)[\s=]+([\w.-]+\/[\w.-]+)(?=\s|$)/.exec(rest)?.[1]||repo;
+    const n=/(?:^|\s)#?(\d+)(?=\s|$)/.exec(rest.replace(/(?:^|\s)(?:-R|--repo|--json|--jq|-q|-t|--template|-b|--body|--title)[\s=]+('[^']*'|"[^"]*"|\S+)/g,' '))?.[1];
+    if(r&&n)at(m.index,`https://github.com/${r}/pull/${n}`)}
+  return out.sort((x,y)=>x[0]-y[0]).map(x=>x[1])}
 function sessionPrs(){const seen=new Map(),add=u=>{seen.delete(u);seen.set(u,1)};
   for(const u of V.prs||[])add(u);
-  for(const it of V.items)if(it.kind==='assistant'&&typeof it.text==='string')for(const [u] of it.text.matchAll(PRU))add(u);
+  for(const it of V.items){if(it.kind==='assistant'&&typeof it.text==='string')for(const [u] of it.text.matchAll(PRU))add(u);
+    if(it.kind==='tools')for(const t of it.tools||[])if(typeof t.cmd==='string')prRefs(t.cmd,V.place?.repo||null).forEach(add)}
   return [...seen.keys()]}
 const ghLabel=k=>{const m=GHU.exec(k);return m?(m[1]+'/'+m[2]).toLowerCase()===(V.place?.repo||'').toLowerCase()?'#'+m[4]:`${m[1]}/${m[2]}#${m[4]}`:k};
 const ghWord=g=>!g?.state?'':g.state==='open'?(g.kind==='pr'?'Open':'Open issue'):g.state==='draft'?'Draft':g.state==='merged'?'Merged':g.reason?'Closed, '+g.reason:'Closed';
@@ -350,15 +360,20 @@ function openMenu(id,x,y){
   const s=A.sessions.find(z=>z.id===id);if(!s)return;
   closePops();V.menuFor=id;
   const m=$('smenu');
-  m.innerHTML=`<button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Back to the inbox':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
-  m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-210))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
+  m.innerHTML=`<button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Back to the inbox':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
+  m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
   document.querySelector(`.sess[data-id="${id}"]`)?.classList.add('mopen');
 }
 $('list').oncontextmenu=e=>{const b=e.target.closest('.sess[data-id]');if(!b||b.classList.contains('ren'))return;e.preventDefault();openMenu(b.dataset.id,e.clientX,e.clientY)};
 $('smenu').onclick=e=>{
-  e.stopPropagation();const b=e.target.closest('[data-do]'),s=A.sessions.find(x=>x.id===V.menuFor);closePops();if(!b||!s)return;
+  e.stopPropagation();const b=e.target.closest('[data-do]'),s=A.sessions.find(x=>x.id===V.menuFor);
+  if(b?.dataset.do==='copyid'&&s)return copyId(b,s);
+  closePops();if(!b||!s)return;
   sessAct(b.dataset.do,s);
 };
+// The session's ID, to name it to an agent: Claude Code keeps it as ~/.claude/projects/<folder>/<id>.jsonl. The row says
+// Copied for a moment, then the menu closes.
+function copyId(b,s){hideTip();Promise.resolve(copyText(s.id)).then(()=>{b.innerHTML=svg('check')+'Copied'+`<span class="k">${s.id.slice(0,8)}</span>`;b.classList.add('ok');setTimeout(closePops,700)}).catch(()=>oops("Couldn't copy the session ID"))}
 function sessAct(d,s){
   const fail=err=>oops(err.message);
   if(d==='rename'){if(V.compact)setSide('full');V.renaming=s.id;V.renameText=s.title;V.caret=s.title.length;renderList();$('renIn')?.select()}
@@ -3356,7 +3371,7 @@ function hMenuPaint(){
     +row('view',t?'chat':'term',t?'Back to the chat':'Terminal view')
     +row('code','code','Open in VS Code')+row('oterm','ext','Open in a terminal window')
     +row('done',s.done?'refresh':'check',s.done?'Back to inbox':'Done',s.done?'':'Ctrl D')
-    +`<hr><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
+    +`<hr><button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
 }
 $('bMore').onclick=e=>{
   e.stopPropagation();const m=$('hmenu');if(!m.hidden){closePops();return}
@@ -3366,7 +3381,9 @@ $('bMore').onclick=e=>{
 $('hmenu').onclick=e=>{
   e.stopPropagation();const p=e.target.closest('[data-hpin]');
   if(p){const k=p.dataset.hpin;pins.has(k)?pins.delete(k):pins.add(k);localStorage.setItem('ww.pins',JSON.stringify([...pins]));applyPins();hideTip();hMenuPaint();return}
-  const b=e.target.closest('[data-h]'),s=selSession();if(!b||!s)return;const k=b.dataset.h;closePops();
+  const b=e.target.closest('[data-h]'),s=selSession();if(!b||!s)return;const k=b.dataset.h;
+  if(k==='copyid')return copyId(b,s);
+  closePops();
   if(k==='changes')$('bChanges').click();
   else if(k==='outline')$('bOutline').click();
   else if(k==='view')setView(V.sel,view()==='term'?'chat':'term');

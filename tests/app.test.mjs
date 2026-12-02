@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
+import { prsIn } from '../service/transcript.mjs';
 import { makeSandbox, startService, readLog, setLive, assertContained, removeSandbox, addSession, upstreamCommit } from './sandbox.mjs';
 
 let sb, svc, browser, page;
@@ -191,6 +192,17 @@ test('links: pull requests and issues say what they are now, asked of gh once in
   const id = await newSession(`Opened ${pr(5)}, then ${pr(6)}; ${pr(5)} again is the newest.`);
   const s = await idle(id);
   assert.deepEqual(s.prs, [pr(6), pr(5)]);
+});
+
+test('a session lists the pull requests the agent worked on with gh, a bare number in the folder\'s own repository', () => {
+  const run = (...cmds) => ({ kind: 'tools', tools: cmds.map(cmd => ({ cmd })) }), pr = (r, n) => `https://github.com/${r}/pull/${n}`;
+  assert.deepEqual(prsIn([
+    { kind: 'assistant', text: `Opened ${pr('acme/shop', 1)}.` },
+    run("gh api repos/acme/shop/pulls/2/reviews --jq '.[].body'; gh pr view 3 --json headRefOid,mergeStateStatus"),
+    run('gh pr merge 4 -R other/lib --squash', 'gh pr view --json title 5', 'gh pr list', 'gh pr checks', `gh pr view ${pr('x/y', 6)}`, 'gh pr comment 7 --body "see 99"'),
+    { kind: 'assistant', text: `Still on ${pr('acme/shop', 1)}.` },
+  ], 'acme/shop'), [pr('acme/shop', 2), pr('acme/shop', 3), pr('other/lib', 4), pr('acme/shop', 5), pr('x/y', 6), pr('acme/shop', 7), pr('acme/shop', 1)]);
+  assert.deepEqual(prsIn([run('gh pr view 3')]), []);   // no repository to put a bare number in
 });
 
 test('a Team seat and a personal plan on one email are two accounts: neither borrows the other\'s sign-in', () => {
@@ -392,7 +404,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   await until(async () => (await state()).sessions.find(s => s.id === next)?.title === 'first we split the parser', 'the thread\'s name on the new session');
   // every later turn of the new session starts with the handoff and the tool too
   before = readLog(sb).length;
-  await svc.call(`sessions/${next}/send`, { text: 'and now?' }); await idle(next);
+  await svc.call(`sessions/${next}/send`, { text: 'and now? https://github.com/acme/shop/pull/31' }); await idle(next);
   assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__recall'), readLog(sb).slice(before).join('|'));
   assert.ok(readLog(sb).slice(before).includes('<handoff>'));
   // handed off again: the writer reads the handoff the session began from; the thread holds three
@@ -404,6 +416,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   assert.deepEqual(s3.thread.sessions.map(x => [x.id, x.topic, x.turns]), [[id, 'The parser is split in two.', 2], [next, 'The parser is split in two.', 1]]);   // each said by the handoff written from it; the message it began with is not yours   // each said by the handoff written from it
   assert.equal(s3.thread.handoff.first, null);                                 // what you wrote yourself stays your message
   assert.ok(s3.items.some(i => i.kind === 'user' && i.text === 'carry on with the tests'));
+  assert.deepEqual(s3.prs, ['https://github.com/acme/shop/pull/31']);   // the pull requests an earlier session of the thread named stay in its header
   assert.equal((await svc.call(`sessions/${third}/handoff`, {})).status, 200);  // settled before another test runs
   await until(async () => (await state()).sessions.find(s => s.thread === 4), 'a fourth');
 });
@@ -2528,7 +2541,7 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.hover(row); await page.click(`${row} [data-dots]`);
-  assert.deepEqual(await page.locator('#smenu button').allInnerTexts(), ['Rename', 'Open in VS Code', 'Open in terminal', 'Mark done', 'Delete']);
+  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Markdone', 'Delete']);
   await page.click('#smenu [data-do=rename]');
   assert.equal(await page.inputValue('#renIn'), 'Tidy the alpha readme');
   await page.keyboard.press('Escape');                                   // Escape leaves the name alone
@@ -2542,6 +2555,14 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
   await until(() => readLog(sb).includes(`terminal ${sb.projects.alpha} claude --resume ${id}`), 'the terminal');
   await page.click(row, { button: 'right' }); await page.click('#smenu [data-do=code]');
   await until(() => readLog(sb).includes(`code ${sb.projects.alpha}`), 'the editor');
+  // Copy session ID, from the row's menu and the header's ⋮: the whole ID, to name the session to an agent
+  await page.evaluate(() => { window.copied = null; navigator.clipboard.writeText = t => { window.copied = t; return Promise.resolve(); }; });
+  await page.click(row, { button: 'right' }); await page.click('#smenu [data-do=copyid]');
+  await page.waitForSelector('#smenu [data-do=copyid].ok'); await page.waitForSelector('#smenu', { state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.copied), id);
+  await page.evaluate(() => { window.copied = null; });
+  await page.click('#bMore'); await page.click('#hmenu [data-h=copyid]'); await page.waitForSelector('#hmenu', { state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.copied), id);
 });
 
 ui('window: done takes a session out of the sidebar; search finds it, and it can come back', async () => {

@@ -605,6 +605,9 @@
   .fmenu button{display:flex;width:100%;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;white-space:nowrap;text-align:left}
   .fmenu button:hover{background:rgba(128,128,128,.16)}
   .fmenu button svg{width:14px;height:14px;color:var(--dim);flex:none}
+  #smenu{width:max-content;min-width:200px}.fmenu button.ok,.fmenu button.ok svg{color:var(--go)}
+  #smenu .k{margin-left:auto;padding-left:10px;color:var(--faint);font-size:11px}
+  .fmenu [data-h="copyid"] .k,#smenu .k{font-family:"Cascadia Code",ui-monospace,monospace}
   .fmenu button.hot,.fmenu button.hot svg{color:var(--hot)}
   .fmenu button span{margin-left:auto;color:var(--faint);font-size:11.5px}
   .fmenu hr{border:0;height:1px;background:var(--line);margin:4px 0}

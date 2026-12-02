@@ -81,6 +81,20 @@ const keep = () => src.writeKept({ done: Object.fromEntries(done), own: [...(own
 const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.has(c)) return true; return false; };
 /** The sessions of a thread, oldest first, ending with `id`. */
 function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevOf.get(id); p && !seen.has(p); p = prevOf.get(p)) { seen.add(p); out.unshift(p); } return out; }
+// The pull requests the sessions before this one in its thread named, oldest first: a session started from a handoff
+// goes on with them, mostly by number. Those sessions are finished, so each is read once (again only if it grew).
+const prsOfFile = new Map();   // file -> { size, prs }
+async function chainPrs(id, repo) {
+  const out = [];
+  for (const x of chainOf(id).slice(0, -1)) {
+    const f = state.sessions.find(z => z.id === x)?.file; if (!f) continue;
+    let size; try { size = fss.statSync(f).size; } catch { continue; }
+    let c = prsOfFile.get(f);
+    if (!c || c.size !== size || c.repo !== repo) prsOfFile.set(f, c = { size, repo, prs: (await readTranscript(f, 1, null, repo).catch(() => null))?.prs || [] });
+    out.push(...c.prs);
+  }
+  return out;
+}
 const handing = new Map();   // session -> { model, effort, at }: its handoff is being written
 const titleLater = new Map(); // a new session of a thread takes the thread's name once its history exists
 /**
@@ -605,7 +619,8 @@ async function api(req, res, url, who = null) {
     const cwd = s.file ? await src.lastCwd(s.file, s.cwd) : s.cwd, pl = await src.placeOf(cwd), home = await src.placeOf(s.cwd);
     const place = { cwd, top: pl.top, project: path.basename(home.root), worktree: pl.worktree || (pl.root !== home.root ? path.basename(pl.root) : null), branch: pl.branch, repo: pl.repo || home.repo || null };
     sv.watch(pl.top);
-    const t = s.file ? await readTranscript(s.file, 400, s.cwd) : { items: [], context: null, total: 0, work: [], model: null, effort: null };
+    const t = s.file ? await readTranscript(s.file, 400, s.cwd, place.repo) : { items: [], context: null, total: 0, work: [], model: null, effort: null, prs: [] };
+    if (prevOf.has(s.id)) t.prs = [...new Set([...(await chainPrs(s.id, place.repo)), ...(t.prs || [])].reverse())].reverse();   // the thread's, then its own
     const run = runs.get(s.id), seq = evSeq;   // what has been sent so far; the items and state below are as of then
     if (run && (run.status !== 'idle' || run.q || (run.endedAt != null && performance.now() - run.endedAt < 5000))) {
       // The current turn (or one that ended a moment ago, before the window had opened it) is still in memory:

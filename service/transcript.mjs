@@ -539,16 +539,34 @@ export function failedCommand(m) {
 
 const textOfError = msg => (msg?.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').split('\n')[0] || 'something went wrong';
 
-// The pull requests the answers linked to, in the order they were last named: the header shows the newest.
-const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
-export function prsIn(items) {
-  const seen = new Map();
-  for (const it of items) if (it.kind === 'assistant' && typeof it.text === 'string') for (const [u] of it.text.matchAll(PR_URL)) { seen.delete(u); seen.set(u, 1); }
+// The pull requests the answers linked to, and those the agent worked on with `gh` (viewed, checked, merged, asked of the
+// API), in the order they were last named: the header shows the newest. A `gh pr view 12` names no repository unless it
+// says -R; it is taken to be `repo`, the one the session's folder pushes to. The UI's sessionPrs() reads them the same way.
+const PR_URL = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/g;
+const PR_API = /\brepos\/([\w.-]+)\/([\w.-]+)\/pulls\/(\d+)/g;
+const PR_GH = /\bgh\s+pr\s+(?:view|checks|merge|ready|review|comment|edit|diff|checkout|close|reopen|update-branch)\b([^;&|\n]*)/g;
+export function prRefs(cmd, repo) {
+  const out = [], at = (i, u) => out.push([i, u]);
+  for (const m of cmd.matchAll(PR_URL)) at(m.index, m[0]);
+  for (const m of cmd.matchAll(PR_API)) at(m.index, `https://github.com/${m[1]}/${m[2]}/pull/${m[3]}`);
+  for (const m of cmd.matchAll(PR_GH)) {   // a link in it is read above
+    const rest = m[1], r = /(?:^|\s)(?:-R|--repo)[\s=]+([\w.-]+\/[\w.-]+)(?=\s|$)/.exec(rest)?.[1] || repo;
+    const n = /(?:^|\s)#?(\d+)(?=\s|$)/.exec(rest.replace(/(?:^|\s)(?:-R|--repo|--json|--jq|-q|-t|--template|-b|--body|--title)[\s=]+('[^']*'|"[^"]*"|\S+)/g, ' '))?.[1];
+    if (r && n) at(m.index, `https://github.com/${r}/pull/${n}`);
+  }
+  return out.sort((x, y) => x[0] - y[0]).map(x => x[1]);
+}
+export function prsIn(items, repo = null) {
+  const seen = new Map(), add = u => { seen.delete(u); seen.set(u, 1); };
+  for (const it of items) {
+    if (it.kind === 'assistant' && typeof it.text === 'string') for (const [u] of it.text.matchAll(PR_URL)) add(u);
+    if (it.kind === 'tools') for (const t of it.tools || []) if (typeof t.cmd === 'string') prRefs(t.cmd, repo).forEach(add);
+  }
   return [...seen.keys()];
 }
 
 /** Reads a transcript file into items. Returns only the newest `limit` items. */
-export async function readTranscript(file, limit = 400, cwd = null) {
+export async function readTranscript(file, limit = 400, cwd = null, repo = null) {
   const b = new Builder(0, cwd);
   if (!fs.existsSync(file)) return { items: [], context: null, total: 0, work: [] };
   // Very long sessions are read from the end only, so opening one stays quick.
@@ -579,5 +597,5 @@ export async function readTranscript(file, limit = 400, cwd = null) {
     work = work.concat(earlyFiles(file).filter(f => !seen.has(f.path) && seen.add(f.path)));
   }
   const items = b.items.slice(-limit).map(({ open, ...it }) => it);
-  return { items, context: b.context, total: b.items.length, cut: start > 0 || b.items.length > limit, work, model: b.model || null, effort: b.effort || null, mode, prs: prsIn(b.items) };
+  return { items, context: b.context, total: b.items.length, cut: start > 0 || b.items.length > limit, work, model: b.model || null, effort: b.effort || null, mode, prs: prsIn(b.items, repo) };
 }

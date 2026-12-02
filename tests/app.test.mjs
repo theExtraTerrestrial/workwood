@@ -717,6 +717,43 @@ test('a model\'s context window: the Claude 5 models hold a million, older ones 
   await until(() => fs.existsSync(kept) && JSON.parse(fs.readFileSync(kept, 'utf8'))['claude-test'] === 200000, 'the learned window on disk', 20000);
 });
 
+test('a server the agent started is named for its command, not for Claude Code\'s shell wrapper around it', async () => {
+  const { serverName, serverCmd } = await import('../service/servers.mjs');
+  const W = c => ['/bin/bash', '-c', `source /h/.claude/shell-snapshots/snapshot-bash-1-a.sh 2>/dev/null || true && \\builtin shopt -u extglob 2>/dev/null || true && eval '${c.split("'").join(`'"'"'`)}' < /dev/null && pwd -P >| /tmp/claude-1-cwd`];
+  assert.equal(serverName(W('npm test')), 'npm test');
+  assert.equal(serverCmd(W('npm test')), 'npm test');
+  assert.equal(serverName(W("RAILS_PORT=3400 nohup bash -c '. bin/dev-env.sh && exec bin/dev-webpack' > /tmp/w.log 2>&1 &\necho started")), 'bin/dev-webpack');
+  assert.equal(serverName(W('cd /x && timeout 600 bundle exec rspec spec/a_spec.rb 2>&1 | head')), 'rspec');
+  assert.equal(serverName(['bundle', 'exec', 'rails', 's']), 'rails');   // unwrapped ones as before
+});
+
+test('a message you wrote while the agent worked stays in the history, the handoff and recall', async () => {
+  const { readTranscript } = await import('../service/transcript.mjs');
+  const { collect, countMessages, search } = await import('../service/handoff.mjs');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ww-mid-')), 's.jsonl');
+  const at = s => `2026-12-02T20:${s}.000Z`;
+  const queued = (ts, prompt, commandMode = 'prompt') => ({ type: 'attachment', uuid: 'q-' + ts, timestamp: ts, isSidechain: false,
+    attachment: { type: 'queued_command', prompt, commandMode, hostsOwnTurn: true, timestamp: ts } });
+  fs.writeFileSync(f, [
+    { type: 'user', uuid: 'u1', timestamp: at('00:00'), message: { role: 'user', content: 'build the list page' } },
+    { type: 'assistant', timestamp: at('00:05'), message: { role: 'assistant', model: 'claude-test', content: [{ type: 'text', text: 'On it.' }] } },
+    // Claude Code saves what you wrote mid-turn as an attachment, not as a message
+    queued(at('01:00'), 'also, does the back link close the info layer?'),
+    queued(at('01:01'), [{ type: 'text', text: 'and this screenshot' }]),
+    // a background task's news and a subagent's hand-back come the same way, and are not yours
+    queued(at('01:02'), '<task-notification><task-id>t1</task-id><status>completed</status></task-notification>', 'task-notification'),
+    queued(at('01:03'), '<agent-message from="a1">\n[Subagent hand-back] done</agent-message>'),
+    { type: 'assistant', timestamp: at('02:00'), message: { role: 'assistant', model: 'claude-test', content: [{ type: 'text', text: 'Yes, it closes.' }] } },
+  ].map(l => JSON.stringify(l)).join('\n') + '\n');
+  const mine = (await readTranscript(f)).items.filter(i => i.kind === 'user');
+  assert.deepEqual(mine.map(i => [i.text, i.ts]), [['build the list page', at('00:00')], ['also, does the back link close the info layer?', at('01:00')], ['and this screenshot', at('01:01')]]);
+  const { facts } = await collect(f);
+  assert.deepEqual(facts.messages.map(m => m.text), ['build the list page', 'also, does the back link close the info layer?', 'and this screenshot']);
+  assert.equal(await countMessages(f), 3);
+  const { hits } = await search([{ id: 's', file: f, title: 'S' }], 'back link info layer');
+  assert.ok(hits.some(h => /back link close the info layer/.test(h.text ?? JSON.stringify(h))), 'recall finds it');
+});
+
 test('the prompt cache: each reply says when it was written and for how long it is kept', async () => {
   const { readTranscript } = await import('../service/transcript.mjs');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ww-cache-')), 's.jsonl');
@@ -3431,6 +3468,8 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.waitForSelector('.sgh:has-text("Session 1")'); await page.fill('#olQ', 'slow');
   await page.waitForSelector('.sg:has-text("Session 1") .olrow mark:has-text("SLOW")');
   await page.fill('#olQ', '');
+  // the group of the session you are in fits the panel (the Wall's .now once laid it out as a centred, wrapping row)
+  assert.ok(await page.evaluate(() => { const o = document.getElementById('oll'), g = o.querySelector('.sg.here'); return g && getComputedStyle(g).display === 'block' && o.scrollWidth <= o.clientWidth; }), 'the group of the session you are in fits the outline');
   // past the offer, a strip above the message box; dismissed, it stays away for this session
   await page.evaluate(() => { V.context = { used: 160000, window: 200000 }; renderComposer(); });
   await page.waitForSelector('#hstrip:has-text("Context 160k")'); await page.click('#hstrip [data-hx]');

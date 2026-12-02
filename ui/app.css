@@ -285,7 +285,7 @@
   .env button.on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
   .env svg{width:14px;height:14px}
   .find{display:flex;align-items:center;gap:8px;padding:6px 10px;color:var(--faint);border-bottom:1px solid var(--line);margin-bottom:4px}
-  .find input{flex:1;outline:0}.find input::placeholder{color:var(--faint)}
+  .find input{flex:1;min-width:0;outline:0}.find input::placeholder{color:var(--faint)}
   .find svg{width:14px;height:14px}
   .lab{padding:6px 10px 3px;font-size:11px;color:var(--faint)}
   .item{display:flex;width:100%;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;text-align:left}
@@ -434,7 +434,7 @@
   .hmenu .pin svg{width:12px;height:12px}
   .diff .note{color:var(--faint);padding:14px 16px;white-space:normal;font-family:inherit}
   .file i{font-style:normal;color:var(--faint);flex:none}
-  .ctitle{font-weight:600;padding-left:6px}.cstat{margin-left:10px;font-size:12px}
+  .ctitle{font-weight:600;padding-left:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cstat{margin-left:10px;font-size:12px;flex:none;white-space:nowrap}
   .plus{color:var(--add)}.minus{color:var(--del)}
   .files{padding:6px;border-bottom:1px solid var(--line);flex:none;max-height:38%;overflow:auto}
   .file{display:flex;width:100%;gap:10px;padding:6px 10px;border-radius:7px;text-align:left;font-size:12px;color:var(--dim)}

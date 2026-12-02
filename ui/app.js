@@ -857,7 +857,7 @@ function renderThreadOutline(){
     const open=!!q||V.olOpen.has(x.id),n=x.now?cur.length:x.turns||0;
     const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>Session ${x.n}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.topic?esc(x.topic)+' · ':''}${plural(n,'turn')}</small></span></button>`;
     const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=> `<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
-    return `<div class="sg ${open?'open':''} ${x.now?'now':''} ${fid===x.id?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
+    return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${fid===x.id?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
   $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':'Nothing in this thread matches.'}</div>`;
 }
 const hlite=(t,q)=>{const i=t.toLowerCase().indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};

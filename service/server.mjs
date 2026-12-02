@@ -1465,7 +1465,7 @@ export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
   const address = `http://127.0.0.1:${server.address().port}/?token=${TOKEN}`;
   refreshAll().then(() => readings.add(state.profiles)); refreshLive();
   setInterval(refreshLive, 5000).unref();
-  setInterval(refreshAll, 30000).unref();
+  setInterval(refreshAll, +process.env.WORKWOOD_REFRESH_MS || 30000).unref();   // the tests look sooner
   setInterval(() => readings.add(state.profiles), 5 * 60000).unref();   // limits, every five minutes
   update.watch(pushState);
   if (phone.isOn()) phoneUp();

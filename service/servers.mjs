@@ -87,7 +87,7 @@ const listening = port => new Promise(r => {
 
 /* ---------- the processes on this computer ---------- */
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'tcsh', 'csh']);
-const RUNNERS = new Set(['env', 'exec', 'sh', 'bash', 'zsh', 'dash', 'node', 'nodejs', 'ruby', 'python', 'python3', 'bundle', 'npx', 'npm', 'yarn', 'pnpm', 'bun', 'deno', 'run', 'run-script', 'uv', 'poetry', 'pipenv', 'perl', 'php', 'java']);
+const RUNNERS = new Set(['env', 'exec', 'sh', 'bash', 'zsh', 'dash', 'node', 'nodejs', 'ruby', 'python', 'python3', 'bundle', 'npx', 'npm', 'yarn', 'pnpm', 'bun', 'deno', 'run', 'run-script', 'uv', 'poetry', 'pipenv', 'perl', 'php', 'java', 'nohup', 'setsid', 'nice', 'timeout', 'time', 'exec']);
 const TOOLS = /vscode-server|\.vscode|\.cursor-server|code-server|language-?server|tsserver|typingsInstaller|gopls|rust-analyzer|solargraph|ruby-lsp|pyright|pylsp|eslint_?d|jdtls|clangd|copilot/i;
 const base = a => path.basename(String(a || '')).replace(/^-/, '');
 // A login or interactive shell: a shell with no script and no -c. Climbing from a server stops below it.
@@ -95,14 +95,40 @@ const interactive = p => SHELLS.has(base(p.argv[0])) && !p.argv.slice(1).some(a 
 const claudeProc = p => p.argv.slice(0, 3).some(a => base(a) === 'claude' || /claude-code|claude-agent-sdk/.test(a));
 // What a command is, past its interpreter: `ruby bin/rails server` and `bundle exec rails s` are both "rails".
 function partsOf(argv) {
+  const w = inner(argv);
+  if (w != null) return wordsOf(w);
   let a = argv.length === 1 && /\s/.test(argv[0]) ? argv[0].split(/\s+/) : argv.slice();   // a process that renamed itself
   let i = 0;
-  while (i < a.length && (RUNNERS.has(base(a[i])) || /^[A-Z_][A-Z0-9_]*=/.test(a[i]) || (a[i].startsWith('-') && i > 0))) i++;
+  while (i < a.length && (RUNNERS.has(base(a[i])) || /^[A-Z_][A-Z0-9_]*=/.test(a[i]) || (a[i].startsWith('-') && i > 0) || (/^\d+[smhd]?$/.test(a[i]) && i > 0))) i++;
   return a.slice(i < a.length ? i : 0);
+}
+// Claude Code runs each command as `bash -c 'source <shell snapshot> && … && eval '<the command>' < /dev/null && pwd -P >| …'`:
+// the command is the part inside eval.
+const PM = /^(npm|yarn|pnpm|bun)$/;
+const WRAP = /&& eval '((?:[^']|'"'"')*)' < \/dev\/null/;
+function inner(argv) {
+  if (argv.length < 3 || !SHELLS.has(base(argv[0])) || !/^-[a-z]*c$/.test(argv[1]) || !argv[2].includes('shell-snapshots/')) return null;
+  const m = WRAP.exec(argv[2]);
+  return m ? m[1].split(`'"'"'`).join("'").trim() : null;
+}
+// The words of a script's first command that does something: past cd, export and echo, and into `bash -c '…'`.
+function wordsOf(script, depth = 0) {
+  for (const seg of script.split(/\n|&&|\|\||;|\|/)) {
+    const t = seg.trim().match(/'[^']*'|"[^"]*"|[^\s'"]+/g) || [];
+    const a = t.map(x => /^(['"]).*\1$/s.test(x) ? x.slice(1, -1) : x).filter(x => !/^[<>&]|^\d?>/.test(x));
+    let i = 0;
+    while (i < a.length && (RUNNERS.has(base(a[i])) && !SHELLS.has(base(a[i])) && !PM.test(base(a[i])) || /^[A-Z_][A-Z0-9_]*=/.test(a[i]) || (a[i].startsWith('-') && i > 0) || (/^\d+[smhd]?$/.test(a[i]) && i > 0))) i++;
+    if (i >= a.length || /^(cd|export|source|\.|echo|true|set|unset|pwd)$/.test(a[i])) continue;
+    if (SHELLS.has(base(a[i])) && /^-[a-z]*c$/.test(a[i + 1] || '') && a[i + 2] && depth < 3) { const w = wordsOf(a[i + 2], depth + 1); if (w.length) return w; continue; }
+    const pm = PM.test(base(a[i]));   // `npm test`, `npm run dev`: the script is the name
+    if (pm && a[i + 1]) return [a.slice(i, /^run(-script)?$/.test(a[i + 1]) ? i + 3 : i + 2).join(' ')];
+    return partsOf(a.slice(i));
+  }
+  return [];
 }
 const keyOf = argv => base(partsOf(argv)[0] || argv[0]).replace(/\.(rb|js|mjs|py|sh)$/, '');
 const nameOf = argv => { const w = partsOf(argv)[0] || argv[0] || '?'; return path.isAbsolute(w) ? path.basename(w) : w; };
-const cmdOf = argv => (argv.length === 1 ? argv[0] : argv.map(a => /\s/.test(a) ? `'${a}'` : a).join(' ')).slice(0, 400);
+const cmdOf = argv => (inner(argv) ?? (argv.length === 1 ? argv[0] : argv.map(a => /\s/.test(a) ? `'${a}'` : a).join(' '))).slice(0, 400);
 const keyOfLine = cmd => keyOf(cmd.replace(/\$\{?PORT\}?/g, '0').split(/\s+/));
 
 let bootMs = null;
@@ -399,3 +425,4 @@ async function gone() {
     }
   }
 }
+export { nameOf as serverName, cmdOf as serverCmd };   // for the tests

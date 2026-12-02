@@ -566,6 +566,14 @@ export function prsIn(items, repo = null) {
 }
 
 /** Reads a transcript file into items. Returns only the newest `limit` items. */
+/** What you wrote mid-turn, from a transcript line, when it is that: not a background task's news or a subagent's hand-back. */
+export function midTurn(m) {
+  const a = m?.attachment;
+  if (a?.type !== 'queued_command' || (a.commandMode && a.commandMode !== 'prompt')) return null;
+  const text = typeof a.prompt === 'string' ? a.prompt : Array.isArray(a.prompt) ? a.prompt.filter(p => p?.type === 'text').map(p => p.text).join('\n') : '';
+  if (/^\s*<agent-message\b/.test(text)) return null;
+  return a.prompt || null;
+}
 export async function readTranscript(file, limit = 400, cwd = null, repo = null) {
   const b = new Builder(0, cwd);
   if (!fs.existsSync(file)) return { items: [], context: null, total: 0, work: [] };
@@ -578,10 +586,12 @@ export async function readTranscript(file, limit = 400, cwd = null, repo = null)
   for await (const line of rl) {
     if (skip) { skip = false; continue; }
     // Most lines are bookkeeping and can be large; only parse the three kinds we draw.
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('"turn_duration"') && !line.includes('"local_command"')) continue;
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes('"turn_duration"') && !line.includes('"local_command"') && !line.includes('"queued_command"')) continue;
     let m; try { m = JSON.parse(line); } catch { continue; }
     if (m.isSidechain || m.isMeta) continue;
     if (m.type === 'user' && typeof m.permissionMode === 'string') mode = m.permissionMode;
+    // A message you wrote while the agent worked, which it read between two steps, is saved as an attachment, not as a message.
+    if (m.type === 'attachment') { const q = midTurn(m); if (q) { b.closeText(); b.user(q, m.timestamp); } continue; }
     if (m.type === 'user' && m.message) { b.closeText(); if (Array.isArray(m.message.content) && m.message.content.some(c => c?.type === 'tool_result')) b.toolsDone(m.timestamp); b.results(m.message.content, m.timestamp, { result: m.toolUseResult, denial: m.toolDenialKind }); b.user(m.message.content, m.timestamp, m.uuid || null); }
     // A turn Claude Code could not run (signed out, a limit, an API error) is saved as an answer of its own: it reads back as the stop it was.
     else if (m.type === 'assistant' && m.error && m.isApiErrorMessage) { b.closeText(); b.flushWork(); b.push({ kind: 'note', stop: ERRORS[m.error] || 'error', ts: m.timestamp, ...(ERRORS[m.error] === 'auth' || ERRORS[m.error] === 'limit' ? {} : { text: textOfError(m.message) }) }); }

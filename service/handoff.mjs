@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { query, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { midTurn } from './transcript.mjs';
 
 export const HANDOFF_ROOT = path.join(os.homedir(), '.cache', 'workwood', 'handoffs');
 export const MODELS = ['auto', 'haiku', 'sonnet', 'opus'];
@@ -20,6 +21,11 @@ export const RECALL = 'mcp__workwood__recall';
 // What the new session is told, as its first message, when you handed off without saying anything.
 export const FIRST = 'Continue from the handoff in your instructions. In two or three short lines, say where things stand and what comes next; then wait for me.';
 
+// A message you wrote while the agent worked is saved as an attachment: read as the message it was.
+const lineOf = line => { let m; try { m = JSON.parse(line); } catch { return null; }
+  const q = m.type === 'attachment' ? midTurn(m) : null;
+  return q ? { type: 'user', uuid: m.uuid, timestamp: m.timestamp, message: { role: 'user', content: q } } : m; };
+const MID = '"queued_command"';
 const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('\n') : '';
@@ -94,8 +100,8 @@ export async function collect(file, cwd = null, stopAt = null) {
   const rel = p => { if (!p) return ''; const r = cwd ? path.relative(cwd, p) : p; return r && !r.startsWith('..') ? r : p; };
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
-    let m; try { m = JSON.parse(line); } catch { continue; }
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes(MID)) continue;
+    const m = lineOf(line); if (!m) continue;
     if (stopAt && m.uuid === stopAt) break;
     if (m.isSidechain || m.isMeta || !m.message) continue;
     const ts = m.timestamp || null, c = m.message.content;
@@ -248,8 +254,8 @@ export async function countMessages(file) {
   let n = 0;
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (!line.includes('"type":"user"') || line.includes('"tool_result"') || line.includes('"isMeta":true') || line.includes('"isSidechain":true')) continue;
-    let m; try { m = JSON.parse(line); } catch { continue; }
+    if (!(line.includes('"type":"user"') || line.includes(MID)) || line.includes('"tool_result"') || line.includes('"isMeta":true') || line.includes('"isSidechain":true')) continue;
+    const m = lineOf(line); if (m?.type !== 'user') continue;
     if (typed(textOf(m.message?.content))) n++;
   }
   counts.set(file, { size, n });
@@ -274,10 +280,10 @@ export async function search(sessions, q, { max = 5, chars = 6000 } = {}) {
     const cmds = new Map();
     const rl = readline.createInterface({ input: fs.createReadStream(s.file, { encoding: 'utf8' }), crlfDelay: Infinity });
     for await (const line of rl) {
-      if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
+      if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"') && !line.includes(MID)) continue;
       const low = line.toLowerCase();
       if (!terms.some(t => low.includes(t)) && !line.includes('"tool_use"')) continue;
-      let m; try { m = JSON.parse(line); } catch { continue; }
+      const m = lineOf(line); if (!m) continue;
       if (m.isSidechain || m.isMeta || !m.message) continue;
       const c = m.message.content, found = [];
       if (m.type === 'user') {

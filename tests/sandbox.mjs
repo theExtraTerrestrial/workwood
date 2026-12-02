@@ -171,7 +171,7 @@ async function fakeTokens(sb) {
 /** Starts the Workwood service inside the sandbox. */
 export async function startService(sb, extra = {}) {
   const fake = await fakeUsage(sb), tokens = await fakeTokens(sb);
-  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_LOCK_WAIT: '2500', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = ''; child.stderr.on('data', d => { err += d; });
   const address = await new Promise((resolve, reject) => {
     let out = '';

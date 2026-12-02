@@ -3731,6 +3731,19 @@ ui('window: a quiet Wall shows the time and what finished last, the profiles\' l
     assert.equal(await page.locator('#box').isVisible(), false);
     await page.click('#newBtn'); await page.waitForSelector('#main.wall.wc #box:visible');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+    // the box's menus open over the dock's cards, not under them
+    const over = async (btn, pop) => { await page.click(btn); await page.waitForSelector(`${pop}:visible`);
+      await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && /\b(box|support)\b/.test(a.effect?.target?.className || '')));
+      const hit = await page.evaluate(pop => { const p = document.querySelector(pop); let n = 0;
+        for (const c of document.querySelectorAll('#now > *')) { const r = c.getBoundingClientRect(), q = p.getBoundingClientRect();
+          const l = Math.max(r.left, q.left), rt = Math.min(r.right, q.right), t = Math.max(r.top, q.top), b = Math.min(r.bottom, q.bottom);
+          if (rt - l > 4 && b - t > 4) { n++; if (!p.contains(document.elementFromPoint((l + rt) / 2, (t + b) / 2))) return 'covered'; } }
+        return n; }, pop);
+      assert.notEqual(hit, 'covered', `${pop} is under the dock`); await page.keyboard.press('Escape'); await page.waitForSelector(pop, { state: 'hidden' }); return hit; };
+    const size = page.viewportSize(); await page.setViewportSize({ width: 900, height: 560 });   // short enough that the menus reach up into the dock
+    try { assert.ok((await over('#pProject', '#mProject')) + (await over('#pProfile', '#mProfile')) > 0, 'a menu overlaps the dock'); }
+    finally { await page.setViewportSize(size); }
+    await page.locator('#input').focus();
     await page.keyboard.press('Escape'); await page.waitForSelector('#main.wall:not(.wc)'); await page.waitForSelector('#box', { state: 'hidden' });
     // so does a project's + in the sidebar, with that project chosen
     const grp = page.locator('#list [data-grp]').first(), gp = await grp.getAttribute('data-grp');

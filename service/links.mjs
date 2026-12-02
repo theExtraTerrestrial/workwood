@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 // ---- GitHub: open, draft, merged or closed, asked of `gh` ----
 export const GH = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(pull|issues)\/(\d+)$/;
 const ghCache = new Map();   // url -> { at, v, wait }
-const GH_LIFE = 5 * 60_000, GH_FRESH = 15_000;
+const GH_LIFE = 5 * 60_000, GH_FRESH = +process.env.WORKWOOD_GH_FRESH || 15_000;   // tests shorten the fresh one
 let ghBusy = 0;
 const ghQueue = [];
 const ghRun = args => new Promise(ok => {

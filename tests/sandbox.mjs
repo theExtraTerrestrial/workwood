@@ -78,9 +78,11 @@ export function makeSandbox() {
   // Opening an editor or a terminal is only recorded.
   for (const name of ['code', 'terminal']) w(path.join(bin, name), `#!/usr/bin/env bash\necho "${name} $*" >> ${JSON.stringify(sb.log)}\n`, 0o755);
   // GitHub's state of a pull request or issue: #7 is merged, #8 a draft, #9 closed, any other open; the title names it.
+  // One is merged once a file merged-<n> is in the sandbox's folder.
   w(path.join(bin, 'gh'), `#!/usr/bin/env bash
 echo "gh $*" >> ${JSON.stringify(sb.log)}
 n="\${2##*/}"
+if [ -f ${JSON.stringify(root)}/merged-$n ]; then echo "{\\"state\\":\\"closed\\",\\"merged_at\\":\\"2026-01-01T00:00:00Z\\",\\"title\\":\\"Number $n\\"}"; exit; fi
 case "$n" in 7) echo '{"state":"closed","merged_at":"2026-01-01T00:00:00Z","title":"Merged one"}';; 8) echo '{"state":"open","draft":true,"title":"Draft one"}';;
   9) echo '{"state":"closed","state_reason":"not_planned","title":"Closed one"}';; *) echo "{\\"state\\":\\"open\\",\\"title\\":\\"Number $n\\"}";; esac
 `, 0o755);
@@ -88,7 +90,7 @@ case "$n" in 7) echo '{"state":"closed","merged_at":"2026-01-01T00:00:00Z","titl
   sb.env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE|^ANTHROPIC|^WORKWOOD|^NODE_|^npm_/.test(k))),
     HOME: home, PATH: `${bin}:${process.env.PATH}`, ASDF_DATA_DIR: process.env.ASDF_DATA_DIR || path.join(REAL_HOME, '.asdf'),
     FAKE_CLAUDE_LOG: sb.log, FAKE_CLAUDE_AGENTS: sb.agents, WORKWOOD_TOKEN: 'test-token', WORKWOOD_BG_GRACE: '400', WORKWOOD_STT: path.join(HERE, 'fake-stt.mjs'), WORKWOOD_TTS: path.join(HERE, 'fake-tts.mjs'), WORKWOOD_GPU: 'Test GPU', WORKWOOD_TERMINAL: path.join(bin, 'terminal'),
-    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_PORT_FROM: '4700' };
+    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_PORT_FROM: '4700', WORKWOOD_GH_FRESH: '1' };
   return sb;
 }
 

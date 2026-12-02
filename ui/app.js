@@ -162,7 +162,12 @@ const LOCU=/^(?:(https?):\/\/)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\
 const WEBU=/^(?:https?:\/\/\S+|(?:localhost|127\.0\.0\.1):\d{1,5}(?:\/\S*)?)$/i;
 const BAREU=/(?<![\w\/.@:%~=-])(https?:\/\/[^\s<>"'`\u0001]+|(?:localhost|127\.0\.0\.1):\d{2,5}(?!\d)(?:\/[^\s<>"'`\u0001]*)?)/gi;
 const PRU=/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
-const GHS=new Map(),GHW=new Set();   // pull request or issue -> { kind, state, title }; the ones being asked
+const GHS=new Map(),GHW=new Set();   // pull request or issue -> { kind, state, title, at }; the ones being asked
+// One still open (or a draft, or not known) can change on GitHub while the window stays open: it is asked again once its
+// answer is older than the service keeps one (5 minutes), and fresh when a session is opened or the window comes back.
+// Merged and closed are final.
+const GH_LIFE=5*60_000,GH_FRESH=15_000;
+const ghStale=(k,age)=>{const g=GHS.get(k);return !g||(g.state!=='merged'&&g.state!=='closed'&&performance.now()-g.at>age)};
 const PORTS=new Map();               // port -> { live, at }
 const GHMARK='<svg viewBox="0 0 16 16" class="gm"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.23 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>';
 // A trailing full stop, comma, bracket or emphasis belongs to the sentence, not the address.
@@ -182,17 +187,18 @@ function webLink(u,text=null,code=false){
   if(!/^https?:\/\/[^\s/]/i.test(u))return null;
   return `<a class="wl" href="${esc(u)}" target="_blank" rel="noopener" data-url="${esc(u)}">${text??(code?`<code>${esc(u)}</code>`:esc(u))}${svg('ext')}</a>`}
 // What a pull request or issue is now, and whether ports answer: asked once the links are on screen, then painted in place.
-let lookT=0;
+let lookT=0,ghOpened=false;   // a session was just opened: its links are asked fresh
 function linkLook(){clearTimeout(lookT);lookT=setTimeout(()=>{
+  if(ghOpened){ghOpened=false;ghFresh()}
   const gh=new Set(),ports=new Set(),now=performance.now();
-  document.querySelectorAll('a[data-gh]').forEach(a=>{const k=a.dataset.gh;if(!GHS.has(k)&&!GHW.has(k))gh.add(k)});
+  document.querySelectorAll('a[data-gh]').forEach(a=>{const k=a.dataset.gh;if(ghStale(k,GH_LIFE)&&!GHW.has(k))gh.add(k)});
   document.querySelectorAll('a[data-port]').forEach(a=>{const p=+a.dataset.port,k=PORTS.get(p);if(!k||(!k.wait&&now-k.at>8000))ports.add(p)});
   if(gh.size)ghAsk([...gh]);
   if(ports.size){const l=[...ports];for(const p of l)PORTS.set(p,{...PORTS.get(p),wait:true,at:now});
     api('ports?p='+l.join(',')).then(r=>{for(const p of l)PORTS.set(p,{live:!!r[p],at:performance.now()});paintLinks()}).catch(()=>{for(const p of l)PORTS.delete(p)})}
 },60)}
 function ghAsk(keys,fresh=false){keys=keys.filter(k=>!GHW.has(k));if(!keys.length)return;keys.forEach(k=>GHW.add(k));
-  api('gh?'+keys.map(k=>'u='+encodeURIComponent(k)).join('&')+(fresh?'&fresh=1':'')).then(r=>{for(const [k,v] of Object.entries(r))GHS.set(k,v)}).catch(()=>{})
+  api('gh?'+keys.map(k=>'u='+encodeURIComponent(k)).join('&')+(fresh?'&fresh=1':'')).then(r=>{const at=performance.now();for(const [k,v] of Object.entries(r))GHS.set(k,{...v,at})}).catch(()=>{})
     .finally(()=>{keys.forEach(k=>GHW.delete(k));paintLinks()})}
 function paintLinks(){
   document.querySelectorAll('a[data-gh]').forEach(a=>{const g=GHS.get(a.dataset.gh);if(!g)return;
@@ -226,7 +232,11 @@ function renderPrs(){const el=$('hPr');if(!el)return;const l=V.isNew?[]:sessionP
 }
 function openPrMenu(){const l=sessionPrs().reverse(),m=$('prm'),r=$('ghMore').getBoundingClientRect();
   m.innerHTML=l.map(k=>{const g=GHS.get(k);return `<a class="prrow" href="${esc(k)}" target="_blank" rel="noopener" data-url="${esc(k)}">${svg(ghIcon('pr',g?.state),'st '+(g?.state||''))}<span class="prt1">${esc(g?.title||ghLabel(k))}</span><span class="k">${esc(ghLabel(k))}</span></a>`}).join('');
-  m.hidden=false;m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=(r.bottom+6)+'px';ghAsk(l.filter(k=>!GHS.has(k)))}
+  m.hidden=false;m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=(r.bottom+6)+'px';ghAsk(l.filter(k=>ghStale(k,GH_LIFE)))}
+// The links on screen, asked again now (the service asks GitHub unless it did in the last 15 seconds).
+function ghFresh(){if(document.hidden)return;const l=new Set();document.querySelectorAll('a[data-gh]').forEach(a=>{if(ghStale(a.dataset.gh,GH_FRESH))l.add(a.dataset.gh)});if(l.size)ghAsk([...l],true)}
+addEventListener('focus',ghFresh);document.addEventListener('visibilitychange',ghFresh);
+setInterval(()=>{if(!document.hidden)linkLook()},60_000);   // a session left open: what went stale meanwhile
 // Hovering a link shows where it goes and Copy; a right-click offers Open and Copy link.
 let lcFor=null,lcT=0;
 function lcFill(a){const u=a.dataset.url,g=a.dataset.gh&&GHS.get(a.dataset.gh),c=$('lcard');
@@ -452,7 +462,7 @@ async function openSession(id,sending){
   V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def={model:d.defaults?.model||'',effort:d.defaults?.effort||'',mode:d.defaults?.mode||''}}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def={model:d.defaults?.model||'',effort:d.defaults?.effort||'',mode:d.defaults?.mode||''}}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);

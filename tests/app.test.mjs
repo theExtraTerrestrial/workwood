@@ -3033,6 +3033,22 @@ ui('window: links in an answer open in your browser: a pull request or issue as 
   } finally { srv.close(); await page.mouse.move(0, 0); }
 });
 
+ui('window: a pull request merged while its session is open shows Merged without a reload: asked fresh when the window comes back, again once its answer is old', async () => {
+  const pr = 'https://github.com/acme/shop/pull/40', merged = path.join(sb.root, 'merged-40');
+  try {
+    await startNew(`Opened ${pr}.`);
+    await page.waitForSelector(`#hPr a.gh.open[data-gh="${pr}"]`);
+    fs.writeFileSync(merged, '');
+    await page.evaluate(() => { for (const g of GHS.values()) g.at -= 20_000; dispatchEvent(new Event('focus')); });   // the window comes back a while later
+    await page.waitForSelector(`#hPr a.gh.merged[data-gh="${pr}"]`); await page.waitForSelector(`.ai a.gh.merged[data-gh="${pr}"]`);
+    // merged is final: it is not asked again
+    const from = readLog(sb).length;
+    await page.evaluate(() => { for (const g of GHS.values()) g.at -= 10 * 60_000; dispatchEvent(new Event('focus')); linkLook(); });
+    await sleep(300);
+    assert.deepEqual(readLog(sb).slice(from).filter(l => l.includes('pulls/40')), []);
+  } finally { fs.rmSync(merged, { force: true }); }
+});
+
 ui('window: a code block in an answer copies just its code, from the button that shows when you point at it', async () => {
   await startNew('run this\n```sh\nls -la\necho "<b>"\n```'); await page.waitForSelector('.ai .cdb');
   await page.evaluate(() => { window.copied = null; navigator.clipboard.writeText = t => { window.copied = t; return Promise.resolve(); }; });

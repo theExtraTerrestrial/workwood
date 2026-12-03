@@ -3457,7 +3457,11 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   const before = readLog(sb).length;
   await page.click('#mCtx [data-handoff]');
   await page.waitForSelector('.seam.writing:has-text("Writing the handoff · Haiku · medium")');
+  await page.fill('#input', 'Then the changelog');                                          // written while the handoff is written
   await page.waitForSelector('.chain:has-text("2 sessions")', { timeout: 12000 });          // the new session opens, as part of the thread
+  assert.equal(await page.inputValue('#input'), 'Then the changelog');                      // and what you wrote goes on with it
+  assert.equal(await page.evaluate(id => DRAFTS.has(id), first), false);
+  await page.fill('#input', '');
   assert.ok(readLog(sb).slice(before).some(l => /model=haiku effort=medium .*persist=no/.test(l)));
   await page.waitForSelector('.seam:has-text("Session 1")'); await page.waitForSelector('.past.me:has-text("a HANDOFF_SLOW test")');
   assert.equal(await page.locator('.me:has-text("Continue from the handoff")').count(), 0);  // the handoff stands in for the message it started with

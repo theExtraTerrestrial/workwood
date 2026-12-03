@@ -1647,6 +1647,14 @@ function draftBack(k,text,att){
   if(k===draftKey()){if(!$('input').value)$('input').value=text;V.att=att.concat(V.att);renderAtt();grow();fitSend();return}
   const d=DRAFTS.get(k)||{text:'',att:[]};DRAFTS.set(k,{text:d.text||text,att:att.concat(d.att)});saveDrafts();renderList();
 }
+// A handoff done: what you wrote meanwhile goes on with the thread, into the new session's box (and so does dictation).
+function draftOn(from,to){
+  const here=from===draftKey();if(here)keepDraft();
+  if(R?.key===from)R.key=to;
+  const d=DRAFTS.get(from);if(!d||DRAFTS.has(to))return;
+  DRAFTS.delete(from);DRAFTS.set(to,d);saveDrafts();
+  if(here){$('input').value='';V.att=[]}else renderList();   // the box is filled again from the new session's draft as it opens
+}
 const draftLine=d=>(d.text.replace(/\s+/g,' ').trim()||d.att.map(a=>a.name).join(', '));
 $('bAttach').onclick=()=>$('filePick').click();
 $('filePick').onchange=e=>{addFiles(e.target.files);e.target.value=''};
@@ -3463,7 +3471,7 @@ function connect(){
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
   es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
   es.addEventListener('notify',e=>deskNote(JSON.parse(e.data)));
-  es.addEventListener('handoff',take(d=>{if(d.sessionId!==V.sel)return;
+  es.addEventListener('handoff',take(d=>{if(d.state==='done')draftOn(d.sessionId,d.to);if(d.sessionId!==V.sel)return;
     if(d.state==='writing'){V.handing={model:d.model,effort:d.effort,auto:d.auto};renderThread();renderComposer()}
     else if(d.state==='done'){V.handing=null;openSession(d.to)}
     else{V.handing=null;render();oops('The handoff was not written: '+(d.error||'something went wrong'))}}));

@@ -95,18 +95,32 @@ async function open() {
   // Windows shows this app's notifications only when its Start-menu shortcut carries the app's ID ('Workwood', set
   // above). A shortcut made before notifications came has none: give it the ID once.
   const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  const same = to => path.resolve(to || '').toLowerCase() === path.resolve(process.execPath).toLowerCase();
   try {
     const lnk = path.join(programs, 'Workwood.lnk');
     if (fs.existsSync(lnk) && shell.readShortcutLink(lnk).appUserModelId !== 'Workwood') shell.writeShortcutLink(lnk, 'update', { appUserModelId: 'Workwood' });
   } catch {}
+  // A pin to the taskbar (or Start) groups with this window only when it carries the same app ID: without it, opening
+  // the pin showed the window as a second taskbar button beside it. "npm run shortcut" and the installer point old
+  // pins at the lasting path through WScript.Shell, whose saving drops the ID: give it back.
+  const pinned = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned');
+  for (const d of ['TaskBar', 'StartMenu']) {
+    let names = [];
+    try { names = fs.readdirSync(path.join(pinned, d)).filter(n => /\.lnk$/i.test(n)); } catch {}
+    for (const name of names) {
+      try {
+        const lnk = path.join(pinned, d, name), s = shell.readShortcutLink(lnk);
+        if (same(s.target) && s.appUserModelId !== 'Workwood') shell.writeShortcutLink(lnk, 'update', { appUserModelId: 'Workwood' });
+      } catch {}   // a shortcut Electron cannot read is someone else's
+    }
+  }
   // A restart after an update has left an "Electron" shortcut beside it, to this same program with nothing after it
   // and the same app ID: the Start menu shows one entry per app ID, and it showed that one, named Electron.
   try {
     for (const name of fs.readdirSync(programs)) {
       if (!/\.lnk$/i.test(name) || name.toLowerCase() === 'workwood.lnk') continue;
       try {
-        const to = shell.readShortcutLink(path.join(programs, name)).target || '';
-        if (path.resolve(to).toLowerCase() === path.resolve(process.execPath).toLowerCase()) fs.rmSync(path.join(programs, name), { force: true });
+        if (same(shell.readShortcutLink(path.join(programs, name)).target)) fs.rmSync(path.join(programs, name), { force: true });
       } catch {}   // a shortcut Electron cannot read is someone else's
     }
   } catch {}

@@ -26,7 +26,8 @@ if ($LASTEXITCODE -ge 8) { Write-Host "Copying failed (robocopy $LASTEXITCODE)."
 if ($kept) { Set-Content -Path $cfg -Value $kept -NoNewline }
 
 # The window program is always at the same path. Before 0.10.4 its folder carried Electron's version (electron-45.3.4):
-# pins, the Start-menu shortcut and the login entry made for one are pointed at the lasting path.
+# pins, the Start-menu shortcut and the login entry made for one are pointed at the lasting path. Saving drops a pin's
+# app ID; the window gives it back on starting, so the pin still groups with it.
 $exe = Join-Path $To 'electron\electron.exe'
 $old = Join-Path $To 'electron-*\electron.exe'; $sh = New-Object -ComObject WScript.Shell
 $pins = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'

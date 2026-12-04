@@ -64,7 +64,8 @@ if (!fs.existsSync(path.join(runtime, 'electron.exe')) || !fs.existsSync(stamp) 
 }
 try { fs.rmSync(runtime + '.old', { recursive: true, force: true }); } catch {}   // an older one still held goes on a later run
 // Before 0.10.4 each Electron version had its own folder (electron-45.3.4): point what was made for one at the
-// lasting path, then take the old folders away (one still held by Windows goes on a later run).
+// lasting path, then take the old folders away (one still held by Windows goes on a later run). WScript.Shell drops a
+// shortcut's app ID when it saves; the window gives it back on starting, so a pin still groups with it.
 const moved = ps(String.raw`$ww=${q(home)}; $exe=${q(exe)}; $old=Join-Path $ww 'electron-*\electron.exe'; $sh=New-Object -ComObject WScript.Shell; $n=0
 $pins=Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'
 foreach ($d in @([Environment]::GetFolderPath('Programs'), (Join-Path $pins 'TaskBar'), (Join-Path $pins 'StartMenu'))) {

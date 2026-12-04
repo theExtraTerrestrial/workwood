@@ -19,6 +19,7 @@ const ps = script => win('powershell.exe', ['-NoProfile', '-NonInteractive', '-C
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const home = path.join(ps('[Environment]::GetFolderPath("LocalApplicationData")'), 'Workwood').replace(/\//g, '\\');
 const link = path.join(ps('[Environment]::GetFolderPath("Programs")'), 'Workwood.lnk').replace(/\//g, '\\');
+const q = s => `'${s.replace(/'/g, "''")}'`;
 const here = p => execFileSync('wslpath', ['-u', p], { encoding: 'utf8' }).trim();
 const H = here(home);
 
@@ -28,7 +29,9 @@ if (process.argv.includes('--remove')) {
 }
 const afterUpdate = process.argv.includes('--after-update');
 const running = `Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${home.replace(/'/g, "''")}\\*' }`;   // this window's processes
-const exe = `${home}\\electron-${version}\\electron.exe`;
+// The window program always sits at the same path, whatever Electron version is in it: pins on the taskbar, the
+// Start-menu shortcut and "open at login" all point at it, and must not break when Electron is updated.
+const exe = `${home}\\electron\\electron.exe`;
 if (afterUpdate) {
   console.log(`${new Date().toISOString()} Updating the Windows copy in ${home}`);
   // The closing window still holds its files (and the service's native parts) for a moment.
@@ -43,15 +46,37 @@ if (!afterUpdate && ps(`@(${running}).Count`) !== '0') {
   console.error('The Workwood window is open, and Windows keeps its files while it runs. Close it, then run "npm run shortcut" again.');
   process.exit(1);
 }
-const runtime = path.join(H, 'electron-' + version);
-if (!fs.existsSync(path.join(runtime, 'electron.exe'))) {
-  const zip = electronZip();
-  // An older Electron still in use (or held by Windows for a moment) is left for a later run to take away.
-  for (const old of fs.existsSync(H) ? fs.readdirSync(H).filter(n => n.startsWith('electron-')) : []) {
-    try { fs.rmSync(path.join(H, old), { recursive: true, force: true }); } catch { console.log(`Could not remove ${old} yet (still in use); a later run takes it away.`); }
+const runtime = path.join(H, 'electron'), stamp = path.join(runtime, '.electron-version');
+if (!fs.existsSync(path.join(runtime, 'electron.exe')) || !fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== version) {
+  // Unpacked beside it, then swapped in: if Windows still holds the old one, it stays whole and a later run swaps.
+  const zip = electronZip(), next = runtime + '.new', prev = runtime + '.old';
+  for (const d of [next, prev]) fs.rmSync(d, { recursive: true, force: true });
+  fs.mkdirSync(next, { recursive: true });
+  execFileSync('unzip', ['-q', '-o', zip, '-d', next]);
+  fs.writeFileSync(path.join(next, '.electron-version'), version);
+  try {
+    if (fs.existsSync(runtime)) fs.renameSync(runtime, prev);
+    fs.renameSync(next, runtime);
+  } catch (e) {
+    if (!fs.existsSync(runtime) && fs.existsSync(prev)) fs.renameSync(prev, runtime);
+    console.error(`Electron ${version} is unpacked but not in place yet (${e.code || e.message}); the next "npm run shortcut" puts it there.`);
   }
-  fs.mkdirSync(runtime, { recursive: true });
-  execFileSync('unzip', ['-q', '-o', zip, '-d', runtime]);
+}
+try { fs.rmSync(runtime + '.old', { recursive: true, force: true }); } catch {}   // an older one still held goes on a later run
+// Before 0.10.4 each Electron version had its own folder (electron-45.3.4): point what was made for one at the
+// lasting path, then take the old folders away (one still held by Windows goes on a later run).
+const moved = ps(String.raw`$ww=${q(home)}; $exe=${q(exe)}; $old=Join-Path $ww 'electron-*\electron.exe'; $sh=New-Object -ComObject WScript.Shell; $n=0
+$pins=Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'
+foreach ($d in @([Environment]::GetFolderPath('Programs'), (Join-Path $pins 'TaskBar'), (Join-Path $pins 'StartMenu'))) {
+  if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Filter *.lnk | ForEach-Object {
+    $s=$sh.CreateShortcut($_.FullName); if ($s.TargetPath -like $old) { $s.TargetPath=$exe; $s.Save(); $n++ } } } }
+$run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $k=Get-Item -LiteralPath $run
+$pat=[regex]::Escape((Join-Path $ww 'electron-')) + '[^\\]+\\electron\.exe'
+foreach ($v in $k.GetValueNames()) { $x=[string]$k.GetValue($v); if ($x -match $pat) { Set-ItemProperty -LiteralPath $run -Name $v -Value ($x -replace $pat, $exe.Replace('$','$$')); $n++ } }
+$n`);
+if (moved !== '0') console.log(`Pointed ${moved} shortcut(s) and login entries at ${exe}.`);
+for (const old of fs.readdirSync(H).filter(n => /^electron-/.test(n))) {
+  try { fs.rmSync(path.join(H, old), { recursive: true, force: true }); } catch { console.log(`Could not remove ${old} yet (still in use); a later run takes it away.`); }
 }
 // Pinned to the taskbar, Windows may start electron.exe with nothing after it, which shows Electron's own start
 // page. Electron opens resources\app before that page, so a small app there starts Workwood all the same.
@@ -89,6 +114,6 @@ writeApp(appDir, dir, { distro, dir });
 // An earlier install that missed WSL left a Linux launcher entry, which WSLg shows in the Start menu too.
 const linuxEntry = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications', 'workwood.desktop');
 if (fs.existsSync(linuxEntry)) { fs.rmSync(linuxEntry, { force: true }); console.log('Removed the Linux launcher entry, so the Start menu has only the Windows window.'); }
-const q = s => `'${s.replace(/'/g, "''")}'`;
-ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(link)});$s.TargetPath=${q(exe)};$s.Arguments=${q(`"${home}\\app"`)};$s.IconLocation=${q(`${home}\\app\\workwood.ico`)};$s.Description='Workwood';$s.WorkingDirectory=${q(home)};$s.Save()`);
+// Written only when it is missing or points elsewhere, so that it does not change on every update.
+ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(link)});if((Test-Path -LiteralPath ${q(link)}) -and $s.TargetPath -eq ${q(exe)} -and $s.Arguments -eq ${q(`"${home}\\app"`)}){return};$s.TargetPath=${q(exe)};$s.Arguments=${q(`"${home}\\app"`)};$s.IconLocation=${q(`${home}\\app\\workwood.ico`)};$s.Description='Workwood';$s.WorkingDirectory=${q(home)};$s.Save()`);
 console.log(`Workwood is in the Start menu.\n  shortcut: ${link}\n  window:   ${home}\n  log:      ~/.cache/workwood/workwood.log (in WSL)`);

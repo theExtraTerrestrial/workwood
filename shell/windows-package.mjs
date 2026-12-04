@@ -14,7 +14,9 @@ fs.rmSync(top, { recursive: true, force: true }); fs.mkdirSync(inner, { recursiv
 
 const zip = electronZip();
 console.log('Unpacking the window program…');
-execFileSync('unzip', ['-q', '-o', zip, '-d', path.join(inner, 'electron-' + electronVersion)]);
+// Always the same folder, whatever the version, so that pins and the login entry keep working after an update.
+execFileSync('unzip', ['-q', '-o', zip, '-d', path.join(inner, 'electron')]);
+fs.writeFileSync(path.join(inner, 'electron', '.electron-version'), electronVersion);
 console.log('Preparing the Windows copy of the service…');
 const stage = stageNative(dir);
 fs.renameSync(stage, path.join(inner, 'native'));

@@ -19,15 +19,25 @@ New-Item -ItemType Directory -Force $To | Out-Null
 # A PC that also has the WSL side set up keeps knowing where it is.
 $cfg = Join-Path $To 'app\config.json'
 $kept = if (Test-Path $cfg) { Get-Content -Raw $cfg } else { $null }
-Get-ChildItem $To -Directory | Where-Object { $_.Name -like 'electron-*' -or $_.Name -eq 'app' -or $_.Name -eq 'native' } | Remove-Item -Recurse -Force
+Get-ChildItem $To -Directory | Where-Object { $_.Name -like 'electron*' -or $_.Name -eq 'app' -or $_.Name -eq 'native' } | Remove-Item -Recurse -Force
 Write-Host 'Copying Workwood...'
 robocopy $src $To /E /MT:16 /NFL /NDL /NJH /NJS /NP /XF install.ps1 | Out-Null
 if ($LASTEXITCODE -ge 8) { Write-Host "Copying failed (robocopy $LASTEXITCODE)."; exit 1 }
 if ($kept) { Set-Content -Path $cfg -Value $kept -NoNewline }
 
-$exe = Get-ChildItem $To -Directory -Filter 'electron-*' | Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName 'electron.exe' }
+# The window program is always at the same path. Before 0.10.4 its folder carried Electron's version (electron-45.3.4):
+# pins, the Start-menu shortcut and the login entry made for one are pointed at the lasting path.
+$exe = Join-Path $To 'electron\electron.exe'
+$old = Join-Path $To 'electron-*\electron.exe'; $sh = New-Object -ComObject WScript.Shell
+$pins = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'
+foreach ($d in @([Environment]::GetFolderPath('Programs'), (Join-Path $pins 'TaskBar'), (Join-Path $pins 'StartMenu'))) {
+  if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Filter *.lnk | ForEach-Object {
+    $l = $sh.CreateShortcut($_.FullName); if ($l.TargetPath -like $old) { $l.TargetPath = $exe; $l.Save() } } } }
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $k = Get-Item -LiteralPath $run
+$pat = [regex]::Escape((Join-Path $To 'electron-')) + '[^\\]+\\electron\.exe'
+foreach ($v in $k.GetValueNames()) { $x = [string]$k.GetValue($v); if ($x -match $pat) { Set-ItemProperty -LiteralPath $run -Name $v -Value ($x -replace $pat, $exe.Replace('$', '$$')) } }
 if (-not $NoShortcut) {
-  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+  $s = $sh.CreateShortcut($link)
   $s.TargetPath = $exe; $s.Arguments = '"' + (Join-Path $To 'app') + '"'
   $s.IconLocation = Join-Path $To 'app\workwood.ico'; $s.Description = 'Workwood'; $s.WorkingDirectory = $To; $s.Save()
 }

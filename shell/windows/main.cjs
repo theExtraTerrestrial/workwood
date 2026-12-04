@@ -94,9 +94,21 @@ async function open() {
   require('./notify.cjs')(() => win, path.join(__dirname, 'workwood.png'));
   // Windows shows this app's notifications only when its Start-menu shortcut carries the app's ID ('Workwood', set
   // above). A shortcut made before notifications came has none: give it the ID once.
+  const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
   try {
-    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Workwood.lnk');
+    const lnk = path.join(programs, 'Workwood.lnk');
     if (fs.existsSync(lnk) && shell.readShortcutLink(lnk).appUserModelId !== 'Workwood') shell.writeShortcutLink(lnk, 'update', { appUserModelId: 'Workwood' });
+  } catch {}
+  // A restart after an update has left an "Electron" shortcut beside it, to this same program with nothing after it
+  // and the same app ID: the Start menu shows one entry per app ID, and it showed that one, named Electron.
+  try {
+    for (const name of fs.readdirSync(programs)) {
+      if (!/\.lnk$/i.test(name) || name.toLowerCase() === 'workwood.lnk') continue;
+      try {
+        const to = shell.readShortcutLink(path.join(programs, name)).target || '';
+        if (path.resolve(to).toLowerCase() === path.resolve(process.execPath).toLowerCase()) fs.rmSync(path.join(programs, name), { force: true });
+      } catch {}   // a shortcut Electron cannot read is someone else's
+    }
   } catch {}
   // Open at login: Windows starts this same program with the app folder, as the Start-menu shortcut does.
   const atLogin = { path: process.execPath, args: [`"${__dirname}"`] };

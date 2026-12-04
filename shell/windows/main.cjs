@@ -11,7 +11,13 @@ const cfg = require('./config.json');   // { distro, dir } written by the instal
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('Workwood');
-let win = null, wsl = null, quitting = false, current = null, sure = false;
+let win = null, wsl = null, quitting = false, current = null, sure = false, notes = null;
+// A click on a notification's toast, or one of its buttons, opens a workwood://session/<id> link (see notify.cjs):
+// Windows starts this program with it, and the running one gets it below (second-instance). Started by one, the window
+// opens on that session; a button's own act is not done then (it was pressed with no Workwood to see what it was for).
+const notify = require('./notify.cjs');
+let fromToast = notify.linkIn(process.argv)?.session || null;
+try { app.setAsDefaultProtocolClient(notify.SCHEME, process.execPath, [path.resolve(__dirname)]); } catch {}
 const native = path.join(__dirname, '..', 'native', 'service', 'server.mjs');
 const envs = [...(fs.existsSync(native) ? [{ id: 'windows', label: 'Windows', detail: 'This PC' }] : []), ...(cfg.distro ? [{ id: 'wsl', label: 'WSL', detail: cfg.distro }] : [])];
 const remembered = path.join(app.getPath('userData'), 'workwood-env.json');
@@ -51,6 +57,7 @@ async function show(id, chosen = false) {
   try { url = await address(id); }
   catch (e) { dialog.showErrorBox('Workwood could not start', `${e.message}${id === 'wsl' ? '\n\nSee ~/.cache/workwood/workwood.log in WSL.' : ''}`); if (!current) app.quit(); return; }
   current = id;
+  if (fromToast) { url += '#' + fromToast; fromToast = null; }   // the page opens the session its address names
   // Only a place you picked is kept: the one opened by default is not a choice (and once wrongly was Windows).
   if (chosen) try { fs.writeFileSync(remembered, JSON.stringify({ env: id, chosen: true })); } catch {}
   // Windows needs a moment before it can reach a port that WSL has only just opened: keep trying for a while.
@@ -91,7 +98,7 @@ async function open() {
   ipcMain.on('env:get', e => { e.returnValue = { current, list: envs }; });
   require('./page-store.cjs')();
   require('./pc-idle.cjs')(() => win);
-  require('./notify.cjs')(() => win, path.join(__dirname, 'workwood.png'));
+  notes = notify(() => win, path.join(__dirname, 'workwood.png'), { protocol: true });
   // Windows shows this app's notifications only when its Start-menu shortcut carries the app's ID ('Workwood', set
   // above). A shortcut made before notifications came has none: give it the ID once.
   const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
@@ -203,7 +210,11 @@ async function open() {
   await show(first);
 }
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', (e, argv) => {
+  const link = notify.linkIn(argv);
+  if (link && notes) return notes.take(link);
+  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+});
 app.whenReady().then(open);
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { quitting = true; try { wsl?.stdin.end(); } catch {} setTimeout(() => { try { wsl?.kill(); } catch {} }, 1500); });

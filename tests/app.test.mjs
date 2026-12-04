@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import http from 'node:http';
 import { prsIn } from '../service/transcript.mjs';
 import { makeSandbox, startService, readLog, setLive, assertContained, removeSandbox, addSession, upstreamCommit } from './sandbox.mjs';
@@ -555,6 +556,35 @@ test('settings: who writes a handoff and when it is offered are kept, and odd va
   await svc.call('settings', { handoff: { model: 'auto', effort: 'medium', offer: 400000 } });
 });
 
+// A toast on Windows carries its session as a workwood:// link, so a click opens it even from the Action Center or after
+// a restart, and its buttons are such links too (see shell/notify.cjs, design/round84.html); only a link to a session
+// is taken from the arguments Windows starts the program with.
+test('window: a notification on Windows links to its session, its buttons say what to do, and only such links count', () => {
+  const n = createRequire(import.meta.url)('../shell/notify.cjs');
+  assert.deepEqual(n.linkIn(['C:\\app', 'workwood://session/0a1b-2c3d']), { session: '0a1b-2c3d', act: null, req: null });
+  assert.deepEqual(n.linkIn(['workwood://session/0a1b/']), { session: '0a1b', act: null, req: null });
+  assert.deepEqual(n.linkIn(['workwood://session/s1?do=allow&req=r-9']), { session: 's1', act: 'allow', req: 'r-9' });
+  assert.deepEqual(n.linkIn(['workwood://session/s1?do=go']), { session: 's1', act: 'go', req: null });
+  assert.deepEqual(n.linkIn(['workwood://session/s1?do=allow']), { session: 's1', act: null, req: null }, 'an answer with no request only opens');
+  assert.deepEqual(n.linkIn(['workwood://session/s1?do=rm']), { session: 's1', act: null, req: null }, 'an odd act only opens');
+  for (const a of ['workwood://session/a%2Fb', 'workwood://session/', 'workwood://other/x', 'https://session/x', '--flag']) assert.equal(n.linkIn([a]), null, a);
+  // buttons: a permission shown whole gets Allow and Deny, one cut short Deny alone; questions, plans and news none
+  const b = m => n.buttonsFor({ session: 's', ...m }).map(x => x[0]);
+  assert.deepEqual(b({ kind: 'needs', req: 'r', what: 'npm test' }), ['Allow', 'Deny']);
+  assert.deepEqual(b({ kind: 'needs', req: 'r', what: 'x'.repeat(91) }), ['Deny']);
+  assert.deepEqual(b({ kind: 'needs' }), []);
+  assert.deepEqual(b({ kind: 'stopped', auto: 'work' }), ['Wait', 'Continue on work']);
+  assert.deepEqual(b({ kind: 'stopped' }), []);
+  assert.deepEqual(b({ kind: 'context' }), ['Continue in new session', 'Not now']);
+  for (const kind of ['turn', 'near', 'cleared', 'cool', 'test']) assert.deepEqual(b({ kind }), [], kind);
+  const x = n.toast({ kind: 'needs', title: 'A <b> & "c"', body: 'Wants to run a command', session: '0a1b', req: 'r1', what: "echo 'hi'" }, '/tmp/icon.png');
+  assert.match(x, /^<toast activationType="protocol" launch="workwood:\/\/session\/0a1b">/);
+  assert.match(x, /<text>A &lt;b&gt; &amp; &quot;c&quot;<\/text><text>Wants to run a command<\/text><text>echo &apos;hi&apos;<\/text>/);
+  assert.match(x, /<action content="Allow" activationType="protocol" arguments="workwood:\/\/session\/0a1b\?do=allow&amp;req=r1"\/><action content="Deny"/);
+  assert.match(x, /src="file:\/\/\/tmp\/icon.png"/);
+  assert.doesNotMatch(n.toast({ title: 't', body: '' }, null), /launch|image|actions|<text><\/text>/);
+});
+
 // The news a phone gets also goes to the window on this PC, as a 'notify' event, for the kinds turned on for the PC,
 // with no phone paired at all.
 function notes() {
@@ -577,6 +607,7 @@ test('notifications on this PC: the kinds are kept, odd ones refused; a session 
     const p = await pending(id);
     const need = await until(() => n.got.find(x => x.kind === 'needs' && x.session === id), 'the needs-you notification');
     assert.ok(need.title && need.body && need.tag);
+    assert.equal(need.req, p.id); assert.match(need.what, /touch/);   // for the toast's Allow and Deny
     await svc.call(`sessions/${id}/answer`, { requestId: p.id, action: 'allow' });
     await idle(id);
     const turn = await until(() => n.got.find(x => x.kind === 'turn' && x.session === id), 'the turn-ended notification');
@@ -3994,7 +4025,8 @@ ui('window: notifications on this PC show only what is not in front of you, glow
   await w.addInitScript(() => {
     window.wwNotes = []; window.wwAttn = []; window.wwFront = false;
     window.workwood = { pathFor: () => '', notify: m => { window.wwNotes.push(m); return Promise.resolve(true); },
-      attention: on => { window.wwAttn.push(on); return Promise.resolve(); }, onNotifyOpen: fn => { window.wwOpen = fn; } };
+      attention: on => { window.wwAttn.push(on); return Promise.resolve(); }, onNotifyOpen: fn => { window.wwOpen = fn; },
+      onNotifyAct: fn => { window.wwAct = fn; }, noteOpen: id => { window.wwOpened = id; return Promise.resolve(); } };
     Document.prototype.hasFocus = () => window.wwFront;
   });
   const notes = () => w.evaluate(() => window.wwNotes.map(m => m.kind + ' ' + m.session));
@@ -4009,6 +4041,20 @@ ui('window: notifications on this PC show only what is not in front of you, glow
     await svc.call(`sessions/${id}/answer`, { requestId: p.id, action: 'allow' }); await idle(id);
     await w.waitForFunction(() => window.wwAttn.at(-1) === false);
     await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'turn' && m.session === id), id);
+    // a toast's Allow answers in the background and says so; one pressed after it was answered opens the session instead
+    const idA = await newSession('PERMISSION to touch by toast'), pA = await pending(idA);
+    await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'needs' && m.session === id), idA);
+    const selBefore = await w.evaluate(() => V.sel);
+    await w.evaluate(([id, req]) => window.wwAct({ session: id, act: 'allow', req }), [idA, pA.id]);
+    await idle(idA);
+    await w.waitForFunction(id => window.wwNotes.some(m => m.kind === 'done' && m.session === id && /^Allowed · /.test(m.title)), idA);
+    assert.equal(await w.evaluate(() => V.sel), selBefore);   // the window stays where it was
+    assert.match((await session(idA)).items.map(i => i.text || '').join(' '), /RAN/);
+    await w.evaluate(([id, req]) => window.wwAct({ session: id, act: 'deny', req }), [idA, pA.id]);
+    await w.waitForFunction(id => window.wwOpened === id, idA);
+    // Not now: the handoff is not offered again for that session
+    await w.evaluate(id => window.wwAct({ session: id, act: 'later' }), idA);
+    await w.waitForFunction(id => !!JSON.parse(localStorage.getItem('ww.hoff') || '{}')[id], idA);
     // a click on it opens that session
     await w.evaluate(id => window.wwOpen(id), id);
     await w.waitForFunction(id => V.sel === id && !V.isNew, id);

@@ -1279,7 +1279,8 @@ function phoneNews(type, data) {
   const looking = pid => { const v = viewing.get(pid); return !!v && v.sessionId === id && Date.now() - v.at < 90_000; };
   if (type === 'run' && data.run?.status === 'waiting' && data.run.pending && pushed.get(id) !== data.run.pending.id) {
     pushed.set(id, data.run.pending.id);
-    pcNotify('needs', { title: titleOf(id), body: waitingLine(data.run.pending), session: id, tag: tag('n') }, looking);
+    const p = data.run.pending, what = p.kind === 'permission' ? String(p.input?.command || p.input?.file_path || p.input?.notebook_path || p.input?.url || '').replace(/\s+/g, ' ').trim() : '';
+    pcNotify('needs', { title: titleOf(id), body: waitingLine(p), session: id, tag: tag('n'), ...(p.kind === 'permission' ? { req: p.id, what } : {}) }, looking);
   }
   if (type !== 'turn-end') return;
   setTimeout(() => {   // after planAuto, so a move to another profile is known
@@ -1302,12 +1303,16 @@ function phoneNews(type, data) {
 // The window on this PC shows it at once, if this kind is on for the PC; the window leaves out what is in front of you
 // (see deskNote in ui/app.js). A plain browser tab ignores it.
 function deskNotify(kind, msg) {
-  if (prefs.deskKinds[kind]) emit('notify', { kind, title: msg.title, body: msg.body, session: msg.session || null, tag: msg.tag || null });
+  // A permission carries its request and what it would run or touch, and a stop the profile it moves to: the window's
+  // toast offers buttons for them (Allow / Deny, Wait / Continue; see shell/notify.cjs).
+  if (prefs.deskKinds[kind]) emit('notify', { kind, title: msg.title, body: msg.body, session: msg.session || null, tag: msg.tag || null,
+    ...(msg.req ? { req: msg.req, what: msg.what || '' } : {}), ...(msg.auto ? { auto: msg.auto } : {}) });
 }
 const holds = new Map();   // tag -> { kind, msg, looking, session, pending, start, until }
 let pcWas = null, pcSince = Date.now();
 function pcNotify(kind, msg, looking = () => false) {
   deskNotify(kind, msg);
+  { const { req, what, ...rest } = msg; msg = rest; }   // the toast's buttons are this PC's: a phone answers in the app
   if (!phone.wants(kind)) return;
   if (pc.now(prefs.awayMin).away || prefs.pcHold === 'now') return phone.notify(kind, msg, looking);
   if (prefs.pcHold === 'never') return;

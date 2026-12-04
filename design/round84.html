@@ -1,0 +1,112 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Round 84 — Buttons on a notification</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
+<link rel="stylesheet" href="../ui/app.css">
+<style>
+html,body{height:auto}
+body{overflow:auto;background:var(--bg);padding:36px 24px 80px}
+.top{max-width:1040px;margin:0 auto 8px;display:flex;align-items:baseline;gap:12px}
+.top h1{font-size:17px;margin:0;font-weight:750}.top>span{color:var(--faint);font-size:12.5px}
+.tg{margin-left:auto;font-size:12px;color:var(--faint);padding:4px 10px;border-radius:8px;box-shadow:0 0 0 1px var(--line2)}
+.lede{max-width:1040px;margin:0 auto 28px;color:var(--faint);font-size:12.5px;line-height:1.55}.lede b{color:var(--dim);font-weight:650}
+.rw{max-width:1040px;margin:0 auto 38px}
+.rw h2{font-size:13px;margin:0 0 12px;font-weight:700;display:flex;gap:8px;align-items:baseline}.rw h2 span{font-weight:500;color:var(--faint);font-size:12px}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* a desktop backdrop the toasts sit on */
+.desk{border-radius:14px;padding:22px;box-shadow:0 0 0 1px var(--line2);
+  background:radial-gradient(120% 90% at 85% 110%,#3b4a6b 0,#1d2436 55%,#141821 100%)}
+[data-theme=light] .desk{background:radial-gradient(120% 90% at 85% 110%,#b9c8e6 0,#dfe6f3 60%,#eef1f7 100%)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:22px 18px;align-items:start}
+.cell .cap{font-size:11.5px;color:rgba(235,238,245,.62);margin-top:8px;line-height:1.5;padding:0 2px}
+[data-theme=light] .cell .cap{color:rgba(30,35,50,.62)}
+.cell .cap b{color:rgba(240,242,248,.92);font-weight:650}[data-theme=light] .cell .cap b{color:#1b1d22}
+
+/* Windows 11 toast */
+.t{background:rgba(36,38,44,.95);color:#eceef2;border-radius:9px;padding:11px 13px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07);font:12.5px/1.4 "Segoe UI",Manrope,sans-serif}
+[data-theme=light] .t{background:rgba(250,250,252,.97);color:#1b1d22;box-shadow:0 8px 28px rgba(30,40,70,.18),0 0 0 1px rgba(0,0,0,.06)}
+.t .ap{display:flex;align-items:center;gap:7px;font-size:11.5px;opacity:.7;margin-bottom:8px}
+.t .ap img{width:15px;height:15px;border-radius:3px}.t .ap span{margin-left:auto;opacity:.8}
+.t b{display:block;font-weight:600;font-size:13px;margin-bottom:2px}
+.t p{margin:0;opacity:.82}
+.t code{font:11.5px/1.4 Consolas,ui-monospace,monospace;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px}
+[data-theme=light] .t code{background:rgba(0,0,0,.05)}
+.t .k{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.t .bt{display:flex;gap:6px;margin-top:11px}
+.t .bt span{flex:1;text-align:center;padding:6px 8px;border-radius:5px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-theme=light] .t .bt span{background:rgba(0,0,0,.045);box-shadow:inset 0 0 0 1px rgba(0,0,0,.07)}
+.t .bt span.p{background:#3b78d8;color:#fff;box-shadow:none}
+.t.sm{padding:9px 13px 10px}.t.sm .ap{margin-bottom:5px}
+.t .ok{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#4caf7a;color:#fff;align-items:center;justify-content:center;margin-right:6px;vertical-align:-3px}.t .ok svg{width:10px;height:10px;stroke-width:3}
+
+/* the flow after a press */
+.flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.flow .t{width:330px}
+.arr{color:var(--faint);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}.arr svg{width:20px;height:20px}
+.fx{font-size:12px;color:var(--dim);line-height:1.65;max-width:300px}.fx b{color:var(--text);font-weight:650}
+.press{animation:pr 2.4s ease-in-out infinite}@keyframes pr{0%,55%,100%{filter:none}60%,70%{filter:brightness(1.35)}}
+
+details{max-width:1040px;margin:0 auto 30px;font-size:12px;color:var(--dim);line-height:1.65}
+details summary{cursor:pointer;font-weight:650;color:var(--faint);font-size:12.5px}
+details ul{margin:8px 0 0;padding-left:18px}details b{color:var(--text);font-weight:650}
+.oq{max-width:1040px;margin:34px auto 0;font-size:12.5px;color:var(--dim)}
+.oq h3{font-size:14px;margin:0 0 6px;color:var(--text)}.oq li{margin:6px 0;line-height:1.55;max-width:860px}
+</style></head><body>
+<div class="top"><h1>Buttons on a notification</h1><span>round 84 · mockup</span><button class="tg" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<div class="lede">A notification gets buttons only where you can decide from what it says. Clicking the notification itself still opens its session, on every kind.</div>
+
+<div class="rw"><h2>With buttons <span>Windows 11 toasts</span></h2>
+  <div class="desk"><div class="grid" id="with"></div></div>
+</div>
+
+<div class="rw"><h2>Without buttons <span>reading or nothing to decide; a click opens the session</span></h2>
+  <div class="desk"><div class="grid" id="without"></div></div>
+</div>
+
+<div class="rw"><h2>After a press <span>Workwood stays where it is</span></h2>
+  <div class="flow" id="flow"></div>
+</div>
+
+<details><summary>Under the hood</summary><ul>
+  <li><b>Each button is a link</b> Windows opens itself, as the click does: <code>workwood://session/&lt;id&gt;?do=allow&amp;req=&lt;request id&gt;</code>. The running window acts on it without coming to the front; it works from the Action Center too.</li>
+  <li><b>Stale:</b> the service acts only if that very request still waits. Answered meanwhile (here, on the phone, or a newer question), the press just opens the session.</li>
+  <li><b>Allow</b> shows only when the whole command or path fits in the toast’s two lines (about 90 characters); otherwise the toast has Deny alone and says to open it.</li>
+  <li><b>Wait / Continue</b> use the same calls the phone’s buttons do (<code>stay</code>, <code>go-now</code>). Continue in a new session starts the handoff the session’s menu starts.</li>
+  <li><b>No typing on the toast:</b> a reply box needs Workwood registered with Windows as a COM server; the link way cannot carry typed text.</li>
+  <li><b>Linux and macOS</b> windows keep a click only.</li>
+</ul></details>
+
+<div class="oq"><h3>Decided</h3><ol>
+  <li><b>Allow</b> on the toast, for a command or path shown whole.</li>
+  <li><b>Questions</b> are always answered in the session.</li>
+  <li><b>After a press</b>, a small toast says what was done.</li>
+  <li><b>Context is large</b> has <b>Not now</b> too.</li>
+</ol></div>
+
+<script>
+const P={check:'<path d="m5 12 5 5 9-10"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
+const s=k=>`<svg viewBox="0 0 24 24">${P[k]}</svg>`;
+const AMB='#e8a33d',RED='#d65b5b',BLU='#6b8fd6',GRN='#4caf7a';
+const toast=(c,title,body,btns=[],cls='')=>`<div class="t ${cls}"><div class="ap"><img src="../shell/icon.png" alt="">Workwood<span>now</span></div><b><i class="k" style="background:${c}"></i>${title}</b><p>${body}</p>${btns.length?`<div class="bt">${btns.map(b=>`<span class="${b[0]==='*'?'p':''}">${b.replace(/^\*/,'')}</span>`).join('')}</div>`:''}</div>`;
+const cell=(t,cap)=>`<div class="cell">${t}<div class="cap">${cap}</div></div>`;
+
+document.getElementById('with').innerHTML=[
+  cell(toast(AMB,'Header actions','Allow Bash to run <code>npm test</code>?',['*Allow','Deny']),'<b>Permission, fully shown.</b> Allow once or Deny.'),
+  cell(toast(AMB,'Phone pairing','Allow Bash to run <code>git rebase main && npm test -- --test-name-pattern="phone pairs again" && git push…</code>',['Deny']),'<b>Permission, cut short.</b> Deny only; to allow, open it and read it.'),
+  cell(toast(RED,'Read-aloud voices','Limit reached on erhards. Moves to work in 5 min.',['Wait','*Continue on work']),'<b>Stopped, moving soon.</b> The phone’s two buttons.'),
+  cell(toast(BLU,'Outline panel','Context is at 412k. Continue in a new session to keep it quick.',['*Continue in new session','Not now']),'<b>Context is large.</b> Starts the handoff, or stops offering it for this session.'),
+].join('');
+
+document.getElementById('without').innerHTML=[
+  cell(toast(GRN,'Header actions','The search box now finds across frames; tests pass.'),'<b>A turn ends.</b> Opening it is the action.'),
+  cell(toast(AMB,'Session chains','A plan is ready: 6 steps, from the outline to the handoff.'),'<b>A plan.</b> Needs reading.'),
+  cell(toast(AMB,'Find in previewed page','1 question for you'),'<b>A question.</b> Always answered in the session.'),
+  cell(toast(RED,'Limit near','erhards is at 86% of its 5-hour limit.'),'<b>Limits and the cache.</b> Just news.'),
+].join('');
+
+document.getElementById('flow').innerHTML=
+  `<div class="press">${toast(AMB,'Header actions','Allow Bash to run <code>npm test</code>?',['*Allow','Deny'])}</div>`
+  +`<div class="arr">${s('arrow')}Allow</div>`
+  +`<div class="t sm"><div class="ap"><img src="../shell/icon.png" alt="">Workwood<span>now</span></div><b><span class="ok">${s('check')}</span>Allowed · Header actions</b></div>`
+  +`<div class="fx"><b>Done in the background.</b> A small toast says what was done; Workwood stays behind your other windows. Already answered elsewhere, the press opens the session instead.</div>`;
+</script>
+</body></html>

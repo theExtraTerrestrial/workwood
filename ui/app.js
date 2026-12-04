@@ -3447,7 +3447,24 @@ function deskNote(m){
   if(m.kind==='needs'&&!front&&m.session){deskAttn.add(m.session);DESK.attention?.(true)}
 }
 function deskCalm(){if(!deskAttn.size)return;for(const id of deskAttn)if(!A.sessions.some(s=>s.id===id&&s.status==='wait'&&!s.done))deskAttn.delete(id);if(!deskAttn.size)DESK?.attention?.(false)}
-DESK?.onNotifyOpen?.(id=>{if(!A.sessions?.some(s=>s.id===id))return;if(!$('sdim').hidden)closeSettings();openSession(id)});
+// A toast's button (design/round84.html), done here without bringing the window up; a small toast says it was done. One
+// whose moment has passed (answered meanwhile, here or on the phone; nothing waiting to move) opens its session instead.
+const DESK_DONE={allow:'Allowed',deny:'Denied',stay:'Waits for the limit',go:'Continues on the other profile',handoff:'Handing off',later:'Handoff not offered again'};
+async function deskAct({session:id,act,req}){
+  if(!DESK||!DESK_DONE[act])return;
+  try{
+    if(act==='allow'||act==='deny')await api(`sessions/${id}/answer`,{requestId:req,action:act});
+    else if(act==='stay'){if(!A.sessions?.find(s=>s.id===id)?.auto)throw new Error('Nothing waits to move.');await api(`sessions/${id}/stay`,{})}
+    else if(act==='go')await api(`sessions/${id}/go-now`,{});
+    else if(act==='handoff')await api(`sessions/${id}/handoff`,{});
+    else{const d=hDismissed();d[id]=Date.now();const ks=Object.keys(d);if(ks.length>200)delete d[ks[0]];localStorage.setItem('ww.hoff',JSON.stringify(d));if(V.sel===id)renderStrip()}
+  }catch{DESK.noteOpen?.(id);return}
+  const t=A.sessions?.find(s=>s.id===id)?.title||'A session';
+  DESK.notify({kind:'done',title:`${DESK_DONE[act]} · ${t}`,body:'',session:id,tag:'done'+id.slice(0,12)});
+}
+DESK?.onNotifyAct?.(deskAct);
+DESK?.onNotifyOpen?.(id=>{if(first){history.replaceState(null,'','#'+id);return}   // the sessions are not in yet: open it once they are
+  if(!A.sessions?.some(s=>s.id===id))return;if(!$('sdim').hidden)closeSettings();if(V.isNew||V.sel!==id)openSession(id)});
 function renderNotifyPage(pg){
   pg.innerHTML=`<div class="pgh">Notifications</div><div class="cap2">${DESK?'Shown by this PC’s own notifications when Workwood is not in front. With it in front, only a session that needs you, when it is not the one showing. Your phone’s are chosen on the phone.':'They show in the Workwood window on this PC, not in a browser tab.'}</div>
     <div class="lgrp">Notify this PC when</div>${PH_KINDS.map(([k,n,dd])=>`<div class="srow"><span>${n}<small>${dd}</small></span><i class="stog ${deskOn(k)?'on':''}" data-dk="${k}"></i></div>`).join('')}

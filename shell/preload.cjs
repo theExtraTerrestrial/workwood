@@ -32,5 +32,7 @@ contextBridge.exposeInMainWorld('workwood', {
   // the system's own notifications (see notify.cjs): show one; a click on it opens its session; the taskbar glows
   notify: m => ipcRenderer.invoke('notify:show', m),
   onNotifyOpen: fn => ipcRenderer.on('notify:open', (e, session) => fn(session)),
+  onNotifyAct: fn => ipcRenderer.on('notify:act', (e, a) => fn(a)),   // a toast's button, done here in the background
+  noteOpen: session => ipcRenderer.invoke('notify:open', session),
   attention: on => ipcRenderer.invoke('notify:attention', !!on),
 });

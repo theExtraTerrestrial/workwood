@@ -110,8 +110,8 @@ export async function collect(file, cwd = null, stopAt = null) {
         for (const r of c) {
           if (r?.type !== 'tool_result') continue;
           if (asks.has(r.tool_use_id)) {
-            const qs = asks.get(r.tool_use_id), given = m.toolUseResult?.answers;
-            if (given && typeof given === 'object') for (const [q, a] of Object.entries(given)) { facts.answers.push({ ts, q, a: String(a) }); lines.push(`You answered "${one(q)}": ${one(a)}`); }
+            const qs = asks.get(r.tool_use_id), given = m.toolUseResult?.answers, notes = m.toolUseResult?.annotations || {};
+            if (given && typeof given === 'object') for (const [q, x] of Object.entries(given)) { const n = notes[q]?.notes, a = String(x) + (typeof n === 'string' && n.trim() ? ` (note: ${n.trim()})` : ''); facts.answers.push({ ts, q, a }); lines.push(`You answered "${one(q)}": ${one(a)}`); }
             else if (r.is_error) { const said = /and said: ([\s\S]+)$/.exec(textOf(r.content))?.[1]?.trim(); if (said) { facts.answers.push({ ts, q: qs.map(x => x.question).join(' / '), a: said }); lines.push(`You answered instead: ${one(said)}`); } }
             continue;
           }

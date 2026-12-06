@@ -501,7 +501,8 @@ export const ERRORS = {
 // What a question card was answered with, from its tool result: each question with its answer, or the words you
 // wrote instead of answering. Claude Code keeps the answers in the result (and its text says them as "question"="answer").
 // Declined or cancelled with nothing said: nothing to show. Each answer says which options it picked (`picks`, more than
-// one when the question let you pick several) or nothing when you wrote your own; words said instead of answering keep
+// one when the question let you pick several) or nothing when you wrote your own, and the note you wrote beside a pick
+// (`note`, from Claude Code's annotations); words said instead of answering keep
 // the questions they stood in for (`asked`), so the thread can show what was asked.
 const pickedOf = (q, a) => {
   const labels = (q?.options || []).map(o => o?.label).filter(Boolean);
@@ -518,12 +519,13 @@ function answersOf(questions, r, result) {
     return said ? { said, ...(qs.length ? { asked: qs.map(q => ({ q: q.question, head: q.header || null })) } : {}) } : null;
   }
   const given = result && typeof result.answers === 'object' && result.answers ? result.answers : {};
+  const noteOf = q => { const n = result?.annotations?.[q]?.notes; return typeof n === 'string' && n.trim() ? { note: n.trim() } : {}; };
   if (!Object.keys(given).length) for (const [, q, a] of text.matchAll(/"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g)) given[q] = a;
   const qs = questions.length ? questions : (result?.questions || []);
   const list = qs.map(q => ({ q: q.question, head: q.header || null, a: given[q.question] })).filter(x => x.a);
   for (const [q, a] of Object.entries(given)) if (!list.some(x => x.q === q) && a) list.push({ q, head: null, a: String(a) });
   return list.length ? { answers: list.map(x => { const a = String(x.a), picks = pickedOf(qs.find(q => q.question === x.q), a);
-    return { ...x, a, ...(picks ? { picks } : {}), ...(qs.find(q => q.question === x.q)?.multiSelect ? { multi: true } : {}) }; }) } : null;
+    return { ...x, a, ...(picks ? { picks } : {}), ...noteOf(x.q), ...(qs.find(q => q.question === x.q)?.multiSelect ? { multi: true } : {}) }; }) } : null;
 }
 
 // A slash command Claude Code ran by itself that failed — a /compact cut off by a limit, say — as the stop it is, with

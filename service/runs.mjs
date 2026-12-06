@@ -386,12 +386,15 @@ export async function setMode(sessionId, mode) {
 }
 
 /** Answers the card a turn is waiting on. */
-export function answer(sessionId, { requestId, action, choice, answers, text }) {
+export function answer(sessionId, { requestId, action, choice, answers, notes, text }) {
   const run = runs.get(sessionId), p = run?.pending;
   if (!p || p.id !== requestId) throw new Error('That question is no longer waiting.');
   const said = (text || '').trim();
   if (p.kind === 'question' && action === 'answer') {
-    return p.finish({ behavior: 'allow', updatedInput: { ...p.input, answers: answers || {} } });
+    // a note written beside a pick goes as Claude Code's annotation, which the agent reads as "question"="pick" notes: …
+    const annotations = Object.fromEntries(Object.entries(notes && typeof notes === 'object' ? notes : {})
+      .filter(([q, n]) => answers?.[q] && typeof n === 'string' && n.trim()).map(([q, n]) => [q, { notes: n.trim() }]));
+    return p.finish({ behavior: 'allow', updatedInput: { ...p.input, answers: answers || {}, ...(Object.keys(annotations).length ? { annotations } : {}) } });
   }
   if (action === 'allow') {
     let updatedPermissions;

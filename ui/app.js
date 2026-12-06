@@ -574,7 +574,7 @@ const ansKey=it=>V.sel+'|'+it.n;
 function answeredCard(it){
   const qs=it.said?(it.asked?.length?it.asked:[{q:'',head:'Question'}]):it.answers,n=qs.length,key=ansKey(it),at=Math.min(ansAt.get(key)||0,n-1);
   const own=(t,label)=>`<div class="aown"><i>${label}</i><div class="atxt">${esc(t)}</div></div>`;
-  const answer=x=>it.said?own(it.said,'You wrote instead'):x.picks?`<div class="apicks">${x.picks.map(p=>`<span class="apk"><span class="mark ${x.multi?'sq':''}">${svg('check')}</span>${esc(p)}</span>`).join('')}</div>`:own(x.a,'You wrote');
+  const answer=x=>it.said?own(it.said,'You wrote instead'):x.picks?`<div class="apicks">${x.picks.map(p=>`<span class="apk"><span class="mark ${x.multi?'sq':''}">${svg('check')}</span>${esc(p)}</span>`).join('')}</div>${x.note?own(x.note,'Your note'):''}`:own(x.a,'You wrote')+(x.note?own(x.note,'Your note'):'');
   return `<div class="ans ${n>1?'stack':''}" data-ans="${esc(key)}"><div class="steps2">${qs.map((x,k)=>`<button class="qhd ${k===at?'':'off'}" data-astep="${k}">${esc(x.head||'Question '+(k+1))}</button>`).join('')}<span class="cnt">${n>1?`${at+1} of ${n} · `:''}Answered</span></div>
     ${qs.map((x,k)=>`<div class="apage" ${k===at?'':'hidden'}>${x.q?`<div class="aq">${esc(x.q)}</div>`:''}${answer(x)}</div>`).join('')}</div>`;
 }
@@ -1396,7 +1396,8 @@ function optionsHtml(q,set){
 }
 // What you picked, and which one the side panel is showing.
 function qState(set){
-  const picked=V.q.picks[V.q.step]||[],eye=shownOpt(set),c=$('qcard');
+  const picked=V.q.picks[V.q.step]||[],eye=shownOpt(set),c=$('qcard'),box=$('qText');
+  if(box)box.placeholder=picked.length?(picked.length>1?'Add a note to your picks…':'Add a note to your pick…'):'Or type your own answer…';   // beside a pick, what you type goes with it
   c.querySelectorAll('[data-opt]').forEach(o=>o.classList.toggle('on',picked.includes(+o.dataset.opt)));
   c.querySelectorAll('[data-big]').forEach(b=>{const on=eye!=null&&set.tabs[+b.dataset.big]?.opt===eye;b.classList.toggle('on',on);if(b.classList.contains('eye'))b.textContent=on?'shown →':'view'});
 }
@@ -1412,7 +1413,7 @@ function renderCompare(set){
 const shownOpt=set=>{const w=V.q.show[V.q.step]??0;return set&&V.side==='compare'&&!V.pv&&w!=='all'?set.tabs[Math.min(+w||0,set.tabs.length-1)].opt:null};
 $('cmSeg').onclick=e=>{const b=e.target.closest('[data-cmp]'),set=compareSet();if(!b||!set)return;
   const i=V.q.step,w=b.dataset.cmp==='all'?'all':+b.dataset.cmp;V.q.show[i]=w;
-  const t=set.tabs[w];if(t&&t.opt!==null&&!set.q.multiSelect){V.q.picks[i]=[t.opt];V.q.typed[i]=''}
+  const t=set.tabs[w];if(t&&t.opt!==null&&!set.q.multiSelect)V.q.picks[i]=[t.opt]
   renderCard()};
 $('cmFull').onclick=()=>{V.full=!V.full;renderPanel()};
 $('cmClose').onclick=()=>{V.side=null;V.full=false;renderCard()};
@@ -2419,7 +2420,7 @@ $('qcard').onclick=async e=>{
     if(open){V.side=null;V.full=false}else{V.q.show[i]=t;V.side='compare';V.pv=null}
     renderPanel();renderCard();return}
   if(o){const i=V.q.step,k=+o.dataset.opt,multi=p.input.questions[i].multiSelect,cur=V.q.picks[i]||[];
-    V.q.picks[i]=multi?(cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]):[k];V.q.typed[i]='';
+    V.q.picks[i]=multi?(cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]):[k];   // what you typed stays: beside a pick it is a note on it
     const t=compareSet()?.tabs.findIndex(x=>x.opt===k);if(t>=0&&V.side==='compare'&&V.q.show[i]!=='all')V.q.show[i]=t;   // the open panel follows your pick
     renderCard();return}
   if(e.target.closest('[data-mic]')){if(e.detail===0)R?stopVoice():startVoice('qText');return}   // the mouse is handled on pointerdown
@@ -2433,10 +2434,11 @@ $('qcard').onclick=async e=>{
   if(act==='back'){V.q.step--;renderCard();return}
   let payload;
   if(act==='send'){
-    const answers={};
-    p.input.questions.forEach((q,i)=>{const typed=(V.q.typed[i]||'').trim(),labels=(V.q.picks[i]||[]).map(k=>q.options[k].label);answers[q.question]=typed||labels.join(', ')||(V.q.skipped?.[i]?'Skipped':'')});
+    const answers={},notes={};
+    p.input.questions.forEach((q,i)=>{const typed=(V.q.typed[i]||'').trim(),labels=(V.q.picks[i]||[]).map(k=>q.options[k].label);
+      answers[q.question]=labels.join(', ')||typed||(V.q.skipped?.[i]?'Skipped':'');if(labels.length&&typed)notes[q.question]=typed});
     if(Object.values(answers).some(v=>!v)){oops('Pick an option or type an answer for each question.');return}
-    payload={action:'answer',answers};
+    payload={action:'answer',answers,notes};
   }else if(act==='allow')payload={action:text?'deny':'allow',choice:a.dataset.choice,text};
   else payload={action:'deny',text};
   V.ans=p.id;renderCard();renderThread();toBottom(true);$('input').focus();

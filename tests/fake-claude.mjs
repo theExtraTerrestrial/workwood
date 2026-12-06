@@ -104,10 +104,11 @@ const ask = (toolName, input, suggestions = []) => new Promise(resolve => {
   // and said in the text; declined, an error with the reason
   waiting.set(requestId, toolName !== 'AskUserQuestion' ? resolve : r => {
     const answers = r.behavior === 'allow' ? r.updatedInput?.answers || {} : null;
-    const content = answers ? `User has answered your questions: ${Object.entries(answers).map(([q, a]) => `"${q}"="${a}"`).join(', ')}. You can now continue with the user's answers in mind.` : r.message;
+    const notes = r.updatedInput?.annotations || {}, result = answers ? { questions: input.questions, answers, ...(r.updatedInput?.annotations ? { annotations: notes } : {}) } : null;
+    const content = answers ? `User has answered your questions: ${Object.entries(answers).map(([q, a]) => `"${q}"="${a}"${notes[q]?.notes ? ` notes: ${notes[q].notes}` : ''}`).join(', ')}. You can now continue with the user's answers in mind.` : r.message;
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, content, ...(answers ? {} : { is_error: true }) }] };
-    out({ type: 'user', message, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID(), ...(answers ? { tool_use_result: { questions: input.questions, answers } } : {}) });
-    record({ type: 'user', uuid: randomUUID(), message, ...(answers ? { toolUseResult: { questions: input.questions, answers } } : {}) });
+    out({ type: 'user', message, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID(), ...(answers ? { tool_use_result: result } : {}) });
+    record({ type: 'user', uuid: randomUUID(), message, ...(answers ? { toolUseResult: result } : {}) });
     resolve(r);
   });
   out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: toolName, input, tool_use_id: toolUseId, permission_suggestions: suggestions } });
@@ -337,7 +338,7 @@ async function turn(prompt, said = prompt, uuid) {
       { question: 'Which direction should I take?', header: 'Direction', multiSelect: false, options: [{ label: 'Light', description: 'Minimal.' }, { label: 'Dark', description: 'Matches the dashboard.' }] },
       { question: 'What else should it include?', header: 'Scope', multiSelect: true, options: [{ label: 'Tests', description: 'Update specs.' }, { label: 'Docs', description: 'Update the readme.' }, { label: 'Mobile', description: 'Small screens.' }] }] };
     const r = await ask('AskUserQuestion', input);
-    return r.behavior === 'allow' ? (text('ANSWERS ' + JSON.stringify(r.updatedInput.answers)), finish('ok')) : (text('DECLINED ' + r.message), finish('ok'));
+    return r.behavior === 'allow' ? (text('ANSWERS ' + JSON.stringify(r.updatedInput.answers) + (r.updatedInput.annotations ? ' NOTES ' + JSON.stringify(r.updatedInput.annotations) : '')), finish('ok')) : (text('DECLINED ' + r.message), finish('ok'));
   }
   if (/\bPERMISSION\b/.test(prompt)) {
     const r = await ask('Bash', { command: 'touch probe.txt', description: 'Create an empty probe file' },

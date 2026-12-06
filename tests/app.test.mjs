@@ -2337,6 +2337,22 @@ ui('window: a typed answer replaces the options', async () => {
   assert.equal(await card.locator('.apage:not([hidden]) .apk').count(), 0);
 });
 
+ui('window: a note typed beside a pick goes with it', async () => {
+  await startNew('ASK me with a note');
+  await page.fill('#qText', 'but darker');                                          // typed first, then picked: it stays, as a note
+  await page.click('.qopt:has-text("Dark")');
+  assert.equal(await page.inputValue('#qText'), 'but darker');
+  assert.equal(await page.getAttribute('#qText', 'placeholder'), 'Add a note to your pick…');
+  await page.click('[data-act=next]');
+  await page.click('.qopt:has-text("Docs")'); await page.click('[data-act=send]');
+  await page.waitForSelector('.ai:has-text("ANSWERS")');
+  assert.match(await page.locator('.ai').last().innerText(), /"Dark".*"Docs".*NOTES.*"notes":"but darker"/);
+  const card = page.locator('.ans').last();                                         // the pick, and the note under it
+  assert.match(await card.locator('.apage:not([hidden])').innerText(), /Dark\s+Your note\s+but darker/i);
+  const saved = await session(await page.evaluate(() => V.sel));                    // read back from the history the same way
+  assert.equal(saved.items.filter(i => i.kind === 'answers').at(-1).answers[0].note, 'but darker');
+});
+
 ui('window: Stop on a question card ends the turn without an answer, by click or by Escape', async () => {
   await startNew('ASK and then stop');
   await page.waitForSelector('#qcard:has-text("Which direction")');

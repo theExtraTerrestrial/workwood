@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 85: resizing the sidebar and the side panel (wireframes)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#17181b;--side:#121315;--blk:#26282c;--blk2:#33363b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.18);
+    --text:#e9eaec;--dim:#9a9ea6;--faint:#61656d;--note:#7fb4ff;--note-soft:rgba(127,180,255,.12);--hot:#e2756f;--pop:#1f2124}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#fbfbfc;--side:#f1f2f4;--blk:#e2e4e8;--blk2:#cfd2d8;--line:rgba(0,0,0,.09);--line2:rgba(0,0,0,.2);
+    --text:#1a1c20;--dim:#5d616a;--faint:#9ea2aa;--note:#2f6fd6;--note-soft:rgba(47,111,214,.09);--hot:#c4463f;--pop:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}
+  .top h1{font-size:17px;margin:0;flex:1}.top>span{color:var(--faint);font-size:12px}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:740px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  h3{font-size:14px;margin:42px 0 2px;display:flex;align-items:baseline;gap:10px}
+  h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--note);background:var(--note-soft);padding:1px 7px;border-radius:5px}
+  .why{color:var(--dim);margin:0 0 12px;max-width:760px}.why b{color:var(--text);font-weight:600}
+
+  /* ---------- the live wireframe ---------- */
+  .ctl{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--dim);margin:0 0 10px;flex-wrap:wrap}
+  .ctl input{accent-color:var(--note);width:220px}
+  .ctl b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+  .win{height:430px;border:1px solid var(--line2);border-radius:10px;background:var(--win);display:flex;position:relative;overflow:hidden;user-select:none;margin:0 auto}
+  .side{flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  .sh{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+  .sh::before{content:"";width:56px;height:8px;border-radius:4px;background:var(--blk2)}
+  .ss{flex:1;padding:2px 8px;overflow:hidden}
+  .g{height:6px;width:40%;background:var(--blk2);border-radius:4px;margin:12px 4px 7px}
+  .s{height:22px;border-radius:6px;display:flex;align-items:center;gap:7px;padding:0 6px}
+  .s i{width:13px;height:13px;border-radius:4px;background:var(--blk2);flex:none}
+  .s u{height:6px;border-radius:4px;background:var(--blk);flex:1;max-width:var(--w,70%)}
+  .s.cur{background:var(--blk)}.s.cur u{background:var(--blk2)}
+  .side.strip .sh::before,.side.strip .g{width:20px;margin-left:auto;margin-right:auto}.side.strip .s u{display:none}.side.strip .s{justify-content:center}
+  .conv{flex:1;min-width:0;display:flex;flex-direction:column}
+  .mh{height:34px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 14px}
+  .mh::before{content:"";height:7px;width:110px;border-radius:4px;background:var(--blk2)}
+  .th{flex:1;padding:14px 18px;overflow:hidden}
+  .b{height:7px;border-radius:4px;background:var(--blk);margin:7px 0}
+  .me{height:24px;width:45%;margin:0 0 12px auto;border-radius:10px;background:var(--blk)}
+  .box{margin:0 18px 14px;height:36px;border-radius:12px;border:1px solid var(--line2);flex:none}
+  .panel{flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+  .ph{height:34px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 10px}
+  .ph i{height:18px;width:54px;border-radius:5px;background:var(--blk)}.ph i:first-child{background:var(--blk2)}
+  .pv{flex:1;margin:10px;border-radius:8px;background:repeating-linear-gradient(135deg,var(--blk) 0 8px,transparent 8px 16px);opacity:.6}
+  .win.full .conv{display:none}.win.full .panel{flex:1;border-left:0}
+
+  /* the edge you drag: invisible until you point at it */
+  .edge{position:absolute;top:0;bottom:0;width:9px;margin-left:-5px;cursor:col-resize;z-index:3}
+  .edge::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent;transition:background .12s,width .12s,left .12s}
+  .edge:hover::after,.edge.on::after{background:var(--note);width:2px;left:3.5px;transition-delay:.15s}
+  .edge.on::after{transition-delay:0s}
+  .tag{position:absolute;top:44px;transform:translateX(-50%);padding:2px 8px;border-radius:6px;background:var(--pop);box-shadow:0 0 0 1px var(--line2),0 4px 14px rgba(0,0,0,.3);font-size:11.5px;font-weight:600;white-space:nowrap;z-index:4;pointer-events:none;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .12s}
+  .tag.on{opacity:1}.tag.snap{color:var(--note)}
+  .ghost{position:absolute;top:0;bottom:0;background:var(--note-soft);border:1px dashed var(--note);z-index:2;pointer-events:none;display:none;border-radius:4px}
+  .hint{font-size:11.5px;color:var(--faint);margin:8px 0 0}
+
+  /* ---------- small static frames ---------- */
+  .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+  .cell .cap{font-size:12px;color:var(--dim);margin-top:7px;line-height:1.45}.cell .cap b{color:var(--text);font-weight:600}
+  .mini{height:150px;border:1px solid var(--line2);border-radius:8px;background:var(--win);display:flex;position:relative;overflow:hidden}
+  .mini .side{width:28%}.mini .side.strip{width:9%}.mini .sh{height:20px}.mini .ss{padding:2px 5px}.mini .s{height:14px;gap:4px;padding:0 3px}.mini .s i{width:8px;height:8px}.mini .g{margin:8px 4px 4px}
+  .mini .mh,.mini .ph{height:20px}.mini .ph i{height:10px;width:26px}.mini .th{padding:8px 10px}.mini .box{height:18px;margin:0 10px 8px;border-radius:7px}
+  .mini .b{height:5px;margin:5px 0}.mini .me{height:12px;margin-bottom:6px}
+  .mini .lit{position:absolute;top:0;bottom:0;width:2px;background:var(--note)}
+  .mini .tag{opacity:1;top:28px;font-size:10.5px}
+  .mini .cur{position:absolute;font-size:15px;line-height:1;color:var(--text);transform:translate(-50%,-50%)}
+  .chip{display:inline-flex;align-items:center;gap:3px;height:12px;padding:0 5px;border-radius:4px;background:var(--note-soft);color:var(--note);font-size:9px;font-weight:700;margin-left:auto}
+
+  .pc{display:flex;gap:18px;font-size:12px;color:var(--dim);margin:10px 0 0;max-width:760px;flex-wrap:wrap}
+  .pc span:first-child::before{content:"+ ";color:var(--note)}.pc span:last-child::before{content:"− ";color:var(--hot)}
+
+  details{margin:40px 0 0;font-size:12.5px;color:var(--dim);line-height:1.65;max-width:820px}
+  details summary{cursor:pointer;font-weight:600;color:var(--faint)}
+  details ul{margin:8px 0 0;padding-left:18px}details b,details code{color:var(--text);font-weight:600}
+  .oq{margin:34px 0 0;max-width:820px}.oq h4{font-size:14px;margin:0 0 6px}
+  .oq ol{margin:0;padding-left:20px;color:var(--dim)}.oq li{margin:7px 0;line-height:1.55}.oq li b{color:var(--text);font-weight:600}
+</style></head><body><div class="wrap">
+
+<div class="top"><h1>Resizing the sidebar and the side panel</h1><span>round 85 · wireframes</span>
+  <button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<p class="intro">Today both widths are fixed: the sidebar is <b>268 px</b> or the <b>52 px</b> strip, the side panel (preview, outline, changes) <b>46%</b> or full width. Users want to set them.</p>
+
+<h3>A · Drag the edges <em>Recommended</em></h3>
+<p class="why">Point at a border, it lights; drag it. <b>Snaps</b> reuse states that already exist: drag the sidebar narrow and it becomes the strip; drag the panel over the conversation and it goes full width. <b>Double-click</b> an edge for its default. Try it below.</p>
+
+<div class="ctl">Window <input id="ww" type="range" min="620" max="1044" value="1000"> <b id="wwv"></b> <span id="auto" style="color:var(--note)"></span>
+  <span style="margin-left:auto"><button class="tbtn" id="reset">Defaults</button></span></div>
+<div class="win" id="win">
+  <div class="side" id="side"><div class="sh"></div><div class="ss">
+    <div class="g"></div><div class="s cur"><i></i><u style="--w:80%"></u></div><div class="s"><i></i><u style="--w:55%"></u></div><div class="s"><i></i><u style="--w:68%"></u></div>
+    <div class="g"></div><div class="s"><i></i><u style="--w:62%"></u></div><div class="s"><i></i><u style="--w:74%"></u></div>
+    <div class="g"></div><div class="s"><i></i><u style="--w:50%"></u></div><div class="s"><i></i><u style="--w:70%"></u></div><div class="s"><i></i><u style="--w:58%"></u></div></div></div>
+  <div class="conv"><div class="mh"></div><div class="th">
+    <div class="me"></div><div class="b" style="width:92%"></div><div class="b" style="width:84%"></div><div class="b" style="width:60%"></div>
+    <div class="me" style="width:30%;margin-top:16px"></div><div class="b" style="width:88%"></div><div class="b" style="width:72%"></div></div><div class="box"></div></div>
+  <div class="panel" id="panel"><div class="ph"><i></i><i></i></div><div class="pv"></div></div>
+  <div class="edge" id="eS"></div><div class="edge" id="eP"></div>
+  <div class="ghost" id="ghost"></div>
+  <div class="tag" id="tag"></div>
+</div>
+<p class="hint">Numbers are the real app's pixels (this frame is drawn at two thirds). Narrow the window: the panel keeps its share, the sidebar gives way to the strip first, as it does today.</p>
+
+<h3 style="margin-top:34px">The moments</h3>
+<div class="row">
+  <div class="cell"><div class="mini"><div class="side"><div class="sh"></div><div class="ss"><div class="g"></div><div class="s cur"><i></i><u></u></div><div class="s"><i></i><u></u></div></div></div><div class="conv"><div class="mh"></div><div class="th"><div class="me"></div><div class="b"></div></div><div class="box"></div></div>
+    <div class="lit" style="left:calc(28% - 1px)"></div><div class="cur" style="left:28%;top:70%">⇔</div></div>
+    <div class="cap"><b>Point</b> · after a beat the border lights; no handle sits there otherwise.</div></div>
+  <div class="cell"><div class="mini"><div class="side" style="width:38%"><div class="sh"></div><div class="ss"><div class="g"></div><div class="s cur"><i></i><u></u></div><div class="s"><i></i><u></u></div></div></div><div class="conv"><div class="mh"></div><div class="th"><div class="me"></div><div class="b"></div></div><div class="box"></div></div>
+    <div class="lit" style="left:calc(38% - 1px)"></div><div class="tag" style="left:38%">344 px</div></div>
+    <div class="cap"><b>Drag</b> · the width rides along. Long names show more before they cut off.</div></div>
+  <div class="cell"><div class="mini"><div class="side strip"><div class="sh"></div><div class="ss"><div class="g"></div><div class="s cur"><i></i><u></u></div><div class="s"><i></i><u></u></div></div></div><div class="conv"><div class="mh"></div><div class="th"><div class="me"></div><div class="b"></div></div><div class="box"></div></div>
+    <div class="lit" style="left:calc(9% - 1px)"></div><div class="tag snap" style="left:22%">Strip</div></div>
+    <div class="cap"><b>Snap to the strip</b> · past 150 px. Drag it out again and it comes back at your width.</div></div>
+  <div class="cell"><div class="mini"><div class="side"><div class="sh"></div><div class="ss"><div class="g"></div><div class="s cur"><i></i><u></u></div></div></div><div class="panel" style="flex:1;border-left:0"><div class="ph"><i></i><i></i></div><div class="pv"></div></div>
+    <div class="lit" style="left:28%"></div><div class="tag snap" style="left:44%">Full width</div></div>
+    <div class="cap"><b>Snap to full width</b> · the same state as the panel's Full width button. Drag back while still holding, or press Show conversation.</div></div>
+</div>
+
+<h3>B · Width steps, no dragging</h3>
+<p class="why">A button in the panel header steps <b>⅓ · ½ · ⅔ · Full</b>; the sidebar gets <b>Narrow · Normal · Wide</b> in Settings beside its strip toggle.</p>
+<div class="row">
+  <div class="cell"><div class="mini"><div class="side"><div class="sh"></div><div class="ss"><div class="g"></div><div class="s cur"><i></i><u></u></div><div class="s"><i></i><u></u></div></div></div><div class="conv"><div class="mh"></div><div class="th"><div class="me"></div><div class="b"></div></div><div class="box"></div></div>
+    <div class="panel" style="width:42%"><div class="ph"><i></i><span class="chip">½ ▸</span></div><div class="pv"></div></div></div>
+    <div class="cap"><b>Panel</b> · click the chip to step; the Full width button folds into it.</div></div>
+  <div class="cell"><div class="mini" style="display:block;padding:12px 14px;font-size:11px;color:var(--dim)">
+    <div style="font-weight:600;color:var(--text);margin-bottom:8px">Sidebar</div>
+    <div style="display:flex;gap:4px"><span class="tbtn" style="font-size:10.5px">Strip</span><span class="tbtn" style="font-size:10.5px">Narrow</span><span class="tbtn" style="font-size:10.5px;color:var(--text);box-shadow:0 0 0 1px var(--line2)">Normal</span><span class="tbtn" style="font-size:10.5px">Wide</span></div>
+    <div style="margin-top:12px;color:var(--faint)">Settings → Appearance</div></div>
+    <div class="cap"><b>Sidebar</b> · four fixed widths, chosen once.</div></div>
+</div>
+<div class="pc"><span>Nothing to aim at; works by keyboard and on a trackpad</span><span>Not what people try first; never quite the width they wanted</span></div>
+
+<details><summary>Under the hood</summary><ul>
+  <li><b>Sidebar</b>: 200–420 px, default 268; below 150 snaps to the 52 px strip. Saved as <code>ww.sideW</code> beside today's <code>ww.side</code> (auto / full / compact): dragging to the strip sets <code>compact</code>, dragging out sets <code>full</code>.</li>
+  <li><b>Panel</b>: saved as a <b>share</b> of the room right of the sidebar (<code>ww.panelW</code>, default .46), so it follows window size. It never leaves the conversation less than 480 px (today's rule in <code>autoCompact</code>) nor gets below 340 px; pulled past that, it snaps to the existing <code>V.full</code>.</li>
+  <li><code>autoCompact()</code> uses the saved widths instead of 268 and .46/.54, so the window still folds the sidebar to the strip first when room is short.</li>
+  <li>Widths live in the window's <code>localStorage</code>: the Windows and Linux windows each keep their own. The phone has no side-by-side layout and ignores them.</li>
+  <li>While dragging, the preview's iframe gets <code>pointer-events:none</code> so it doesn't swallow the mouse; the width is applied per frame and saved on release.</li>
+</ul></details>
+
+<div class="oq"><h4>Open questions</h4><ol>
+  <li><b>A or B?</b> I'd do A. B could come later as a keyboard way in, if anyone asks.</li>
+  <li><b>One panel width, or one per kind?</b> A preview usually wants more room than the outline or Changes. I'd keep two: one for previews, one shared by outline, Changes and compare.</li>
+  <li><b>Remember per project?</b> I'd say no: one width for the whole window, so it doesn't jump when you switch sessions.</li>
+  <li><b>Sidebar range 200–420 px</b>, snapping to the strip below 150: right for you, or should it go wider?</li>
+  <li><b>Dragging the panel to the right edge:</b> stop at 340 px (I'd do this; × still closes it), or close it?</li>
+</ol></div>
+
+</div>
+<script>
+const S=1.5;                                   // frame px → real px
+const DEF={side:268,strip:false,frac:.46,full:false},MIN={side:200,max:420,snap:150,stripW:52,conv:480,panel:340};
+let st={...DEF};
+const $=id=>document.getElementById(id),win=$('win');
+function lay(dragging){
+  const RW=win.clientWidth*S;
+  let autoStrip=false,sideR=st.strip?MIN.stripW:st.side;
+  let rest=RW-sideR;
+  if(!st.full&&!st.strip&&rest-MIN.conv<MIN.panel){autoStrip=true;sideR=MIN.stripW;rest=RW-sideR}
+  let panR=st.full?rest:Math.max(MIN.panel,Math.min(st.frac*rest,rest-MIN.conv));
+  if(!st.full&&rest-MIN.conv<MIN.panel)panR=Math.max(rest*.5,rest-MIN.conv);  // too narrow even so: share what is left
+  $('side').style.width=sideR/S+'px';$('side').classList.toggle('strip',sideR===MIN.stripW);
+  $('panel').style.width=st.full?'':panR/S+'px';win.classList.toggle('full',st.full);
+  $('eS').style.left=sideR/S+'px';$('eP').style.left=(st.full?sideR:RW-panR)/S+'px';
+  $('wwv').textContent=Math.round(RW)+' px';$('auto').textContent=autoStrip?'sidebar folded to the strip: room is short':'';
+  return {RW,sideR,rest,panR}
+}
+function tag(x,t,snap){const g=$('tag');g.style.left=x+'px';g.textContent=t;g.classList.add('on');g.classList.toggle('snap',!!snap)}
+function drag(edge,move){
+  edge.addEventListener('pointerdown',e=>{e.preventDefault();edge.setPointerCapture(e.pointerId);edge.classList.add('on');
+    const mv=ev=>{const r=win.getBoundingClientRect(),x=Math.max(0,Math.min(ev.clientX-r.left,r.width));move(x);};
+    const up=()=>{edge.classList.remove('on');$('tag').classList.remove('on');edge.removeEventListener('pointermove',mv);edge.removeEventListener('pointerup',up)};
+    edge.addEventListener('pointermove',mv);edge.addEventListener('pointerup',up);mv(e)});
+}
+drag($('eS'),x=>{const real=x*S;
+  if(real<MIN.snap){st.strip=true;lay();tag(x+40,'Strip',1);return}
+  st.strip=false;st.side=Math.round(Math.max(MIN.side,Math.min(MIN.max,real)));const L=lay();tag(L.sideR/S+40,st.side+' px')});
+drag($('eP'),x=>{const real=x*S,RW=win.clientWidth*S,sideR=st.strip?MIN.stripW:st.side,rest=RW-sideR,conv=real-sideR;
+  if(conv<MIN.conv-80){st.full=true;lay();tag(sideR/S+70,'Full width',1);return}
+  st.full=false;const pan=Math.max(MIN.panel,Math.min(rest-MIN.conv,RW-real));st.frac=pan/rest;const L=lay();
+  tag((L.RW-L.panR)/S-40,Math.round(L.panR)+' px · '+Math.round(L.panR/L.rest*100)+'%')});
+$('eS').ondblclick=()=>{st.side=DEF.side;st.strip=false;lay()};
+$('eP').ondblclick=()=>{st.frac=DEF.frac;st.full=false;lay()};
+$('reset').onclick=()=>{st={...DEF};lay()};
+$('ww').oninput=e=>{win.style.width=e.target.value+'px';lay()};
+win.style.width=$('ww').value+'px';lay();addEventListener('resize',()=>lay());
+</script>
+</body></html>

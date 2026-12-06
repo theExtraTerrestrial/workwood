@@ -3643,6 +3643,56 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
   } finally { await page.setViewportSize(size); await page.evaluate(() => localStorage.removeItem('ww.side')); }
 });
 
+ui('window: the sidebar and the side panel are as wide as you drag their edges; past the end they become the strip or full width', async () => {
+  const size = page.viewportSize(), w = sel => page.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().width), sel);
+  const near = (a, b) => assert.ok(Math.abs(a - b) <= 1, `${a} is not ${b}`);   // a share of the room lands on a fraction of a pixel
+  const drag = async (sel, dx, end) => {
+    const b = await page.locator(sel).boundingBox(), x = b.x + b.width / 2, y = b.y + 300;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 6 });
+    const tag = await page.locator('#rzTag').innerText(); if (!end) await page.mouse.up(); return tag;
+  };
+  try {
+    // the sidebar: 200–420 px, the strip below 150, back at your width, double-click for 268
+    assert.equal(await w('.side'), 268);
+    assert.equal(await drag('#rszS', 60), '328 px'); assert.equal(await w('.side'), 328);
+    assert.equal(await page.locator('#rzTag').isHidden(), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), '328');
+    await drag('#rszS', 400); assert.equal(await w('.side'), 420);
+    assert.equal(await drag('#rszS', -330), 'Strip'); assert.equal(await w('.side'), 52);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'compact');
+    await drag('#rszS', 250); assert.equal(await w('.side'), 302); assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'auto');
+    await page.dblclick('#rszS'); assert.equal(await w('.side'), 268);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), null);
+
+    // the panel: a preview keeps its own width, as a share of the room; over the conversation it goes full width
+    await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3');
+    await page.click('#bPreview'); await page.waitForSelector('#panel:not([hidden])');
+    const room = await w('#split'), was = await w('#panel');
+    near(was, Math.round(room * .46));
+    await drag('#rszP', -100); near(await w('#panel'), was + 100);
+    near(Math.round(await page.evaluate(() => +localStorage.getItem('ww.panelW.pv')) * room), was + 100);
+    await drag('#rszP', 2000); near(await w('#panel'), 340);                                  // never under 340
+    await drag('#rszP', -2000); assert.equal(await page.locator('#conv').isHidden(), true);           // full width
+    assert.equal(await page.locator('#bFull.on').count(), 1);
+    assert.equal(await page.locator('#rszP').isHidden(), true);                                       // its edge would sit on the sidebar's
+    await page.click('#bFull'); near(await w('#panel'), 340);                                 // back to the width you set
+    // still dragging, it comes back from full width
+    const left = await page.evaluate(() => document.querySelector('#split').getBoundingClientRect().left);
+    assert.equal(await drag('#rszP', -2000, true), 'Full width'); await page.mouse.move(left + 600, 300, { steps: 4 });
+    await page.mouse.up(); assert.equal(await page.locator('#conv').isVisible(), true); near(room - await w('#panel'), 600);
+    // the outline has its own width, and doesn't go full width: the conversation keeps 480
+    await more('outline'); near(await w('#panel'), Math.round(room * .46));
+    await drag('#rszP', -2000); assert.equal(await page.locator('#conv').isVisible(), true); near(room - await w('#panel'), 480);
+    await page.dblclick('#rszP'); near(await w('#panel'), Math.round(room * .46));
+    await page.click('#bPreview'); near(room - await w('#panel'), 600);                       // the preview's is kept
+    await page.dblclick('#rszP'); near(await w('#panel'), Math.round(room * .46));
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.panelW.pv')), null);
+  } finally {
+    await page.mouse.up(); await page.setViewportSize(size);
+    await page.evaluate(() => ['ww.side', 'ww.sideW', 'ww.panelW.pv', 'ww.panelW.side'].forEach(k => localStorage.removeItem(k)));
+  }
+});
+
 ui('window: Settings is one size on every tab, Profiles too', async () => {
   await page.evaluate(() => openSettings(0));          // not by the gear: the next test's click on it would land inside its double-click guard
   const sizes = [];

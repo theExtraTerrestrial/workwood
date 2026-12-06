@@ -700,6 +700,7 @@ function renderPanel(){
   const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length+srvRows().length)>0;$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();
+  pwKind=open?'pv':'side';pwCanFull=!!(open||cm);applyPw();
   $('split').classList.toggle('full',!!(open||cm)&&V.full);markCards();fitSide();
   if(!open){if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
   $('pName').textContent=f.name;$('pCnt').textContent=W.length>1?`${i+1} of ${W.length}`:'';
@@ -2201,10 +2202,21 @@ $('spage').onchange=async e=>{
   window.workwood.onEnvStatus?.(now=>{st=now||{};draw()})}}
 
 /* ---------- sidebar width: full, or a strip of project tiles when room is short or you ask for it ---------- */
+const RZ={side:{min:200,max:420,strip:150,def:268},panel:{min:340,conv:480}};
+let sideW=+localStorage.getItem('ww.sideW')||0,pwKind='pv',pwCanFull=false,pwLive=0;   // sideW 0: the default; pwKind: pv (a preview) or side; pwLive: the share being dragged
+const pwKey=k=>'ww.panelW.'+k;
+const pwSaved=k=>{const f=+localStorage.getItem(pwKey(k));return f>0&&f<1?f:0};
+// The panel's width in px for the room right of the sidebar: what you set, else today's 46% (54% in a window up to 1100 px)
+const pwPx=(rest,f=pwSaved(pwKind))=>f?Math.min(f*rest,Math.max(RZ.panel.min,rest-RZ.panel.conv)):rest*(innerWidth<=1100?.54:.46);
+function applyPw(f=pwLive||pwSaved(pwKind)){   // a redraw mid-drag keeps the width under your hand
+  const s=$('split').style;
+  if(f)s.setProperty('--pw',`min(${(f*100).toFixed(2)}%, max(${RZ.panel.min}px, calc(100% - ${RZ.panel.conv}px)))`);else s.removeProperty('--pw')}
+function applySw(){const a=document.querySelector('.app').style;if(sideW)a.setProperty('--sw',sideW+'px');else a.removeProperty('--sw')}
 let sidePref=localStorage.getItem('ww.side')||'auto';
 const autoCompact=()=>{if(innerWidth<1000)return true;
   if($('panel').hidden||$('split').classList.contains('full'))return false;
-  return (innerWidth-268)*(innerWidth<=1100?.46:.54)<480};     // a side panel must leave the conversation room to read
+  const rest=innerWidth-(sideW||RZ.side.def);
+  return rest-pwPx(rest)<RZ.panel.conv};     // a side panel must leave the conversation room to read
 function fitSide(){const c=!PHONE&&(sidePref==='compact'||(sidePref==='auto'&&autoCompact()));if(c===V.compact)return;
   V.compact=c;document.querySelector('.app').classList.toggle('compact',c);hideTip();
   $('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';renderList()}
@@ -2212,6 +2224,34 @@ function setSide(p){sidePref=p;localStorage.setItem('ww.side',p);fitSide()}
 const toggleSide=()=>{const a=autoCompact();setSide(V.compact?(a?'full':'auto'):(a?'auto':'compact'))};
 $('bSide').onclick=toggleSide;
 addEventListener('resize',fitSide);
+
+/* ---------- widths you set by dragging an edge (design/round85.html) ----------
+   The sidebar: 200–420 px; narrower than 150 it becomes the strip. The panel: a share of the room right of the sidebar,
+   one for previews and one for the outline, Changes, compare and tasks; never under 340 px nor leaving the conversation
+   under 480; pulled over the conversation, a preview or compare goes full width. Double-click an edge for its default. */
+function dragEdge(el,move,done){
+  el.addEventListener('pointerdown',e=>{if(e.button!==0||PHONE)return;e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');document.body.classList.add('rsz-on');hideTip();
+    const mv=ev=>move(ev.clientX),up=()=>{el.classList.remove('on');document.body.classList.remove('rsz-on');rzTag();
+      el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);done()};
+    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
+function rzTag(x,text,snap,left){const t=$('rzTag');t.hidden=x==null;if(t.hidden)return;t.textContent=text;t.style.left=x+'px';t.classList.toggle('snap',!!snap);t.classList.toggle('l',!!left)}
+dragEdge($('rszS'),x=>{const r=document.querySelector('.side').getBoundingClientRect(),w=x-r.left;
+  if(w<RZ.side.strip){if(!V.compact)setSide('compact');rzTag(r.left+60,'Strip',1);return}
+  sideW=Math.round(Math.max(RZ.side.min,Math.min(RZ.side.max,w)));applySw();
+  if(V.compact)setSide(autoCompact()?'full':'auto');
+  rzTag(r.left+sideW+10,sideW+' px')},
+  ()=>{if(sideW)localStorage.setItem('ww.sideW',sideW);
+    if(!V.compact&&sidePref==='auto'&&autoCompact())setSide('full');   // you made it this wide: room short or not, keep it
+    else fitSide()});
+$('rszS').ondblclick=()=>{sideW=0;localStorage.removeItem('ww.sideW');applySw();if(V.compact)toggleSide();else fitSide()};
+dragEdge($('rszP'),x=>{const r=$('split').getBoundingClientRect(),rest=r.width,pan=r.right-x;
+  if(pwCanFull&&rest-pan<RZ.panel.conv-80){pwLive=0;if(!V.full){V.full=true;renderPanel()}rzTag(r.left+12,'Full width',1);return}
+  if(V.full){V.full=false;renderPanel()}
+  const px=Math.max(RZ.panel.min,Math.min(Math.max(RZ.panel.min,rest-RZ.panel.conv),pan));
+  pwLive=px/rest;applyPw(pwLive);rzTag(r.right-px-10,`${Math.round(px)} px · ${Math.round(pwLive*100)}%`,0,1)},
+  ()=>{if(pwLive)localStorage.setItem(pwKey(pwKind),pwLive.toFixed(4));pwLive=0;applyPw();fitSide()});
+$('rszP').ondblclick=()=>{localStorage.removeItem(pwKey(pwKind));V.full=false;renderPanel()};
+applySw();
 /* ---------- hover notes: one box for every element with something to say, always inside the window ----------
    data-tip      what it is, on one line where it fits
    data-tip-d    a dim line under it, for what the name alone does not say

@@ -155,6 +155,10 @@ export function learnWindow(model, size) {
 }
 export function windowFor(model, used = 0) {
   if (learned.has(model)) return Math.max(learned.get(model), used > 200000 ? 1000000 : 0);
+  return windowByName(model, used);
+}
+// What the model's name (and the conversation's length) tell, before Claude Code has reported anything
+export function windowByName(model, used = 0) {
   return /\[1m\]/i.test(model || '') || /^claude-(opus|sonnet|haiku|fable|mythos)-([5-9]|\d\d)/.test(model || '') || used > 200000 ? 1000000 : 200000;
 }
 

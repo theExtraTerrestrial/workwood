@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanupScript } from './windows-cleanup.mjs';
 import { electronVersion as version, electronZip, stageNative, writeApp, wslDistro } from './windows-parts.mjs';
 
 const distro = wslDistro();
@@ -23,12 +24,17 @@ const q = s => `'${s.replace(/'/g, "''")}'`;
 const here = p => execFileSync('wslpath', ['-u', p], { encoding: 'utf8' }).trim();
 const H = here(home);
 
-if (process.argv.includes('--remove')) {
-  fs.rmSync(here(link), { force: true }); fs.rmSync(H, { recursive: true, force: true });
-  console.log('Removed Workwood from the Start menu and from ' + home); process.exit(0);
-}
 const afterUpdate = process.argv.includes('--after-update');
 const running = `Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${home.replace(/'/g, "''")}\\*' }`;   // this window's processes
+const linuxEntry = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications', 'workwood.desktop');
+
+if (process.argv.includes('--remove')) {
+  if (ps(`@(${running}).Count`) !== '0') { console.error('The Workwood window is open, and Windows keeps its files while it runs. Close it, then run this again.'); process.exit(1); }
+  const n = ps(cleanupScript(home));
+  fs.rmSync(here(link), { force: true }); fs.rmSync(H, { recursive: true, force: true }); fs.rmSync(linuxEntry, { force: true });
+  console.log(`Removed Workwood from the Start menu and from ${home}${n !== '0' ? `, with ${n} pin(s), login and link entries pointing at it` : ''}. Your sessions and settings were not touched.`);
+  process.exit(0);
+}
 // The window program always sits at the same path, whatever Electron version is in it: pins on the taskbar, the
 // Start-menu shortcut and "open at login" all point at it, and must not break when Electron is updated.
 const exe = `${home}\\electron\\electron.exe`;
@@ -113,7 +119,6 @@ fs.rmSync(path.join(H, 'Workwood.vbs'), { force: true });
 fs.mkdirSync(path.join(os.homedir(), '.cache', 'workwood'), { recursive: true });
 writeApp(appDir, dir, { distro, dir });
 // An earlier install that missed WSL left a Linux launcher entry, which WSLg shows in the Start menu too.
-const linuxEntry = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'applications', 'workwood.desktop');
 if (fs.existsSync(linuxEntry)) { fs.rmSync(linuxEntry, { force: true }); console.log('Removed the Linux launcher entry, so the Start menu has only the Windows window.'); }
 // Written only when it is missing or points elsewhere, so that it does not change on every update.
 ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(link)});if((Test-Path -LiteralPath ${q(link)}) -and $s.TargetPath -eq ${q(exe)} -and $s.Arguments -eq ${q(`"${home}\\app"`)}){return};$s.TargetPath=${q(exe)};$s.Arguments=${q(`"${home}\\app"`)};$s.IconLocation=${q(`${home}\\app\\workwood.ico`)};$s.Description='Workwood';$s.WorkingDirectory=${q(home)};$s.Save()`);

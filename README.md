@@ -51,8 +51,23 @@ folder changes some other way (a `git pull` by hand, a merge) the window offers
 the same restart, so its copy never stays behind. It will not
 update over uncommitted changes in this folder, except a `package-lock.json`
 that only npm rewrote. The Windows window from before
-this feature has no restart: run `npm run install-app` once more after pulling. `npm run install-app -- --remove`
-takes the app away again; your sessions and settings stay.
+this feature has no restart: run `npm run install-app` once more after pulling.
+
+## Uninstall it
+
+```bash
+cd ~/workspace/workwood
+npm run uninstall-app            # asks before deleting Workwood's data
+```
+
+Quit Workwood first. This works the same on macOS, Linux and Windows, and inside WSL, where it also removes the
+Windows window. It removes the app, and on Windows also the taskbar and Start pins, the "open at login" entry, the
+`workwood://` link and the notification settings. It then lists Workwood's own data (`~/.cache/workwood`,
+`~/.config/workwood`, the window's settings, and from WSL the same folders on the Windows side) and asks before
+deleting it. Add `-- --all` to delete without asking, or `-- --keep-data` to keep it. It never touches your profiles
+(`~/.claude-profiles`), Claude Code and its history (`~/.claude`) or the Workwood folder itself; it prints the
+command to delete that folder last. `npm run install-app -- --remove` removes only the app. A downloaded
+Windows package has "Remove Workwood.cmd".
 
 ## Run it
 
@@ -84,7 +99,7 @@ Windows); the new-session menu offers what is inside them, and new folders are
 made in the first one. Left empty, it is `~/workspace`.
 
 The Windows side is a copy; when this folder changes, the window offers a
-restart that makes it again. `npm run shortcut -- --remove` takes it all away. `npm start` still opens the
+restart that makes it again. `npm run uninstall-app` takes it all away (see [Uninstall it](#uninstall-it)). `npm start` still opens the
 Linux window through WSLg.
 
 When started from a terminal: keep the terminal open while you use the app; closing it or pressing Ctrl+C quits.

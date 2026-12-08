@@ -1,5 +1,6 @@
 // Puts Workwood among your apps, built from this folder on this machine (or, with --remove, takes it away).
 //   npm run install-app            npm run install-app -- --remove
+// "npm run uninstall-app" (uninstall.mjs) does the --remove and then offers to delete Workwood's own data too.
 // macOS:          ~/Applications/Workwood.app
 // Linux:          an entry in the app launcher (~/.local/share/applications/workwood.desktop)
 // Windows:        the Start menu, with the window's files in %LOCALAPPDATA%\Workwood
@@ -127,8 +128,12 @@ async function windows() {
     else fs.rmSync(native, { recursive: true, force: true });
   };
   if (remove) {
+    const q = s => `'${s.replace(/'/g, "''")}'`;
+    if (ps(`@(Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ${q(home + '\\*')} }).Count`) !== '0') stop('Workwood is open, and Windows keeps its files while it runs. Close it, then run this again.');
+    const { cleanupScript } = await import('./windows-cleanup.mjs');
+    const n = ps(cleanupScript(home));
     dropNative(); fs.rmSync(link, { force: true }); fs.rmSync(home, { recursive: true, force: true });
-    console.log(`Removed Workwood from the Start menu and from ${home}. Your sessions and settings were not touched.`); return;
+    console.log(`Removed Workwood from the Start menu and from ${home}${n !== '0' ? `, with ${n} pin(s), login and link entries pointing at it` : ''}. Your sessions and settings were not touched.`); return;
   }
   const exe = needElectron('electron.exe');
   if (!fs.existsSync(path.join(dir, 'node_modules', 'node-pty'))) stop(`Run "npm install" in ${dir} first.`);

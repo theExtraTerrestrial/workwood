@@ -1,6 +1,6 @@
 # Puts Workwood on this PC: copies it to %LOCALAPPDATA%\Workwood and adds it to the Start menu.
 # Run it through "Install Workwood.cmd". -To and -NoShortcut exist for trying it out somewhere else.
-param([string]$To = (Join-Path $env:LOCALAPPDATA 'Workwood'), [switch]$NoShortcut, [switch]$Remove)
+param([string]$To = (Join-Path $env:LOCALAPPDATA 'Workwood'), [switch]$NoShortcut, [switch]$Remove, [switch]$All)
 $ErrorActionPreference = 'Stop'
 $src = Split-Path -Parent $MyInvocation.MyCommand.Path
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Workwood.lnk'
@@ -9,9 +9,33 @@ if (Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path 
   Write-Host 'Workwood is open. Close it, then run this again.'; exit 1
 }
 if ($Remove) {
+  # As shell/windows-cleanup.mjs: pins, shortcuts, the login entry, the workwood:// link and the notification settings
+  # that point into $To. -All also deletes Workwood's own data; profiles and Claude Code's history stay.
+  $ww = $To.TrimEnd('\'); $sh = New-Object -ComObject WScript.Shell
+  $in = { param($s) ([string]$s).ToLower().Contains(($ww + '\').ToLower()) }
+  $pins = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'
+  if (-not $NoShortcut) {
+    foreach ($d in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'), (Join-Path $pins 'TaskBar'), (Join-Path $pins 'StartMenu'))) {
+      if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Filter *.lnk | ForEach-Object {
+        if (& $in ($sh.CreateShortcut($_.FullName).TargetPath)) { Remove-Item -LiteralPath $_.FullName -Force } } } }
+    if (Test-Path $link) { Remove-Item -Force $link }
+  }
+  $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $ok = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+  if (Test-Path -LiteralPath $run) { $k = Get-Item -LiteralPath $run; foreach ($v in $k.GetValueNames()) { if (& $in ($k.GetValue($v))) {
+    Remove-ItemProperty -LiteralPath $run -Name $v; Remove-ItemProperty -LiteralPath $ok -Name $v -ErrorAction SilentlyContinue } } }
+  $cls = 'HKCU:\Software\Classes\workwood'
+  if (Test-Path -LiteralPath $cls) { $c = (Get-ItemProperty -LiteralPath "$cls\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
+    if (& $in $c) { Remove-Item -LiteralPath $cls -Recurse -Force } }
+  $nt = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Workwood'
+  if (Test-Path -LiteralPath $nt) { Remove-Item -LiteralPath $nt -Recurse -Force }
   if (Test-Path $To) { Remove-Item -Recurse -Force $To }
-  if (-not $NoShortcut -and (Test-Path $link)) { Remove-Item -Force $link }
-  Write-Host 'Workwood was removed. Your sessions and settings were not touched.'; exit 0
+  $data = @((Join-Path $env:USERPROFILE '.cache\workwood'), (Join-Path $env:USERPROFILE '.config\workwood'), (Join-Path $env:APPDATA 'Workwood')) | Where-Object { Test-Path -LiteralPath $_ }
+  if ($data) {
+    Write-Host 'Workwood was removed. Its own data is still here:'; $data | ForEach-Object { Write-Host "  $_" }
+    $yes = $All -or ((Read-Host 'Delete it too? Your profiles and Claude Code history stay. [y/N]') -match '^(y|yes)$')
+    if ($yes) { $data | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force }; Write-Host 'Deleted.' } else { Write-Host 'Kept.' }
+  } else { Write-Host 'Workwood was removed.' }
+  Write-Host 'Your profiles (.claude-profiles) and Claude Code (.claude) were not touched.'; exit 0
 }
 if (-not (Test-Path (Join-Path $src 'app\main.cjs'))) { Write-Host 'Unzip the whole folder first, then run this again.'; exit 1 }
 

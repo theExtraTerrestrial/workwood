@@ -141,7 +141,6 @@
 
   /* get it */
   .get{margin:60px 0 0;padding:64px 0 80px;text-align:center;position:relative}
-  .get .sub{margin-bottom:28px}
   .tabs{display:inline-flex;background:var(--surface);border-radius:13px;padding:3px;gap:2px;flex-wrap:wrap;justify-content:center}
   .tabs button{padding:8px 16px;border-radius:10px;font-size:14px;font-weight:600;color:var(--dim);transition:.2s}.tabs button.on{background:var(--bg);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
   .code{max-width:640px;margin:18px auto 0;text-align:left;border-radius:16px;background:var(--term);box-shadow:var(--shadow);overflow:hidden}
@@ -150,6 +149,8 @@
   .code .bar2 button{margin-left:auto;font-size:12px;font-weight:600;color:#a6aab2;padding:3px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}.code .bar2 button:hover{color:#fff}
   .code pre{margin:0;padding:18px 20px 20px;font:14px/1.9 "JetBrains Mono",ui-monospace,monospace;color:#e6e7ea;overflow-x:auto}
   .code pre s{text-decoration:none;color:#4fd6a4;user-select:none}.code pre q{quotes:none;color:#777c86}
+  .get h2{margin-bottom:28px}
+  .remove{margin:10px auto 0;color:var(--faint);font-size:14px;max-width:560px;text-wrap:balance}.remove code{font:13px "JetBrains Mono",monospace;color:var(--dim)}
   .after{margin:18px auto 0;color:var(--dim);font-size:15px;max-width:560px}.after b{color:var(--text)}
   .why{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;margin-top:34px;color:var(--faint);font-size:14px}.why span{display:flex;align-items:center;gap:8px}.why svg{color:var(--accent);font-size:16px}
   /* the features grid: one picture and one line each, a dark and a light picture swapped with the theme */
@@ -253,10 +254,10 @@
   <p class="tag rv">Stop watching <em>terminals.</em></p>
   <span class="k rv">Get it</span>
   <h2 class="rv">Four lines. <em>Built on your machine.</em></h2>
-  <p class="sub rv">No installer to download, so nothing for your antivirus to argue with.</p>
   <div class="tabs rv" id="tabs"></div>
   <div class="code rv"><div class="bar2"><i></i><i></i><i></i><span id="sh"></span><button id="copy">Copy</button></div><pre id="pre"></pre></div>
   <p class="after rv" id="after"></p>
+  <p class="remove rv">To remove it, run <code>npm run uninstall-app</code> in the same folder. It asks before deleting Workwood's data, and keeps your profiles and Claude Code history.</p>
   <div class="why rv"><span><svg class="i"><use href="#i-shield"/></svg>Runs only on your machine</span><span><svg class="i"><use href="#i-code"/></svg>Every line open to read</span><span><svg class="i"><use href="#i-lock"/></svg>Uses your own Claude sign-in</span></div>
 </div></section>
 

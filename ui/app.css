@@ -2088,6 +2088,22 @@ html.ph .side-foot kbd,html.ph kbd{display:none}
 .pfind .pfn{flex:none;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap}
 .pfind.none .pfn{color:#e5484d}
 .pfind .ib{width:26px;height:26px}.pfind .ib svg{width:14px;height:14px}
+/* find in the conversation: the same bar over the conversation's top right, beside the rail of turns */
+.cfind{top:10px;right:46px;width:min(460px,calc(100% - 70px))}
+.cfind .pfn{display:block;white-space:nowrap}   /* not the column of .pfn elsewhere */
+.cfind .pfn u{text-decoration:none;color:var(--accent);cursor:pointer}.cfind .pfn u:hover{text-decoration:underline}
+.cfind .cft{flex:none;height:22px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--faint)}
+.cfind .cft:hover{background:var(--surface);color:var(--dim)}.cfind .cft.on{color:var(--accent);background:var(--accent-soft)}
+.cfind .cfs{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
+::highlight(ww-find){background-color:var(--find-hit)}
+::highlight(ww-find-cur){background-color:var(--find-cur);color:var(--find-cur-text)}
+:root{--find-hit:rgba(255,200,70,.30);--find-cur:#f0b429;--find-cur-text:#17181b}
+[data-theme=light]{--find-hit:rgba(255,190,40,.38);--find-cur:#f0a500;--find-cur-text:#1a1c20}
+.acts .act .fnd,.tstub .fnd{margin-left:6px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:650;color:var(--find-cur);background:var(--find-hit)}
+[data-theme=light] .acts .act .fnd,[data-theme=light] .tstub .fnd{color:#8a5a00}
+.rail .fh i{width:15px;background:var(--find-cur);opacity:.7}
+.rail .fc i{width:22px;background:var(--find-cur);opacity:1}
+.olrow .snip{display:block;font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* an open menu in the message box or the row under it rises over the live dock above (.now), which otherwise wins where the box's entrance animation makes it a layer of its own */
 .box:has(>.row .pop:not([hidden])),.support:has(.pop:not([hidden])){position:relative;z-index:3}
 

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 86: find in the conversation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#17181b;--side:#121315;--blk:#26282c;--blk2:#33363b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.18);
+    --text:#e9eaec;--dim:#9a9ea6;--faint:#61656d;--note:#7fb4ff;--note-soft:rgba(127,180,255,.12);--hot:#e2756f;--go:#5fbf8a;--pop:#1f2124;
+    --hit:rgba(255,200,70,.28);--hitcur:#f0b429;--hitcur-text:#17181b}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#fbfbfc;--side:#f1f2f4;--blk:#e2e4e8;--blk2:#cfd2d8;--line:rgba(0,0,0,.09);--line2:rgba(0,0,0,.2);
+    --text:#1a1c20;--dim:#5d616a;--faint:#9ea2aa;--note:#2f6fd6;--note-soft:rgba(47,111,214,.09);--hot:#c4463f;--go:#2f8f5a;--pop:#fff;
+    --hit:rgba(255,190,40,.35);--hitcur:#f0a500;--hitcur-text:#1a1c20}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}
+  .top h1{font-size:17px;margin:0;flex:1}.top>span{color:var(--faint);font-size:12px}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:760px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  h3{font-size:14px;margin:42px 0 2px;display:flex;align-items:baseline;gap:10px}
+  h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--note);background:var(--note-soft);padding:1px 7px;border-radius:5px}
+  .why{color:var(--dim);margin:0 0 12px;max-width:780px}.why b{color:var(--text);font-weight:600}
+  kbd{font:600 11px "Manrope";padding:1px 5px;border-radius:4px;background:var(--blk);color:var(--text);box-shadow:inset 0 -1px 0 var(--line2)}
+  svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- the live window ---------- */
+  .win{height:560px;border:1px solid var(--line2);border-radius:10px;background:var(--win);display:flex;position:relative;overflow:hidden}
+  .side{width:190px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:42px 8px 0}
+  .s{height:24px;border-radius:6px;display:flex;align-items:center;gap:7px;padding:0 7px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
+  .s.cur{background:var(--blk);color:var(--text)}
+  .s i{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}.s.cur i{background:var(--go)}
+  .conv{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+  .mh{height:40px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 10px 0 16px;position:relative}
+  .mh b{font-weight:600;font-size:13px;flex:1}
+  .ib{width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}
+  .ib:hover{background:var(--blk);color:var(--text)}.ib.on{background:var(--note-soft);color:var(--note)}
+  .ib:disabled{opacity:.35;cursor:default;background:none}
+  .body{flex:1;display:flex;min-height:0}
+  .scroll{flex:1;overflow:auto;padding:18px 26px 24px;scroll-behavior:smooth}
+  .th{max-width:640px;margin:0 auto}
+  .me{margin:18px 0 12px auto;max-width:78%;width:fit-content;padding:8px 12px;border-radius:12px;background:var(--blk);white-space:pre-wrap}
+  .ai{margin:0 0 8px;color:var(--text)}.ai p{margin:0 0 8px}
+  code,.mono{font:12px "JetBrains Mono",ui-monospace,monospace}
+  .ai code{background:var(--blk);padding:1px 4px;border-radius:4px}
+  .acts{margin:4px 0 10px}
+  .act{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12.5px}
+  .act svg{transition:transform .15s}.acts.open .act svg{transform:rotate(90deg)}
+  .steps{display:none;margin:6px 0 0 6px;padding-left:16px;border-left:1px solid var(--line)}
+  .acts.open .steps{display:block}
+  .step{padding:3px 0;color:var(--dim)}.step .mono{color:var(--text)}
+  .step pre{margin:4px 0 2px;padding:6px 8px;border-radius:6px;background:var(--side);color:var(--dim);font:11.5px "JetBrains Mono",monospace;white-space:pre-wrap}
+  .acts .fnd{margin-left:6px;font-size:11px;font-weight:600;color:var(--hitcur);background:var(--hit);padding:0 6px;border-radius:5px}
+  .tfoot{font-size:11.5px;color:var(--faint);margin:0 0 6px}
+  .box{margin:0 26px 14px;height:40px;border-radius:12px;border:1px solid var(--line2);flex:none;display:flex;align-items:center;padding:0 14px;color:var(--faint)}
+  /* the seam to earlier sessions of the thread */
+  .tstub{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;background:var(--side);border:1px solid var(--line);font-size:12px;color:var(--dim)}
+  .tstub b{color:var(--text);font-weight:600}.tstub .gap{flex:1}
+  .tstub button{color:var(--note);font-weight:600}
+  .tstub .fnd{font-weight:600;color:var(--hitcur)}
+  .older{opacity:.82}
+  .older[hidden],.tstub[hidden]{display:none}
+  .seam{display:flex;align-items:center;gap:10px;margin:18px 0 4px;color:var(--faint);font-size:11.5px}
+  .seam::before,.seam::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* the rail of turns, with the turns that match marked */
+  .rail{width:22px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:9px;align-items:center;padding:10px 0}
+  .rail i{width:6px;height:6px;border-radius:50%;background:var(--blk2);transition:all .15s}
+  .rail i.m{background:var(--hitcur);opacity:.6;width:8px;height:8px}
+  .rail i.c{opacity:1;box-shadow:0 0 0 3px var(--hit)}
+
+  /* the find bar: the preview's bar, now also over the conversation */
+  .pfind{position:absolute;top:calc(100% + 8px);right:12px;z-index:8;display:flex;align-items:center;gap:2px;height:38px;width:380px;padding:0 4px 0 10px;
+    border-radius:10px;background:var(--pop);box-shadow:0 0 0 1px var(--line2),0 8px 24px rgba(0,0,0,.35)}
+  .pfind[hidden]{display:none}
+  .pfind>svg{color:var(--faint)}
+  .pfind input{flex:1;min-width:0;height:30px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;outline:none;padding:0 6px}
+  .pfind .pfn{flex:none;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums;padding:0 4px;white-space:nowrap}
+  .pfind .pfn u{text-decoration:none;color:var(--note);cursor:pointer}
+  .pfind.none .pfn{color:#e5484d}
+  .pfind .ib{width:26px;height:26px}
+  .pfind .tg{height:22px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:600;color:var(--faint);display:inline-flex;align-items:center;gap:4px}
+  .pfind .tg:hover{background:var(--blk)}.pfind .tg.on{color:var(--note);background:var(--note-soft)}
+  .pfind .sep{width:1px;height:18px;background:var(--line);margin:0 3px}
+
+  ::highlight(ww-hit){background-color:var(--hit)}
+  ::highlight(ww-cur){background-color:var(--hitcur);color:var(--hitcur-text)}
+  mark.fb{background:var(--hit);color:inherit;border-radius:2px}
+
+  .ctl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin:0 0 10px;flex-wrap:wrap}
+  .ctl .tbtn{cursor:pointer}.ctl .tbtn:hover{color:var(--text)}
+  .hint{font-size:11.5px;color:var(--faint);margin:8px 0 0}
+
+  /* ---------- small static frames ---------- */
+  .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+  .cell .cap{font-size:12px;color:var(--dim);margin-top:7px;line-height:1.45}.cell .cap b{color:var(--text);font-weight:600}
+  .mini{height:160px;border:1px solid var(--line2);border-radius:8px;background:var(--win);position:relative;overflow:hidden;padding:52px 14px 10px;font-size:11px}
+  .mini .pfind{top:8px;right:8px;width:auto;height:30px;transform:none;font-size:11px}
+  .mini .pfind .q{color:var(--text);padding:0 6px 0 4px;min-width:70px}
+  .mini .b{height:6px;border-radius:4px;background:var(--blk);margin:6px 0}
+  .mini .me{font-size:11px;padding:4px 9px;margin:6px 0 8px auto}
+  .mini .hl{background:var(--hit);border-radius:2px}.mini .hc{background:var(--hitcur);color:var(--hitcur-text);border-radius:2px}
+  .ol{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;gap:6px}
+  .ol .q{height:26px;border-radius:7px;background:var(--blk);display:flex;align-items:center;padding:0 9px;gap:6px;color:var(--text)}
+  .ol .r{padding:4px 6px;border-radius:6px}.ol .r b{display:block;font-weight:600;font-size:11px}
+  .ol .r span{display:block;color:var(--dim);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ol .r.cur{background:var(--blk)}
+  .pc{display:flex;gap:18px;font-size:12px;color:var(--dim);margin:10px 0 0;max-width:780px;flex-wrap:wrap}
+  .pc span:first-child::before{content:"+ ";color:var(--note)}.pc span:last-child::before{content:"− ";color:var(--hot)}
+  details{margin:40px 0 0;font-size:12.5px;color:var(--dim);line-height:1.65;max-width:820px}
+  details summary{cursor:pointer;font-weight:600;color:var(--faint)}
+  details ul{margin:8px 0 0;padding-left:18px}details b,details code{color:var(--text);font-weight:600}
+</style></head><body><div class="wrap">
+
+<div class="top"><h1>Find in the conversation</h1><span>round 86 · live mock</span>
+  <button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<p class="intro">Today <kbd>Ctrl F</kbd> finds only in a previewed page; over the conversation it does nothing. The outline's <b>Find in this conversation</b> already looks through the agent's answers, but it only narrows the list of turns: it doesn't show <b>where</b> the words are, and it never looks at commands or their output.</p>
+
+<h3>A · A find bar over the conversation <em>Recommended</em></h3>
+<p class="why">The same bar as the preview's, at the conversation's top right. It finds in <b>your messages and the agent's answers</b>; <b>Steps</b> adds the commands it ran and what they printed. Matches light where they are, the one you're on is strong, and the rail beside the thread marks the turns that have any. A match inside <b>folded steps</b> opens them when you get to it; earlier <b>sessions of the thread</b> are counted and load when you step into them.</p>
+
+<div class="ctl">Try: <button class="tbtn" data-try="websocket">websocket</button><button class="tbtn" data-try="ECONNRESET">ECONNRESET</button><button class="tbtn" data-try="retry">retry</button><button class="tbtn" data-try="token">token</button><button class="tbtn" data-try="zebra">zebra</button>
+  <span style="margin-left:auto">or click the conversation and press <kbd>Ctrl F</kbd></span></div>
+
+<div class="win" id="win">
+  <div class="side">
+    <div class="s cur"><i></i>Reconnect drops messages</div><div class="s"><i></i>Settings page polish</div><div class="s"><i></i>Release notes 0.12</div><div class="s"><i></i>Flaky window test</div>
+  </div>
+  <div class="conv" id="conv" tabindex="-1">
+    <div class="mh"><b>Reconnect drops messages</b>
+      <button class="ib" id="bFind" title="Find in this conversation (Ctrl F)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <button class="ib" title="Outline"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+      <div class="pfind" id="bar" hidden>
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="q" placeholder="Find in this conversation" autocomplete="off" spellcheck="false">
+        <span class="pfn" id="n"></span>
+        <button class="tg" id="tSteps" title="Also find in commands and their output">Steps</button>
+        <span class="sep"></span>
+        <button class="ib" id="up" title="Previous match (Shift Enter)"><svg viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
+        <button class="ib" id="dn" title="Next match (Enter)"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="ib" id="x" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="scroll" id="scroll"><div class="th" id="th">
+
+        <div class="tstub" id="stub"><span><b>Session 1</b> · Monday · 6 turns</span><span class="fnd" id="stubN"></span><span class="gap"></span><button id="stubShow">Show</button></div>
+        <div class="older" id="older" hidden>
+          <div class="me" data-turn>The chat client loses messages when the server restarts. Can you find why?</div>
+          <div class="ai" data-agent><p>The client opens one websocket and never reopens it: when the server restarts, <code>onclose</code> fires and nothing listens. Messages sent meanwhile go to a closed socket and are dropped without an error.</p></div>
+          <div class="acts" data-steps><button class="act"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>Read 3 files, ran 1 command</button><div class="steps">
+            <div class="step">Read <span class="mono">src/socket.ts</span></div><div class="step">Ran <span class="mono">npm run e2e -- reconnect</span><pre>✗ reconnect keeps messages
+  Error: write after end (websocket closed)</pre></div></div></div>
+          <div class="me" data-turn>OK, add a retry with backoff.</div>
+          <div class="ai" data-agent><p>Added a retry: after a close it waits 250 ms, then doubles up to 8 s. Sends while it's down wait in a queue.</p></div>
+          <div class="seam">Handed off · Session 2</div>
+        </div>
+
+        <div class="me" data-turn>The retry works, but messages still go missing under load.</div>
+        <div class="ai" data-agent><p>Under load the queue isn't the problem: the server cuts the connection with ECONNRESET before the last frames are flushed, and the client counts them as sent. I'll make the client wait for an acknowledgement before it drops a message from the queue.</p></div>
+        <div class="acts" data-steps><button class="act"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>Edited 2 files, ran 2 commands</button><div class="steps">
+          <div class="step">Edited <span class="mono">src/socket.ts</span></div>
+          <div class="step">Ran <span class="mono">npm run load -- --clients 200</span><pre>read ECONNRESET at TCP.onStreamRead
+lost 14 of 20000 messages</pre></div>
+          <div class="step">Ran <span class="mono">npm run load -- --clients 200</span><pre>lost 0 of 20000 messages</pre></div></div></div>
+        <div class="tfoot">Worked for 3m 12s</div>
+        <div class="me" data-turn>Does the token still refresh after a reconnect?</div>
+        <div class="ai" data-agent><p>Yes. On reconnect the client sends the stored token first; if the server answers <code>401</code> it refreshes the token and opens the websocket again, counting it as one retry.</p><p>Nothing is sent before the server accepts the token, so the queue waits.</p></div>
+        <div class="tfoot">Worked for 41s</div>
+      </div></div>
+      <div class="rail" id="rail"></div>
+    </div>
+    <div class="box">Reply…</div>
+  </div>
+</div>
+<p class="hint"><kbd>Enter</kbd> / <kbd>Shift Enter</kbd> or <kbd>F3</kbd> to step, <kbd>Esc</kbd> to close; the bar opens with what you'd selected. Step up past the first match and the earlier session loads (or click its count). Matches are lit with the browser's highlight API, so nothing in the thread is rewritten: an answer still being written keeps its lights.</p>
+
+<h3>The moments</h3>
+<div class="row">
+  <div class="cell"><div class="mini">
+    <div class="pfind"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="q">ECONNRESET</span><span class="pfn">2 of 3</span></div>
+    <div class="me">messages still go missing</div>
+    <div style="color:var(--dim)">› Edited 2 files, ran 2 commands</div>
+    <div class="mono" style="margin:6px 0 0 14px;color:var(--dim)">read <span class="hc">ECONNRESET</span> at TCP…</div></div>
+    <div class="cap"><b>In folded steps</b> · with Steps on, stepping onto a match inside opens the group; it folds back when you move on, unless you opened it yourself.</div></div>
+  <div class="cell"><div class="mini">
+    <div class="pfind"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="q">ECONNRESET</span><span class="pfn">1 here · <u style="color:var(--note)">+2 in Steps</u></span></div>
+    <div class="me">messages still go missing</div><div>Under load … with <span class="hc">ECONNRESET</span> before …</div>
+    <div style="color:var(--dim);margin-top:6px">› Edited 2 files, ran 2 commands <span style="color:var(--hitcur);font-weight:600">2</span></div></div>
+    <div class="cap"><b>Steps off</b> · the count still says what's hidden there, and the folded group shows its number, so turning Steps on is never a guess.</div></div>
+  <div class="cell"><div class="mini">
+    <div class="pfind"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="q">websocket</span><span class="pfn">1 of 1 · <u style="color:var(--note)">+2 earlier</u></span></div>
+    <div class="tstub" style="padding:5px 8px;font-size:10.5px"><span><b>Session 1</b> · Monday</span><span class="fnd">2 matches</span><span class="gap"></span><span style="color:var(--note)">Show</span></div>
+    <div class="b" style="width:80%;margin-top:10px"></div><div class="b" style="width:60%"></div></div>
+    <div class="cap"><b>Earlier sessions</b> · counted without showing them; their count shows in the bar and on the seam. Step into them and they load above.</div></div>
+  <div class="cell"><div class="mini">
+    <div class="pfind none"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="q">zebra</span><span class="pfn">No results</span></div>
+    <div class="me">messages still go missing</div><div class="b" style="width:90%"></div><div class="b" style="width:70%"></div></div>
+    <div class="cap"><b>Nothing</b> · red count, arrows off, as in the preview.</div></div>
+  <div class="cell"><div class="mini" style="padding:0">
+    <div class="ol"><div class="q"><svg viewBox="0 0 24 24" style="width:12px;height:12px;color:var(--faint)"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>token</div>
+      <div class="r cur"><b>Does the token still refresh after a reconnect?</b><span>…sends the stored <span class="hl">token</span> first; if the server…</span></div>
+      <div class="r"><b>Session 1 · Fix login</b><span>…the <span class="hl">token</span> expires after 15 minutes…</span></div></div></div>
+    <div class="cap"><b>The outline's find</b> stays for a list of every turn that matches, now with a line of the answer under each, so it's clear why it's there. Ctrl F is for reading in place.</div></div>
+  <div class="cell"><div class="mini">
+    <div class="pfind"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="q">retry</span><span class="pfn">3 of 4</span></div>
+    <div class="me">Does the token still refresh…</div><div>…counting it as one <span class="hc">retry</span>.</div>
+    <div style="position:absolute;right:4px;top:60px;display:flex;flex-direction:column;gap:7px"><i style="width:6px;height:6px;border-radius:50%;background:var(--blk2)"></i><i style="width:7px;height:7px;border-radius:50%;background:var(--hitcur);opacity:.6"></i><i style="width:6px;height:6px;border-radius:50%;background:var(--blk2)"></i><i style="width:7px;height:7px;border-radius:50%;background:var(--hitcur);box-shadow:0 0 0 3px var(--hit)"></i></div></div>
+    <div class="cap"><b>The rail</b> · turns with a match go amber; the one you're on rings. Click one to jump to its first match.</div></div>
+</div>
+
+<h3>B · Only the outline, with snippets</h3>
+<p class="why">No new bar: <kbd>Ctrl F</kbd> opens the outline with its find focused, each turn that matches shows a line of the answer, and picking one scrolls there and lights the words for a moment.</p>
+<div class="pc"><span>Nothing new on screen; reuses what's there</span><span>Takes the side panel (and the preview in it) away; you can't step match to match while reading; not what Ctrl F means anywhere else</span></div>
+
+<details><summary>Under the hood</summary><ul>
+  <li><b>Find on the items, light in the DOM.</b> Matches are found in <code>V.items</code> (user and assistant text; with Steps, each step's command and output), so folded steps and text not yet on screen count. Each match is turned into a DOM <code>Range</code> only to light it, via <code>CSS.highlights</code> (<code>ww-hit</code>, <code>ww-cur</code>): no <code>&lt;mark&gt;</code> is put into the thread, so <code>renderThread()</code> and streaming don't fight it; after a render the ranges are found again (debounced).</li>
+  <li><b>Ctrl F</b> goes to the preview's find when the preview has focus or the conversation is hidden behind it at full width, otherwise to the conversation. The existing keydown at <code>ui/app.js:1274</code> decides; <code>F3</code> / <code>Ctrl G</code> step whichever bar is open.</li>
+  <li><b>First match</b>: the one nearest what you're reading (the view's middle), not the top of the thread.</li>
+  <li><b>Folded steps</b>: stepping onto a match adds the group to a temporary open set, which empties when you step off it or close the bar; <code>V.openTools</code> (opened by you) is left alone.</li>
+  <li><b>Earlier sessions</b>: read into the window (as the outline's find already does) and counted from their items; stepping into one shows the sessions above down to it and continues there.</li>
+  <li><b>Matching</b>: case-insensitive, accents folded, the words as typed (no regex, no whole-word for now). Markdown is found as shown: <code>**token**</code> matches "token".</li>
+  <li><b>Steps</b> is remembered (<code>ww.findSteps</code>); off by default, because logs can bury the answer you were after.</li>
+</ul></details>
+
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const bar=$('bar'),q=$('q'),th=$('th'),scroll=$('scroll');
+const S={steps:localStorage.getItem('r86.steps')==='1',list:[],i:-1,earlier:0,opened:null};
+const hasHL=!!(window.CSS&&CSS.highlights&&window.Highlight);
+$('tSteps').classList.toggle('on',S.steps);
+
+// every text node in reading order, with whether it lives in steps and in the earlier session
+function texts(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),out=[];let n;
+  while(n=w.nextNode()){const el=n.parentElement;if(el.closest('.act')||el.closest('.tstub')||el.closest('.seam')||el.closest('.tfoot'))continue;
+    out.push({n,steps:!!el.closest('.steps'),older:!!el.closest('.older')})}return out}
+function find(){
+  clearMarks();const s=q.value.trim().toLowerCase();S.list=[];S.earlier=0;S.hiddenSteps=0;
+  document.querySelectorAll('.acts .fnd').forEach(e=>e.remove());
+  if(!s)return paint();
+  const loaded=!$('older').hidden;
+  for(const t of texts(th)){const v=t.n.data.toLowerCase();let k=0;
+    while((k=v.indexOf(s,k))>=0){const m={node:t.n,at:k,len:s.length,steps:t.steps,older:t.older};k+=s.length;
+      if(t.older&&!loaded){if(S.steps||!t.steps)S.earlier++;continue}
+      if(t.steps&&!S.steps){S.hiddenSteps++;const a=t.n.parentElement.closest('.acts');a.dataset.hid=(+a.dataset.hid||0)+1;continue}
+      S.list.push(m)}}
+  document.querySelectorAll('.acts[data-hid]').forEach(a=>{const b=document.createElement('span');b.className='fnd';b.textContent=a.dataset.hid;a.querySelector('.act').appendChild(b);delete a.dataset.hid});
+  // start nearest the middle of the view
+  const mid=scroll.scrollTop+scroll.clientHeight/2;let best=0,bd=1e9;
+  S.list.forEach((m,i)=>{const y=yOf(m);const d=Math.abs(y-mid);if(y>=0&&d<bd){bd=d;best=i}});
+  S.i=S.list.length?best:-1;go(false)}
+function yOf(m){const el=m.node.parentElement.closest('.acts')&&!m.node.parentElement.closest('.acts').classList.contains('open')?m.node.parentElement.closest('.acts'):m.node.parentElement;
+  return el.offsetParent?el.getBoundingClientRect().top-th.getBoundingClientRect().top:-1}
+function range(m){const r=new Range();r.setStart(m.node,m.at);r.setEnd(m.node,m.at+m.len);return r}
+function clearMarks(){if(hasHL){CSS.highlights.delete('ww-hit');CSS.highlights.delete('ww-cur')}}
+function go(move=true){
+  // fold back what the bar opened, unless the next match is in it
+  const cur=S.list[S.i],acts=cur&&cur.node.parentElement.closest('.acts');
+  if(S.opened&&S.opened!==acts){S.opened.classList.remove('open');S.opened=null}
+  if(acts&&!acts.classList.contains('open')){acts.classList.add('open');S.opened=acts}
+  if(hasHL){CSS.highlights.set('ww-hit',new Highlight(...S.list.filter((m,i)=>i!==S.i).map(range)));if(cur)CSS.highlights.set('ww-cur',new Highlight(range(cur)));else CSS.highlights.delete('ww-cur')}
+  if(cur){const r=range(cur).getBoundingClientRect(),sr=scroll.getBoundingClientRect();
+    if(r.top<sr.top+30||r.bottom>sr.bottom-30)scroll.scrollTop+=r.top-sr.top-scroll.clientHeight/2.6}
+  paint()}
+function paint(){
+  const s=q.value.trim(),n=S.list.length,extra=[];
+  if(S.earlier)extra.push(`<u data-earlier>+${S.earlier} earlier</u>`);
+  if(S.hiddenSteps)extra.push(`<u data-steps>+${S.hiddenSteps} in Steps</u>`);
+  $('n').innerHTML=!s?'':(n?`${S.i+1} of ${n}`:extra.length?'None here':'No results')+(extra.length?' · '+extra.join(' · '):'');
+  bar.classList.toggle('none',!!s&&!n&&!extra.length);
+  $('up').disabled=!n&&!S.earlier;$('dn').disabled=!n;
+  $('stubN').textContent=S.earlier?`${S.earlier} ${S.earlier===1?'match':'matches'}`:'';
+  rail()}
+function rail(){
+  const turns=[...th.querySelectorAll('[data-turn]')].filter(t=>!t.closest('[hidden]'));
+  const turnOf=node=>{let t=null;for(const x of turns)if(x.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING||x.contains(node))t=x;return t};
+  const hit=new Set(S.list.map(m=>turnOf(m.node))),cur=S.list[S.i]?turnOf(S.list[S.i].node):null;
+  $('rail').innerHTML=turns.map((t,k)=>`<i data-k="${k}" class="${hit.has(t)?'m':''} ${t===cur?'c':''}"></i>`).join('');
+  $('rail').onclick=e=>{const k=e.target.dataset.k;if(k==null)return;const t=turns[k];const j=S.list.findIndex(m=>turnOf(m.node)===t);if(j>=0){S.i=j;go()}else t.scrollIntoView({block:'start',behavior:'smooth'})}}
+function step(d){if(!q.value.trim())return;
+  if(d<0&&S.i<=0&&S.earlier){showEarlier(true);return}
+  if(!S.list.length)return;S.i=(S.i+d+S.list.length)%S.list.length;go()}
+function showEarlier(jump){$('older').hidden=false;$('stub').hidden=true;const keep=S.list[S.i];find();
+  if(jump){const k=keep?S.list.findIndex(m=>m.node===keep.node&&m.at===keep.at):-1;S.i=k>0?k-1:Math.max(0,S.list.filter(m=>m.older).length-1);go()}}
+function open(sel){bar.hidden=false;$('bFind').classList.add('on');if(sel)q.value=sel;q.focus();q.select();find()}
+function close(){bar.hidden=true;$('bFind').classList.remove('on');clearMarks();if(S.opened){S.opened.classList.remove('open');S.opened=null}
+  S.list=[];S.earlier=0;S.hiddenSteps=0;document.querySelectorAll('.acts .fnd').forEach(e=>e.remove());rail()}
+
+$('bFind').onclick=()=>bar.hidden?open():close();
+$('x').onclick=close;$('up').onclick=()=>step(-1);$('dn').onclick=()=>step(1);
+$('tSteps').onclick=()=>{S.steps=!S.steps;localStorage.setItem('r86.steps',S.steps?'1':'0');$('tSteps').classList.toggle('on',S.steps);find();q.focus()};
+$('n').onclick=e=>{if(e.target.dataset.earlier!=null)showEarlier(true);else if(e.target.dataset.steps!=null)$('tSteps').click()};
+$('stubShow').onclick=()=>{$('older').hidden=false;$('stub').hidden=true;if(!bar.hidden)find()};
+q.oninput=find;
+q.onkeydown=e=>{if(e.key==='Enter'||e.key==='F3'){e.preventDefault();step(e.shiftKey?-1:1)}else if(e.key==='Escape'){e.preventDefault();close()}};
+th.addEventListener('click',e=>{const a=e.target.closest('.act');if(!a)return;const g=a.parentElement;g.classList.toggle('open');if(S.opened===g)S.opened=null});
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),mod=(e.ctrlKey||e.metaKey)&&!e.altKey;
+  if(mod&&k==='f'&&(e.target.closest?.('#win')||document.activeElement===document.body&&$('win').matches(':hover'))){e.preventDefault();open(String(getSelection()||'').trim().slice(0,200))}
+  else if((e.key==='F3'||mod&&k==='g')&&!bar.hidden&&e.target!==q){e.preventDefault();step(e.shiftKey?-1:1)}});
+$('conv').addEventListener('mousedown',e=>{if(!e.target.closest('.pfind,button'))$('conv').focus({preventScroll:true})});
+document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>open(b.dataset.try));
+if(!hasHL){/* fallback for browsers without the highlight API: the mock just shows counts */}
+rail();scroll.scrollTop=scroll.scrollHeight;
+</script>
+</body></html>

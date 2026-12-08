@@ -36,6 +36,7 @@
         <button class="ib wide hcnt" id="bTasks" data-tip="Running in the background"><i data-i="pulse"></i><span id="tkN"></span></button>
         <span class="hpins" id="hpins">
           <button class="ib wide hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
+          <button class="ib" id="bCFind" data-tip="Find in this conversation" data-tip-k="Ctrl F" data-i="search" data-pin="find"></button>
           <button class="ib" id="bOutline" data-tip="Conversation outline" data-i="list" data-pin="outline"></button>
           <div class="seg" id="seg" data-pin="view">
             <button class="ib on" id="vChat" data-tip="Chat" data-i="chat"></button>
@@ -52,6 +53,7 @@
     <div class="split" id="split">
       <section class="conv" id="conv">
         <div class="rail" id="rail" hidden></div>
+        <div class="pfind cfind" id="cfBar" hidden><i data-i="search"></i><input id="cfQ" placeholder="Find in this conversation" autocomplete="off" spellcheck="false"><span class="pfn" id="cfN"></span><button class="cft" id="cfSteps" data-tip="Steps" data-tip-d="Also find in the commands the agent ran and what they printed.">Steps</button><span class="cfs"></span><button class="ib" id="cfUp" data-tip="Previous match" data-tip-k="Shift Enter" data-i="chev-u"></button><button class="ib" id="cfDn" data-tip="Next match" data-tip-k="Enter" data-i="chev-d"></button><button class="ib" id="cfX" data-tip="Close" data-tip-k="Esc" data-i="x"></button></div>
         <div class="scroll" id="scroll">
           <div class="col" id="thread"></div>
           <div class="hello" id="hello" hidden>What should the agent do?</div>

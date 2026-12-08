@@ -3066,6 +3066,7 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   assert.equal(await page.locator('#oll .daysep').innerText(), 'Today');
   await page.fill('#olQ', 'screenshot is ready');                                  // finds what the agent said, too
   assert.deepEqual(await page.locator('#oll .olrow b').allInnerTexts(), ['take a SCREENSHOT']);
+  await page.waitForSelector('#oll .olrow .snip mark:has-text("screenshot is ready")');   // with a line of the answer that matched
   await page.fill('#olQ', 'zebra'); await page.waitForSelector('#oll:has-text("Nothing in this conversation matches.")');
   await page.fill('#olQ', ''); await page.click('#oll .olrow >> nth=0');
   await page.waitForFunction(() => document.getElementById('scroll').scrollTop < 40);
@@ -3267,16 +3268,56 @@ ui('window: a previewed page is read aloud from its header, open questions first
   await page.waitForTimeout(300); assert.equal(await page.locator('#bRead').isHidden(), true);
 });
 
+ui('window: Ctrl+F finds in the conversation, across tags; Steps adds commands and their output, opening folded steps while you are on them', async () => {
+  await startNew('FINDWORDS please'); await page.waitForSelector('.ai:has-text("Under load the server")');
+  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id);
+  await page.waitForSelector('.acts:not(.open)');                                     // the steps fold once the turn ends
+  const lit = () => page.evaluate(() => { const c = CSS.highlights.get('ww-find-cur'), a = CSS.highlights.get('ww-find');
+    const r = c ? [...c][0] : null; return [r ? r.toString() : null, a ? a.size : 0, r ? !!r.startContainer.parentElement.closest('.acts') : null]; });
+  await page.evaluate(() => localStorage.removeItem('ww.findSteps'));
+  await page.locator('#input').focus(); await page.keyboard.press('Control+f');
+  await page.waitForSelector('#cfBar:not([hidden])');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'cfQ');
+  await page.keyboard.type('websocket'); await page.waitForSelector('#cfN:has-text("1 of 1")');
+  assert.deepEqual(await lit(), ['websocket', 1, false]);                             // "web" + "socket" across the bold
+  // a match in the steps is counted, and marked on their folded line, but not visited until Steps is on
+  await page.fill('#cfQ', 'econnreset'); await page.waitForSelector('#cfN:has-text("1 of 1 · +1 in Steps")');
+  assert.equal(await page.locator('.acts .act .fnd').innerText(), '1');
+  await page.click('#cfSteps'); await page.waitForSelector('#cfN:has-text("of 2")');
+  assert.equal(await page.locator('#cfSteps.on').count(), 1);
+  assert.equal(await page.locator('.acts .act .fnd').innerText(), '1');                // still folded: shown when you get there
+  // the steps come before the answer that names it: up from the answer opens them and lights the output
+  await page.evaluate(() => { FD.cur = null; cfGo(FD.list.length - 1); });
+  await page.waitForSelector('#cfN:has-text("2 of 2")');
+  await page.keyboard.press('Shift+Enter'); await page.waitForSelector('.acts.open');
+  await page.waitForSelector('#cfN:has-text("1 of 2")');
+  assert.deepEqual(await lit(), ['ECONNRESET', 2, true]);
+  // stepping off folds them back; opened by hand, they stay
+  await page.keyboard.press('Enter'); await page.waitForSelector('.acts:not(.open)'); await page.waitForSelector('#cfN:has-text("2 of 2")');
+  assert.deepEqual((await lit()).slice(0, 1), ['ECONNRESET']);
+  await page.fill('#cfQ', 'zebra'); await page.waitForSelector('#cfBar.none #cfN:has-text("No results")');
+  assert.equal(await page.locator('#cfDn').isDisabled(), true);
+  // Esc closes the bar and unlights the thread; ⋮ has it too, and the magnifier closes it
+  await page.keyboard.press('Escape'); await page.waitForSelector('#cfBar', { state: 'hidden' });
+  assert.deepEqual(await lit(), [null, 0, null]);
+  await more('find'); await page.waitForSelector('#cfBar:not([hidden])');
+  assert.equal(await page.inputValue('#cfQ'), 'zebra');
+  await page.evaluate(() => localStorage.removeItem('ww.findSteps'));
+  await page.evaluate(() => cfClose()); await page.waitForSelector('#cfBar', { state: 'hidden' });
+});
+
 ui('window: Ctrl+F finds in a previewed page, across tags, from the window or inside the page; Enter steps, Esc clears', async () => {
   await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3');
+  await idle(await page.locator('.sess.sel').getAttribute('data-id'));   // its end may stage the page again, finding afresh from the first
   const file = await page.locator('.hero .hc:has-text("light.html")').getAttribute('data-open');
   fs.writeFileSync(file, `<h1>Round 9</h1><p>The <b>gre</b>en button.</p><p hidden>green hidden</p><p>A second green one,</p><p>and a GREEN third.</p>`);
   await page.click('.hero .hc:has-text("light.html")');
   const fr = page.frameLocator('#stage iframe');
   await fr.locator('h1:has-text("Round 9")').waitFor();
   const lit = () => fr.locator('body').evaluate(() => { const h = CSS.highlights.get('ww-find-now'), a = CSS.highlights.get('ww-find'); return [h ? [...h][0].toString() : null, a ? a.size : 0]; });
-  await page.locator('#input').focus(); await page.keyboard.press('Control+f');
+  await page.locator('#bRefresh').focus(); await page.keyboard.press('Control+f');   // from the panel; from the conversation it finds there
   await page.waitForSelector('#pfBar:not([hidden])');
+  assert.equal(await page.locator('#cfBar').isHidden(), true);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'pfQ');
   await page.keyboard.type('green');
   await page.waitForSelector('#pfN:has-text("1 of 3")');                       // the hidden one is not counted
@@ -3535,6 +3576,13 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.waitForSelector('.chain:has-text("3 sessions")', { timeout: 12000 });
   await page.waitForSelector('.me:not(.past):has-text("go on with the docs")');
   await page.waitForSelector('.tstub:has-text("Session 1")');                               // the oldest waits behind a line
+  // find in the conversation counts what it says behind the line, and stepping up past the top goes into it
+  await page.keyboard.press('Control+f'); await page.waitForSelector('#cfBar:not([hidden])');
+  await page.fill('#cfQ', 'handoff_slow'); await page.waitForFunction(() => /\+\d+ earlier/.test(document.getElementById('cfN').textContent));
+  await page.waitForFunction(() => /\d+ match/.test(document.querySelector('.tstub .fnd')?.textContent || ''));
+  await page.keyboard.press('Shift+Enter'); await page.waitForSelector('.tstub:has-text("Session 1")', { state: 'detached' });
+  await until(() => page.evaluate(() => { const c = CSS.highlights.get('ww-find-cur'), r = c && [...c][0]; return !!r && r.toString().toLowerCase() === 'handoff_slow' && !!r.startContainer.parentElement.closest('.past'); }), 'a match in Session 1 to be the one lit');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#cfBar', { state: 'hidden' });
   // an old session says where its thread goes on
   await page.evaluate(id => openSession(id), first);
   await page.waitForSelector('.tstub:has-text("continues in Session 2")'); await page.click('.tstub [data-tgo]');

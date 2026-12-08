@@ -191,6 +191,15 @@ async function turn(prompt, said = prompt, uuid) {
     else idle = setTimeout(() => process.exit(0), 3000);
     return;
   }
+  if (/\bFINDWORDS\b/.test(prompt)) {   // words to find: one across a bold, one also in a command's output
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    text('The client opens one **web**socket and never reopens it.');
+    say([{ type: 'tool_use', id: 'toolu_load', name: 'Bash', input: { command: 'npm run load', description: 'Load the server' } }]);
+    const res = { type: 'user', uuid: randomUUID(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_load', content: 'read ECONNRESET at TCP.onStreamRead\nlost 14 of 20000 messages' }] } };
+    record(res); out({ ...res, parent_tool_use_id: null, session_id: sessionId });
+    text('Under load the server cuts the connection with ECONNRESET.');
+    return finish('ok');
+  }
   if (/\bCOMMANDS\b/.test(prompt)) {   // a command that works, one that fails, then one that runs until you stop it on its own
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_ok', name: 'Bash', input: { command: 'npm ci', description: 'Install what it needs' } }]);

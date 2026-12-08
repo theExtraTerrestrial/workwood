@@ -100,7 +100,9 @@ const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     
   views:{},                                                                        // session -> 'chat' or 'term'
   place:null,ans:null,skOpen:false,limBase:null,menuFor:null,renaming:null,renameText:'',caret:0,
   // a thread: the sessions this one continues, those of them loaded, how many show above it, one looked at on its own, open handoffs
-  thread:null,handing:null,older:new Map(),shown:0,focus:null,hopen:new Set(),olOpen:new Set(),hpick:{}};  // session actions                                                    // files the agent made; the one shown in the side panel
+  thread:null,handing:null,older:new Map(),shown:0,focus:null,hopen:new Set(),olOpen:new Set(),hpick:{}};
+// Find in the conversation (Ctrl F): the matches in order, the one you're on, and the steps it opened to show one.
+const FD={list:[],i:-1,cur:null,open:null,hidden:0,earlier:[],turns:new Map(),t:0};  // session actions                                                    // files the agent made; the one shown in the side panel
 const MODELS=[['','Default','Whatever Claude Code picks'],['claude-fable-5-2','Fable 5.2','Most capable'],['claude-opus-5-5','Opus 5.5','Strong, lighter on your limit'],['claude-sonnet-5-5','Sonnet 5.5','Fast, for everyday work'],['claude-haiku-5-5','Haiku 5.5','Fastest']];
 // Permission modes, in the order Shift+Tab goes through them. Bypass only once it is turned on in Settings.
 const MODES=[['default','Ask','Asks before edits and commands'],['acceptEdits','Accept edits','Edits files without asking; asks before commands'],['plan','Plan','Reads and plans; changes nothing until you approve'],['auto','Auto','Approves what is safe, asks about the rest'],['bypassPermissions','Bypass','Never asks. Turned on in Settings']];
@@ -459,7 +461,7 @@ async function openSession(id,sending){
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();
   V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.shutTools.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
-  V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
+  FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
   try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def={model:d.defaults?.model||'',effort:d.defaults?.effort||'',mode:d.defaults?.mode||''}}
@@ -495,7 +497,7 @@ function stepHtml(x,live,inner){
   const run=live&&!x.state,bgRun=x.state==='bg'&&!x.end&&(live||bgList().some(t=>t.tool===x.id));
   const cls=x.state==='bg'?'bg':run?'run':x.state||'unk';
   const verb=x.state==='no'?"Didn't run":run||bgRun?x.verb:x.past||x.verb;
-  const can=!inner&&!!(x.cmd||x.out),body=V.codeOpen.has(x.id)||!V.codeShut.has(x.id)&&(!live||!x.state||x.state==='bad'||x.state==='stop'||x.id===lastStep);
+  const can=!inner&&!!(x.cmd||x.out),body=V.codeOpen.has(x.id)||!!FD.open?.code.has(x.id)||!V.codeShut.has(x.id)&&(!live||!x.state||x.state==='bad'||x.state==='stop'||x.id===lastStep);
   const file=(x.group==='read'||x.group==='edit')&&x.what||(inner||can&&!body)&&!x.what&&x.cmd&&x.cmd.split('\n')[0];
   const tags=[x.wait&&['wait','waiting for you'],x.state==='bad'&&['bad',x.code!=null?'exit '+x.code:x.why||'failed'],
     x.state==='stop'&&['stop','stopped'],x.state==='no'&&['stop','declined'],x.kind&&['n',x.kind],x.nEvents&&['mo',plural(x.nEvents,'event')],x.bg&&x.group!=='monitor'&&['bg','in background']].filter(Boolean);
@@ -507,9 +509,9 @@ function stepHtml(x,live,inner){
     +(run&&x.task&&!x.bg?`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`:'')
     +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+time+'</div>';
   if(inner)return h+'</div>';                     // an agent's own steps: one line each
-  if(x.cmd&&body){const n=x.cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(x.id);
+  if(x.cmd&&body){const n=x.cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(x.id)&&!FD.open?.code.has(x.id);
     h+=`<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(x.cmd)}</pre><button class="cpy" data-copy="${esc(x.id)}" data-tip="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(x.id)}">Show all ${n} lines</button>`:''}</div>`}
-  if(x.out&&body){const open=V.outOpen.has(x.id),failed=x.state==='bad'||x.state==='stop';
+  if(x.out&&body){const open=V.outOpen.has(x.id)||!!FD.open?.out.has(x.id),failed=x.state==='bad'||x.state==='stop';
     const full=open?(x.cut?V.outFull.get(x.id):x.out):failed?x.out.split('\n').slice(-3).join('\n'):null;
     if(open||failed)h+=`<div class="cbo ${failed?'bad':''} ${open?'open':''}"><pre>${full==null?'Loading…':esc(full)}</pre></div>`;
     const label=open?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
@@ -535,7 +537,9 @@ const stepById=id=>{for(const list of [V.items,...[...V.older.values()].map(o=>o
 async function toggleOutput(id){
   const x=stepById(id);if(!x)return;
   if(V.outOpen.delete(id))return renderThread();
-  V.outOpen.add(id);renderThread();
+  V.outOpen.add(id);renderThread();fullOut(x);
+}
+async function fullOut(x){const id=x.id;
   if(x.cut&&!V.outFull.has(id)){const sel=V.sel;
     try{const d=await api(`sessions/${x.owner||sel}/output?tool=${encodeURIComponent(id)}`);if(V.sel===sel){V.outFull.set(id,d.text);renderThread()}}
     catch(e){if(V.sel===sel){V.outFull.set(id,x.out+'\n\n('+e.message+')');renderThread()}}}
@@ -600,7 +604,7 @@ function itemPart(it,ix,since,latest){
     let h='';
     if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${esc(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
     else if(it.kind==='assistant')h=`<div class="ai" data-n="${it.n}" data-sid="${esc(it.sid||'')}">${md(it.text)}${ix>since||!lastWord(it,ix)?'':raIs(it)&&raPlace()==='answer'?`<div class="tfoot afoot ply">${raHtml('answer')}</div>`:`<div class="tfoot afoot">${raBtn(it)}${cpTurn(it)}</div>`}</div>`;
-    else if(it.kind==='tools'){const live=ix>since,open=V.openTools.has(it.n)||live&&!V.shutTools.has(it.n);
+    else if(it.kind==='tools'){const live=ix>since,open=V.openTools.has(it.n)||FD.open?.n===it.n||live&&!V.shutTools.has(it.n);
       h=`<div class="acts ${open?'open':''}"><button class="act" data-tools="${it.n}" data-on="${open?1:''}">${svg('chev-r')}${esc(toolSummary(it.tools))}${stepsTime(it.tools,live)}</button>${open?`<div class="steps">${it.tools.map(x=>stepHtml(x,live)).join('')}</div>`:''}</div>`}
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
@@ -667,7 +671,7 @@ function renderThread(){linkLook();
   else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
   if(!V.items.length&&!V.run&&!pd)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw&&!V.focus){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
-  patch(t,parts);markGone();tick();fitThumbs();markCards();renderRail();if(V.side==='outline')renderOutline();raPaint();
+  patch(t,parts);markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
 const markCards=()=>{document.querySelectorAll('#thread [data-open]').forEach(c=>c.classList.toggle('on',c.dataset.open===V.pv));
   document.querySelectorAll('#thread [data-fpath]').forEach(c=>{const f=FP.get(V.sel+'|'+c.dataset.fpath);c.classList.toggle('miss',f===null);c.classList.toggle('on',!!f&&f.path===V.pv)});markEditPaths()};
@@ -738,23 +742,23 @@ function renderRail(){
   const marks=[];segs.forEach((items,i)=>{const ts=turnsOf(items);if(i&&ts.length)marks.push({brk:true});marks.push(...ts)});
   const all=marks.filter(m=>!m.brk),keep=all.slice(-48),from=marks.indexOf(keep[0]),ts=from>0?marks.slice(from):marks,more=!V.focus&&V.thread?V.thread.sessions.length-V.shown:0;
   r.hidden=V.isNew||all.length<3&&!V.thread;if(r.hidden){r.innerHTML='';r._h='';return}
-  const h=more+'|'+ts.map(t=>t.brk?'|':t.n+(t.asked?'w':'')+(t.n===curTurn?'c':'')).join();if(r._h===h)return;r._h=h;
+  const fk=t=>FD.turns.get(t.n)||'',h=more+'|'+ts.map(t=>t.brk?'|':t.n+(t.asked?'w':'')+(t.n===curTurn?'c':'')+fk(t)).join();if(r._h===h)return;r._h=h;
   let k=all.length-keep.length;
   r.innerHTML=(more?`<button class="more" data-tbrowse data-tip="${esc(more>1?`Sessions 1–${more} of this thread`:'Session 1 of this thread')}" data-tip-d="Not loaded. Browse them in the outline.">+${more}</button>`:'')
-    +ts.map(t=>t.brk?'<span class="brk"></span>':`<button data-turn="${t.n}" class="${t.n===curTurn?'cur':t.asked?'w':''}" data-tip="${esc(`Turn ${++k} of ${all.length}${t.ts?' · '+clock(t.ts):''}${turnMeta(t)?' · '+turnMeta(t):''} — ${t.text.slice(0,140)}`)}"><i></i></button>`).join('')}
+    +ts.map(t=>t.brk?'<span class="brk"></span>':`<button data-turn="${t.n}" class="${t.n===curTurn?'cur':t.asked?'w':''} ${fk(t)}" data-tip="${esc(`Turn ${++k} of ${all.length}${t.ts?' · '+clock(t.ts):''}${turnMeta(t)?' · '+turnMeta(t):''} — ${t.text.slice(0,140)}`)}"><i></i></button>`).join('')}
 // The turn you are reading: the last message of yours at or above the top of the view, or the newest at the bottom.
 function markTurn(){const sc=$('scroll'),top=sc.scrollTop+70,end=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-6;let cur=null,last=null;
   for(const el of $('thread').children){if(!el.classList.contains('me'))continue;const n=+String(el.dataset.k).slice(1);last=n;if(el.offsetTop<=top)cur=n}
   cur=end?last:cur??null;if(cur===curTurn)return;curTurn=cur;renderRail();if(V.side==='outline')renderOutline()}
 $('scroll').addEventListener('scroll',()=>{paintJump();clearTimeout(railT);railT=setTimeout(markTurn,80)},{passive:true});
-$('rail').onclick=e=>{const b=e.target.closest('[data-turn]');if(b)goTurn(+b.dataset.turn)};
+$('rail').onclick=e=>{const b=e.target.closest('[data-turn]');if(!b)return;if(FD.turns.has(+b.dataset.turn)&&cfTurn(+b.dataset.turn))return;goTurn(+b.dataset.turn)};
 function renderOutline(){
   if(V.thread)return renderThreadOutline();
   const all=turnsOf(),q=$('olQ').value.trim().toLowerCase(),hit=q?all.filter(t=>(t.text+' '+t.body).toLowerCase().includes(q)):all;
   $('olT').textContent=`Conversation · ${plural(all.length,'turn')}`;$('olQ').placeholder='Find in this conversation';$('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
   let day=null;
   $('oll').innerHTML=hit.length?hit.map(t=>{const d=dayOf(t.ts),sep=d&&d!==day?`<div class="daysep">${d}</div>`:'';day=d||day;
-    return sep+`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-tip="More">${svg('kebab')}</button></div>`}).join('')
+    return sep+`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b>${q?snip(t,q):''}<span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-tip="More">${svg('kebab')}</button></div>`}).join('')
     :`<div class="skl" style="padding:14px 10px">${q?'Nothing in this conversation matches.':'Nothing here yet.'}</div>`}
 $('bOutline').onclick=()=>{V.side=V.side==='outline'&&!V.pv?null:'outline';V.pv=null;V.full=false;$('olQ').value='';renderPanel();if(V.side){markTurn();$('olQ').focus()}};
 $('olClose').onclick=()=>{V.side=null;renderPanel()};
@@ -804,7 +808,7 @@ function renderFocus(t){
   parts.push(['seam'+x.id,seamHtml(x,o.handoff)]);if(V.hopen.has(x.id)&&o.handoff)parts.push(['hand'+x.id,handHtml(o.handoff)]);
   parts.push(...olderParts(x,o,false));
   parts.push(['fend',`<div class="tstub"><span><b>${k+2<T.n?`Sessions ${k+2}–${T.n}`:`Session ${T.n}`}</b> · to now</span><span class="gap"></span><button data-tback>Show</button></div>`]);
-  patch(t,parts);fitThumbs();markCards();renderRail();renderBack();renderStrip();if(V.side==='outline')renderOutline();raPaint();
+  patch(t,parts);fitThumbs();markCards();cfSoon();renderRail();renderBack();renderStrip();if(V.side==='outline')renderOutline();raPaint();
 }
 $('tback').onclick=e=>{e.stopPropagation();backToNow()};
 const renderBack=()=>{const b=$('tback');b.hidden=!V.focus||V.isNew;if(!b.hidden)b.innerHTML=`${svg('chev-d')}Back to now · Session ${V.thread.n}`};
@@ -857,10 +861,13 @@ function renderThreadOutline(){
     if(q&&ts&&!hits.length)return '';
     const open=!!q||V.olOpen.has(x.id),n=x.now?cur.length:x.turns||0;
     const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>Session ${x.n}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.topic?esc(x.topic)+' · ':''}${plural(n,'turn')}</small></span></button>`;
-    const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=> `<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
+    const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=> `<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b>${q?snip(t,q):''}<span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
     return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${fid===x.id?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
   $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':'Nothing in this thread matches.'}</div>`;
 }
+// Under a turn found by what the agent said, a line of it around the words, so it's clear why the turn is there.
+const snip=(t,q)=>{if(t.text.split('\n')[0].toLowerCase().includes(q))return '';const b=plainMd(t.body),i=b.toLowerCase().indexOf(q);if(i<0)return '';
+  const a=Math.max(0,i-40);return `<span class="snip">${a?'…':''}${hlite(b.slice(a,i+q.length+120),q)}</span>`};
 const hlite=(t,q)=>{const i=t.toLowerCase().indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
 
 
@@ -1272,12 +1279,130 @@ $('pfQ').oninput=()=>{PF.n=PF.i=0;pfSend({t:'q',q:$('pfQ').value});pfCount()};
 $('pfQ').onkeydown=e=>{if(e.key==='Enter'||e.key==='F3'){e.preventDefault();pfStep(e.shiftKey?-1:1)}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();pfClose()}};
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),mod=(e.ctrlKey||e.metaKey)&&!e.altKey;if(e.target.closest?.('#xt,#lgx'))return;
-  if(mod&&!e.shiftKey&&k==='f'){if(!pvPage())return;e.preventDefault();pfOpen(String(getSelection()||'').trim().slice(0,200))}   // otherwise the browser's own
-  else if((e.key==='F3'||mod&&k==='g')&&!$('pfBar').hidden&&e.target!==$('pfQ')){e.preventDefault();pfStep(e.shiftKey?-1:1)}});
+  if(mod&&!e.shiftKey&&k==='f'){const sel=String(getSelection()||'').trim().slice(0,200);
+    if(pvPage()&&(e.target.closest?.('#panel')||$('split').classList.contains('full')||!cfCan())){e.preventDefault();pfOpen(sel)}
+    else if(cfCan()){e.preventDefault();cfOpen(sel)}}
+  else if((e.key==='F3'||mod&&k==='g')&&e.target!==$('pfQ')&&e.target!==$('cfQ')){
+    const pf=!$('pfBar').hidden,cf=!$('cfBar').hidden;if(!pf&&!cf)return;e.preventDefault();
+    if(cf&&!(pf&&e.target.closest?.('#panel')))cfStep(e.shiftKey?-1:1);else pfStep(e.shiftKey?-1:1)}});
 addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='find'||e.source!==pvWin())return;
   if(m.t==='n'){if(!$('pfBar').hidden&&m.q!==$('pfQ').value)return;PF.n=m.n;PF.i=m.i;pfCount()}
   else if(m.t==='ready'){if(!$('pfBar').hidden&&$('pfQ').value.trim())pfSend({t:'q',q:$('pfQ').value})}
   else if(m.t==='key'){if(m.key==='f')pfOpen(m.sel);else if(m.key==='next'){if($('pfBar').hidden)pfOpen();else pfStep(m.shift?-1:1)}else if(m.key==='Escape')pfClose()}});
+/* ---------- find in the conversation (Ctrl F, or Find in ⋮) ----------
+   The bar of the preview's find, over the conversation. It looks through the thread as drawn: your messages and the
+   agent's answers, and with Steps the commands it ran and what they printed. Steps that are folded, or a command or
+   output not shown, still count: their matches are reckoned from the items, and stepping onto one opens what holds it
+   until you step off. The earlier sessions of a thread not shown above are counted too, and shown when you step into
+   them. Matches are lit with the browser's highlight API, so nothing is written into the thread and a render keeps them. */
+const cfSteps=()=>localStorage.getItem('ww.findSteps')==='1';
+const cfCan=()=>!PHONE&&!!V.sel&&!V.isNew&&view()==='chat';
+const plainMd=t=>String(t||'').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|__|`/g,'').replace(/^#{1,6}\s+/gm,'');
+// lower case that keeps every character's length, so a place in the lowered text is the same place in the text
+const lower=t=>{const l=t.toLowerCase();return l.length===t.length?l:[...t].map(c=>{const x=c.toLowerCase();return x.length===c.length?x:c}).join('')};
+const cfCount=(s,q)=>{if(!q||!s)return 0;s=lower(s);let n=0,k=0;while((k=s.indexOf(q,k))>=0){n++;k+=q.length}return n};
+const cfStepText=x=>[x.what,x.cmd,x.out,x.report].filter(Boolean).join('\n');
+const cfItemText=(it,steps)=>it.kind==='user'?it.text||'':it.kind==='assistant'?plainMd(it.text):it.kind==='tools'&&steps?it.tools.map(cfStepText).join('\n'):'';
+const itemByN=n=>{for(const L of [V.items,...[...V.older.values()].map(o=>o.items)]){const it=L.find(x=>x.n===n);if(it)return it}return null};
+// What the thread shows that is not the conversation: buttons, times, the foot of a turn, the seams of a thread
+const CF_SKIP='button,svg,time,summary,.tfoot,.macts,.stm,.newline,.w1,.seam,.tstub,.stt,.el,.stl,.rwcut,.sys,.hmeta,.loading,.empty,.sth>b,[hidden]';
+function cfScan(q,steps){
+  const out=[],th=$('thread'),w=document.createTreeWalker(th,NodeFilter.SHOW_TEXT);
+  // each block's text is joined, so a match may run across the spans in it (a bold word, a lit command)
+  let blk=null,txt='',nodes=[];
+  const flush=()=>{if(nodes.length){const low=lower(txt);let k=0;while((k=low.indexOf(q,k))>=0){out.push(rangeAt(nodes,k,k+q.length));k+=q.length}}nodes=[];txt=''};
+  for(let n;(n=w.nextNode());){const el=n.parentElement;
+    if(!n.data||el.closest(CF_SKIP)||el.closest('details:not([open])')||!steps&&el.closest('.acts'))continue;
+    const b=el.closest('p,li,pre,h1,h2,h3,h4,h5,h6,td,th,div');if(b!==blk){flush();blk=b}
+    nodes.push({n,at:txt.length});txt+=n.data}
+  flush();return out}
+function rangeAt(nodes,a,b){const r=new Range();let i=0;while(i+1<nodes.length&&nodes[i+1].at<=a)i++;r.setStart(nodes[i].n,a-nodes[i].at);
+  let j=i;while(j+1<nodes.length&&nodes[j+1].at<b)j++;r.setEnd(nodes[j].n,b-nodes[j].at);return r}
+const cfBadge=(el,html)=>el?.insertAdjacentHTML('beforeend',`<span class="fnd">${html}</span>`);
+// The matches in order. A step's match not on screen is an entry of its own (virt), after those of its group that are.
+function cfScanAll(){
+  const q=lower($('cfQ').value.trim()),steps=cfSteps(),th=$('thread');
+  FD.list=[];FD.hidden=0;FD.earlier=[];th.querySelectorAll('.fnd').forEach(e=>e.remove());if(!q)return;
+  const tm=new Map();let tn=null;for(const c of th.children){if(c.classList.contains('me')&&/^i-?\d+$/.test(c.dataset.k||''))tn=+c.dataset.k.slice(1);tm.set(c,tn)}
+  const dom=cfScan(q,steps).map(r=>({r,el:r.startContainer.parentElement.closest('#thread>[data-k]')})).filter(e=>e.el);
+  const G=[];
+  for(const p of th.querySelectorAll(':scope>.acts')){const it=itemByN(+String(p.dataset.k).slice(1));if(it?.kind!=='tools')continue;
+    const c=cfCount(cfItemText(it,true),q);if(!c)continue;
+    if(!steps){FD.hidden+=c;cfBadge(p.querySelector('.act'),c);continue}
+    const h=c-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act'),h)}
+  let g=0;const put=x=>{for(let k=0;k<x.h;k++)FD.list.push({virt:true,el:x.p})};
+  for(const e of dom){while(g<G.length&&G[g].p!==e.el&&G[g].p.compareDocumentPosition(e.el)&Node.DOCUMENT_POSITION_FOLLOWING)put(G[g++]);FD.list.push(e)}
+  while(g<G.length)put(G[g++]);
+  for(const e of FD.list)e.turn=tm.get(e.el)??null;
+  // the earlier sessions of the thread not shown above: read (as the outline's find does) and counted
+  const T=V.thread;if(T&&!V.focus){const E=T.sessions,from=E.length-V.shown,need=[];
+    for(let k=0;k<from;k++){const o=V.older.get(E[k].id);if(!o){need.push(E[k].id);continue}
+      const n=o.items.reduce((a,it)=>a+cfCount(cfItemText(it,steps),q),0);if(n)FD.earlier.push({k,n})}
+    if(need.length&&FD.want!==q){FD.want=q;const sel=V.sel;Promise.all(need.map(loadOlder)).then(()=>{FD.want=null;if(V.sel===sel&&!$('cfBar').hidden)cfFind(true)})}
+    const n=FD.earlier.reduce((a,x)=>a+x.n,0);if(n)th.querySelector(':scope>[data-k="tstub"]>span')?.insertAdjacentHTML('afterend',`<span class="fnd">${plural(n,'match')}</span>`)}}
+const cfTop=e=>(e.virt?e.el:e.r).getBoundingClientRect().top;
+// the match nearest the middle of what you're reading
+function cfNear(){const L=FD.list,sc=$('scroll').getBoundingClientRect(),mid=sc.top+sc.height/2;let lo=0,hi=L.length-1;
+  while(lo<hi){const m=(lo+hi)>>1;if(cfTop(L[m])<mid)lo=m+1;else hi=m}
+  if(lo>0&&Math.abs(cfTop(L[lo-1])-mid)<Math.abs(cfTop(L[lo])-mid))lo--;return lo}
+const cfKeep=()=>{const e=FD.list[FD.i];FD.cur=e?{k:e.el.dataset.k,j:FD.list.filter(x=>x.el===e.el).indexOf(e)}:null};
+function cfFind(keep,go){
+  if($('cfBar').hidden)return;if(!cfCan())return cfClose();
+  cfScanAll();let i=-1;
+  if(keep&&FD.cur){const same=FD.list.filter(e=>e.el.dataset.k===FD.cur.k);if(same.length)i=FD.list.indexOf(same[Math.min(FD.cur.j,same.length-1)])}
+  if(i<0&&FD.list.length)i=cfNear();
+  FD.i=i;cfMark(go??!keep)}
+function cfSoon(){if($('cfBar').hidden)return;clearTimeout(FD.t);FD.t=setTimeout(()=>cfFind(true),60)}
+function cfMark(go){
+  const cur=FD.list[FD.i];cfKeep();
+  if(window.CSS?.highlights){const all=new Highlight();for(const e of FD.list)if(!e.virt)all.add(e.r);CSS.highlights.set('ww-find',all);
+    if(cur&&!cur.virt){const c=new Highlight(cur.r);c.priority=1;CSS.highlights.set('ww-find-cur',c)}else CSS.highlights.delete('ww-find-cur')}
+  FD.turns=new Map();for(const e of FD.list)if(e.turn!=null)FD.turns.set(e.turn,'fh');if(cur?.turn!=null)FD.turns.set(cur.turn,'fc');
+  if(go&&cur){const sc=$('scroll'),s=sc.getBoundingClientRect(),r=(cur.virt?cur.el:cur.r).getBoundingClientRect();
+    if(r.top<s.top+56||r.bottom>s.bottom-40)sc.scrollTop+=r.top-s.top-s.height/3}
+  cfPaint();renderRail()}
+function cfPaint(){
+  const q=$('cfQ').value.trim(),n=FD.list.length,ea=FD.earlier.reduce((a,x)=>a+x.n,0),ex=[];
+  if(ea)ex.push(`<u data-cfe>+${ea} earlier</u>`);if(FD.hidden)ex.push(`<u data-cfs>+${FD.hidden} in Steps</u>`);
+  $('cfN').innerHTML=!q?'':(n?`${FD.i+1} of ${n}`:ex.length?'None here':'No results')+(ex.length?' · '+ex.join(' · '):'');
+  $('cfBar').classList.toggle('none',!!q&&!n&&!ex.length);$('cfUp').disabled=!n&&!ea;$('cfDn').disabled=!n;
+  $('cfSteps').classList.toggle('on',cfSteps());$('bCFind').classList.toggle('on',!$('cfBar').hidden)}
+// Going to a match: one in steps not on screen opens them; leaving steps the find opened folds them back.
+function cfGo(i,d=1){const e=FD.list[i];if(!e)return;
+  if(e.virt)return cfOpenGroup(e.el,d);
+  FD.i=i;if(FD.open&&e.el.dataset.k!=='i'+FD.open.n){FD.open=null;cfKeep();renderThread();return cfFind(true,true)}
+  cfMark(true)}
+function cfOpenGroup(p,d){const n=+String(p.dataset.k).slice(1),it=itemByN(n);if(!it)return;
+  const q=lower($('cfQ').value.trim()),o={n,code:new Set(),out:new Set()};
+  for(const x of it.tools){if(cfCount([x.what,x.cmd].filter(Boolean).join('\n'),q))o.code.add(x.id);if(x.out&&cfCount(x.out,q)){o.code.add(x.id);o.out.add(x.id)}}
+  FD.open=o;FD.cur=null;renderThread();cfScanAll();
+  for(const x of it.tools)if(o.out.has(x.id))fullOut(x);
+  const el=$('thread').querySelector(`:scope>[data-k="i${n}"]`),own=[];FD.list.forEach((e,i)=>{if(e.el===el&&!e.virt)own.push(i)});
+  FD.i=own.length?(d<0?own[own.length-1]:own[0]):Math.max(0,FD.list.findIndex(e=>e.el===el));cfMark(true)}
+function cfStep(d){if(!$('cfQ').value.trim())return;const n=FD.list.length;let i=FD.i;
+  for(let t=0;t<n;t++){if(d<0&&i<=0&&FD.earlier.length)return cfIntoEarlier();i=(i+d+n)%n;const e=FD.list[i];
+    if(!(e.virt&&FD.open&&e.el.dataset.k==='i'+FD.open.n))return cfGo(i,d)}   // what the opened steps still don't show is passed over
+  if(d<0&&FD.earlier.length)cfIntoEarlier()}
+// Up past the first match: the earlier sessions down to the newest one with a match show above, and the find goes on there.
+function cfIntoEarlier(){const T=V.thread,last=FD.earlier[FD.earlier.length-1];if(!T||!last)return;
+  const keep=FD.list[0]?.el||null,sc=$('scroll'),h0=sc.scrollHeight,top0=sc.scrollTop;
+  V.shown=T.sessions.length-last.k;FD.open=null;renderThread();sc.scrollTop=top0+(sc.scrollHeight-h0);renderPanel();
+  cfScanAll();const k=keep?FD.list.findIndex(e=>e.el===keep):-1;cfGo(k>0?k-1:FD.list.length-1,-1)}
+function cfTurn(n){const i=FD.list.findIndex(e=>e.turn===n);if(i<0)return false;cfGo(i);return true}
+function cfOpen(sel){if(!cfCan())return;const q=$('cfQ'),was=$('cfBar').hidden;$('cfBar').hidden=false;if(sel)q.value=sel;q.focus();q.select();
+  if(was||sel){FD.cur=null;cfFind(false)}else cfPaint()}
+function cfClose(){if($('cfBar').hidden)return;$('cfBar').hidden=true;
+  window.CSS?.highlights?.delete('ww-find');window.CSS?.highlights?.delete('ww-find-cur');
+  FD.list=[];FD.i=-1;FD.cur=null;FD.hidden=0;FD.earlier=[];FD.turns=new Map();$('thread').querySelectorAll('.fnd').forEach(e=>e.remove());
+  cfPaint();renderRail();if(FD.open){FD.open=null;renderThread()}}
+$('bCFind').onclick=()=>$('cfBar').hidden?cfOpen():cfClose();
+$('cfX').onclick=()=>cfClose();
+$('cfUp').onclick=()=>cfStep(-1);$('cfDn').onclick=()=>cfStep(1);
+$('cfSteps').onclick=()=>{localStorage.setItem('ww.findSteps',cfSteps()?'0':'1');if(!cfSteps()&&FD.open){FD.open=null;renderThread()}cfFind(true);$('cfQ').focus()};
+$('cfN').onclick=e=>{if(e.target.closest('[data-cfe]'))cfIntoEarlier();else if(e.target.closest('[data-cfs]'))$('cfSteps').click()};
+$('cfQ').oninput=()=>{FD.cur=null;cfFind(false)};
+$('cfQ').onkeydown=e=>{if(e.key==='Enter'||e.key==='F3'){e.preventDefault();cfStep(e.shiftKey?-1:1)}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cfClose()}};
 // The mini player: a card over the conversation, in one of six spots, bottom center unless you dragged it elsewhere.
 const raSpot=()=>localStorage.getItem('ww.raSpot')||'bottom-center';
 function raMini(){let m=$('raMini');const show=raHere()&&!raInHead()&&raPlace()==='mini';
@@ -1465,7 +1590,7 @@ $('thread').onclick=e=>{const st=e.target.closest('[data-astep]');if(st){const c
     else if(d.bgstep){t.disabled=true;api(`sessions/${V.sel}/bg-step`,{id:d.bgstep}).catch(err=>{t.disabled=false;oops(err.message)})}
     else if(d.stopstep){t.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.stopstep}).catch(err=>{t.disabled=false;oops(err.message)})}
     return}
-  const b=e.target.closest('[data-tools]');if(!b)return;const n=+b.dataset.tools;
+  const b=e.target.closest('[data-tools]');if(!b)return;const n=+b.dataset.tools;if(FD.open?.n===n)FD.open=null;
   if(b.dataset.on){V.openTools.delete(n);V.shutTools.add(n)}else{V.openTools.add(n);V.shutTools.delete(n)}renderThread()};
 function tick(){const el=$('elapsed');if(el&&V.run?.startedAt)el.textContent=dur(Date.now()-V.run.startedAt);
   const now=Date.now();for(const c of document.querySelectorAll('[data-from]'))c.textContent=sdur(now-c.dataset.from)}
@@ -3409,7 +3534,7 @@ $('bOTerm').onclick=()=>api(`sessions/${V.sel}/terminal`,{}).catch(e=>oops(e.mes
    or runs servers, comes in at the left end, where it moves nothing either. The rest (Changes, Outline, the chat and
    terminal switch, VS Code, a terminal window, Done) is in ⋮, where a pin keeps any of them in the header. */
 const hMute=(el,on,tip,tipOn)=>{el.classList.toggle('mute',on);el.dataset.tip=on?tip:tipOn};
-const PIN_KEYS=['changes','outline','view','code','oterm','done'];
+const PIN_KEYS=['changes','find','outline','view','code','oterm','done'];
 let pins=(()=>{try{const p=JSON.parse(localStorage.getItem('ww.pins'));if(Array.isArray(p))return new Set(p.filter(k=>PIN_KEYS.includes(k)))}catch{}return new Set(['done'])})();
 function applyPins(){for(const el of $('hpins').querySelectorAll('[data-pin]'))el.classList.toggle('np',!pins.has(el.dataset.pin))}
 function renderServe(){
@@ -3430,6 +3555,7 @@ function hMenuPaint(){
   const t=view()==='term',c=V.ch;
   const row=(k,icon,label,meta='',on=false)=>`<button data-h="${k}" class="${on?'cur':''}">${svg(icon)}${label}${meta?`<span class="k">${meta}</span>`:''}<i class="pin ${pins.has(k)?'on':''}" data-hpin="${k}" data-tip="${pins.has(k)?'Unpin from the header':'Pin to the header'}">${svg('pin')}</i></button>`;
   m.innerHTML=(c?.repo?row('changes','diff','Changes',c.count?String(c.count):''):'')
+    +row('find','search','Find in conversation','Ctrl F',!$('cfBar').hidden)
     +row('outline','list','Outline','',V.side==='outline'&&!V.pv)
     +row('view',t?'chat':'term',t?'Back to the chat':'Terminal view')
     +row('code','code','Open in VS Code')+row('oterm','ext','Open in a terminal window')
@@ -3448,6 +3574,7 @@ $('hmenu').onclick=e=>{
   if(k==='copyid')return copyId(b,s);
   closePops();
   if(k==='changes')$('bChanges').click();
+  else if(k==='find')$('bCFind').click();
   else if(k==='outline')$('bOutline').click();
   else if(k==='view')setView(V.sel,view()==='term'?'chat':'term');
   else if(k==='code')$('bCode').click();

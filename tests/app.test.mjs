@@ -2693,6 +2693,7 @@ ui('window: done takes a session out of the sidebar; search finds it, and it can
   assert.equal((await listed(id)).done, true);
   await page.keyboard.press('Control+k'); await page.fill('#fQ', 'readme tidy');
   assert.deepEqual(await page.locator('#fList .lab').allInnerTexts(), ['Done']);
+  assert.equal(await page.locator(`#fList [data-find="${id}"] .fbr`).innerText(), 'main'); // the branch it worked on
   await page.press('#fQ', 'Enter');
   await page.waitForSelector(row + '.isdone.sel');                          // shown while you look at it
   assert.equal(await page.locator('#bDone').innerText(), 'Back to inbox');

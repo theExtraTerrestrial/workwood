@@ -3504,12 +3504,12 @@ function render(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 $('bDone').onclick=()=>{const s=selSession();if(s)setDone(s,!s.done)};
 
-/* ---------- find: every session, in the inbox or done, by its name or project ---------- */
+/* ---------- find: every session, in the inbox or done, by its name, project or branch ---------- */
 let fSel=0,fHits=[];
 function renderFinder(){
-  const q=$('fQ').value.trim().toLowerCase(),hit=A.sessions.filter(s=>!q||(s.title+' '+s.project+' '+(s.line||'')).toLowerCase().includes(q)).sort((a,b)=>b.mts-a.mts);
+  const q=$('fQ').value.trim().toLowerCase(),hit=A.sessions.filter(s=>!q||(s.title+' '+s.project+' '+(s.branch||'')+' '+(s.line||'')).toLowerCase().includes(q)).sort((a,b)=>b.mts-a.mts);
   const inb=hit.filter(s=>!s.done).slice(0,30),dn=hit.filter(s=>s.done).slice(0,60);fHits=inb.concat(dn);fSel=Math.min(fSel,Math.max(fHits.length-1,0));
-  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.line?' · '+esc(s.line):''}</span>${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
+  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.branch?`<i class="fbr">${svg('branch')}${esc(s.branch)}</i>`:''}${s.line?' · '+esc(s.line):''}</span>${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
   $('fList').innerHTML=(inb.length?'<div class="lab">In your inbox</div>'+inb.map(row).join(''):'')+(dn.length?'<div class="lab">Done</div>'+dn.map((s,i)=>row(s,i+inb.length)).join(''):'')||`<div class="lab" style="padding:14px 12px">${q?'No session matches.':'No sessions yet.'}</div>`;
   $('fList').querySelector('.on')?.scrollIntoView({block:'nearest'});
 }

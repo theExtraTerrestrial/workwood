@@ -1,7 +1,8 @@
-// The Windows window runs from a copy made by `npm run shortcut`. When the folder Workwood runs from changes some other
+// The Windows window runs from a copy made by `npm run shortcut`; the others run the folder's files as they started. When the folder Workwood runs from changes some other
 // way (a pull by hand, a merge), the service tells the page, which offers Restart: that makes the copy again.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox, startService, removeSandbox } from './sandbox.mjs';
@@ -47,4 +48,17 @@ test('started by a window with an older copy: Restart is offered at once; withou
   const plain = await start('');
   await sleep(400);
   assert.notEqual((await upd(plain)).state, 'updated');
+});
+
+test('run straight from the folder (macOS, Linux): a commit landing there (a merge, a pull by hand) offers Restart, though GitHub has nothing newer', async () => {
+  const s = await start('');
+  await until(async () => (await upd(s)).state === 'current', 'the check at start');
+  await sleep(300);
+  assert.equal((await upd(s)).state, 'current', 'nothing moved yet');
+  fs.appendFileSync(path.join(sb.app, 'README.md'), 'merged here\n');
+  const g = (...a) => execFileSync('git', ['-C', sb.app, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', env: { ...process.env, HOME: sb.home, GIT_CONFIG_NOSYSTEM: '1' } }).trim();
+  g('commit', '-qam', 'A merge'); g('push', '-q');
+  const u = await until(async () => { const x = await upd(s); return x.state === 'updated' && x; }, 'the folder to have moved on');
+  assert.equal(u.head, 'moved:' + g('rev-parse', 'HEAD'));
+  s.stop();
 });

@@ -22,9 +22,10 @@ let changed = () => {};
 const set = patch => { Object.assign(st, patch); changed(); };
 export const status = () => {
   const s = { ...st };
-  // The Windows window runs from a copy of these files, made by `npm run shortcut`. When this folder changed some other
-  // way (a pull by hand, a merge), the copy is behind: shown as an update to restart for, as Restart makes it again.
-  if (stale && !s.updating && !['ready', 'blocked', 'updated'].includes(s.state)) Object.assign(s, { state: 'updated', head: 'copy:' + stale, why: '' });
+  // The Windows window runs from a copy of these files, made by `npm run shortcut`; the others run this folder's files
+  // as they were when they started. When the folder changed some other way (a pull by hand, a merge), what runs is
+  // behind: shown as an update to restart for, as Restart makes the copy again or loads the folder's files afresh.
+  if (stale && !s.updating && !['ready', 'blocked', 'updated'].includes(s.state)) Object.assign(s, { state: 'updated', head: stale, why: '' });
   return s;
 };
 
@@ -48,11 +49,18 @@ export function copyStamp(dir = DIR) {
 // WORKWOOD_PARENT) counts as behind, so it too is offered the Restart that makes it again: no `npm run shortcut` by hand.
 const COPY = process.env.WORKWOOD_COPY_STAMP || (process.env.WORKWOOD_PARENT ? 'none' : '');
 let stale = '';
+const setStale = s => { if (s !== stale) { stale = s; changed(); } };
 function checkCopy() {
-  if (!COPY) return;
   let now = ''; try { now = copyStamp(); } catch { return; }
-  const s = now === COPY ? '' : now;
-  if (s !== stale) { stale = s; changed(); }
+  setStale(now === COPY ? '' : 'copy:' + now);
+}
+// Run straight from this folder (macOS, Linux, a browser tab): the commit it started on. A merge or a pull by hand
+// moves the folder past it while the check against GitHub, the folder now even with it, sees nothing to update.
+let startedOn = '';
+async function checkHead() {
+  if (!startedOn) return;
+  let now = ''; try { now = await git('rev-parse', 'HEAD'); } catch { return; }
+  setStale(now === startedOn ? '' : 'moved:' + now);
 }
 
 const LOCK = 'package-lock.json';
@@ -113,7 +121,9 @@ export async function apply() {
 /** Checks soon after start (not to slow it down), then every few hours. */
 export function watch(onChange) {
   changed = onChange;
-  checkCopy(); setInterval(checkCopy, Number(process.env.WORKWOOD_COPY_EVERY) || 60_000).unref();
+  const every = Number(process.env.WORKWOOD_COPY_EVERY) || 60_000;
+  if (COPY) { checkCopy(); setInterval(checkCopy, every).unref(); }
+  else if (fs.existsSync(path.join(DIR, '.git'))) git('rev-parse', 'HEAD').then(h => { startedOn = h; setInterval(() => checkHead().catch(() => {}), every).unref(); }, () => {});
   setTimeout(() => check().catch(() => {}), Number(process.env.WORKWOOD_UPDATE_DELAY ?? 8000)).unref();
   setInterval(() => check().catch(() => {}), EVERY).unref();
 }

@@ -45,10 +45,10 @@ npm run install-app
 On macOS and Linux the app runs straight from this folder: keep the folder where
 it is. Workwood checks GitHub for updates when it starts and every three hours
 (or under Settings, About), and offers a restart that pulls them, runs
-`npm install` when the dependencies changed, and starts again. In the Windows
-window (with WSL) the restart also makes the Windows copy again, and when this
-folder changes some other way (a `git pull` by hand, a merge) the window offers
-the same restart, so its copy never stays behind. It will not
+`npm install` when the dependencies changed, and starts again. When this folder
+changes some other way (a `git pull` by hand, a merge), Workwood offers the same
+restart within a minute, so it never keeps running older code. In the Windows
+window (with WSL) the restart also makes the Windows copy again. It will not
 update over uncommitted changes in this folder, except a `package-lock.json`
 that only npm rewrote. The Windows window from before
 this feature has no restart: run `npm run install-app` once more after pulling.

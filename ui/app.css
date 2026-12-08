@@ -912,7 +912,7 @@
   .frow2 b{font-weight:500;flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
   .frow2 span:not(.askl){flex:1;min-width:0;color:var(--faint);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
   .frow2 time{font-size:11px;color:var(--faint)}
-  .frow2 .fbr{font-style:normal;margin-left:8px}.frow2 .fbr svg{width:11px;height:11px;margin-right:3px;vertical-align:-1px}
+  .frow2 .fbr{font-style:normal;margin-left:8px}.frow2 .fbr svg{display:inline-block;width:11px;height:11px;margin-right:3px;vertical-align:-1px}
   .support .pop{color:var(--text);font-weight:400;font-size:13px;white-space:normal;font-variant-numeric:normal}
   .support .pop .item .nm span{white-space:nowrap}
   .where .pl1 svg{color:var(--dim)}

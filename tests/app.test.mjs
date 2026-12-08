@@ -2694,6 +2694,8 @@ ui('window: done takes a session out of the sidebar; search finds it, and it can
   await page.keyboard.press('Control+k'); await page.fill('#fQ', 'readme tidy');
   assert.deepEqual(await page.locator('#fList .lab').allInnerTexts(), ['Done']);
   assert.equal(await page.locator(`#fList [data-find="${id}"] .fbr`).innerText(), 'main'); // the branch it worked on
+  const meta = await page.locator(`#fList [data-find="${id}"] span`).first().evaluate(e => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.6]);
+  assert.ok(meta[0] <= meta[1] + 1, `project and branch on one line (${meta[0]}px tall, a line is ${meta[1]}px)`);
   await page.press('#fQ', 'Enter');
   await page.waitForSelector(row + '.isdone.sel');                          // shown while you look at it
   assert.equal(await page.locator('#bDone').innerText(), 'Back to inbox');

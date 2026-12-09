@@ -1524,7 +1524,7 @@ function optionsHtml(q,set){
 function qState(set){
   const picked=V.q.picks[V.q.step]||[],eye=shownOpt(set),c=$('qcard'),box=$('qText');
   if(box)box.placeholder=picked.length?(picked.length>1?'Add a note to your picks…':'Add a note to your pick…'):'Or type your own answer…';   // beside a pick, what you type goes with it
-  c.querySelectorAll('[data-opt]').forEach(o=>o.classList.toggle('on',picked.includes(+o.dataset.opt)));
+  c.querySelectorAll('[data-opt]').forEach(o=>{const on=picked.includes(+o.dataset.opt);o.classList.toggle('on',on);if(on)o.dataset.tip='Click again to unpick';else delete o.dataset.tip});
   c.querySelectorAll('[data-big]').forEach(b=>{const on=eye!=null&&set.tabs[+b.dataset.big]?.opt===eye;b.classList.toggle('on',on);if(b.classList.contains('eye'))b.textContent=on?'shown →':'view'});
 }
 let cmStaged=null;
@@ -2585,8 +2585,8 @@ $('qcard').onclick=async e=>{
     if(open){V.side=null;V.full=false}else{V.q.show[i]=t;V.side='compare';V.pv=null}
     renderPanel();renderCard();return}
   if(o){const i=V.q.step,k=+o.dataset.opt,multi=p.input.questions[i].multiSelect,cur=V.q.picks[i]||[];
-    V.q.picks[i]=multi?(cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]):[k];   // what you typed stays: beside a pick it is a note on it
-    const t=compareSet()?.tabs.findIndex(x=>x.opt===k);if(t>=0&&V.side==='compare'&&V.q.show[i]!=='all')V.q.show[i]=t;   // the open panel follows your pick
+    V.q.picks[i]=cur.includes(k)?cur.filter(x=>x!==k):multi?[...cur,k]:[k];   // the one picked again is let go, so what you type is your own answer again; what you typed stays: beside a pick it is a note on it
+    const t=compareSet()?.tabs.findIndex(x=>x.opt===k);if(t>=0&&V.q.picks[i].includes(k)&&V.side==='compare'&&V.q.show[i]!=='all')V.q.show[i]=t;   // the open panel follows your pick
     renderCard();return}
   if(e.target.closest('[data-mic]')){if(e.detail===0)R?stopVoice():startVoice('qText');return}   // the mouse is handled on pointerdown
   if(!a)return;

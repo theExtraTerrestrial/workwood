@@ -2354,6 +2354,23 @@ ui('window: a note typed beside a pick goes with it', async () => {
   assert.equal(saved.items.filter(i => i.kind === 'answers').at(-1).answers[0].note, 'but darker');
 });
 
+ui('window: picking the picked option again lets it go, and what you typed is your own answer again', async () => {
+  await startNew('ASK me and change my mind');
+  await page.click('.qopt:has-text("Dark")');
+  await page.fill('#qText', 'something else');
+  assert.equal(await page.getAttribute('#qText', 'placeholder'), 'Add a note to your pick…');
+  await page.click('.qopt:has-text("Dark")');                                       // a second click unpicks it
+  assert.equal(await page.locator('.qopt.on').count(), 0);
+  assert.equal(await page.getAttribute('#qText', 'placeholder'), 'Or type your own answer…');
+  assert.equal(await page.inputValue('#qText'), 'something else');
+  await page.click('[data-act=next]');
+  await page.click('.qopt:has-text("Docs")'); await page.click('[data-act=send]');
+  await page.waitForSelector('.ai:has-text("ANSWERS")');
+  const said = await page.locator('.ai').last().innerText();
+  assert.match(said, /"something else".*"Docs"/);
+  assert.doesNotMatch(said, /NOTES/);
+});
+
 ui('window: Stop on a question card ends the turn without an answer, by click or by Escape', async () => {
   await startNew('ASK and then stop');
   await page.waitForSelector('#qcard:has-text("Which direction")');
@@ -2468,6 +2485,9 @@ ui('window: a question about mockups shows them as pictures to pick; the corner 
   assert.equal(await page.frameLocator('#cmStage iframe').locator('h1').innerText(), 'Light direction');
   assert.equal(await page.locator('#qcard .qopt.pic:has(.big.on) b').innerText(), 'Light');
   assert.equal(await page.locator('#qcard .qopt.pic.on b').innerText(), 'Dark');   // opening one large does not pick it
+  await page.click('#qcard .qopt.pic:has-text("Light") .cap');                   // picking the one shown keeps it shown
+  await page.waitForSelector('#qcard .qopt.pic.on:has-text("Light")');
+  assert.equal(await page.locator('#qcard .qopt.pic.on').count(), 1);
   await page.click('#qcard .qopt.pic:has-text("Dark") .cap');                    // with the panel open, picking an option shows it there
   await page.waitForSelector('#cmSeg button.on:has-text("Dark")');
   assert.equal(await page.frameLocator('#cmStage iframe').locator('h1').innerText(), 'Dark direction');

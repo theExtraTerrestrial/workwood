@@ -114,8 +114,12 @@ const ask = (toolName, input, suggestions = []) => new Promise(resolve => {
   out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: toolName, input, tool_use_id: toolUseId, permission_suggestions: suggestions } });
 });
 
-let modeChanged = null, turnUuid = null;   // the client's uuid of the message this turn answers, echoed on its result
+let modeChanged = null, turnUuid = null;
+// Claude Code asked mid-session after a turn whose tools auto mode judged reports a smaller window than the model's (400k
+// for Opus 5.5): a prompt naming JUDGED_WINDOW makes the next readings say 100k, while the turn's usage still says 200k.
+let judged = false;   // the client's uuid of the message this turn answers, echoed on its result
 async function turn(prompt, said = prompt, uuid) {
+  if (prompt.includes('JUDGED_WINDOW')) judged = true;
   turnUuid = uuid || null;
   record({ type: 'session-owner', accountUuid: identity.accountUuid });
   if (/\bMODEWAIT\b/.test(prompt)) {  // works until the mode is changed (or 5 s), then says which mode it is in
@@ -493,7 +497,7 @@ readline.createInterface({ input: process.stdin }).on('close', () => setTimeout(
       { name: '__internal', description: 'Not for people', argumentHint: '', builtin: true },
       { name: 'extra-usage', description: 'Renamed to /usage-credits', argumentHint: '', builtin: true },
     ], agents: [], output_style: 'default', available_output_styles: ['default'], models: [], account: {} });
-    if (m.request.subtype === 'get_context_usage') return ok({ model: 'claude-test', totalTokens: 51000, maxTokens: 167000, rawMaxTokens: 200000, percentage: 26, categories: [
+    if (m.request.subtype === 'get_context_usage') return ok({ model: 'claude-test', totalTokens: 51000, maxTokens: 167000, rawMaxTokens: judged ? 100000 : 200000, percentage: 26, categories: [
       { name: 'Messages', tokens: 30000, kind: 'used' }, { name: 'System tools', tokens: 16000, kind: 'used' }, { name: 'System prompt', tokens: 5000, kind: 'used' },
       { name: 'Free space', tokens: 116000, kind: 'free' }, { name: 'Autocompact buffer', tokens: 33000, kind: 'buffer' }], mcp_tools: [] });
     if (m.request.subtype === 'rewind_files') {   // the copies kept for the prompt named and every prompt after it

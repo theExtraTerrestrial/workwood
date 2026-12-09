@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, previewKind } from './transcript.mjs';
+import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
 
 export const runs = new Map(); // sessionId -> run
@@ -298,7 +298,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
             if (win && run.context) run.context = { ...run.context, window: win };
             // What the context holds now, as Claude Code counts it: after /compact the last reply's size is no longer it.
             const exact = await Promise.race([run.q.getContextUsage().catch(() => null), sleep(3000).then(() => null)]);
-            if (exact?.rawMaxTokens) { learnWindow(exact.model, exact.rawMaxTokens); run.context = { ...run.context, used: exact.totalTokens, window: exact.rawMaxTokens }; }
+            if (exact?.rawMaxTokens) run.context = { ...run.context, used: exact.totalTokens, window: liveWindow(exact).rawMaxTokens };
             if (m.is_error && !run.stopped && !run.interrupted) run.stopped = { reason: /limit/i.test(m.result || '') ? 'limit' : 'error', text: m.result || 'The turn ended with an error.' };
             sayItems(run.stopped ? run.builder.flushWork() : run.builder.done(m.duration_ms, new Date().toISOString()));
             for (const u of m.user_message_uuids || []) run.sent.delete(u);
@@ -464,10 +464,14 @@ export async function sendNow(sessionId, id) {
  * otherwise the session is opened without sending anything, asked, and closed again.
  */
 const learn = u => { learnWindow(u?.model, u?.rawMaxTokens); return u; };
+// Asked of a running session after a turn in auto mode that ran tools, Claude Code reports a smaller window than the
+// model's own (400k for Opus 5.5, which holds a million; the same session asked at rest says a million, as does the
+// turn's usage). So a live reading teaches nothing, and its window is never taken below what the model is known to hold.
+const liveWindow = u => u?.rawMaxTokens ? { ...u, rawMaxTokens: Math.max(u.rawMaxTokens, windowFor(u.model, u.totalTokens)) } : u;
 export async function contextOf({ sessionId, cwd, env, claude }) {
   const live = runs.get(sessionId)?.q;
   const within = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('Claude Code did not answer.')), 20000); })]).finally(() => clearTimeout(t)); };
-  if (live) return within(live.getContextUsage()).then(learn);
+  if (live) return within(live.getContextUsage()).then(liveWindow);
   let release; const held = new Promise(r => { release = r; });
   const q = query({ prompt: (async function* () { await held; })(), options: { cwd, env, resume: sessionId, pathToClaudeCodeExecutable: claude,
     settingSources: ['user', 'project', 'local'], stderr: () => {} } });

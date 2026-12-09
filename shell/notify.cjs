@@ -10,7 +10,7 @@
 // as a second instance (see `linkIn`) and opens that session.
 //
 // Its buttons are such links too (design/round84.html), for what you can decide from the toast alone: a permission
-// (Allow, when what it runs or touches is shown whole, and Deny), a stop that moves to another profile (Wait /
+// (Allow, first, and Deny; what it runs or touches shows on the toast, cut at 120 characters), a stop that moves to another profile (Wait /
 // Continue on it), and a large context (Continue in a new session / Not now). A press is done by the page in the
 // background (see deskAct in ui/app.js); the window stays where it is. Questions and plans are answered in the session.
 const { ipcMain, Notification, app } = require('electron');
@@ -18,7 +18,6 @@ const { pathToFileURL } = require('node:url');
 const SCHEME = 'workwood';
 const ACTS = ['allow', 'deny', 'stay', 'go', 'handoff', 'later'];
 const ID = /^[\w.-]{1,200}$/;
-const SHOWN_WHOLE = 90;   // what a permission runs or touches, at most this long, is shown whole: Allow is offered
 const linkFor = (session, act, req) => `${SCHEME}://session/${encodeURIComponent(session)}${act ? `?do=${act}${req ? '&req=' + encodeURIComponent(req) : ''}` : ''}`;
 // What a workwood:// link among a program's arguments asks: { session, act, req }, or null.
 const linkIn = args => {
@@ -38,7 +37,7 @@ const linkIn = args => {
 // The buttons a notification gets: [label, act, req?].
 const buttonsFor = m => {
   if (!m.session) return [];
-  if (m.kind === 'needs' && m.req) return [...(m.what && m.what.length <= SHOWN_WHOLE ? [['Allow', 'allow', m.req]] : []), ['Deny', 'deny', m.req]];
+  if (m.kind === 'needs' && m.req) return [['Allow', 'allow', m.req], ['Deny', 'deny', m.req]];
   if (m.kind === 'stopped' && m.auto) return [['Wait', 'stay'], [`Continue on ${String(m.auto).slice(0, 24)}`, 'go']];
   if (m.kind === 'context') return [['Continue in new session', 'handoff'], ['Not now', 'later']];
   return [];

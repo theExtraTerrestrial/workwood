@@ -109,6 +109,10 @@ function threadFor(id, h = ho.readHandoff(id), upTo = prevOf.get(id)) {
   const sessionsOf = async () => earlier.map((sid, i) => ({ file: state.sessions.find(x => x.id === sid)?.file || null, label: 'Session ' + (i + 1) })).reverse();
   return { note: h ? ho.noteFor(h, earlier.length + 1) : null, mcp: ho.recallServer(sessionsOf), tool: ho.RECALL };
 }
+// When a session was last worked on: its last reply. Not the file's time: Claude Code adds bookkeeping lines to it
+// whenever the session is only opened and closed (Workwood counting its context, its process ending after a handoff),
+// which would bring a session marked done or handed off back into the inbox. The file's time when it has no reply yet.
+const workedAt = s => s.reply?.at ? s.reply.at / 1000 : s.mts;
 const touch = id => { (own ||= new Set()).add(id); done.delete(id); };   // new work here brings a session back into the inbox
 const renamed = new Map();   // session -> [order, name], for a list that was being read while you renamed
 // Which came first is told by a count, not the clock: this computer's clock can step back (WSL sets it back up to a second).
@@ -280,12 +284,12 @@ function workOf(id) {
 function isDone(s, status) {
   if (status !== 'idle' || runs.get(s.id)?.status === 'stopped') return false;
   const at = done.get(s.id);
-  if (at != null && s.mts <= at + 2) return true;
+  if (at != null && workedAt(s) <= at + 2) return true;
   if (unread.has(s.id)) return false;
   const w = workOf(s.id);
   if (w.bg || w.nets) return false;
   if (own && !own.has(s.id)) return true;
-  return prefs.doneDays > 0 && nowS() - s.mts > prefs.doneDays * 86400;
+  return prefs.doneDays > 0 && nowS() - workedAt(s) > prefs.doneDays * 86400;
 }
 // What Home needs to answer a waiting card without opening the session: a permission's command or file, or one
 // question with a few single-pick options. Anything larger is answered in the session.
@@ -354,7 +358,7 @@ async function doRefresh() {
     }
     state.sessions = sessions;
     if (!own) { own = new Set(sessions.filter(s => !done.has(s.id)).map(s => s.id)); keep(); }   // first run with an inbox: nothing vanishes unasked
-    for (const [id, at] of done) { const s = sessions.find(x => x.id === id); if (s && s.mts > at + 2) { done.delete(id); own.add(id); } }   // worked on since, here or in a terminal
+    for (const [id, at] of done) { const s = sessions.find(x => x.id === id); if (s && workedAt(s) > at + 2) { done.delete(id); own.add(id); } }   // worked on since, here or in a terminal
   }
   for (const id of titleLater.keys()) if (runs.get(id)?.status === 'idle') nameLater(id);   // a thread's new session that was not listed, or had no history, when its turn ended
   state.projects = await src.loadProjects(state.sessions, folders());

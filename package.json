@@ -1,6 +1,6 @@
 {
   "name": "workwood",
-  "version": "0.14.5",
+  "version": "0.14.6",
   "private": true,
   "description": "Run and oversee several Claude Code sessions at once, grouped by Claudius profile.",
   "type": "module",

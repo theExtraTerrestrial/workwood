@@ -390,6 +390,12 @@ test('handoff: a separate model writes it from the history, a new session goes o
   const next = st.sessions.find(s => s.thread === 2).id;
   assert.notEqual(next, id);
   assert.equal(st.sessions.find(s => s.id === id).done, true);               // the thread goes on in the new one
+  // Claude Code adds bookkeeping to a session's file whenever it is only opened and closed (its context counted, its
+  // process ending after the handoff): that is no new work, and the old session stays out of the inbox
+  fs.appendFileSync(fileOf(id), [{ type: 'cost-state', sessionId: id, totalCostUSD: 1 }, { type: 'tools-used', tools: ['Bash'], sessionId: id }].map(x => JSON.stringify(x) + '\n').join(''));
+  const later = new Date(Date.now() + 10000); fs.utimesSync(fileOf(id), later, later);
+  await sleep(4500);   // two rescans
+  assert.equal((await listed(id)).done, true);
   const log = readLog(sb).slice(before);
   assert.ok(log.some(l => /model=haiku effort=low .*persist=no/.test(l)), log.join('|'));   // the writer: the model picked, saved nowhere
   assert.ok(log.includes('writer saw ["first we split the parser","no, keep the old API"]'), log.join('|'));
@@ -568,10 +574,11 @@ test('window: a notification on Windows links to its session, its buttons say wh
   assert.deepEqual(n.linkIn(['workwood://session/s1?do=allow']), { session: 's1', act: null, req: null }, 'an answer with no request only opens');
   assert.deepEqual(n.linkIn(['workwood://session/s1?do=rm']), { session: 's1', act: null, req: null }, 'an odd act only opens');
   for (const a of ['workwood://session/a%2Fb', 'workwood://session/', 'workwood://other/x', 'https://session/x', '--flag']) assert.equal(n.linkIn([a]), null, a);
-  // buttons: a permission shown whole gets Allow and Deny, one cut short Deny alone; questions, plans and news none
+  // buttons: a permission gets Allow first and Deny, its command shown whole or cut short; questions, plans and news none
   const b = m => n.buttonsFor({ session: 's', ...m }).map(x => x[0]);
   assert.deepEqual(b({ kind: 'needs', req: 'r', what: 'npm test' }), ['Allow', 'Deny']);
-  assert.deepEqual(b({ kind: 'needs', req: 'r', what: 'x'.repeat(91) }), ['Deny']);
+  assert.deepEqual(b({ kind: 'needs', req: 'r', what: 'x'.repeat(200) }), ['Allow', 'Deny']);
+  assert.deepEqual(b({ kind: 'needs', req: 'r', what: '' }), ['Allow', 'Deny']);   // a tool that runs no command (a skill, an MCP tool)
   assert.deepEqual(b({ kind: 'needs' }), []);
   assert.deepEqual(b({ kind: 'stopped', auto: 'work' }), ['Wait', 'Continue on work']);
   assert.deepEqual(b({ kind: 'stopped' }), []);
@@ -744,9 +751,16 @@ test('a model\'s context window: the Claude 5 models hold a million, older ones 
   for (const m of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-sonnet-4-5[1m]']) assert.equal(windowByName(m), 1000000, m);
   for (const m of ['claude-sonnet-4-5', 'claude-3-5-haiku-20241022']) assert.equal(windowByName(m), 200000, m);
   assert.equal(windowByName('claude-sonnet-4-5', 250000), 1000000);
-  // the service learns claude-test's window from a finished turn (the stand-in reports 200k) and keeps it for the next start
+  // the service learns claude-test's window from a finished turn (the stand-in reports 200k) and keeps it for the next
+  // start; asked while the session runs, after auto mode judged its tools, it reports a smaller one: that neither shows nor is kept
   const kept = path.join(sb.home, '.cache', 'workwood', 'windows.json');
+  const id = await newSession('hello JUDGED_WINDOW');
+  const s = await idle(id);
   await until(() => fs.existsSync(kept) && JSON.parse(fs.readFileSync(kept, 'utf8'))['claude-test'] === 200000, 'the learned window on disk', 20000);
+  assert.equal(s.run.context.window, 200000);
+  const c = await svc.call(`sessions/${id}/context`);
+  assert.equal(c.body.window, 200000, JSON.stringify(c.body));
+  assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8'))['claude-test'], 200000);
 });
 
 test('a server the agent started is named for its command, not for Claude Code\'s shell wrapper around it', async () => {

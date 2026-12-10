@@ -3116,7 +3116,7 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   await page.waitForFunction(() => document.querySelectorAll('#rail button').length === 3);
 });
 
-ui('window: your message shows when you sent it beside Copy, the full date on hover; a line marks where the day changes', async () => {
+ui('window: your message shows when you sent it beside Copy, an answer when it came, the full date on hover; a line marks where the day changes', async () => {
   const id = '7c1d2e3f-4a5b-4c6d-8e7f-901a2b3c4d5e', f = fileOf(id), day = 864e5;
   const at = (back, h) => { const d = new Date(Date.now() - back * day); d.setHours(h, 4, 0, 0); return d.toISOString(); };
   const U = (ts, text) => ({ type: 'user', cwd: sb.projects.alpha, sessionId: id, timestamp: ts, message: { role: 'user', content: text } });
@@ -3136,6 +3136,11 @@ ui('window: your message shows when you sent it beside Copy, the full date on ho
     assert.match(await time.getAttribute('data-tip'), new RegExp(', ' + clock + '$'));
     assert.equal(await time.evaluate(e => getComputedStyle(e.parentElement).opacity), '0');          // only when you point at the message
     await me.hover(); await page.waitForFunction(e => getComputedStyle(e).opacity === '1', await me.locator('.macts').elementHandle());
+    // Claude Code wrote no end of turn here (it seldom does): each answer shows when it came, from the file
+    const ans = page.locator('.ai:has-text("Yes, on a 401.") .afoot time');
+    assert.equal(await ans.innerText(), clock); assert.match(await ans.getAttribute('data-tip'), new RegExp(', ' + clock + '$'));
+    assert.equal(await page.locator('.ai:has-text("The client now waits for an ack.") .afoot time').innerText(),
+      await page.evaluate(ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), at(1, 18)));
   } finally { fs.rmSync(f, { force: true }); }
 });
 

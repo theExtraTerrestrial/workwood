@@ -139,7 +139,7 @@ const isNoise = t => /^\s*(<|Caveat:|\[Request interrupted|This session is being
 
 /**
  * Feed messages in order; collects items:
- *   {kind:'user', text} {kind:'assistant', text} {kind:'tools', tools:[{verb,what,group}]}
+ *   {kind:'user', text, ts} {kind:'assistant', text, ts} {kind:'tools', tools:[{verb,what,group}]}
  *   {kind:'skill', name} {kind:'note', text} {kind:'done', ms, ts}
  *   {kind:'work', files:[{path,name,kind,v,ts}]}   previewable files written since the last one
  */
@@ -335,6 +335,7 @@ export class Builder {
   assistant(message, ts, effort, cwd) {
     const out = [];
     if (ts) this.lastTs = ts;
+    const at = ts || new Date().toISOString();   // when the answer's latest words came: saved with it, or now for a live one
     if (cwd) this.shellDir = cwd;   // better than following cd's: the shell may have moved in a command we never saw
     if (message.model === '<synthetic>') return out;
     if (message.model) this.model = message.model;   // what the session last ran on, shown and reused for the next message
@@ -342,8 +343,8 @@ export class Builder {
     for (const b of message.content || []) {
       if (b.type === 'text' && b.text.trim()) {
         const last = this.items[this.items.length - 1];
-        if (last && last.kind === 'assistant' && last.open) { last.text += '\n\n' + b.text; out.push(last); }
-        else out.push(this.push({ kind: 'assistant', text: b.text, open: true }));
+        if (last && last.kind === 'assistant' && last.open) { last.text += '\n\n' + b.text; last.ts = at; out.push(last); }
+        else out.push(this.push({ kind: 'assistant', text: b.text, open: true, ts: at }));
       } else if (b.type === 'tool_use') {
         const d = describeTool(b.name, b.input);
         this.lastTool = d;

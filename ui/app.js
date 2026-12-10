@@ -142,6 +142,8 @@ const until=ts=>{const s=Math.max(0,ts-Date.now()/1000);return s<3600?Math.max(1
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
 const clock=ts=>{const d=new Date(ts);return isNaN(d)?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
 // A reset time in full, for hovering over the relative one: "Tue 25 Nov, 14:30".
+// When you sent a message, in full, for hovering over its time: "Thu 10 Dec, 09:41".
+const dayAt=ts=>new Date(ts).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+', '+clock(ts);
 const fullAt=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+', '+clock(ts*1000);
 const selSession=()=>A.sessions.find(s=>s.id===V.sel)||null;
 const profile=n=>A.profiles.find(p=>p.name===n);
@@ -602,7 +604,7 @@ let lbx=null;   // the pictures of the message open in the large view, and which
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
     let h='';
-    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${esc(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
+    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${esc(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
     else if(it.kind==='assistant')h=`<div class="ai" data-n="${it.n}" data-sid="${esc(it.sid||'')}">${md(it.text)}${ix>since||!lastWord(it,ix)?'':raIs(it)&&raPlace()==='answer'?`<div class="tfoot afoot ply">${raHtml('answer')}</div>`:`<div class="tfoot afoot">${raBtn(it)}${cpTurn(it)}</div>`}</div>`;
     else if(it.kind==='tools'){const live=ix>since,open=V.openTools.has(it.n)||FD.open?.n===it.n||live&&!V.shutTools.has(it.n);
       h=`<div class="acts ${open?'open':''}"><button class="act" data-tools="${it.n}" data-on="${open?1:''}">${svg('chev-r')}${esc(toolSummary(it.tools))}${stepsTime(it.tools,live)}</button>${open?`<div class="steps">${it.tools.map(x=>stepHtml(x,live)).join('')}</div>`:''}</div>`}
@@ -657,10 +659,12 @@ function renderThread(){linkLook();
   // The turn starts at your last message: an earlier turn that was stopped leaves no end mark, and must not open again.
   lastStep=null;if(busy()){const t=V.items.findLast(x=>x.kind==='tools')?.tools;lastStep=t?.[t.length-1]?.id??null}
   const going=busy(),since=going?V.items.findLastIndex(x=>x.kind==='done'||x.kind==='note'||x.kind==='user'):Infinity;
-  const skip=firstAuto(V.items,V.thread?.handoff);
+  const skip=firstAuto(V.items,V.thread?.handoff);let day=null;
   for(const [ix,it] of V.items.entries()){
     if(it.n===skip)continue;
     const h=itemPart(it,ix,since,latest);
+    // a line where the day changes, at your message; above the first one only when it was not today
+    if(h&&it.kind==='user'&&it.ts){const d=dayOf(it.ts);if(d&&d!==day&&(day||d!=='Today'))parts.push(['day'+it.n,`<div class="dayline">${esc(d)}</div>`]);day=d||day}
     if(h&&it.n===J.at)parts.push(['newline','<div class="newline">New</div>']);
     if(h)parts.push(['i'+it.n,h]);
   }

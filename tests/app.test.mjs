@@ -3101,6 +3101,7 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   assert.equal(await page.locator('#olT').innerText(), 'Conversation · 3 turns');
   assert.deepEqual(await page.locator('#oll .olrow b').allInnerTexts(), ['first thing to do', 'take a SCREENSHOT', 'third and last']);
   assert.equal(await page.locator('#oll .daysep').innerText(), 'Today');
+  assert.equal(await page.locator('#thread .dayline').count(), 0);                     // all of it today: no day line in the thread
   await page.fill('#olQ', 'screenshot is ready');                                  // finds what the agent said, too
   assert.deepEqual(await page.locator('#oll .olrow b').allInnerTexts(), ['take a SCREENSHOT']);
   await page.waitForSelector('#oll .olrow .snip mark:has-text("screenshot is ready")');   // with a line of the answer that matched
@@ -3113,6 +3114,29 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   assert.equal(await page.locator('#rail').isHidden(), true);
   await page.click(`.sess[data-id="${id}"]`);
   await page.waitForFunction(() => document.querySelectorAll('#rail button').length === 3);
+});
+
+ui('window: your message shows when you sent it beside Copy, the full date on hover; a line marks where the day changes', async () => {
+  const id = '7c1d2e3f-4a5b-4c6d-8e7f-901a2b3c4d5e', f = fileOf(id), day = 864e5;
+  const at = (back, h) => { const d = new Date(Date.now() - back * day); d.setHours(h, 4, 0, 0); return d.toISOString(); };
+  const U = (ts, text) => ({ type: 'user', cwd: sb.projects.alpha, sessionId: id, timestamp: ts, message: { role: 'user', content: text } });
+  const R = (ts, text) => ({ type: 'assistant', cwd: sb.projects.alpha, sessionId: id, timestamp: ts, message: { role: 'assistant', model: 'claude-test', content: [{ type: 'text', text }] } });
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, [U(at(1, 18), 'messages go missing under load'), R(at(1, 18), 'The client now waits for an ack.'),
+    U(at(1, 19), 'and on reconnect?'), R(at(1, 19), 'It sends the token first.'),
+    U(at(0, 9), 'does the token refresh?'), R(at(0, 9), 'Yes, on a 401.')].map(l => JSON.stringify(l)).join('\n') + '\n');
+  try {
+    await until(async () => (await state()).sessions.find(x => x.id === id), 'the planted session', 40000);
+    await page.evaluate(id => openSession(id), id);
+    await page.waitForSelector('.ai:has-text("Yes, on a 401.")');
+    assert.deepEqual(await page.locator('#thread .dayline').allInnerTexts(), ['Yesterday', 'Today']);   // above the first (not today), then where it changes
+    const me = page.locator('.me:has-text("does the token refresh?")'), time = me.locator('.macts time');
+    const clock = await page.evaluate(ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), at(0, 9));
+    assert.equal(await time.innerText(), clock);
+    assert.match(await time.getAttribute('data-tip'), new RegExp(', ' + clock + '$'));
+    assert.equal(await time.evaluate(e => getComputedStyle(e.parentElement).opacity), '0');          // only when you point at the message
+    await me.hover(); await page.waitForFunction(e => getComputedStyle(e).opacity === '1', await me.locator('.macts').elementHandle());
+  } finally { fs.rmSync(f, { force: true }); }
 });
 
 ui('window: files and folders an answer names are links to VS Code once they turn out to be there', async () => {

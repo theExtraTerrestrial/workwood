@@ -1579,6 +1579,9 @@
 .macts{position:absolute;right:0;top:100%;padding-top:2px;display:flex;gap:1px;opacity:0;transition:opacity .12s;white-space:normal}
 .macts button,.tfoot button{width:24px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--faint)}
 .macts svg{width:13px;height:13px}
+.macts time{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;align-self:center;margin-right:4px;white-space:nowrap;cursor:default}
+.dayline{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;font-weight:600;margin:18px 0 0}
+.dayline::before,.dayline::after{content:"";flex:1;height:1px;background:var(--line)}
 .me:hover .macts,.macts:focus-within{opacity:1}
 .macts button:hover,.tfoot button:hover{color:var(--text);background:var(--surface2)}
 .macts button.ok,.tfoot button.ok{color:var(--accent)}

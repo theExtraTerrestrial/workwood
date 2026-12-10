@@ -137,7 +137,8 @@ async function open() {
   ipcMain.handle('login:set', (e, on) => { app.setLoginItemSettings({ ...atLogin, openAtLogin: !!on }); return !!app.getLoginItemSettings(atLogin).openAtLogin; });
   ipcMain.handle('folder:pick', async () => { const r = await dialog.showOpenDialog(win, { title: 'Choose a project folder', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
   // After an update (pulled in WSL): this window closes, WSL makes the Windows copy again from the updated folder
-  // (it cannot while this program holds its files), then opens the window again. Its progress goes to the log.
+  // (it cannot while this program holds its files), then opens the window again. The terminal Windows opens for it
+  // shows each step (windowsHide does not hide a detached console); the details go to the log.
   ipcMain.handle('app:restart', () => {
     sure = true;
     if (cfg.distro) {

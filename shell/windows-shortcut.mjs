@@ -38,13 +38,30 @@ if (process.argv.includes('--remove')) {
 // The window program always sits at the same path, whatever Electron version is in it: pins on the taskbar, the
 // Start-menu shortcut and "open at login" all point at it, and must not break when Electron is updated.
 const exe = `${home}\\electron\\electron.exe`;
+// After an update, the terminal Windows opens for this run is all you see while the window is closed: it says what is
+// being done, step by step, while the details go to the log as before. It clears what your shell's start printed.
+let tty = null, last = '', failed = '';
+const show = text => { if (tty !== null) try { fs.writeSync(tty, text); } catch {} };
+const step = text => {   // the step before is done
+  if (last) show(' \x1b[32mdone\x1b[0m\n');
+  last = text; show(`  ${text}…`); console.log(text + '…');
+};
 if (afterUpdate) {
+  try { tty = fs.openSync('/dev/tty', 'w'); } catch {}
+  show('\x1b]0;Updating Workwood\x07\x1b[2J\x1b[3J\x1b[H\n  \x1b[1mUpdating Workwood\x1b[0m\n  It opens again by itself when this is done.\n\n');
   console.log(`${new Date().toISOString()} Updating the Windows copy in ${home}`);
+  step('Waiting for the window to close');
   // The closing window still holds its files (and the service's native parts) for a moment.
   for (let i = 0; i < 30 && ps(`@(${running}).Count`) !== '0'; i++) await new Promise(r => setTimeout(r, 1000));
+  process.on('uncaughtException', e => { console.error(e.stack || e.message); failed = e.message; process.exit(1); });
   process.on('exit', code => {   // open the window again, updated or not; the log says what went wrong
+    step('Opening Workwood');
     try { ps(`Start-Process -FilePath '${exe.replace(/'/g, "''")}' -ArgumentList '"${home.replace(/'/g, "''")}\\app"' -WorkingDirectory '${home.replace(/'/g, "''")}'`); } catch (e) { console.error(e.message); }
-    if (code) console.error('The Windows copy was not fully updated. Run "npm run shortcut" in WSL to make it again.');
+    if (!code) return show(' \x1b[32mdone\x1b[0m\n');
+    console.error('The Windows copy was not fully updated. Run "npm run shortcut" in WSL to make it again.');
+    // Kept open so the reason can be read; the window opens meanwhile, as it was before the update.
+    show(`\n\n  \x1b[31mThe update did not finish\x1b[0m${failed ? ': ' + failed.split('\n')[0] : ''}\n  Workwood opens as it was. To finish, run "npm run shortcut" in WSL.\n  Details: ~/.cache/workwood/workwood.log\n\n  Press Enter to close this window.`);
+    if (tty !== null) try { execFileSync('bash', ['-c', 'read -r -t 600 < /dev/tty'], { stdio: 'ignore' }); } catch {}
   });
 }
 // Windows keeps the files of a running program: with the window open, the copy cannot be made again.
@@ -54,6 +71,7 @@ if (!afterUpdate && ps(`@(${running}).Count`) !== '0') {
 }
 const runtime = path.join(H, 'electron'), stamp = path.join(runtime, '.electron-version');
 if (!fs.existsSync(path.join(runtime, 'electron.exe')) || !fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== version) {
+  if (afterUpdate) step(`Getting the new window program (Electron ${version})`);
   // Unpacked beside it, then swapped in: if Windows still holds the old one, it stays whole and a later run swaps.
   const zip = electronZip(), next = runtime + '.new', prev = runtime + '.old';
   for (const d of [next, prev]) fs.rmSync(d, { recursive: true, force: true });
@@ -98,10 +116,12 @@ const lockFile = path.join(H, 'native', '.package-lock.sha256');
 const sameDeps = fs.existsSync(path.join(H, 'native', 'node_modules')) && fs.existsSync(lockFile) && fs.readFileSync(lockFile, 'utf8') === lockSum;
 if (!process.argv.includes('--window-only') && sameDeps) {
   // The dependencies are as before: only the service and the page change, a few files.
+  if (afterUpdate) step('Copying the new service and page');
   for (const d of ['service', 'ui']) { fs.rmSync(path.join(H, 'native', d), { recursive: true, force: true }); fs.cpSync(path.join(dir, d), path.join(H, 'native', d), { recursive: true }); }
   fs.copyFileSync(path.join(dir, 'package.json'), path.join(H, 'native', 'package.json'));
 } else if (!process.argv.includes('--window-only')) {
-  console.log('Preparing the Windows copy of the service…');
+  if (afterUpdate) step('Preparing the Windows copy of the service (a minute or two)');
+  else console.log('Preparing the Windows copy of the service…');
   const stage = stageNative(dir);
   const tar = path.join(H, 'native.tar');
   fs.mkdirSync(H, { recursive: true });
@@ -114,6 +134,7 @@ if (!process.argv.includes('--window-only') && sameDeps) {
   const model = path.join(os.homedir(), '.cache', 'workwood', 'models'), winHome = here(ps('[Environment]::GetFolderPath("UserProfile")'));
   if (fs.existsSync(model) && !fs.existsSync(path.join(winHome, '.cache', 'workwood', 'models'))) fs.cpSync(model, path.join(winHome, '.cache', 'workwood', 'models'), { recursive: true });
 }
+if (afterUpdate) step('Updating the window');
 const appDir = path.join(H, 'app');
 fs.rmSync(path.join(H, 'Workwood.vbs'), { force: true });
 fs.mkdirSync(path.join(os.homedir(), '.cache', 'workwood'), { recursive: true });

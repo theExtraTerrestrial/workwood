@@ -1244,6 +1244,19 @@ test('done: takes a session out of the inbox in Workwood only, remembers it, and
   assert.equal((await listed(id)).done, false);
 });
 
+test('stop: stopping a turn stops only its step; work in the background goes on, and can be stopped on its own', async () => {
+  const id = await newSession('run BGHOLD work');
+  await until(async () => { const s = await session(id); return s.run?.status === 'working' && s.run.bg.length === 1 && JSON.stringify(s.items).includes('make all') && s; }, 'the long step, with the server in the background');
+  await svc.call(`sessions/${id}/stop`, {});
+  const s = await until(async () => { const s = await session(id); return s.run?.status === 'idle' && s; }, 'the turn to stop');
+  assert.equal(s.run.lingering, true);                                          // Claude Code stays open for the server
+  assert.equal(s.run.bg.length, 1);
+  assert.equal(s.items.filter(x => x.kind === 'note' && x.text === 'Interrupted').length, 1);
+  assert.equal((await svc.call(`sessions/${id}/stop-step`, { id: 'toolu_bh' })).status, 200);
+  await until(async () => !(await session(id)).run.lingering, 'the session to close once the server is stopped');
+  assert.equal((await session(id)).items.filter(x => x.kind === 'note' && x.text === 'Interrupted').length, 1);
+});
+
 test('done: work left running keeps a session in the inbox until you mark it done; handed off, it counts on the thread\'s newest session', async () => {
   const id = await newSession('start QUIETBG work');
   await until(async () => { const s = await session(id); return s.run?.lingering && s.run.bg.length === 1; }, 'the server left running');

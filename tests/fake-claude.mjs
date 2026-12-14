@@ -182,6 +182,29 @@ async function turn(prompt, said = prompt, uuid) {
     }, 800);
     return;
   }
+  if (/\bBGHOLD\b/.test(prompt)) {     // a server in the background, then a long step: stopping the turn cuts the step, the server runs on
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const dir = path.join(home, '.tasks', sessionId); fs.mkdirSync(dir, { recursive: true });
+    const devOut = path.join(dir, 'task_bh.output'); fs.writeFileSync(devOut, 'ready\n');
+    bgAlive = true;
+    say([{ type: 'tool_use', id: 'toolu_bh', name: 'Bash', input: { command: 'npm run dev', description: 'Start the dev server', run_in_background: true } }]);
+    sys('task_started', { task_id: 'task_bh', tool_use_id: 'toolu_bh', description: 'Start the dev server', task_type: 'local_bash', is_backgrounded: true });
+    sys('background_tasks_changed', { tasks: [{ task_id: 'task_bh', task_type: 'local_bash', description: 'Start the dev server' }] });
+    result('toolu_bh', `Command running in background with ID: task_bh. Output is being written to: ${devOut}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_bh' });
+    stopTask = id => {
+      if (id !== 'task_bh') return;
+      bgAlive = false;
+      sys('task_notification', { task_id: 'task_bh', tool_use_id: 'toolu_bh', status: 'stopped', output_file: devOut, summary: 'Background command "Start the dev server" was stopped' });
+      sys('background_tasks_changed', { tasks: [] });
+    };
+    say([{ type: 'tool_use', id: 'toolu_bhfg', name: 'Bash', input: { command: 'make all', description: 'Build it all' } }]);
+    const cut = await new Promise(r => { const t = setTimeout(() => { onInterrupt = null; r(false); }, 8000); onInterrupt = () => { clearTimeout(t); onInterrupt = null; r(true); }; });
+    if (!cut) { stepDone('toolu_bhfg'); text('Held to the end.'); return finish('ok'); }
+    out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_bhfg', is_error: true, content: "The user doesn't want to proceed with this tool use. The tool use was rejected." }] }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 500, num_turns: 1, session_id: sessionId, result: '', errors: [], usage: {}, modelUsage: {}, permission_denials: [], uuid: randomUUID(), queued_turn_count: 0 });
+    idle = setTimeout(() => process.exit(0), 600000);   // as Claude Code does, the server goes on after the interrupt
+    return;
+  }
   if (/\bHOLD\b/.test(prompt)) {       // a long step that is no task: it can only be cut short, and Claude Code stays open for what comes next
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_hold', name: 'Bash', input: { command: 'make all', description: 'Build it all' } }]);

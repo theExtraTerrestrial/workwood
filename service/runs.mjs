@@ -308,8 +308,12 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
               sayItems([run.builder.push({ kind: 'note', text: 'Interrupted' })]);
               run.interrupted = false; run.sendNow = false;
             }
+            // Stopped with work left running in the background: as in Claude Code, only the turn stops. The session stays open
+            // for that work (and the turn it may wake the agent for); what you wrote meanwhile waits, as after any stop.
+            const kept = run.interrupted && !run.stopped && run.bg.size > 0;
+            if (kept) { sayItems([run.builder.push({ kind: 'note', text: 'Interrupted' })]); run.interrupted = false; }
             // What you wrote meanwhile and the agent has not read yet runs as a turn of its own, straight away.
-            const given = run.stopped || run.interrupted ? 0 : handOver();
+            const given = run.stopped || run.interrupted || kept ? 0 : handOver();
             // The queue count leaves out a message Claude Code has already taken off its queue to run next (as it has after
             // /compact): one handed over that no result has answered yet still has a turn coming.
             const more = given || Math.max(m.queued_turn_count ?? 0, run.sent.size, inbox.length);

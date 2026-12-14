@@ -98,6 +98,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   cuts the current step short and sends it at once. The send button stops the
   turn only while the message box is empty; Esc stops it either way and keeps
   what you typed (unless a menu, card or find bar is open: Esc closes that first).
+  Stopping ends only the turn: what the agent left running in the background
+  goes on, and has its own Stop.
 - Long conversations: marks along the right edge, one per turn, jump to that
   turn; Outline (in ⋮, or pinned to the header) opens an outline of the turns that you
   can search.

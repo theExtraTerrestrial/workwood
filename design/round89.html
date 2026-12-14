@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 89: stopping background work with the turn</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#17181b;--blk:#26282c;--blk2:#33363b;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.18);
+    --text:#e9eaec;--dim:#9a9ea6;--faint:#61656d;--note:#7fb4ff;--note-soft:rgba(127,180,255,.12);--sv:#4fc59b;--red:#ff8a80}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#fbfbfc;--blk:#e2e4e8;--blk2:#cfd2d8;--line:rgba(0,0,0,.09);--line2:rgba(0,0,0,.2);
+    --text:#1a1c20;--dim:#5d616a;--faint:#9ea2aa;--note:#2f6fd6;--note-soft:rgba(47,111,214,.09);--sv:#1a9a7a;--red:#c8372d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  kbd{font:600 10.5px "JetBrains Mono",monospace;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--dim)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}
+  .top h1{font-size:17px;margin:0;flex:1}.top>span{color:var(--faint);font-size:12px}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:780px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px}
+  h3{font-size:14px;margin:0 0 2px;display:flex;align-items:baseline;gap:10px}
+  h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--note);background:var(--note-soft);padding:1px 7px;border-radius:5px}
+  .why{color:var(--dim);margin:0 0 10px;font-size:12.5px;min-height:56px}
+  .win{border:1px solid var(--line2);border-radius:10px;background:var(--win);padding:6px 14px 12px;overflow:visible;display:flex;flex-direction:column;min-height:420px}
+  .me{margin:16px 0 14px auto;max-width:82%;width:fit-content;padding:7px 11px;border-radius:12px;background:var(--blk)}
+  .step{font:12px "JetBrains Mono",monospace;color:var(--dim);margin:2px 0}.step b{color:var(--text);font-weight:400}.step s{color:var(--faint)}
+  .sys{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;margin:10px 0 4px}
+  .sys::before,.sys::after{content:"";flex:1;height:1px;background:var(--line)}
+  .left{color:var(--dim);font-size:12px;text-align:center;margin:0 0 6px}
+  .left button{color:var(--text);font-weight:600;font-size:11px;padding:1px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);margin-left:6px}
+  .left button:hover{box-shadow:inset 0 0 0 1px var(--red);color:var(--red)}
+  .gap{flex:1}
+  .tray{border-radius:10px;background:var(--blk);margin:6px 0;font-size:12px}
+  .tl{display:flex;align-items:center;gap:8px;padding:6px 10px}.tl b{font-weight:600}
+  .tkk{color:var(--dim);font-size:11.5px}.tkk::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sv);margin-right:5px;vertical-align:1px}
+  .mini{height:22px;padding:0 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px;font-weight:600;color:var(--dim);display:inline-flex;align-items:center;gap:4px}
+  .mini:hover{color:var(--text)}.mini.all:hover{color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+  .tk{display:flex;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line)}.tk span{flex:1;color:var(--dim)}
+  .box{position:relative;display:flex;align-items:center;gap:8px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line2);padding:9px 8px 9px 12px;color:var(--faint)}
+  .send{position:relative;width:28px;height:28px;border-radius:50%;background:var(--text);display:grid;place-items:center;flex:none}
+  .send i{width:9px;height:9px;border-radius:2px;background:var(--win)}
+  .send.split{width:auto;border-radius:14px;padding:0 4px 0 9px;gap:5px;display:flex;align-items:center}
+  .send.split .cv{width:0;height:0;border:4px solid transparent;border-top-color:var(--win);margin-top:4px}
+  .menu{position:absolute;right:0;bottom:36px;background:var(--blk2);border-radius:9px;padding:4px;width:290px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:2;color:var(--text)}
+  .menu div{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px}.menu div:first-child{background:rgba(127,127,127,.16)}
+  .menu span{flex:1}
+  .tip{position:absolute;right:-4px;bottom:38px;background:var(--blk2);border-radius:7px;padding:5px 9px;white-space:nowrap;color:var(--text);font-size:11.5px;display:flex;gap:10px;z-index:2}
+  .tip span{display:flex;gap:4px;align-items:center;color:var(--dim)}
+  .hint{color:var(--faint);font-size:11.5px;margin-top:8px}
+  .qs{margin-top:44px;max-width:780px}.qs h2{font-size:14px;margin:0 0 6px}.qs ol{color:var(--dim);margin:0;padding-left:18px}.qs li{margin:4px 0}.qs b{color:var(--text);font-weight:600}
+  .done{color:var(--faint);font-size:12px;text-align:center;margin:0 0 6px}
+</style></head><body><div class="wrap">
+
+<div class="top"><h1>Stopping background work with the turn</h1><span>round 89 · wireframe</span>
+  <button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<p class="intro">Since 0.16.1, <b>Stop</b> (and <kbd>Esc</kbd>) ends only the turn: a dev server or a test watcher the agent started in the background runs on, each with its own Stop in the tray. Each design adds a way to stop <b>the turn and everything it left running</b> at once. The session here had two background tasks when the turn was stopped.</p>
+
+<div class="grid">
+  <div class="A"><h3>A · Offered after the stop <em>Recommended</em></h3><p class="why">Stop works as now. Where it says Interrupted, a line says what is still running, with <b>Stop them too</b>. The tray's head gets <b>Stop all</b> for later.</p>
+    <div class="win">
+      <div class="me">Rebuild the parser and watch the tests.</div>
+      <div class="step"><b>$ npm run dev</b> · in background</div>
+      <div class="step"><b>$ npm test -- --watch</b> · in background</div>
+      <div class="step"><s>$ make parser</s> · stopped</div>
+      <div class="sys">Interrupted</div>
+      <div class="left" id="aLeft">2 tasks still running in the background<button onclick="stopA()">Stop them too</button></div>
+      <div class="gap"></div>
+      <div class="tray" id="aTray"><div class="tl"><b>2 running</b><span class="tkk">Dev server</span><span class="tkk">Watch tests</span><span class="gap"></span><button class="mini all" onclick="stopA()">Stop all</button></div></div>
+      <div class="box">Write to the agent<span class="gap"></span><span class="send" style="background:var(--blk2)"><i style="background:var(--faint)"></i></span></div>
+    </div><div class="hint">Try Stop them too, or Stop all. The line goes once you send the next message.</div></div>
+
+  <div class="B"><h3>B · A menu on Stop</h3><p class="why">While the agent works and something runs in the background, Stop grows a small arrow: <b>Stop turn</b> or <b>Stop turn and background work</b>. Shown here open, just before stopping.</p>
+    <div class="win">
+      <div class="me">Rebuild the parser and watch the tests.</div>
+      <div class="step"><b>$ npm run dev</b> · in background</div>
+      <div class="step"><b>$ npm test -- --watch</b> · in background</div>
+      <div class="step"><b>$ make parser</b> · running 0:41</div>
+      <div class="gap"></div>
+      <div class="tray"><div class="tl"><b>2 running</b><span class="tkk">Dev server</span><span class="tkk">Watch tests</span></div></div>
+      <div class="box">Write to the agent<span class="gap"></span>
+        <span class="send split"><i></i><span class="cv"></span>
+          <div class="menu"><div><span>Stop turn</span><kbd>Esc</kbd></div><div><span>Stop turn and 2 background tasks</span><kbd>⇧ Esc</kbd></div></div></span></div>
+    </div><div class="hint">Always there while it applies, but one click more, on a button you reach for in a hurry.</div></div>
+
+  <div class="C"><h3>C · A key, <kbd>Shift</kbd> <kbd>Esc</kbd></h3><p class="why"><kbd>Esc</kbd> stops the turn, <kbd>Shift</kbd> <kbd>Esc</kbd> stops it and the background work. Stop's tooltip shows both. Nothing new on screen.</p>
+    <div class="win">
+      <div class="me">Rebuild the parser and watch the tests.</div>
+      <div class="step"><b>$ npm run dev</b> · in background</div>
+      <div class="step"><b>$ npm test -- --watch</b> · in background</div>
+      <div class="step"><b>$ make parser</b> · running 0:41</div>
+      <div class="gap"></div>
+      <div class="tray"><div class="tl"><b>2 running</b><span class="tkk">Dev server</span><span class="tkk">Watch tests</span></div></div>
+      <div class="box">Write to the agent<span class="gap"></span>
+        <span class="send"><i></i><div class="tip">Stop<span><kbd>Esc</kbd></span><span>With background work <kbd>⇧</kbd><kbd>Esc</kbd></span></div></span></div>
+    </div><div class="hint">Fastest, but found only by reading the tooltip. Works with A or B too.</div></div>
+</div>
+
+<div class="qs"><h2>Open questions</h2><ol>
+  <li><b>A, B or C?</b> Or A with C's key as well (the line in A could show <kbd>⇧ Esc</kbd>).</li>
+  <li><b>Servers:</b> a dev server Workwood started itself (from the Servers menu) is not the agent's. Should "stop all" leave those alone, as drawn, and stop only what the agent started?</li>
+  <li><b>Stop all in the tray</b> (A): always, or only with two or more tasks running?</li>
+</ol></div>
+
+</div>
+<script>
+function stopA(){document.getElementById('aLeft').outerHTML='<div class="done">Stopped 2 background tasks</div>';document.getElementById('aTray').remove()}
+</script>
+</body></html>

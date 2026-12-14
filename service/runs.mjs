@@ -533,9 +533,13 @@ export async function taskOutput(sessionId, id, max = 64 * 1024) {
 /** The whole output of a step from the turn in memory, when it kept it. */
 export const liveOutput = (sessionId, toolUseId) => runs.get(sessionId)?.builder.outputOf(toolUseId) ?? null;
 
-export async function stop(sessionId) {
+/** Stops the turn. With `all`, also everything the agent left running in the background (a server Workwood started is not
+ *  the agent's, and runs on); with a turn over and only that work left, stops just that. */
+export async function stop(sessionId, { all = false } = {}) {
   const run = runs.get(sessionId);
   if (!run?.q) return;
+  if (all) for (const id of [...run.bg.keys()]) { try { await run.q.stopTask(id); } catch {} }
+  if (all && run.lingering) return;
   run.interrupted = true;
   if (run.pending) run.pending.finish({ behavior: 'deny', message: 'The user stopped the turn.', interrupt: true });
   try { await run.q.interrupt(); } catch {}

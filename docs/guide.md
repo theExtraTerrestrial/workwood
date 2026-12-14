@@ -99,7 +99,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   turn only while the message box is empty; Esc stops it either way and keeps
   what you typed (unless a menu, card or find bar is open: Esc closes that first).
   Stopping ends only the turn: what the agent left running in the background
-  goes on, and has its own Stop.
+  goes on, and has its own Stop. Under Interrupted a line says what still runs,
+  with Stop them too; Shift+Esc stops the turn and all of it at once, and the
+  tray has Stop all when two or more run. Servers Workwood started run on.
 - Long conversations: marks along the right edge, one per turn, jump to that
   turn; Outline (in ⋮, or pinned to the header) opens an outline of the turns that you
   can search.

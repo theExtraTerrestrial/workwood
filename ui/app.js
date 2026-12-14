@@ -604,6 +604,7 @@ function itemPart(it,ix,since,latest){
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
+    else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
     else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot">Worked for ${dur(it.ms)}${it.ts?' · '+clock(it.ts):''}${raBtn(it)}${cpTurn(it)}</div>`;
     else if(it.kind==='work'&&A.preview)h=workCards(it,latest);
@@ -668,7 +669,7 @@ function renderThread(){linkLook();
   else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
   if(!V.items.length&&!V.run&&!pd)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw&&!V.focus){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
-  patch(t,parts);markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
+  patch(t,parts);fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
 const markCards=()=>{document.querySelectorAll('#thread [data-open]').forEach(c=>c.classList.toggle('on',c.dataset.open===V.pv));
   document.querySelectorAll('#thread [data-fpath]').forEach(c=>{const f=FP.get(V.sel+'|'+c.dataset.fpath);c.classList.toggle('miss',f===null);c.classList.toggle('on',!!f&&f.path===V.pv)});markEditPaths()};
@@ -2611,7 +2612,7 @@ $('qcard').onclick=async e=>{
 // While the agent works the button stops it, unless you have written something: then it sends that to the agent.
 const isWorking=()=>!V.isNew&&!!V.run&&(V.run.status==='working'||V.run.status==='waiting');
 const hasDraft=()=>!!$('input').value.trim()||V.att.length>0;
-function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send');if(b.dataset.i===(stop?'stop':'up'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';hydrate(b.parentNode)}
+function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send');if(b.dataset.i===(stop?'stop':'up'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 let limT;
@@ -2726,13 +2727,14 @@ input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))retur
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn
 // Esc stops the turn, as in Claude Code, when nothing nearer takes it: a menu, dialog, card, the skill list, dictation, reading
 // aloud, a find bar or another text field. What you typed stays. Whether anything was open is read before Esc closes it.
+// Shift Esc stops also what the agent left running in the background, or only that once the turn is over.
 let escHeld=false;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')escHeld=!!document.querySelector('.pop:not([hidden])')||!$('dim').hidden||!$('sdim').hidden||!$('lbx').hidden||!$('slash').hidden||!$('qcard').hidden||!!(R&&!R.done)||H.wc&&inWall()},true);
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||e.repeat||e.defaultPrevented||escHeld||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing)return;
+  if(e.key!=='Escape'||e.repeat||e.defaultPrevented||escHeld||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   const t=e.target;if(t.id!=='input'&&t.closest?.('input,textarea,select,[contenteditable="true"],#xt,#lgx'))return;
-  if(!isWorking()||isHome()||V.views[V.sel]==='term')return;
-  e.preventDefault();api(`sessions/${V.sel}/stop`,{}).catch(err=>oops(err.message))});
+  if(!(isWorking()||e.shiftKey&&bgList().length)||isHome()||V.views[V.sel]==='term')return;
+  e.preventDefault();if(e.shiftKey)stopAll();else api(`sessions/${V.sel}/stop`,{}).catch(err=>oops(err.message))});
 $('send').onclick=async()=>{
   const b=$('send');
   if(R?.target==='input'){                                                 // still dictating: the message goes once it is written down
@@ -2783,11 +2785,19 @@ function renderTray(){
   else{
     const names=l.slice(0,3).map(t=>`<span class="tkk ${link.has(t.id)?'server':t.kind}">${esc(t.name)}</span>`).join('')+(l.length>3?`<span class="tkk">+${l.length-3}</span>`:'');
     const ports=[...new Set([...link.values()].flatMap(s=>s.ports))];
-    tr.innerHTML=`<div class="tl" data-tray role="button" tabindex="0"><b>${l.length} running</b>${names}<span class="gap"></span>${portsEl(ports,PHONE?1:3)}${svg('chev-r')}</div>`;
+    tr.innerHTML=`<div class="tl" data-tray role="button" tabindex="0"><b>${l.length} running</b>${names}<span class="gap"></span>${portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="mini stop" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">${svg('stop')}Stop all</button>`:''}${svg('chev-r')}</div>`;
     hydrate(tr);
   }
   if(V.side==='tasks'&&!V.pv)renderTasks();
+  fillBgLeft();
 }
+// Stopping a turn stops only the turn: under its Interrupted, until you or the agent write again, a line says what the agent
+// left running in the background, with Stop them too. Shift Esc stops the turn and all of it at once; the tray has Stop all.
+function stopAll(){return api(`sessions/${V.sel}/stop`,{all:true}).catch(err=>oops(err.message))}
+$('thread').addEventListener('click',e=>{const b=e.target.closest('[data-bgall]');if(!b)return;e.stopPropagation();b.disabled=true;stopAll()});
+function fillBgLeft(){const n=bgList().length;
+  for(const el of document.querySelectorAll('[data-bgleft]')){const ix=+el.dataset.bgleft,on=n&&!busy()&&V.items[ix]?.text==='Interrupted'&&!V.items.slice(ix+1).some(x=>x.kind==='user'||x.kind==='assistant');
+    el.innerHTML=on?`${plural(n,'task')} still running in the background<button class="mini stop" data-bgall data-tip="Stop them" data-tip-k="Shift Esc">${svg('stop')}Stop ${n>1?'them':'it'} too</button>`:''}}
 /* ---------- servers: a dev server and its companions running in the session's folder, whoever started them ---------- */
 // Found by the service in the folder the session works in (a worktree is its own); a repo that lists its servers
 // (.workwood/servers.json or a Procfile) can also have Workwood start them.
@@ -3002,8 +3012,9 @@ function renderTasks(){
 const openTask=id=>{V.side='tasks';V.task=id;V.pv=null;V.full=false;renderPanel();renderTray()};
 function bgClick(e){
   if(e.target.closest('a.prt'))return;   // a port: opens the page
-  const b=e.target.closest('[data-srvmenu],[data-srvout],[data-srvstop],[data-srvre],[data-srv],[data-tray],[data-bgout],[data-bgsteps],[data-bgstop],[data-task]');if(!b)return;const d=b.dataset;
-  if('srvmenu' in d){e.stopPropagation();srvMenu(b)}
+  const b=e.target.closest('[data-srvmenu],[data-srvout],[data-srvstop],[data-srvre],[data-srv],[data-tray],[data-bgout],[data-bgsteps],[data-bgstop],[data-bgall],[data-task]');if(!b)return;const d=b.dataset;
+  if('bgall' in d){e.stopPropagation();b.disabled=true;stopAll()}
+  else if('srvmenu' in d){e.stopPropagation();srvMenu(b)}
   else if(d.srvout)openTask('s:'+d.srvout);
   else if(d.srvstop){const s=srvList().find(x=>x.id===d.srvstop);if(s)srvStop(s,b)}
   else if(d.srvre){b.disabled=true;api('servers/restart',{top:V.place?.top,id:d.srvre,sessionId:V.sel}).catch(err=>oops(err.message)).finally(()=>{b.disabled=false})}

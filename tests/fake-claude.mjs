@@ -191,11 +191,18 @@ async function turn(prompt, said = prompt, uuid) {
     sys('task_started', { task_id: 'task_bh', tool_use_id: 'toolu_bh', description: 'Start the dev server', task_type: 'local_bash', is_backgrounded: true });
     sys('background_tasks_changed', { tasks: [{ task_id: 'task_bh', task_type: 'local_bash', description: 'Start the dev server' }] });
     result('toolu_bh', `Command running in background with ID: task_bh. Output is being written to: ${devOut}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_bh' });
+    const wOut = path.join(dir, 'task_bw.output'); fs.writeFileSync(wOut, 'watching\n');
+    say([{ type: 'tool_use', id: 'toolu_bw', name: 'Bash', input: { command: 'npm test -- --watch', description: 'Watch the tests', run_in_background: true } }]);
+    sys('task_started', { task_id: 'task_bw', tool_use_id: 'toolu_bw', description: 'Watch the tests', task_type: 'local_bash', is_backgrounded: true });
+    const tasks = { task_bh: ['toolu_bh', 'Start the dev server', devOut], task_bw: ['toolu_bw', 'Watch the tests', wOut] }, left = new Set(Object.keys(tasks));
+    const changed = () => sys('background_tasks_changed', { tasks: [...left].map(id => ({ task_id: id, task_type: 'local_bash', description: tasks[id][1] })) });
+    changed();
+    result('toolu_bw', `Command running in background with ID: task_bw. Output is being written to: ${wOut}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_bw' });
     stopTask = id => {
-      if (id !== 'task_bh') return;
-      bgAlive = false;
-      sys('task_notification', { task_id: 'task_bh', tool_use_id: 'toolu_bh', status: 'stopped', output_file: devOut, summary: 'Background command "Start the dev server" was stopped' });
-      sys('background_tasks_changed', { tasks: [] });
+      if (!left.delete(id)) return;
+      bgAlive = left.size > 0;
+      sys('task_notification', { task_id: id, tool_use_id: tasks[id][0], status: 'stopped', output_file: tasks[id][2], summary: `Background command "${tasks[id][1]}" was stopped` });
+      changed();
     };
     say([{ type: 'tool_use', id: 'toolu_bhfg', name: 'Bash', input: { command: 'make all', description: 'Build it all' } }]);
     const cut = await new Promise(r => { const t = setTimeout(() => { onInterrupt = null; r(false); }, 8000); onInterrupt = () => { clearTimeout(t); onInterrupt = null; r(true); }; });

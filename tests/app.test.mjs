@@ -1246,15 +1246,27 @@ test('done: takes a session out of the inbox in Workwood only, remembers it, and
 
 test('stop: stopping a turn stops only its step; work in the background goes on, and can be stopped on its own', async () => {
   const id = await newSession('run BGHOLD work');
-  await until(async () => { const s = await session(id); return s.run?.status === 'working' && s.run.bg.length === 1 && JSON.stringify(s.items).includes('make all') && s; }, 'the long step, with the server in the background');
+  await until(async () => { const s = await session(id); return s.run?.status === 'working' && s.run.bg.length === 2 && JSON.stringify(s.items).includes('make all') && s; }, 'the long step, with the server in the background');
   await svc.call(`sessions/${id}/stop`, {});
   const s = await until(async () => { const s = await session(id); return s.run?.status === 'idle' && s; }, 'the turn to stop');
   assert.equal(s.run.lingering, true);                                          // Claude Code stays open for the server
-  assert.equal(s.run.bg.length, 1);
+  assert.equal(s.run.bg.length, 2);
   assert.equal(s.items.filter(x => x.kind === 'note' && x.text === 'Interrupted').length, 1);
   assert.equal((await svc.call(`sessions/${id}/stop-step`, { id: 'toolu_bh' })).status, 200);
-  await until(async () => !(await session(id)).run.lingering, 'the session to close once the server is stopped');
+  await until(async () => (await session(id)).run.bg.length === 1, 'the server to stop, the watcher running on');
+  assert.equal((await session(id)).run.lingering, true);
+  await svc.call(`sessions/${id}/stop`, { all: true });                          // the turn over: stops only what is left
+  await until(async () => !(await session(id)).run.lingering, 'the session to close once all is stopped');
   assert.equal((await session(id)).items.filter(x => x.kind === 'note' && x.text === 'Interrupted').length, 1);
+});
+
+test('stop: stopping with all stops the turn and what the agent left running in the background', async () => {
+  const id = await newSession('run BGHOLD work');
+  await until(async () => { const s = await session(id); return s.run?.status === 'working' && s.run.bg.length === 2 && JSON.stringify(s.items).includes('make all') && s; }, 'the long step, with two tasks in the background');
+  await svc.call(`sessions/${id}/stop`, { all: true });
+  const s = await until(async () => { const s = await session(id); return s.run?.status === 'idle' && !s.run.lingering && s; }, 'the turn and its background work to stop');
+  assert.equal(s.run.bg.length, 0);
+  assert.equal(s.items.filter(x => x.kind === 'note' && x.text === 'Interrupted').length, 1);
 });
 
 test('done: work left running keeps a session in the inbox until you mark it done; handed off, it counts on the thread\'s newest session', async () => {
@@ -2460,6 +2472,24 @@ ui('window: a session read that lands after newer live events does not undo them
   await page.waitForSelector('.ai:has-text("ANSWERS")');
   await page.waitForSelector('#qcard', { state: 'hidden' });
   assert.equal(await page.locator('#send').getAttribute('data-tip'), 'Send');
+});
+
+ui('window: a stop leaves the background work running, with Stop them too under Interrupted and Stop all in the tray; Shift Esc stops all', async () => {
+  await startNew('run BGHOLD work');
+  await page.waitForSelector('#tray .tl [data-bgall]:has-text("Stop all")');         // two tasks: Stop all
+  await page.waitForSelector('.w1');
+  await page.press('#input', 'Escape');
+  await page.waitForSelector('.bgleft:has-text("2 tasks still running in the background")');
+  assert.equal(await page.locator('#tray').isVisible(), true);
+  await page.click('.bgleft [data-bgall]');
+  await page.waitForSelector('#tray', { state: 'hidden' });
+  await page.waitForSelector('.bgleft', { state: 'hidden' });
+  await startNew('run BGHOLD work');
+  await page.waitForSelector('#tray .tl [data-bgall]'); await page.waitForSelector('.w1');
+  await page.press('#input', 'Shift+Escape');
+  await page.waitForSelector('#tray', { state: 'hidden' });
+  await page.waitForSelector('.sys:has-text("Interrupted")');
+  assert.equal(await page.locator('.bgleft').isVisible(), false);
 });
 
 ui('window: Esc stops the turn and keeps what you typed', async () => {

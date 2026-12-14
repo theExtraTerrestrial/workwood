@@ -2724,6 +2724,8 @@ input.addEventListener('input',()=>{if(V.limBase){V.limBase=null;clearTimeout(li
 input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))return;if(escEsc(e))return;
   if(e.key==='Tab'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();const l=modeList().map(x=>x[0]).filter(v=>v!=='bypassPermissions'),i=l.indexOf(shownMode());pickMode(l[(i+1)%l.length]);return}   // as in Claude Code
   if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&queued().length&&input.selectionStart===0&&input.selectionEnd===0){e.preventDefault();takeBack();return}
+  // Ctrl Enter with nothing typed: the first message waiting in the queue goes now, as its Send now does
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&!hasDraft()){const m=queued().find(m=>!m.tmp);if(m){e.preventDefault();if(V.qNow!==m.id)sendQueuedNow(m.id);return}}
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn
 // Esc stops the turn, as in Claude Code, when nothing nearer takes it: a menu, dialog, card, the skill list, dictation, reading
 // aloud, a find bar or another text field. What you typed stays. Whether anything was open is read before Esc closes it.
@@ -3034,9 +3036,9 @@ function renderQueue(){renderTray();
   const q=queued(),el=$('queue'),busy=V.run?.status==='working';
   el.hidden=!q.length||!$('qcard').hidden;
   if(el.hidden){el.innerHTML='';return}
-  el.innerHTML=`<div class="qh"><span>${busy?(PHONE?'Queued for the end of this step':'Queued: the agent reads '+(q.length>1?'these':'this')+' when its current step ends'):'Waiting to be sent'}</span><span class="gap"></span><span class="hint"><kbd>↑</kbd> to edit</span></div>`
-    +q.map(m=>`<div class="qm${m.tmp||V.qNow===m.id?' going':''}" data-q="${esc(m.id)}"><span class="qt">${esc(m.text.replace(/\s+/g,' ').trim()||'Attached files')}</span>${m.files?.length?`<span class="qf">${svg('file')}${m.files.length}</span>`:''}`
-      +(m.tmp?'':`<button class="ib" data-qedit data-tip="Take it back to change it" data-i="pencil"></button><button class="qnow" data-qnow data-tip="${busy?'Send this now: a command it waits on goes on in the background, anything else is cut short':'Send this now'}">Send now</button>`)+'</div>').join('');
+  el.innerHTML=`<div class="qh"><span>${busy?(PHONE?'Queued for the end of this step':'Queued: the agent reads '+(q.length>1?'these':'this')+' when its current step ends'):'Waiting to be sent'}</span><span class="gap"></span><span class="hint"><kbd>↑</kbd> to edit · <kbd>Ctrl ↵</kbd> to send now</span></div>`
+    +q.map((m,i)=>`<div class="qm${m.tmp||V.qNow===m.id?' going':''}" data-q="${esc(m.id)}"><span class="qt">${esc(m.text.replace(/\s+/g,' ').trim()||'Attached files')}</span>${m.files?.length?`<span class="qf">${svg('file')}${m.files.length}</span>`:''}`
+      +(m.tmp?'':`<button class="ib" data-qedit data-tip="Take it back to change it" data-i="pencil"></button><button class="qnow" data-qnow data-tip="${busy?'Send this now: a command it waits on goes on in the background, anything else is cut short':'Send this now'}${i?'':' (Ctrl Enter)'}">Send now</button>`)+'</div>').join('');
   hydrate(el);
 }
 function backToBox(items){
@@ -3058,13 +3060,15 @@ async function takeBack(ids){
 $('queue').onclick=async e=>{
   const row=e.target.closest('[data-q]');if(!row)return;const id=row.dataset.q;hideTip();
   if(e.target.closest('[data-qedit]'))return takeBack([id]);
-  if(!e.target.closest('[data-qnow]'))return;
+  if(e.target.closest('[data-qnow]'))sendQueuedNow(id);
+};
+async function sendQueuedNow(id){
   if(V.run?.status==='working'){V.qNow=id;renderQueue();try{await api(`sessions/${V.sel}/now`,{id})}catch(err){V.qNow=null;renderQueue();oops(err.message)}return}
   // nothing is running: it simply goes as your next message
   const sid=V.sel;V.qGone.add(id);renderQueue();
   try{const r=await api(`sessions/${sid}/unqueue`,{ids:[id]});if(V.run)V.run.queued=(V.run.queued||[]).filter(m=>m.id!==id);const m=r.items[0];if(m&&V.sel===sid)await sendText(m.text,undefined,m.attachments)}
   catch(err){oops(err.message)}finally{V.qGone.delete(id);renderQueue()}
-};
+}
 async function sendText(text,asProfile,attachments){
   if(!V.isNew&&/^\/handoff(\s|$)/.test(text.trim())){   // Workwood's own command: hand off, with what follows as the new session's first message
     if(attachments?.length){oops('Send the files in the new session, after the handoff.');return false}

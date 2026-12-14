@@ -3141,6 +3141,17 @@ ui('window: a message written while the agent works waits on top of the box; ↑
   assert.equal(await page.locator('.ai:has-text("Steps done")').count(), 0);
 });
 
+ui('window: Ctrl Enter in an empty box sends the message waiting in the queue now', async () => {
+  await startNew('do these STEPS');
+  await page.waitForSelector('.w1:has-text("Build slowly")');
+  await page.fill('#input', 'go on with this'); await page.press('#input', 'Enter');
+  await page.waitForSelector('#queue .qm:has-text("go on with this") [data-qnow]');
+  await page.press('#input', 'Control+Enter');
+  await page.waitForSelector('.ai:has-text("Echo: go on with this")');
+  await page.waitForSelector('#queue', { state: 'hidden' });
+  assert.equal(await page.locator('.ai:has-text("Steps done")').count(), 0);
+});
+
 ui('window: Background on a running step: it goes to the tray and the agent carries on', async () => {
   await startNew('do these STEPS in the background');
   await page.waitForSelector('.w1:has-text("Build slowly")');

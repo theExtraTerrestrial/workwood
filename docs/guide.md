@@ -95,7 +95,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   top of the message box until the agent finishes the step it is on. Then the
   agent reads it before its next step, or runs it as the next turn. Until then,
   ↑ in an empty box (or the pencil) takes it back to change it, and "Send now"
-  cuts the current step short and sends it at once. The send button stops the
+  (or Ctrl Enter in an empty box, for the first one waiting) cuts the current
+  step short and sends it at once. The send button stops the
   turn only while the message box is empty; Esc stops it either way and keeps
   what you typed (unless a menu, card or find bar is open: Esc closes that first).
   Stopping ends only the turn: what the agent left running in the background

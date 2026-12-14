@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 88: a place for servers</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#1f2024;--side:#18191c;--blk:#292b2f;--blk2:#33363b;--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);
+    --text:#ecedf0;--dim:#c4c7cd;--faint:#8a8e97;--note:#7fb4ff;--note-soft:rgba(127,180,255,.12);--sv:hsl(152 55% 58%);--hot:#f0706a;--pop:#28292e;
+    --shadow:0 14px 40px rgba(0,0,0,.55);--sh:hsl(218 70% 70%)}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#ffffff;--side:#f5f6f8;--blk:#f2f3f6;--blk2:#e7e9ed;--line:rgba(0,0,0,.085);--line2:rgba(0,0,0,.16);
+    --text:#17191d;--dim:#5a5f69;--faint:#9a9fa9;--note:#2f6fd6;--note-soft:rgba(47,111,214,.09);--sv:hsl(152 60% 30%);--hot:#d2463f;--pop:#fff;
+    --shadow:0 14px 40px rgba(20,25,40,.16);--sh:hsl(218 60% 42%)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}
+  .top h1{font-size:17px;margin:0;flex:1}.top>span{color:var(--faint);font-size:12px}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:820px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  h3{font-size:14px;margin:46px 0 2px;display:flex;align-items:baseline;gap:10px}
+  h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--note);background:var(--note-soft);padding:1px 7px;border-radius:5px}
+  .why{color:var(--dim);margin:0 0 12px;max-width:860px}.why b{color:var(--text);font-weight:600}
+  .hint{color:var(--faint);font-size:11.5px;margin-top:8px}
+  svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- the window ---------- */
+  .win{height:560px;border:1px solid var(--line2);border-radius:10px;background:var(--win);display:flex;position:relative;overflow:hidden}
+  .side{width:220px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px 8px 0}
+  .shd{display:flex;align-items:center;font-size:11px;font-weight:700;color:var(--faint);padding:2px 6px 8px;letter-spacing:.02em}
+  .nb{height:28px;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 8px;color:var(--dim);font-size:12.5px;font-weight:600;width:100%;text-align:left}
+  .nb:hover{background:var(--blk)}.nb.on{background:var(--blk);color:var(--text)}
+  .nb .n{margin-left:auto;font-size:11px;color:var(--sv);display:flex;align-items:center;gap:5px}
+  .gh{font-size:11px;font-weight:700;color:var(--faint);padding:12px 8px 3px;display:flex;align-items:center;gap:6px}
+  .gh .sc{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--sv);font-weight:600}
+  .s{height:26px;border-radius:6px;display:flex;align-items:center;gap:7px;padding:0 8px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
+  .s.cur{background:var(--blk);color:var(--text)}
+  .s i{width:6px;height:6px;border-radius:50%;background:var(--faint);flex:none;opacity:.5}.s.cur i{background:var(--sv);opacity:1}
+  .sfoot{margin-top:auto;border-top:1px solid var(--line);height:38px;display:flex;align-items:center;gap:8px;padding:0 6px;color:var(--faint);font-size:12px}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+  .head{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px 0 18px;border-bottom:1px solid var(--line)}
+  .head h4{margin:0;font-size:13.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head h4 small{font-weight:500;color:var(--faint);font-size:11.5px;margin-left:8px}
+  .ib{height:26px;min-width:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--faint);padding:0 6px;font-size:12px}
+  .ib:hover{background:var(--blk);color:var(--text)}
+  .conv{flex:1;overflow:hidden;padding:18px 0 0;display:flex;flex-direction:column}
+  .col{max-width:600px;margin:0 auto;width:100%;padding:0 20px;flex:1}
+  .me{margin:0 0 14px auto;width:fit-content;max-width:80%;padding:7px 11px;border-radius:12px;background:var(--blk)}
+  .ai{margin:0 0 8px;color:var(--text)}.ai p{margin:0 0 8px}
+  .comp{max-width:640px;margin:0 auto;width:100%;padding:0 20px 14px}
+  .box{border:1px solid var(--line2);border-radius:14px;background:var(--win);padding:10px 12px 8px;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .box .ph{color:var(--faint);height:22px}
+  .box .row{display:flex;align-items:center;gap:6px;color:var(--faint);font-size:11.5px}
+  .box .row .gap{flex:1}
+  .chip{height:22px;padding:0 8px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--faint);box-shadow:inset 0 0 0 1px var(--line)}
+  .send{width:26px;height:26px;border-radius:50%;background:var(--text);color:var(--win);display:flex;align-items:center;justify-content:center}
+  .send svg{width:13px;height:13px}
+
+  /* ports and dots */
+  .prt{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font:600 11px "JetBrains Mono",ui-monospace,monospace;color:var(--sv);background:color-mix(in srgb,var(--sv) 13%,transparent);flex:none;text-decoration:none;white-space:nowrap}
+  .prt.live::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--sv);animation:blink 1.6s ease-in-out infinite}
+  .prt svg{width:10px;height:10px}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--sv);flex:none}
+  .dot.off{background:var(--faint);opacity:.5}.dot.bad{background:var(--hot)}
+  @keyframes blink{50%{opacity:.35}}
+  .who{font-size:10.5px;color:var(--faint);padding:0 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+  .mini{height:22px;padding:0 8px;border-radius:6px;font-size:11px;font-weight:600;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .mini:hover{color:var(--text)}.mini.stop:hover{color:var(--hot)}
+  .mini svg{width:10px;height:10px}
+
+  /* the header's chip for this folder's servers (all options) */
+  .hsv{height:26px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 7px;font-size:12px;font-weight:600;color:var(--sv);background:color-mix(in srgb,var(--sv) 11%,transparent)}
+  .hsv:hover{background:color-mix(in srgb,var(--sv) 18%,transparent)}
+  .hsv .k{font:600 11px "JetBrains Mono",monospace}
+  .hsv .more{color:var(--faint);font-weight:500;font-size:11px}
+
+  /* ---------- A: a page of its own ---------- */
+  .pg{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:0}
+  .pl{overflow:auto;padding:6px 14px 14px}
+  .pgh{display:flex;align-items:center;gap:8px;padding:10px 4px 2px}
+  .seg{display:inline-flex;background:var(--blk);border-radius:7px;padding:2px}
+  .seg button{height:22px;padding:0 9px;border-radius:5px;font-size:11.5px;color:var(--faint);font-weight:600}
+  .seg button.on{background:var(--win);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .proj{margin-top:12px}
+  .ph2{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:12px;font-weight:700}
+  .ph2 .tile{width:16px;height:16px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;color:#fff}
+  .ph2 .st{margin-left:auto}
+  .fold{margin:2px 0 0 0;font-size:11px;color:var(--faint);padding:6px 8px 2px 30px;display:flex;gap:6px;align-items:center}
+  .fold svg{width:11px;height:11px}
+  .srv{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:1px 10px;align-items:center;padding:6px 8px 6px 14px;border-radius:8px;cursor:pointer}
+  .srv:hover{background:color-mix(in srgb,var(--blk) 60%,transparent)}.srv.on{background:var(--blk)}
+  .srv .l1{display:flex;align-items:center;gap:8px;min-width:0}.srv .l1 b{font-weight:600}
+  .srv .l2{grid-column:2/4;font-size:11px;color:var(--faint);display:flex;gap:8px;min-width:0;white-space:nowrap}
+  .srv .l2 code{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .srv .l2 a{color:var(--dim);text-decoration:none}.srv .l2 a:hover{color:var(--text);text-decoration:underline}
+  .srv .act{display:flex;gap:4px;align-items:center;opacity:0;transition:opacity .1s}.srv:hover .act,.srv.on .act{opacity:1}
+  .srv .up{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .srv.gone b{color:var(--faint)}
+  .kid{grid-column:2/4;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--faint);padding-left:2px}
+  .kid b{font-weight:600;color:var(--dim)}
+  .pr{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .pr .t{padding:12px 14px 8px;display:flex;align-items:center;gap:8px;font-weight:700}
+  .pr .inf{display:grid;grid-template-columns:64px 1fr;gap:3px 10px;padding:0 14px 10px;font-size:11.5px;color:var(--dim);border-bottom:1px solid var(--line)}
+  .pr .inf span{color:var(--faint)}
+  .pr .acts{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .out{flex:1;background:#0c0d0f;color:#cfd2d6;padding:10px 12px;font:11px/1.6 "JetBrains Mono",monospace;overflow:hidden;white-space:pre}
+  .out .g{color:#6fd3a5}.out .f{color:#7d828a}
+  .emptyc{color:var(--faint);font-size:12px;padding:14px}
+
+  /* ---------- B: in the sidebar, at its foot ---------- */
+  .dock{border-top:1px solid var(--line);padding:6px 0 4px;margin:0 -8px;background:color-mix(in srgb,var(--side) 70%,var(--win))}
+  .dh{display:flex;align-items:center;gap:7px;height:24px;padding:0 14px;font-size:11px;font-weight:700;color:var(--faint);cursor:pointer}
+  .dh .c{color:var(--sv)}.dh svg{width:11px;height:11px;margin-left:auto;transition:transform .12s}.dock.shut .dh svg{transform:rotate(-90deg)}
+  .dock.shut .dl{display:none}
+  .dr{height:26px;display:flex;align-items:center;gap:7px;padding:0 10px 0 14px;font-size:12px;color:var(--dim);cursor:pointer;white-space:nowrap}
+  .dr:hover{background:var(--blk)}.dr.on{background:var(--blk);color:var(--text)}
+  .dr .p{color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .dr .prt{height:18px;font-size:10.5px;padding:0 5px}
+  .dr .prt.q{color:var(--faint);background:none;font-weight:500}
+  .dr.here{color:var(--text)}.dr.here::before{content:"";width:2px;height:14px;border-radius:2px;background:var(--sv);margin-left:-8px;margin-right:4px}
+  .flyb{position:absolute;left:8px;bottom:46px;width:330px;background:var(--pop);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;z-index:3}
+  .flyb .t{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-weight:700}
+  .flyb .t small{color:var(--faint);font-weight:500;font-size:11px}
+  .flyb .inf{display:grid;grid-template-columns:58px 1fr;gap:2px 10px;padding:0 12px 8px;font-size:11.5px;color:var(--dim)}.flyb .inf span{color:var(--faint)}
+  .flyb .acts{display:flex;gap:6px;padding:0 12px 10px}
+  .flyb .out{height:120px;flex:none}
+
+  /* ---------- C: one chip in the header, a list under it ---------- */
+  .pop{position:absolute;top:40px;right:12px;width:420px;background:var(--pop);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);z-index:3;padding:6px 6px 8px}
+  .pop .sec{font-size:11px;font-weight:700;color:var(--faint);padding:8px 8px 3px;display:flex;align-items:center;gap:6px}
+  .pop .sec .gap{flex:1}
+  .pop .srv{padding:5px 8px}
+  .pop hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+  .pop .ft{display:flex;align-items:center;gap:8px;padding:6px 8px 0;font-size:11px;color:var(--faint)}
+  .pop .ft .gap{flex:1}
+  .orow{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:7px;font-size:12px;color:var(--dim);cursor:pointer;white-space:nowrap}
+  .orow:hover{background:var(--blk)}
+  .orow b{font-weight:600;color:var(--text)}.orow .p{color:var(--faint);font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis}
+  .hcnt{height:26px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;font-size:12px;color:var(--faint);font-weight:600}
+  .hcnt .dot{animation:blink 1.6s ease-in-out infinite}
+
+  .qs{margin-top:50px;max-width:820px}.qs h2{font-size:14px;margin:0 0 6px}.qs ol{color:var(--dim);margin:0;padding-left:18px}.qs li{margin:5px 0}.qs b{color:var(--text);font-weight:600}
+  .both{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px}
+  .mini-win{border:1px solid var(--line2);border-radius:10px;background:var(--win);padding:14px 16px}
+  .mini-win h5{margin:0 0 8px;font-size:12px;color:var(--faint)}
+  .oldtray{border:1px solid var(--line2);border-radius:12px;padding:6px;margin-bottom:6px;background:var(--win)}
+  .oldtray .tl{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;font-size:12px;color:var(--dim)}
+  .oldtray .tl b{color:var(--text)}
+  .oldtray .row2{height:46px;border-radius:8px;background:var(--blk);margin:4px 0 0;opacity:.6}
+  .strip{display:flex;align-items:center;gap:8px;height:24px;padding:0 4px 6px;font-size:11.5px;color:var(--faint)}
+</style></head><body><div class="wrap">
+
+<div class="top"><h1>A place for servers</h1><span>round 88 · mockup</span>
+  <button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<p class="intro">The tray above the message box shows only the open session's folder, and opened it pushes the conversation up by a row per server. Each option takes servers out of the composer and gives them <b>one place that lists every server Workwood sees</b>, grouped by project and worktree. In all three the conversation's header keeps a small green chip for this folder's servers (<b>web :3100 +1</b>), and the agent's own background tasks stay behind the header's pulse button, as they are now.</p>
+
+<!-- ================= A ================= -->
+<h3>A · A Servers page <em>Recommended</em></h3>
+<p class="why">A <b>Servers</b> entry under Home, with the running count. The page lists every project's servers, by folder, and the selected one's details and output on the right. The header chip in a session opens this page on that session's folder. <b>This folder / All</b> narrows it.</p>
+<div class="win" id="A">
+  <aside class="side">
+    <div class="shd">Sessions</div>
+    <button class="nb"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button class="nb on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Servers<span class="n"><i class="dot"></i>5</span></button>
+    <div class="gh">shop-api<span class="sc"><i class="dot"></i>3</span></div>
+    <div class="s cur"><i></i>Checkout totals off by a cent</div>
+    <div class="s"><i></i>Rate-limit the webhook</div>
+    <div class="gh">workwood<span class="sc"><i class="dot"></i>1</span></div>
+    <div class="s"><i></i>Esc stops the turn</div>
+    <div class="s"><i></i>Servers out of the composer</div>
+    <div class="gh">blog</div>
+    <div class="s"><i></i>Draft: winter notes</div>
+    <div class="sfoot">History · Settings</div>
+  </aside>
+  <div class="main">
+    <div class="head"><h4>Servers<small>5 running in 3 folders · 1 stopped</small></h4>
+      <div class="seg"><button>This folder</button><button class="on">All</button></div>
+      <button class="mini"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4l13 8-13 8z"/></svg>Start…</button></div>
+    <div class="pg">
+      <div class="pl" data-list>
+        <div class="proj">
+          <div class="ph2"><span class="tile" style="background:hsl(28 70% 48%)">S</span>shop-api<span class="st"></span></div>
+          <div class="fold"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>main checkout</div>
+          <div class="srv on" data-s="web"><i class="dot"></i><div class="l1"><b>web</b><span class="prt live">:3100<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span><span class="who">Workwood</span></div>
+            <div class="act"><span class="up">2h 14m</span><button class="mini"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>Restart</button><button class="mini stop">Stop</button></div>
+            <div class="l2"><code>bin/rails s -p $PORT</code><span>·</span><a href="#">Checkout totals off by a cent</a></div>
+            <div class="kid"><b>worker</b><span>no port</span><code>bundle exec sidekiq</code></div></div>
+          <div class="srv" data-s="css"><i class="dot"></i><div class="l1"><b>css</b><span class="who">Workwood</span></div>
+            <div class="act"><span class="up">2h 14m</span><button class="mini">Restart</button><button class="mini stop">Stop</button></div>
+            <div class="l2"><code>bin/rails tailwindcss:watch</code></div></div>
+          <div class="fold"><svg viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg>webhook-limit · worktree</div>
+          <div class="srv" data-s="web2"><i class="dot"></i><div class="l1"><b>web</b><span class="prt live">:3110<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span><span class="who">agent</span></div>
+            <div class="act"><span class="up">12m</span><button class="mini stop">Stop</button></div>
+            <div class="l2"><code>bin/rails s -p 3110</code><span>·</span><a href="#">Rate-limit the webhook</a></div></div>
+        </div>
+        <div class="proj">
+          <div class="ph2"><span class="tile" style="background:hsl(168 55% 38%)">W</span>workwood</div>
+          <div class="fold"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>main checkout</div>
+          <div class="srv" data-s="ww"><i class="dot"></i><div class="l1"><b>workwood</b><span class="prt live">:7777<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span><span class="who">yours</span></div>
+            <div class="act"><span class="up">3d</span><button class="mini stop">Stop</button></div>
+            <div class="l2"><code>node service/main.mjs</code><span>·</span><span>started in a terminal</span></div></div>
+        </div>
+        <div class="proj">
+          <div class="ph2"><span class="tile" style="background:hsl(268 45% 52%)">B</span>blog</div>
+          <div class="fold"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>main checkout</div>
+          <div class="srv gone" data-s="vite"><i class="dot bad"></i><div class="l1"><b>vite</b><span class="who">Workwood</span></div>
+            <div class="act"><button class="mini">Start again</button><button class="mini">Clear</button></div>
+            <div class="l2"><code>Exited · code 1</code><span>·</span><span>port 5173 was taken</span></div></div>
+        </div>
+      </div>
+      <div class="pr" id="Apr"></div>
+    </div>
+  </div>
+</div>
+<div class="hint">Click a server. In a session, the header chip (see B and C) opens this page on This folder.</div>
+
+<!-- ================= B ================= -->
+<h3>B · At the foot of the sidebar</h3>
+<p class="why">Always in view, wherever you are: one short row a server, its project faint, its port. The open session's folder comes first, marked. A click opens a card beside it with details, Restart and Stop, and the latest output; Output there opens it in the side panel. The section folds to one line, <b>Servers · 5</b>.</p>
+<div class="win" id="B">
+  <aside class="side">
+    <div class="shd">Sessions</div>
+    <button class="nb"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <div class="gh">shop-api</div>
+    <div class="s cur"><i></i>Checkout totals off by a cent</div>
+    <div class="s"><i></i>Rate-limit the webhook</div>
+    <div class="gh">workwood</div>
+    <div class="s"><i></i>Esc stops the turn</div>
+    <div class="s"><i></i>Servers out of the composer</div>
+    <div class="gh">blog</div>
+    <div class="s"><i></i>Draft: winter notes</div>
+    <div style="flex:1"></div>
+    <div class="dock" id="Bdock">
+      <div class="dh" data-fold>SERVERS <span class="c">5</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div class="dl">
+        <div class="dr here on" data-b="web"><i class="dot"></i>web<span class="p">shop-api</span><span class="prt">:3100</span></div>
+        <div class="dr here" data-b="css"><i class="dot"></i>css<span class="p">shop-api</span><span class="prt q">—</span></div>
+        <div class="dr" data-b="web2"><i class="dot"></i>web<span class="p">shop-api · webhook-limit</span><span class="prt">:3110</span></div>
+        <div class="dr" data-b="ww"><i class="dot"></i>workwood<span class="p">workwood</span><span class="prt">:7777</span></div>
+        <div class="dr" data-b="vite"><i class="dot bad"></i>vite<span class="p">blog · exited</span><span class="prt q">—</span></div>
+      </div>
+    </div>
+    <div class="sfoot">History · Settings</div>
+  </aside>
+  <div class="main">
+    <div class="head"><h4>Checkout totals off by a cent<small>shop-api</small></h4>
+      <button class="hsv"><i class="dot"></i>web <span class="k">:3100</span><span class="more">+1</span></button>
+      <button class="ib"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></button>
+      <button class="ib"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+    <div class="conv">
+      <div class="col">
+        <div class="me">The cart shows 19.99 but the order says 20.00.</div>
+        <div class="ai"><p>The total rounds each line before adding them. I changed it to add first and round once, and started the server so you can check: <span class="prt">:3100<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span></p></div>
+      </div>
+      <div class="comp"><div class="box"><div class="ph">Message the agent…</div><div class="row"><span class="chip">Opus 5.5</span><span class="gap"></span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div></div>
+    </div>
+    <div class="flyb" id="Bfly"></div>
+  </div>
+</div>
+<div class="hint">Click a server row, or the SERVERS line to fold it.</div>
+
+<!-- ================= C ================= -->
+<h3>C · One chip in the header, a list under it</h3>
+<p class="why">No new place on screen: the header chip, in every session and on Home, opens a list of all servers. This folder first, the rest by project. A row's port opens the page; its menu has Output, Restart and Stop. With nothing running here it reads <b>● 4 elsewhere</b>, quiet.</p>
+<div class="win" id="C">
+  <aside class="side">
+    <div class="shd">Sessions</div>
+    <button class="nb"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <div class="gh">shop-api<span class="sc"><i class="dot"></i>3</span></div>
+    <div class="s cur"><i></i>Checkout totals off by a cent</div>
+    <div class="s"><i></i>Rate-limit the webhook</div>
+    <div class="gh">workwood<span class="sc"><i class="dot"></i>1</span></div>
+    <div class="s"><i></i>Esc stops the turn</div>
+    <div class="s"><i></i>Servers out of the composer</div>
+    <div class="gh">blog</div>
+    <div class="s"><i></i>Draft: winter notes</div>
+    <div class="sfoot">History · Settings</div>
+  </aside>
+  <div class="main">
+    <div class="head"><h4>Checkout totals off by a cent<small>shop-api</small></h4>
+      <button class="hsv" data-pop><i class="dot"></i>web <span class="k">:3100</span><span class="more">+3 more</span></button>
+      <button class="ib"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></button>
+      <button class="ib"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+    <div class="conv">
+      <div class="col">
+        <div class="me">The cart shows 19.99 but the order says 20.00.</div>
+        <div class="ai"><p>The total rounds each line before adding them. I changed it to add first and round once, and started the server so you can check: <span class="prt">:3100<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span></p></div>
+      </div>
+      <div class="comp"><div class="box"><div class="ph">Message the agent…</div><div class="row"><span class="chip">Opus 5.5</span><span class="gap"></span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div></div>
+    </div>
+    <div class="pop" id="Cpop">
+      <div class="sec">THIS FOLDER · shop-api<span class="gap"></span><button class="mini"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4l13 8-13 8z"/></svg>Start…</button></div>
+      <div class="srv"><i class="dot"></i><div class="l1"><b>web</b><span class="prt live">:3100<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg></span><span class="who">Workwood</span></div>
+        <div class="act" style="opacity:1"><span class="up">2h 14m</span><button class="mini">Output</button><button class="mini stop">Stop</button></div>
+        <div class="kid"><b>worker</b><span>no port</span><code>bundle exec sidekiq</code></div></div>
+      <div class="srv"><i class="dot"></i><div class="l1"><b>css</b><span class="who">Workwood</span></div>
+        <div class="act" style="opacity:1"><span class="up">2h 14m</span><button class="mini">Output</button><button class="mini stop">Stop</button></div></div>
+      <hr>
+      <div class="sec">ELSEWHERE</div>
+      <div class="orow"><i class="dot"></i><b>web</b><span class="p">shop-api · webhook-limit · agent</span><span class="prt">:3110</span></div>
+      <div class="orow"><i class="dot"></i><b>workwood</b><span class="p">workwood · yours</span><span class="prt">:7777</span></div>
+      <div class="orow"><i class="dot bad"></i><b>vite</b><span class="p">blog · exited, code 1</span><button class="mini">Start again</button></div>
+      <div class="ft">Ports are given from 3100, ten a folder<span class="gap"></span><button class="mini">Stop all here</button></div>
+    </div>
+  </div>
+</div>
+<div class="hint">Click the green chip to close and open the list.</div>
+
+<!-- ================= the composer ================= -->
+<h3>The message box, before and after</h3>
+<p class="why">Same in all three. When the agent itself runs something in the background, a one-line note can sit just above the box (right); it never opens there, a click opens the side panel.</p>
+<div class="both">
+  <div class="mini-win"><h5>Now</h5>
+    <div class="oldtray"><div class="tl"><b>3 running</b>web · css · npm test<span style="flex:1"></span><span class="prt">:3100</span><span class="prt">:3101</span></div><div class="row2"></div><div class="row2"></div><div class="row2"></div></div>
+    <div class="box"><div class="ph">Message the agent…</div><div class="row"><span class="chip">Opus 5.5</span><span class="gap"></span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div></div>
+  <div class="mini-win"><h5>After</h5>
+    <div style="height:110px"></div>
+    <div class="strip"><svg viewBox="0 0 24 24" style="width:12px;height:12px;color:var(--sh)"><path d="M4 17l6-6-6-6M12 19h8"/></svg>npm test · running 1m 12s<span style="flex:1"></span><span>Output</span></div>
+    <div class="box"><div class="ph">Message the agent…</div><div class="row"><span class="chip">Opus 5.5</span><span class="gap"></span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div></div>
+</div>
+
+<div class="qs"><h2>To decide</h2><ol>
+  <li><b>Which place</b>: A (a page), B (the sidebar's foot) or C (the header's list). A and C can go together: the chip's list, with “All servers” at its foot opening the page.</li>
+  <li><b>The agent's own background tasks</b> (a test run, a monitor): a one-line note above the box as shown, or only the header's pulse button?</li>
+  <li>Should a project's heading in the sidebar keep its server count (A and C show it; B drops it, the foot lists them)?</li>
+  <li>On the phone: A becomes a screen of its own from the menu; B and C both turn into a sheet from the header chip.</li>
+</ol></div>
+
+</div>
+<script>
+const S={
+  web:{n:'web',p:'shop-api · main checkout',cmd:'bin/rails s -p $PORT',by:'Workwood · 12:02 · running 2h 14m',port:3100,out:'<span class="f">=> Booting Puma</span>\n<span class="f">=> Rails 8.0.1 application starting in development</span>\n* Listening on http://127.0.0.1:3100\n<span class="g">Started GET "/cart" for 127.0.0.1</span>\nCompleted 200 OK in 41ms (Views: 18.2ms)\n<span class="g">Started POST "/orders" for 127.0.0.1</span>\nCompleted 302 Found in 63ms\n<span class="g">Started GET "/orders/1042" for 127.0.0.1</span>\nCompleted 200 OK in 22ms'},
+  css:{n:'css',p:'shop-api · main checkout',cmd:'bin/rails tailwindcss:watch',by:'Workwood · 12:02 · running 2h 14m',out:'<span class="f">Rebuilding...</span>\nDone in 212ms.\n<span class="f">Rebuilding...</span>\nDone in 188ms.'},
+  web2:{n:'web',p:'shop-api · webhook-limit',cmd:'bin/rails s -p 3110',by:'an agent · 14:04 · running 12m',port:3110,none:'Its output goes to the agent\'s command that started it.'},
+  ww:{n:'workwood',p:'workwood · main checkout',cmd:'node service/main.mjs',by:'outside Workwood · 11 Dec · running 3d',port:7777,none:'Its output goes to the terminal it was started in.'},
+  vite:{n:'vite',p:'blog · main checkout',cmd:'npm run dev',by:'Workwood · 13:40 · exited, code 1',gone:1,out:'<span class="f">> blog@0.4.0 dev</span>\n<span class="f">> vite --port 5173 --strictPort</span>\n\nerror when starting dev server:\nError: Port 5173 is already in use'}};
+const ext='<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg>';
+function detail(k,cls){const s=S[k];return `<div class="t"><i class="dot ${s.gone?'bad':''}"></i>${s.n}<small style="color:var(--faint);font-weight:500;font-size:11px">${s.p}</small></div>
+  <div class="inf"><span>Command</span><code>${s.cmd}</code><span>Started</span><div>by ${s.by}</div></div>
+  <div class="acts">${s.port&&!s.gone?`<button class="mini">${ext}Open :${s.port}</button>`:''}<button class="mini">${s.gone?'Start again':'Restart'}</button>${s.gone?'':'<button class="mini stop">Stop</button>'}${cls?'<span style="flex:1"></span><button class="mini">Output</button>':''}</div>
+  ${s.none?`<div class="emptyc">${s.none}</div>`:`<div class="out">${s.out}</div>`}`}
+// A
+const Apr=document.getElementById('Apr');
+document.querySelector('#A [data-list]').onclick=e=>{const r=e.target.closest('.srv');if(!r)return;document.querySelectorAll('#A .srv').forEach(x=>x.classList.toggle('on',x===r));Apr.innerHTML=detail(r.dataset.s)};
+Apr.innerHTML=detail('web');
+// B
+const Bfly=document.getElementById('Bfly');
+const showB=k=>{Bfly.hidden=!k;if(k)Bfly.innerHTML=detail(k,1)};
+document.getElementById('Bdock').onclick=e=>{
+  if(e.target.closest('[data-fold]')){e.currentTarget.classList.toggle('shut');showB(null);return}
+  const r=e.target.closest('.dr');if(!r)return;const was=r.classList.contains('on');
+  document.querySelectorAll('#B .dr').forEach(x=>x.classList.toggle('on',x===r&&!was));showB(was?null:r.dataset.b)};
+showB('web');
+// C
+document.querySelector('#C [data-pop]').onclick=()=>{const p=document.getElementById('Cpop');p.hidden=!p.hidden};
+</script>
+</body></html>

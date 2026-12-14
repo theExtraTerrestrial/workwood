@@ -32,6 +32,14 @@ let onChange = () => {}, timer = null, looking = null;
 export function watchServers(changed) { onChange = changed; if (!timer) { timer = setInterval(look, 3000); timer.unref(); } }
 /** A window shows a session working in `top`: look there for a while. */
 export function watch(top) { if (!top) return; const had = watched.has(top); watched.set(top, performance.now()); if (!had) look(); }
+// Every project's folders, for the Servers page: the checkouts sessions were made in and the folders they work in.
+// A server in one (or in a worktree inside one) is found even when no window has shown a session there lately.
+let wide = [];
+/** The folders always looked in; a folder that holds the home folder (or is it) is left out, as it would take in everything. */
+export function lookIn(dirs) {
+  const home = os.homedir();
+  wide = [...new Set(dirs.filter(d => typeof d === 'string' && path.isAbsolute(d)).map(d => path.resolve(d)))].filter(d => !within(home, d));
+}
 
 /* ---------- what a repo lists ---------- */
 // JSON with // comments allowed (outside strings).
@@ -200,21 +208,24 @@ async function look() {
     await gone();
     const tops = new Set([...watched.keys(), ...[...own.values()].map(o => o.top)]);
     const next = new Map([...tops].map(t => [t, []]));
-    if ((LINUX || MAC) && tops.size) {
+    const near = d => wide.some(w => within(d, w) || within(w, d));   // in a project's folder, or the checkout a session works inside
+    if ((LINUX || MAC) && (tops.size || wide.length)) {
       const procs = await processes(); lastProcs = procs;
       const kids = new Map(); for (const p of procs.values()) { if (!kids.has(p.ppid)) kids.set(p.ppid, []); kids.get(p.ppid).push(p); }
       const ownPid = new Map(); for (const o of own.values()) if (o.child && o.state !== 'exited') ownPid.set(o.child.pid, o);
       // The processes in a watched checkout, each with its checkout's top (the most specific: a worktree inside the main checkout is its own).
       const where = new Map(), topOf = new Map();
       for (const p of procs.values()) {
-        if (!p.cwd || p.pid === process.pid || ![...tops].some(t => within(p.cwd, t))) continue;
+        if (!p.cwd || p.pid === process.pid || (![...tops].some(t => within(p.cwd, t)) && !wide.some(w => within(p.cwd, w)))) continue;
         if (!topOf.has(p.cwd)) topOf.set(p.cwd, (await placeOf(p.cwd)).top);
-        const t = topOf.get(p.cwd); if (tops.has(t)) where.set(p.pid, t);
+        const t = topOf.get(p.cwd); if (tops.has(t) || near(t)) where.set(p.pid, t);
       }
+      for (const t of new Set(where.values())) tops.add(t);   // a folder of the projects' with something in it
       const lp = await ports([...where.keys()]);
       for (const top of tops) {
         const conf = await confOf(top), keys = new Map((conf?.lines || []).map(l => [keyOfLine(l.cmd), l.name]));
         const lineOf = p => keys.get(keyOf(p.argv)) || null;
+        if (!next.has(top)) next.set(top, []);
         const mine = [...where].filter(([, t]) => t === top).map(([pid]) => procs.get(pid));
         const hit = p => !TOOLS.test(p.argv.join(' ')) && !claudeProc(p) && !interactive(p) && (lp.has(p.pid) || !!lineOf(p) || ownPid.has(p.pid));
         const isHit = new Set(mine.filter(hit).map(p => p.pid));
@@ -255,6 +266,7 @@ async function look() {
       }
     }
     for (const o of own.values()) if (next.has(o.top)) next.get(o.top).push(pubOwn(o));
+    for (const [t, l] of next) if (!l.length && !watched.has(t)) next.delete(t);   // a project's folder with nothing running in it
     for (const l of next.values()) l.sort((a, b) => (a.who === 'workwood') - (b.who === 'workwood') || a.start - b.start);
     const was = JSON.stringify([...found]), now = JSON.stringify([...next]);
     found = next;

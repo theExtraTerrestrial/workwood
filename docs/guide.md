@@ -9,7 +9,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
   itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
   running (a dev server, a background task) keeps it in until you mark it done;
-  marked done, it leaves and the servers go on in the tray. New work in a done
+  marked done, it leaves and the servers go on (on the Servers page). New work in a done
   session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K, or the Done row, finds any session by its
   name or project.
@@ -151,7 +151,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   icon coloured by what it is now: open, draft, merged or closed (asked of `gh`
   when the link appears and when you open the session; without `gh`, a plain
   chip). A port on this PC (`http://localhost:5173`, or `localhost:5173` on its
-  own) shows as the tray's chip, green while something answers there and grey
+  own) shows as a port chip, green while something answers there and grey
   once nothing does. Any other address is a link. Pointing at one shows where
   it goes (and a pull request's title) with Copy; a right-click offers Open in
   browser and Copy link. The newest pull request the session's answers linked
@@ -167,23 +167,34 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   - Delete: after a confirmation, removes the session's transcript and its
     subagents' transcripts from `~/.claude/projects`. This cannot be undone.
     A session that is working, or open in a terminal, cannot be deleted.
-- Servers: a dev server and its companions (a worker, a queue) running in the
-  session's folder show in the tray above the message box, in green, whoever
-  started them: Workwood, the agent, or you in a terminal (a worktree is its own
-  folder). Their ports are on the tray's line; a click opens the page. A group
-  (Foreman, `bin/dev`) shows what it started under it. Stop asks first for one
-  Workwood did not start, and stops the whole group. Workwood finds them by the
-  ports they listen on and the folder they run in; a process with no port (a
-  worker) counts when it runs beside one that listens or matches a Procfile line.
-  In the sidebar, a session's background chip shows a network icon when its
-  servers (started by its agent, or from it in Workwood) are among what runs, and
-  a project's heading shows how many servers run in its folders and worktrees,
-  whoever started them; the tooltips name them and their ports.
+- Servers: a dev server and its companions (a worker, a queue) running in any
+  of your projects' folders (a checkout or a worktree), whoever started them:
+  Workwood, the agent, or you in a terminal. They stay out of the message box.
+  - In a session, the header's chip is green with this folder's first server
+    and its port while they run, says Serve when the folder lists servers that
+    are not running, and otherwise quietly counts those running elsewhere. A
+    click lists them all: this folder's first (with Start for what is not
+    running), then the rest with their project and worktree. A port opens the
+    page; a row opens a card beside the list with what it is, who started it,
+    Open, Restart, Stop and the latest output Workwood holds.
+  - Servers, under Home in the sidebar (while any are known), counts those
+    running and opens a page with every one, by project and then folder (the
+    main checkout, then each worktree, each with its Start). The one you pick
+    shows its details and output beside the list; a session's name on a row
+    opens that session. Esc or × closes the page.
+  - A group (Foreman, `bin/dev`) shows what it started under it. Stop asks
+    first for one Workwood did not start, and stops the whole group. Workwood
+    finds them by the ports they listen on and the folder they run in; a
+    process with no port (a worker) counts when it runs beside one that listens
+    or matches a Procfile line.
+  - In the sidebar, a session's background chip shows a network icon when its
+    servers (started by its agent, or from it in Workwood) are among what runs;
+    the tooltip names them and their ports.
   - A project lists its servers in a `Procfile.dev` or `Procfile` (one
     `name: command` a line), and may add `.workwood/servers.json`:
     `{ "procfile": "Procfile.dev", "setup": "bin/worktree-setup",
     "teardown": "bin/worktree-teardown", "open": "web" }` (all optional; //
-    comments allowed). Then Serve in the header (Start on the tray, the
+    comments allowed). Then Serve in the header (Start in its list, the
     session's menu in the sidebar, or `/serve [name…]`)
     runs them, each on a port of its own: a block of ten for each folder, the
     same every time, from 3100, given as `PORT` (use `$PORT` in the Procfile).
@@ -193,7 +204,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     worktree is removed, its servers stop and the teardown runs from the
     checkout it was made from. Workwood holds their output (Output, in the side
     panel) and can restart them. While they run, Serve turns green with the first
-    one's port, and opens the tray.
+    one's port.
   - The agent in such a project is told to use `workwood serve` instead of
     starting servers itself: `workwood serve [name…]` starts them and waits
     until they are up, printing their addresses; `--status`, `--logs <name>
@@ -273,7 +284,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   name (DESKTOP-AX.local), the app opens there and keeps working when the router gives the PC another
   address; a phone that knows only the old address is marked in Settings, and Pair again makes a code
   that pairs it again as itself, keeping its name and notifications.
-  A server on this PC that a reply or the tray links to (`localhost:5173`) opens on the phone at the
+  A server on this PC that a reply or the servers' list links to (`localhost:5173`) opens on the phone at the
   PC's address: Workwood passes it through a port of its own (from 47453), and lets in only a paired
   phone's browser, so the server is not open to the rest of the Wi-Fi. Inside WSL the Windows window
   opens those ports too.

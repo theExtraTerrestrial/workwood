@@ -17,6 +17,7 @@
     <div class="hbg" id="sbg" hidden></div>
     <div class="side-head"><span class="st">Sessions</span><button class="envl" id="envl" hidden></button><span class="gap"></span><button class="ib" id="bFind" data-tip="Find a session" data-tip-d="In the inbox or done." data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
     <div class="newrow"><button class="newb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="newb nsb" id="newSess" data-tip="New session" data-tip-k="Ctrl N"><i data-i="plus"></i><span>New</span></button></div>
+    <button class="newb srvb" id="bServers" hidden><i data-i="server"></i><span>Servers</span><small id="srvN"></small></button>
     <div class="prog" id="prog"></div>
     <div class="list" id="list"></div>
     <div class="upd" id="upd" hidden></div>
@@ -50,6 +51,10 @@
       </div>
     </header>
 
+    <section class="srvpg" id="srvpg" tabindex="-1" hidden>
+      <div class="sgtop"><h2>Servers</h2><span class="sgsub"></span><span class="gap"></span><button class="ib" data-srvx data-tip="Close" data-tip-k="Esc" data-i="x"></button></div>
+      <div class="sgbody"><div class="sgl"></div><div class="sgd" hidden></div></div>
+    </section>
     <div class="split" id="split">
       <section class="conv" id="conv">
         <div class="rail" id="rail" hidden></div>
@@ -142,6 +147,8 @@
 <div class="fmenu" id="smenu" hidden></div>
 <div class="fmenu hmenu" id="hmenu" hidden></div>
 <div class="fmenu srvm" id="srvm" hidden></div>
+<div class="fmenu srvpop" id="srvpop" hidden></div>
+<div class="fmenu srvcard" id="srvcard" hidden></div>
 <div class="fmenu prm" id="prm" hidden></div>
 <div class="fmenu lmenu" id="lmenu" hidden></div>
 <div class="lcard" id="lcard" hidden></div>

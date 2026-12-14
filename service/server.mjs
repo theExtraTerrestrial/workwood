@@ -362,6 +362,9 @@ async function doRefresh() {
   }
   for (const id of titleLater.keys()) if (runs.get(id)?.status === 'idle') nameLater(id);   // a thread's new session that was not listed, or had no history, when its turn ended
   state.projects = await src.loadProjects(state.sessions, folders());
+  // The Servers page lists what runs in every project's folders, not only those a window showed lately; a folder that
+  // holds projects (the workspace) is not one of them.
+  { const skip = new Set(folders()); sv.lookIn(state.sessions.flatMap(s => [s.root, s.cwd]).filter(d => d && !skip.has(d))); }
   state.ready = true; state.fresh = !!(profiles && sessions);
   pushState();
   state.next = await nextP;

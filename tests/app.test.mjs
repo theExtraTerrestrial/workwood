@@ -2096,7 +2096,7 @@ ui('window: steps expand when the activity line is clicked', async () => {
   assert.equal(await page.locator('.steps').count(), 0);
 });
 
-ui('window: servers in the tray: a line to start them, their ports one click away, one started outside asked about before it stops, and a setting for the line', async () => {
+ui('window: servers: Serve starts them, the header chip lists every one, a row opens its card, the Servers page shows them all, and one started outside is asked about before it stops', async () => {
   const wt = path.join(sb.projects.beta, '.claude', 'worktrees', 'beta-site'), genv = { ...process.env, HOME: sb.home, GIT_CONFIG_NOSYSTEM: '1' };
   fs.appendFileSync(path.join(sb.projects.beta, '.git', 'info', 'exclude'), '.claude/\n');
   execFileSync('git', ['-C', sb.projects.beta, 'worktree', 'add', '-q', '-b', 'site', wt], { env: genv, stdio: 'ignore' });
@@ -2110,9 +2110,10 @@ ui('window: servers in the tray: a line to start them, their ports one click awa
   const here = async () => (await state()).servers?.[wt];
   const pids = [];
   try {
-    // nothing runs: Serve, at the left end of the header's actions, offers them; no line above the message box
+    // nothing runs: Serve, at the left end of the header's actions, offers them; nothing above the message box
     await page.waitForSelector('#bServe:visible:has-text("Serve")');
     assert.equal(await page.locator('#tray').isHidden(), true);
+    assert.equal(await page.locator('#bServers').isHidden(), true, 'no Servers in the sidebar with none anywhere');
     assert.match(await page.locator('#bServe').getAttribute('data-tip-d'), /web · worker/);
     assert.equal(await page.locator('#bTasks.mute').isVisible(), true, 'Running stays, muted');
     assert.equal(await page.evaluate(() => document.querySelector('#bServe').nextElementSibling.id), 'bPreview');
@@ -2120,50 +2121,71 @@ ui('window: servers in the tray: a line to start them, their ports one click awa
     assert.deepEqual((await page.locator('#srvm button').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()), ['All web · worker', 'web', 'worker']);
     await page.click('#srvm button:has-text("All")');
     const web = await until(async () => (await here())?.list.find(x => x.name === 'web' && x.ports.length), 'web up', 15000), port = web.ports[0];
-    await page.waitForSelector('#tray .tl:has-text("2 running")');
     await page.waitForSelector(`#bServe.go:has-text("web"):has-text(":${port}"):has-text("+1")`);
+    assert.equal(await page.locator('#tray').isHidden(), true, 'servers stay out of the message box');
     assert.equal(await page.locator('#bTasks.mute').count(), 0);
-    assert.deepEqual(await page.locator('#tray .tkk.server').allInnerTexts(), ['web', 'worker']);
-    assert.equal(await page.locator(`#tray .tl a.prt[href="http://localhost:${port}/"]`).count(), 1, 'the port opens the page');
-    assert.equal(await page.locator('#tray .tl [data-srvmenu]').count(), 0, 'all of them run: no Start');
     assert.deepEqual(await page.evaluate(() => window.wwBackground()), [{ title: 'Servers in beta-site', n: 2 }], 'quitting asks about them');
-    // the sidebar: on the session they were started from, the background chip with a network icon; on the project, all of them
+    // the sidebar: on the session they were started from, the background chip with a network icon; the project's
+    // heading counts none, and Servers under Home counts them all
     await page.waitForSelector(`${row} .bgc.sv:has-text("2")`);
     assert.equal(await page.locator(`${row} .bgc.sv`).getAttribute('data-tip'), `web :${port}, worker running`);
-    const grp = `.grp[data-grp="${sb.projects.beta}"] .gsv`;
-    await page.waitForSelector(`${grp}:has-text("2")`);
-    assert.equal(await page.locator(grp).getAttribute('data-tip'), `web :${port} in beta-site · worker in beta-site`);
-    // open: a row each, who started it, Output in the side panel
-    await page.click('#tray .tl');
-    await page.waitForSelector('#tray .tk:has-text("web") .who:has-text("Workwood")');
-    await page.waitForSelector('#tray .tk:has-text("worker") .tk2:has-text("sleep 600")');
-    await page.click('#tray .tk:has-text("web") [data-srvout]');
-    await page.waitForFunction(p => (document.querySelector('#tkOut')?.textContent || '').includes('port ' + p), port);
-    assert.match(await page.locator('#tkInfo').innerText(), /by Workwood/);
-    await page.waitForSelector('#tkAct [data-srvre]:has-text("Restart")');
-    await page.click('#tkClose');
-    // stopped one by one: Start comes back for what is not running
-    await page.click('#tray .tk:has-text("worker") [data-srvstop]');
-    await page.waitForSelector('#tray .tl:has-text("1 running")');
-    await page.waitForSelector('#tray .tl [data-srvmenu]:has-text("Start")');
+    assert.equal(await page.locator('.grp .gsv').count(), 0);
+    await page.waitForSelector('#bServers:visible #srvN:has-text("2")');
+    // the chip's list: this folder's, each with who started it and its port; all run, so no Start
+    await page.click('#bServe');
+    await page.waitForSelector('#srvpop .sph:has-text("This folder · beta-site")');
+    assert.deepEqual(await page.locator('#srvpop .spr b').allInnerTexts(), ['web', 'worker']);
+    assert.equal(await page.locator(`#srvpop .spr:has-text("web") a.prt[href="http://localhost:${port}/"]`).count(), 1, 'the port opens the page');
+    assert.equal(await page.locator('#srvpop [data-srvmenu]').count(), 0, 'all of them run: no Start');
+    // a row opens its card: what it is, Restart, and what it printed
+    await page.click('#srvpop .spr:has-text("web")');
+    await page.waitForSelector('#srvcard:visible .sdh:has-text("web")');
+    assert.match(await page.locator('#srvcard .tkinfo').innerText(), /by Workwood/);
+    await page.waitForFunction(p => (document.querySelector('#srvcard .tkout')?.textContent || '').includes('port ' + p), port);
+    await page.waitForSelector('#srvcard [data-srvre]:has-text("Restart")');
+    assert.equal(await page.locator('#srvpop .spr.on b').innerText(), 'web');
+    // stopped from its card: Start comes back for what is not running
+    await page.click('#srvpop .spr:has-text("worker")');
+    await page.waitForSelector('#srvcard .sdh:has-text("worker")');
+    await page.click('#srvcard [data-srvstop]');
+    await page.waitForSelector('#srvpop [data-srvmenu]:has-text("Start")');
+    await page.waitForFunction(() => ![...document.querySelectorAll('#srvpop .spr:not(.gone) b')].some(b => b.textContent === 'worker'));
+    await page.waitForSelector(`#bServe.go:has-text("web"):not(:has-text("+1"))`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#srvpop').isHidden(), true);
+    assert.equal(await page.locator('#srvcard').isHidden(), true);
 
-    // one started outside Workwood: shown as yours, and Stop asks first
+    // one started outside Workwood: shown as yours on the Servers page, and Stop asks first
     const { spawn } = await import('node:child_process');
     const mine = spawn('/bin/sh', ['-c', 'python3 -m http.server 4729 --bind 127.0.0.1; true'], { cwd: wt, detached: true, stdio: 'ignore' }); mine.unref(); pids.push(mine.pid);
-    await page.waitForSelector('#tray .tk:has-text("yours") .prt:has-text(":4729")', { timeout: 15000 });
-    await page.waitForSelector(`${grp}:has-text("2")`);   // web and this one: the project counts it, the session does not
+    await page.waitForSelector('#srvN:has-text("2")', { timeout: 15000 });   // web and this one; the session counts only its own
     await page.waitForSelector(`${row} .bgc.sv:has-text("1")`);
-    await page.click('#tray .tk:has-text("yours") [data-srvstop]');
+    await page.click('#bServers');
+    await page.waitForSelector('#srvpg:visible .sgh:has-text("beta")');
+    assert.equal(await page.locator('#bServers.on').count(), 1);
+    await page.waitForSelector('#srvpg .sgf:has-text("beta-site · worktree")');
+    const yours = '#srvpg .sgr:has(.who:text-is("yours"))';
+    await page.waitForSelector(`${yours} .prt:has-text(":4729")`);
+    await page.click(yours);
+    await page.waitForSelector('#srvpg .sgd .tkout.none:has-text("started in")');
+    await page.click(`${yours} [data-srvstop]`);
     await page.waitForSelector('#srvm .sq:has-text("started in a terminal, outside Workwood")');
     await page.click('#srvm [data-srvno]');
     assert.equal(await page.locator('#srvm').isHidden(), true);
-    await page.click('#tray .tk:has-text("yours") [data-srvstop]');
+    await page.click(`${yours} [data-srvstop]`);
     await page.click('#srvm [data-srvyes]');
-    await page.waitForFunction(() => ![...document.querySelectorAll('#tray .who')].some(x => x.textContent === 'yours'), null, { timeout: 15000 });
+    await page.waitForSelector(yours, { state: 'detached', timeout: 15000 });
+    // a session's title opens it; Esc leaves the page
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#srvpg', { state: 'hidden' });
+    await page.click('#bServers');
+    await page.click('#srvpg .sgr:has-text("web") .sdl:has-text("Work on the site")');
+    await page.waitForSelector('#srvpg', { state: 'hidden' });
 
-    await page.click('#tray .tk:has-text("web") [data-srvstop]');
+    await page.click('#bServe'); await page.click('#srvpop .spr:has-text("web")');
+    await page.click('#srvcard [data-srvstop]');
     await page.waitForSelector('#bServe:not(.go):has-text("Serve")');
-    await page.waitForSelector('#tray', { state: 'hidden' });
+    await page.keyboard.press('Escape');
     await page.fill('#input', '/ser');
     await page.waitForSelector('#slash .skr:has-text("/serve")');
     await page.fill('#input', '');
@@ -2172,9 +2194,8 @@ ui('window: servers in the tray: a line to start them, their ports one click awa
     await page.waitForSelector('#srvm button:has-text("worker")');
     await page.keyboard.press('Escape'); await page.mouse.click(5, 5);
     await send('/serve worker');
-    await until(async () => (await here())?.list.find(x => x.name === 'worker'), 'the worker from /serve', 15000);
-    await page.waitForSelector('#tray .tl:has-text("1 running")');
-    if (await page.locator('#tray.open').count()) await page.click('#tray .tl');   // as the next test expects it: closed
+    await until(async () => (await here())?.list.find(x => x.name === 'worker' && x.state !== 'exited'), 'the worker from /serve', 15000);
+    await page.waitForSelector('#bServe.go:has-text("worker")');
   } finally {
     for (const p of pids) try { process.kill(-p); } catch {}
     for (const x of (await here())?.list || []) await svc.call('servers/stop', { top: wt, id: x.id });
@@ -2191,7 +2212,7 @@ ui('window: a reply with a list inside a list shows it nested', async () => {
   assert.equal(await page.locator('.ai ul ul ol li').innerText(), 'deeper');
 });
 
-ui('window: background work: a closed tray over the message box, a header button, a badge in the sidebar, each task\'s output in the side panel', async () => {
+ui('window: background work: a line over the message box that opens the side panel, a header button, a badge in the sidebar, each task\'s output in the side panel', async () => {
   const id = await newSession('start BACKGROUND work'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('#tray .tl:has-text("2 running")');
@@ -2204,16 +2225,17 @@ ui('window: background work: a closed tray over the message box, a header button
   assert.match((await page.locator('.agb .agt').innerText()).replace(/\s+/g, ' '), /1 step · 22k tokens/);
   assert.match(await page.locator('.agb .steps').innerText(), /Read\s+README\.md/);
   assert.match(await page.locator('.agr').innerText(), /^Report\. Found it in README\.md\./);
-  await page.click('#tray .tl');
-  await page.waitForSelector('#tray .tk:has-text("Start the dev server") .tk2:has-text("ready on http://localhost:4310")');
-  await page.click('#tray .tk:has-text("Start the dev server") [data-bgout]');
+  await page.click('#tray .tl');   // one line, never a drawer: it opens the side panel
+  assert.equal(await page.locator('#tray .tk').count(), 0);
+  await page.waitForSelector('#tkList .tk:has-text("Start the dev server") .tk2:has-text("ready on http://localhost:4310")');
+  await page.click('#tkList .tk:has-text("Start the dev server") [data-bgout]');
   await page.waitForFunction(() => /Error: port in use|ready on/.test(document.querySelector('#tkOut')?.textContent || ''));
   assert.equal(await page.locator('#bTasks.on').count(), 1);
   // the monitor's event shows in the conversation, before the reply it woke
   await page.waitForSelector('.bgn.monitor:has-text("FAIL parser test")');
   await page.waitForSelector('.bgn.bad:has-text("failed with exit code 1")');
   await page.waitForSelector('#tray .tl:has-text("1 running")');
-  await page.click('#tray .tk:has-text("Watch the tests") [data-bgstop]');
+  await page.click('#tkList .tk:has-text("Watch the tests") [data-bgstop]');
   await page.waitForSelector('#tray', { state: 'hidden' });
   await page.waitForSelector('#bTasks.mute');   // stays, muted: nothing moves
   await page.waitForFunction(r => !document.querySelector(r + ' .bgc'), row);

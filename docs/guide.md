@@ -96,7 +96,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   agent reads it before its next step, or runs it as the next turn. Until then,
   ↑ in an empty box (or the pencil) takes it back to change it, and "Send now"
   cuts the current step short and sends it at once. The send button stops the
-  turn only while the message box is empty.
+  turn only while the message box is empty; Esc stops it either way and keeps
+  what you typed (unless a menu, card or find bar is open: Esc closes that first).
 - Long conversations: marks along the right edge, one per turn, jump to that
   turn; Outline (in ⋮, or pinned to the header) opens an outline of the turns that you
   can search.

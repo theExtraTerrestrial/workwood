@@ -2618,7 +2618,7 @@ $('qcard').onclick=async e=>{
 // While the agent works the button stops it, unless you have written something: then it sends that to the agent.
 const isWorking=()=>!V.isNew&&!!V.run&&(V.run.status==='working'||V.run.status==='waiting');
 const hasDraft=()=>!!$('input').value.trim()||V.att.length>0;
-function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send');if(b.dataset.i===(stop?'stop':'up'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stop?'Stop':'Send';b.dataset.tipK=stop?'':'Enter';hydrate(b.parentNode)}
+function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send');if(b.dataset.i===(stop?'stop':'up'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';hydrate(b.parentNode)}
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 let limT;
@@ -2731,12 +2731,21 @@ input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))retur
   if(e.key==='Tab'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();const l=modeList().map(x=>x[0]).filter(v=>v!=='bypassPermissions'),i=l.indexOf(shownMode());pickMode(l[(i+1)%l.length]);return}   // as in Claude Code
   if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&queued().length&&input.selectionStart===0&&input.selectionEnd===0){e.preventDefault();takeBack();return}
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn
+// Esc stops the turn, as in Claude Code, when nothing nearer takes it: a menu, dialog, card, the skill list, dictation, reading
+// aloud, a find bar or another text field. What you typed stays. Whether anything was open is read before Esc closes it.
+let escHeld=false;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')escHeld=!!document.querySelector('.pop:not([hidden])')||!$('dim').hidden||!$('sdim').hidden||!$('lbx').hidden||!$('slash').hidden||!$('qcard').hidden||!!(R&&!R.done)||H.wc&&inWall()},true);
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.repeat||e.defaultPrevented||escHeld||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing)return;
+  const t=e.target;if(t.id!=='input'&&t.closest?.('input,textarea,select,[contenteditable="true"],#xt,#lgx'))return;
+  if(!isWorking()||isHome()||V.views[V.sel]==='term')return;
+  e.preventDefault();api(`sessions/${V.sel}/stop`,{}).catch(err=>oops(err.message))});
 $('send').onclick=async()=>{
   const b=$('send');
   if(R?.target==='input'){                                                 // still dictating: the message goes once it is written down
     if(b.classList.contains('queued'))return;
     const r=R,fin=stopVoice();b.classList.add('queued');b.dataset.tip='Sends once it is written down';b.dataset.tipK='';$('vtime').textContent='Writing it down, then sending…';
-    await fin;b.classList.remove('queued');b.dataset.tip=b.dataset.i==='stop'?'Stop':'Send';b.dataset.tipK=b.dataset.i==='stop'?'':'Enter';fitSend();
+    await fin;b.classList.remove('queued');b.dataset.tip=b.dataset.i==='stop'?'Stop':'Send';b.dataset.tipK=b.dataset.i==='stop'?'Esc':'Enter';fitSend();
     if(r.err)return;                                                       // part of it was not written down: look it over first
   }else if(isWorking()&&!hasDraft()){try{await api(`sessions/${V.sel}/stop`,{})}catch(e){oops(e.message)}return}
   const text=input.value.trim();if(!text&&!V.att.length)return;

@@ -2427,6 +2427,16 @@ ui('window: a session read that lands after newer live events does not undo them
   assert.equal(await page.locator('#send').getAttribute('data-tip'), 'Send');
 });
 
+ui('window: Esc stops the turn and keeps what you typed', async () => {
+  await startNew('be SLOW in the window');
+  await page.waitForSelector('.w1:has-text("Running Wait a long time")');
+  await page.fill('#input', 'next thing');
+  await page.press('#input', 'Escape');
+  await page.waitForSelector('.sys:has-text("Interrupted")');
+  assert.equal(await page.inputValue('#input'), 'next thing');
+  await page.fill('#input', '');                                                 // no draft left for the tests after
+});
+
 ui('window: permission card for a command, and for an edit', async () => {
   await startNew('need PERMISSION here');
   await page.waitForSelector('.cmd:has-text("touch probe.txt")');

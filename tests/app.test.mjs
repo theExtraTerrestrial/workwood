@@ -2176,7 +2176,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await page.waitForSelector('#srvpg:visible .sgh:has-text("beta")');
     assert.equal(await page.locator('#bServers.on').count(), 1);
     await page.waitForSelector('#srvpg .sgf:has-text("beta-site · worktree")');
-    const yours = '#srvpg .sgr:has(.who:text-is("yours"))';
+    const yours = '#srvpg .svrow:has(.who:text-is("yours"))';
     await page.waitForSelector(`${yours} .prt:has-text(":4729")`);
     await page.click(yours);
     await page.waitForSelector('#srvpg .sgd .tkout.none:has-text("started in")');
@@ -2191,7 +2191,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await page.keyboard.press('Escape');
     await page.waitForSelector('#srvpg', { state: 'hidden' });
     await page.click('#bServers');
-    await page.click('#srvpg .sgr:has-text("web") .sdl:has-text("Work on the site")');
+    await page.click('#srvpg .svrow:has-text("web") .sdl:has-text("Work on the site")');
     await page.waitForSelector('#srvpg', { state: 'hidden' });
 
     await page.click('#bServe'); await page.click('#srvpop .spr:has-text("web")');

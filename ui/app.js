@@ -2928,7 +2928,7 @@ function srvPagePaint(){
   const tops=Object.entries(A.servers||{}).filter(([t,h])=>h.list.length||h.conf?.names?.length);
   const roots=[...new Set(tops.map(([t,h])=>h.root||t))].sort((a,b)=>baseName(a).localeCompare(baseName(b)));
   const row=s=>{const gone=!srvUp(s),ss=srvSess(s);
-    return `<div class="sgr ${s.id===sel?'on':''} ${gone?'gone':''}" data-srvsel="${esc(s.id)}"><i class="dot ${gone?'bad':''}"></i>
+    return `<div class="svrow ${s.id===sel?'on':''} ${gone?'gone':''}" data-srvsel="${esc(s.id)}"><i class="dot ${gone?'bad':''}"></i>
       <div class="l1"><b>${esc(s.name)}</b>${gone?'':portsEl(s.ports)}<span class="who">${WHO[s.who]}</span></div>
       <div class="ra">${gone?'':clockEl(s.start)}${s.restart?`<button class="mini" data-srvre="${esc(s.id)}">${gone?'Start again':'Restart'}</button>`:''}<button class="mini stop" data-srvstop="${esc(s.id)}">${gone?'Clear':'Stop'}</button></div>
       <div class="l2"><code>${esc(gone?srvGone(s):s.cmd)}</code>${ss?`<button class="sdl" data-srvsess="${esc(ss.id)}">${esc(ss.title)}</button>`:''}</div>

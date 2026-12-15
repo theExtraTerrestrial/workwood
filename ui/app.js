@@ -2963,7 +2963,7 @@ function srvPagePaint(){
   if(!all.some(s=>s.id===pg.dataset.sel))pg.dataset.sel=(up[0]||all[0])?.id||'';
   const sel=pg.dataset.sel,byId=new Map(A.sessions.map(x=>[x.id,x]));
   const roots=[...new Set(all.map(v=>v.root))].sort((a,b)=>baseName(a).localeCompare(baseName(b)));
-  const dots=(v,users)=>{const st=srvSess(v)?.id;return `<span class="svown">${users.slice(0,3).map(k=>`<i class="${k===st?'':'ring'}" style="--h:${svHue(k)}"></i>`).join('')||'<i class="none"></i>'}${users.length>3?`<em>+${users.length-3}</em>`:''}</span>`};
+  const dots=(v,users)=>{const st=srvSess(v)?.id;return `<span class="svown">${users.slice(0,3).map(k=>`<i class="${k===st?'':'ring'}" style="--h:${svHue(k)}"></i>`).join('')||'<i class="nobody"></i>'}${users.length>3?`<em>+${users.length-3}</em>`:''}</span>`};
   const row=(v,users,here)=>{const gone=!srvUp(v),n=users.length;
     return `<div class="svrow ${v.id===sel?'on':''} ${gone?'gone':''}" data-srvsel="${esc(v.id)}">${dots(v,users)}<b>${esc(v.name)}</b><span class="svpt">${gone?'':v.ports.length?portsEl(v.ports,PHONE?1:2):'<span class="q">no port</span>'}</span><code>${esc(gone?srvGone(v):v.cmd)}</code>
       <span class="ra">${here&&v.top!==here?`<span class="svin">in ${esc(baseName(v.top))}</span>`:''}${n>1?`<span class="svlk" data-tip="${n} sessions use it" data-tip-d="${esc(users.map(k=>byId.get(k)?.title||'').filter(Boolean).join('\n'))}">${svg('link')}${n}</span>`:''}${v.who!=='workwood'?`<span class="who">${WHO[v.who]}</span>`:''}${gone?'':clockEl(v.start)}${v.restart?`<button class="mini" data-srvre="${esc(v.id)}">${gone?'Start again':'Restart'}</button>`:''}<button class="mini stop" data-srvstop="${esc(v.id)}">${gone?'Clear':'Stop'}</button></span></div>`

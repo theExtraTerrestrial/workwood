@@ -1175,7 +1175,7 @@
   .svwf{font-size:11px;color:var(--faint);display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0;overflow:hidden}.svwf svg{width:11px;height:11px;flex:none}
   .svch .fa{display:flex;gap:4px;flex:none}.svch .mini svg{width:8px;height:8px;fill:currentColor;stroke:none}
   .svlft{padding:6px 12px;font-size:11.5px;color:var(--warn);border-top:1px solid var(--line)}
-  .svrow{display:grid;grid-template-columns:24px minmax(60px,110px) auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:32px;padding:0 8px 0 12px;border-top:1px solid var(--line);cursor:pointer;font-size:12.5px}
+  .svrow{display:grid;grid-template-columns:32px minmax(60px,110px) auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:32px;padding:0 8px 0 12px;border-top:1px solid var(--line);cursor:pointer;font-size:12.5px}
   .svrow:hover{background:rgba(128,128,128,.07)}.svrow.on{background:var(--sel,rgba(128,128,128,.12))}
   .svrow.twin{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
   .svrow b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1186,16 +1186,16 @@
   .svrow .ra .mini{display:none}.svrow:hover .ra .mini,.svrow.on .ra .mini,.svrow .ra .mini:focus-visible{display:inline-flex}
   .svrow.gone b{color:var(--faint)}.svrow.gone code{color:var(--hot)}
   .svrow.kid{min-height:24px;border-top:0;font-size:11.5px}.svrow.kid b{font-weight:500;color:var(--dim);padding-left:12px}
-  .svown{display:inline-flex;align-items:center}
-  .svown i{width:9px;height:9px;border-radius:50%;flex:none;background:hsl(var(--h) 70% 60%);box-shadow:0 0 0 2px var(--bg)}
-  .svown i+i{margin-left:-3px}
-  .svown i.ring{background:var(--bg);box-shadow:inset 0 0 0 2px hsl(var(--h) 70% 60%),0 0 0 2px var(--bg)}
-  .svown i.none{background:var(--faint);opacity:.5}
+  /* dots sit apart, with no ring of the page's colour, so they look the same on a hovered or selected row */
+  .svown{display:inline-flex;align-items:center;gap:2px}
+  .svown i{width:9px;height:9px;border-radius:50%;flex:none;background:hsl(var(--h) 70% 60%)}
+  .svown i.ring{background:none;box-shadow:inset 0 0 0 2px hsl(var(--h) 70% 60%)}
+  .svown i.nobody{background:var(--faint);opacity:.5}   /* not .none: the sidebar's .none pads it into an oval */
   .svown em{font-style:normal;font-size:9.5px;color:var(--faint);margin-left:3px}
   .svlk{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--dim);padding:0 6px;height:20px;border-radius:10px;background:var(--accent-soft);font-variant-numeric:tabular-nums}
   .svlk svg{width:11px;height:11px;color:var(--accent)}
   .svin{font-size:11px;color:var(--faint)}
-  html.ph .svrow{grid-template-columns:24px minmax(0,1fr) auto auto}html.ph .svrow code{display:none}
+  html.ph .svrow{grid-template-columns:32px minmax(0,1fr) auto auto}html.ph .svrow code{display:none}
   html.ph .svwf{display:none}
   .sgempty{padding:60px 20px;text-align:center;color:var(--faint);line-height:1.7}
   .srvb small{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--k-sv)}

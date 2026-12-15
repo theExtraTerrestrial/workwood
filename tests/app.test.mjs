@@ -2241,6 +2241,8 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     assert.equal(await page.locator('#srvpg .svrow:has-text("worker") .svlk').first().innerText(), '2');
     assert.equal(await page.locator('#srvpg .svc:has(.svt:has-text("Work on the site")) .svrow:has-text("worker") .svown i:not(.ring)').count(), 1);
     assert.equal(await page.locator('#srvpg .svc:has(.svt:has-text("Another look at the site")) .svrow:has-text("worker") .svown i:not(.ring)').count(), 1, 'the starter’s dot, solid, in the other card too');
+    // every dot is a 9px round dot (a page-wide class once padded one into an oval)
+    assert.deepEqual([...new Set(await page.$$eval('#srvpg .svown i', l => l.map(i => `${i.offsetWidth}x${i.offsetHeight}`)))], ['9x9']);
     await page.hover('#srvpg .svrow:has-text("worker") >> nth=0');
     assert.equal(await page.locator('#srvpg .svrow.twin').count(), 2);
     assert.equal(await page.locator('#srvpg .svc.lit').count(), 2);

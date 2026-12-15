@@ -732,6 +732,12 @@
   .qbtn.pri{color:var(--btn-ink)}
   .planbody{margin-bottom:10px;font-size:13px;line-height:1.55}
   .oops{max-width:700px;margin:8px auto 0;padding:0 6px;font-size:12px;color:var(--hot)}
+  /* marked done: the servers it leaves that no other session uses, with Stop */
+  .dtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:min(620px,calc(100vw - 32px));padding:9px 10px 9px 12px;background:var(--pop);border:1px solid var(--line2);border-radius:11px;box-shadow:var(--shadow);font-size:12.5px;color:var(--dim)}
+  .dtoast[hidden]{display:none}
+  .dtoast .ck{width:14px;height:14px;flex:none;color:var(--go)}
+  .dtoast .tx{min-width:0;line-height:1.4}.dtoast .tx b{color:var(--text);font-weight:600}.dtoast .pt{font-variant-numeric:tabular-nums;color:var(--text)}
+  .dtoast .mini{flex:none}.dtoast .ib{flex:none;width:24px;height:24px}
   .empty{color:var(--faint);font-size:13px;text-align:center;margin-top:18vh}
   .loading{color:var(--faint);font-size:12.5px}
   .pop{max-height:60vh;overflow:auto}

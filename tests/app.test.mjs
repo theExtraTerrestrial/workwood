@@ -710,6 +710,21 @@ test('marking a stopped session done keeps it out of the inbox', async () => {
   await svc.call(`sessions/${id}/done`, { on: false });               // leave the done list as it was
 });
 
+test('right after a turn, the pool still listing its own Claude Code as busy does not lock the message box', async () => {
+  const id = await newSession('first');
+  await idle(id);
+  // the pool, read after the turn, still has this session busy; the outside session going idle shows it was read
+  const was = fs.readFileSync(sb.agents, 'utf8');
+  setLive(sb, [...JSON.parse(was).map(a => ({ ...a, status: 'idle' })), { pid: 2, kind: 'sdk', sessionId: id, name: 'ours', status: 'busy' }]);
+  try {
+    assert.equal((await svc.call(`sessions/${id}/send`, { text: 'second' })).status, 200);
+    await until(async () => lastText(await session(id)) === 'Echo: second' && (await session(id)).run.status === 'idle', 'the second reply');
+    await until(async () => (await listed(sb.sessions.alphaOutside)).locked === false, 'the pool to be read again');
+    const l = await listed(id);
+    assert.deepEqual([l.locked, l.outside], [false, false]);
+  } finally { fs.writeFileSync(sb.agents, was); }
+});
+
 test('stop interrupts a working turn', async () => {
   const id = await newSession('be SLOW');
   await until(async () => (await session(id)).run?.activity?.startsWith('Running'), 'the turn to be busy');
@@ -2208,6 +2223,23 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await send('/serve worker');
     await until(async () => (await here())?.list.find(x => x.name === 'worker' && x.state !== 'exited'), 'the worker from /serve', 15000);
     await page.waitForSelector('#bServe.go:has-text("worker")');
+
+    // marked done while another session in the inbox works in the same folder: the worker is still used, no offer
+    const id2 = addSession(sb, 'betaSite', 'live', 'Another look at the site', 'ok', 4), row2 = `.sess[data-id="${id2}"]`;
+    await idle(await newSession('nudge a refresh'));
+    await until(() => listed(id2), 'the second worktree session', 15000);
+    assert.equal((await svc.call(`sessions/${id2}/send`, { text: 'hello' })).status, 200); await idle(id2);
+    await page.waitForSelector(row2, { timeout: 15000 });
+    await page.click(row); await page.keyboard.press('Control+d');
+    await page.waitForSelector(row, { state: 'detached' });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#dtoast').isHidden(), true, 'another session uses it');
+    // the last one there marked done: the toast offers to stop what it leaves, and Stop does
+    await page.click(row2); await page.keyboard.press('Control+d');
+    await page.waitForSelector('#dtoast:visible:has-text("Another look at the site is done. worker runs on, used by no other session.")');
+    await page.click('#dtoast [data-dtstop]:has-text("Stop it")');
+    await page.waitForSelector('#dtoast', { state: 'hidden' });
+    await until(async () => !(await here())?.list.some(x => x.name === 'worker' && x.state !== 'exited'), 'the worker to stop', 15000);
   } finally {
     for (const p of pids) try { process.kill(-p); } catch {}
     for (const x of (await here())?.list || []) await svc.call('servers/stop', { top: wt, id: x.id });

@@ -227,6 +227,7 @@ function withReadout(p) {
   return out;
 }
 
+const ENDING_MS = 10_000;   // how long after a turn the pool's view of its Claude Code is not trusted
 // What the sidebar shows for one session: who owns it right now and what it is doing.
 function decorate(s) {
   const run = runs.get(s.id), live = state.live.get(s.id);
@@ -234,7 +235,10 @@ function decorate(s) {
   const term = !mine && terms.has(s.id);                 // open in this app's terminal view
   // Work left running in the background keeps Workwood's own Claude Code open after the turn; the pool lists it as
   // busy, but it is still ours and takes what you write.
-  const outside = !mine && !term && !run?.q && !!live;
+  // Right after a turn the pool can still list our own Claude Code as busy until it is read again (every few seconds):
+  // that is not a terminal either, and treating it as one would lock the message box under your hands.
+  const ending = !!run && !run.q && run.endedAt != null && performance.now() - run.endedAt < ENDING_MS;
+  const outside = !mine && !term && !run?.q && !ending && !!live;
   const elsewhere = where => { status = live?.status === 'busy' ? 'work' : live?.status === 'waiting' ? 'wait' : 'idle';
     line = where + ' · ' + (live?.status === 'busy' ? 'working' : live?.status === 'waiting' ? 'waiting for you' : 'idle'); };
   let status = 'idle', line = '';

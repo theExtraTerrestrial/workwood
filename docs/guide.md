@@ -9,7 +9,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
   itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
   running (a dev server, a background task) keeps it in until you mark it done;
-  marked done, it leaves and the servers go on (on the Servers page). New work in a done
+  marked done, it leaves and the servers go on (on the Servers page). When the
+  servers it started, or that run in its folder, are used by no other session in
+  the inbox, a toast names them with Stop. New work in a done
   session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K, or the Done row, finds any session by its
   name or project.

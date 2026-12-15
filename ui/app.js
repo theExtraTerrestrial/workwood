@@ -395,8 +395,30 @@ function leave(id){if(V.isNew||V.sel!==id)return render();const rest=A.sessions.
 async function setDone(s,on){
   if(!s)return;
   try{await api(`sessions/${s.id}/done`,{on})}catch(e){return oops(e.message)}
-  s.done=on;s.unread=false;on?leave(s.id):render();
+  s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneToast(s)
 }
+// A session's folder: the deepest folder with servers that holds where it works (a worktree sits inside its checkout).
+const sessTop=s=>{let best=null;for(const top of Object.keys(A.servers||{}))if((s.cwd===top||s.cwd?.startsWith(top+'/')||s.cwd?.startsWith(top+'\\'))&&(!best||top.length>best.length))best=top;return best};
+// The servers marking a session done can stop: those it started or that run in its folder, started by Workwood or an
+// agent (not yours from a terminal), that no other session still in the inbox uses (works in their folder, or started them).
+function doneServers(s){
+  const top=sessTop(s),others=A.sessions.filter(x=>x.id!==s.id&&!x.done);
+  return srvAll().filter(v=>srvUp(v)&&!v.setup&&v.who!=='you'&&(srvSess(v)?.id===s.id||v.top===top)
+    &&!others.some(x=>srvSess(v)?.id===x.id||sessTop(x)===v.top))}
+// Marked done: a toast says so and, when it leaves servers no other session uses, offers to stop them.
+let dtT;
+function doneToast(s){
+  const l=doneServers(s),t=$('dtoast');clearTimeout(dtT);if(!l.length){t.hidden=true;return}
+  const names=l.map(v=>esc(v.name)+(v.ports?.length?' <span class="pt">:'+v.ports[0]+'</span>':''));
+  t.innerHTML=`${svg('check','ck')}<span class="tx"><b>${esc(s.title)}</b> is done. ${names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(', ').replace(/, ([^,]*)$/,' and $1')} ${l.length>1?'run':'runs'} on, used by no other session.</span><button class="mini stop" data-dtstop>${svg('stop')}Stop ${l.length>1?'them':'it'}</button><button class="ib" data-dtx data-tip="Keep ${l.length>1?'them':'it'} running">${svg('x')}</button>`;
+  t.dataset.ids=l.map(v=>v.top+'\n'+v.id).join('\t');t.hidden=false;hydrate(t);dtT=setTimeout(()=>{t.hidden=true},15000)}
+$('dtoast').onmouseenter=()=>clearTimeout(dtT);
+$('dtoast').onmouseleave=()=>{dtT=setTimeout(()=>{$('dtoast').hidden=true},5000)};
+$('dtoast').onclick=async e=>{const t=$('dtoast'),b=e.target.closest('[data-dtstop],[data-dtx]');if(!b)return;
+  if('dtx' in b.dataset){t.hidden=true;return}
+  b.disabled=true;const l=(t.dataset.ids||'').split('\t').filter(Boolean).map(x=>x.split('\n'));
+  const bad=(await Promise.all(l.map(([top,id])=>api('servers/stop',{top,id}).then(()=>null,err=>err.message)))).filter(Boolean);
+  t.hidden=true;if(bad.length)oops(bad[0])};
 function endRename(save){
   const s=A.sessions.find(x=>x.id===V.renaming),name=V.renameText.replace(/\s+/g,' ').trim();V.renaming=null;
   if(save&&s&&name&&name!==s.title){s.title=name;api(`sessions/${s.id}/rename`,{title:name}).catch(e=>oops(e.message))}
@@ -2620,7 +2642,9 @@ function renderComposer(){
   const nw=V.isNew,s=selSession(),working=!nw&&V.run&&(V.run.status==='working'||V.run.status==='waiting'),locked=!nw&&s?.locked&&!working;
   $('sProject').hidden=!nw;
   $('box').classList.toggle('off',!!locked);
-  $('input').disabled=!!locked;
+  // Disabling the box takes the focus from it; when it opens again, give it back if it was there.
+  const inp=$('input');if(locked&&!inp.disabled&&document.activeElement===inp)V.refocus=true;
+  inp.disabled=!!locked;if(!locked&&V.refocus){V.refocus=false;const a=document.activeElement;if(!a||a===document.body)inp.focus()}
   $('input').placeholder=nw?'Describe the task…':locked?'In use in a terminal. You can write here when it is idle.':working&&!PHONE?'Message the agent… it reads this when the current step ends':'Message the agent…';
   fitSend();
   const pr=A.projects.find(p=>p.cwd===V.project);
@@ -3955,7 +3979,7 @@ function phSwipeDone(){
   const end=()=>{if(!row||dir!=='x')return reset();const r=row,b=bg,go=-dx>r.offsetWidth*.3;
     swiped=performance.now();   // the lift is not a tap
     r.style.transition='transform .2s ease-out';r.style.transform=go?'translateX(-100%)':'';row=bg=null;dir=null;
-    setTimeout(()=>{b.remove();r.style.transform=r.style.transition='';r.classList.remove('swp');if(go){const s=A.sessions.find(x=>x.id===r.dataset.id);if(s){s.done=!s.done;s.unread=false;api(`sessions/${s.id}/done`,{on:s.done}).catch(err=>{s.done=!s.done;oops(err.message);render()});render()}}},200)};
+    setTimeout(()=>{b.remove();r.style.transform=r.style.transition='';r.classList.remove('swp');if(go){const s=A.sessions.find(x=>x.id===r.dataset.id);if(s){s.done=!s.done;s.unread=false;api(`sessions/${s.id}/done`,{on:s.done}).then(()=>{if(s.done)doneToast(s)},err=>{s.done=!s.done;oops(err.message);render()});render()}}},200)};
   L.addEventListener('touchend',end,{passive:true});L.addEventListener('touchcancel',()=>reset(),{passive:true});
 }
 function phDrag(){

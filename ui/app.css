@@ -1154,22 +1154,49 @@
   .sgd .sdtop{flex:none}.sgd .sdh{padding-top:14px}
   .sgd .tkout{flex:1;background:var(--term);color:var(--term-text)}
   .sgd .tkout.none{background:none;color:var(--faint)}
-  .sgp{margin-top:14px}
-  .sgh{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:13px}.sgh b{font-weight:650}
-  .sgf{display:flex;align-items:center;gap:6px;height:26px;padding:0 6px 0 30px;font-size:11.5px;color:var(--faint)}
-  .sgf svg{width:12px;height:12px}.sgf .mini svg{width:8px;height:8px;fill:currentColor;stroke:none}
-  .sgf+.spq{padding-left:30px}
-  .svrow{display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:7px 10px 7px 16px;border-radius:9px;cursor:pointer}
+  /* a card for each session with servers, in its project's bracket (design/round90.html, S1) */
+  .svp{margin:12px 0 18px}
+  .svph{display:flex;align-items:center;gap:8px;padding:4px 6px 6px;font-size:13px}.svph b{font-weight:650}.svph .cnt{font-size:11.5px;color:var(--faint)}
+  .svbr{margin-left:13px;padding-left:12px;border-left:2px solid hsl(var(--h) 45% 55%/.6);display:flex;flex-direction:column;gap:8px}
+  .svc{border:1px solid var(--line2);border-radius:10px;overflow:hidden;transition:box-shadow .12s}
+  .svc.done{border-color:var(--warn-line)}
+  .svc.lit{box-shadow:0 0 0 2px var(--accent-soft),0 0 0 1px var(--accent)}
+  .svch{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 8px 4px 0;background:var(--surface);font-size:12.5px;min-width:0}
+  .svc.done .svch{background:color-mix(in srgb,var(--warn) 9%,var(--surface))}
+  .svbar{width:4px;align-self:stretch;flex:none;border-radius:0 3px 3px 0;background:hsl(var(--h) 70% 60%)}
+  .svc.loose .svbar{background:var(--line2)}
+  .svt{display:flex;align-items:center;gap:7px;min-width:0;font:inherit;color:var(--text);background:none;border:0;padding:2px 6px 2px 2px;border-radius:6px;text-align:left}
+  button.svt{cursor:pointer}button.svt:hover{background:rgba(128,128,128,.12)}
+  .svt b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:flex;align-items:center;gap:5px}
+  .svt b svg{width:12px;height:12px;color:var(--faint);flex:none}
+  .svt .st{font-size:11px;color:var(--faint);white-space:nowrap}
+  .svst{width:7px;height:7px;border-radius:50%;flex:none;background:var(--faint);opacity:.6}
+  .svst.work{background:var(--accent);opacity:1}.svst.wait{background:var(--warn);opacity:1}.svst.done{background:none;box-shadow:inset 0 0 0 1.5px var(--faint)}
+  .svwf{font-size:11px;color:var(--faint);display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0;overflow:hidden}.svwf svg{width:11px;height:11px;flex:none}
+  .svch .fa{display:flex;gap:4px;flex:none}.svch .mini svg{width:8px;height:8px;fill:currentColor;stroke:none}
+  .svlft{padding:6px 12px;font-size:11.5px;color:var(--warn);border-top:1px solid var(--line)}
+  .svrow{display:grid;grid-template-columns:24px minmax(60px,110px) auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:32px;padding:0 8px 0 12px;border-top:1px solid var(--line);cursor:pointer;font-size:12.5px}
   .svrow:hover{background:rgba(128,128,128,.07)}.svrow.on{background:var(--sel,rgba(128,128,128,.12))}
-  .svrow .l1{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}.svrow .l1 b{font-weight:600}
-  .svrow .l2{grid-column:2/4;display:flex;align-items:center;gap:10px;min-width:0;font-size:11.5px;color:var(--faint)}
-  .svrow .l2 code{font:11px "Cascadia Code",ui-monospace,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
-  .svrow .l2 .sdl{font-size:11.5px;color:var(--faint);flex:0 1 auto;min-width:0}
-  .svrow .ra{display:flex;align-items:center;gap:4px;grid-column:3;grid-row:1}
-  .svrow .ra .el{font-size:11.5px;color:var(--faint);margin-right:4px;font-variant-numeric:tabular-nums}
-  .svrow .ra .mini{opacity:0;transition:opacity .1s}.svrow:hover .ra .mini,.svrow.on .ra .mini,.svrow .ra .mini:focus-visible{opacity:1}
-  .svrow.gone b{color:var(--faint)}
-  .svrow .kids{grid-column:2/4}
+  .svrow.twin{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+  .svrow b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .svrow code{font:11px "Cascadia Code",ui-monospace,Consolas,monospace;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .svrow .svpt{display:flex;gap:4px;align-items:center}.svrow .svpt .q{font-size:11px;color:var(--faint)}
+  .svrow .ra{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .svrow .ra .el{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .svrow .ra .mini{display:none}.svrow:hover .ra .mini,.svrow.on .ra .mini,.svrow .ra .mini:focus-visible{display:inline-flex}
+  .svrow.gone b{color:var(--faint)}.svrow.gone code{color:var(--hot)}
+  .svrow.kid{min-height:24px;border-top:0;font-size:11.5px}.svrow.kid b{font-weight:500;color:var(--dim);padding-left:12px}
+  .svown{display:inline-flex;align-items:center}
+  .svown i{width:9px;height:9px;border-radius:50%;flex:none;background:hsl(var(--h) 70% 60%);box-shadow:0 0 0 2px var(--bg)}
+  .svown i+i{margin-left:-3px}
+  .svown i.ring{background:var(--bg);box-shadow:inset 0 0 0 2px hsl(var(--h) 70% 60%),0 0 0 2px var(--bg)}
+  .svown i.none{background:var(--faint);opacity:.5}
+  .svown em{font-style:normal;font-size:9.5px;color:var(--faint);margin-left:3px}
+  .svlk{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--dim);padding:0 6px;height:20px;border-radius:10px;background:var(--accent-soft);font-variant-numeric:tabular-nums}
+  .svlk svg{width:11px;height:11px;color:var(--accent)}
+  .svin{font-size:11px;color:var(--faint)}
+  html.ph .svrow{grid-template-columns:24px minmax(0,1fr) auto auto}html.ph .svrow code{display:none}
+  html.ph .svwf{display:none}
   .sgempty{padding:60px 20px;text-align:center;color:var(--faint);line-height:1.7}
   .srvb small{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--k-sv)}
   .srvb small .dot{width:6px;height:6px;background:var(--k-sv)}

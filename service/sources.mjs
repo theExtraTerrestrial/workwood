@@ -264,7 +264,7 @@ export async function tagSessions(list, profiles) {
     const file = path.join(PROJECTS_ROOT, s.dirkey, s.id + '.jsonl');
     const { account, title, reply } = await metaOf(file, s.mts);
     const place = await placeOf(s.cwd);   // a session in a worktree belongs to the project the worktree was made from
-    return { id: s.id, title: title || s.label || 'Untitled session', cwd: s.cwd, project: path.basename(place.root), root: place.root,
+    return { id: s.id, title: title || s.label || 'Untitled session', cwd: s.cwd, project: path.basename(place.root), root: place.root, top: place.top,
       branch: s.branch && s.branch !== 'HEAD' ? s.branch : null, mts: s.mts, ...(reply ? { reply } : {}), file, profile: byAccount.get(account) || fallback };
   }));
 }

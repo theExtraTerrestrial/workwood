@@ -70,6 +70,7 @@ const P={
   home:'<path d="m3 10.5 9-7.5 9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   flag:'<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 const svg=(n,c='')=>`<svg viewBox="0 0 24 24" class="${c}">${P[n]||''}</svg>`;
@@ -397,8 +398,8 @@ async function setDone(s,on){
   try{await api(`sessions/${s.id}/done`,{on})}catch(e){return oops(e.message)}
   s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneToast(s)
 }
-// A session's folder: the deepest folder with servers that holds where it works (a worktree sits inside its checkout).
-const sessTop=s=>{let best=null;for(const top of Object.keys(A.servers||{}))if((s.cwd===top||s.cwd?.startsWith(top+'/')||s.cwd?.startsWith(top+'\\'))&&(!best||top.length>best.length))best=top;return best};
+// A session's folder: the top of the checkout or worktree it works in, as the servers are filed.
+const sessTop=s=>s.top||s.cwd||null;
 // The servers marking a session done can stop: those it started or that run in its folder, started by Workwood or an
 // agent (not yours from a terminal), that no other session still in the inbox uses (works in their folder, or started them).
 function doneServers(s){
@@ -2871,9 +2872,10 @@ async function srvStop(s,el,sure){
   $('srvm').hidden=true;
   try{await api('servers/stop',{top:s.top,id:s.id})}catch(e){oops(e.message)}
 }
-$('srvm').onclick=e=>{const b=e.target.closest('[data-srvgo],[data-srvyes],[data-srvno]');if(!b)return;const d=b.dataset;
+$('srvm').onclick=e=>{const b=e.target.closest('[data-srvgo],[data-srvyes],[data-srvyesall],[data-srvno]');if(!b)return;const d=b.dataset;
   if('srvgo' in d)srvGo(d.srvgo?[d.srvgo]:null);
   else if(d.srvyes){const s=srvFind(d.srvyes);if(s)srvStop(s,null,true)}
+  else if(d.srvyesall)srvStopAll(d.srvyesall.split(' '),null,true)
   else $('srvm').hidden=true};
 /* ---------- every server: the header chip's list, a card for one, and the Servers page (design/round88.html) ----------
    What runs in any project's folders (its checkout and worktrees), whoever started it. The chip's list puts this
@@ -2947,27 +2949,57 @@ function srvCardOff(){const c=$('srvcard');if(!c)return;c.hidden=true;delete c.d
 // the page
 function srvPageOpen(){closePops();hideTip();V.page='servers';renderList();renderServers();$('srvpg').focus()}
 function srvPageOff(){V.page=null;renderList();renderServers()}
+// The page (design/round90.html, S1): a card for each session with servers, in its project's bracket. A server belongs to
+// the session that started it and to every session in the inbox working in its folder, so a shared one shows in each
+// of their cards, with a dot for each (solid: started it; ringed: works there) and how many share it.
+const srvUsers=v=>{const st=srvSess(v),ids=st?[st.id]:[];for(const x of A.sessions)if(!x.done&&x.id!==st?.id&&sessTop(x)===v.top)ids.push(x.id);return ids};
+// a session's colour: ids that differ only at the end still get hues far apart
+const svHue=id=>{let h=2166136261;for(const c of String(id)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)%360};
+const SV_ORDER={work:0,wait:1,idle:2};
+const svState=x=>x.done?'done':x.status==='work'?'working':x.status==='wait'?'waiting on you':x.unread?'new':'idle '+ago(x.mts);
+const svFolder=(top,root)=>top===root?`${svg('folder')}main checkout`:`${svg('tree')}${esc(baseName(top))}`;
 function srvPagePaint(){
   const pg=$('srvpg'),all=srvAll(),up=all.filter(srvUp);
   if(!all.some(s=>s.id===pg.dataset.sel))pg.dataset.sel=(up[0]||all[0])?.id||'';
-  const sel=pg.dataset.sel;
-  const tops=Object.entries(A.servers||{}).filter(([t,h])=>h.list.length||h.conf?.names?.length);
-  const roots=[...new Set(tops.map(([t,h])=>h.root||t))].sort((a,b)=>baseName(a).localeCompare(baseName(b)));
-  const row=s=>{const gone=!srvUp(s),ss=srvSess(s);
-    return `<div class="svrow ${s.id===sel?'on':''} ${gone?'gone':''}" data-srvsel="${esc(s.id)}"><i class="dot ${gone?'bad':''}"></i>
-      <div class="l1"><b>${esc(s.name)}</b>${gone?'':portsEl(s.ports)}<span class="who">${WHO[s.who]}</span></div>
-      <div class="ra">${gone?'':clockEl(s.start)}${s.restart?`<button class="mini" data-srvre="${esc(s.id)}">${gone?'Start again':'Restart'}</button>`:''}<button class="mini stop" data-srvstop="${esc(s.id)}">${gone?'Clear':'Stop'}</button></div>
-      <div class="l2"><code>${esc(gone?srvGone(s):s.cmd)}</code>${ss?`<button class="sdl" data-srvsess="${esc(ss.id)}">${esc(ss.title)}</button>`:''}</div>
-      ${s.kids?.length?`<div class="kids">${s.kids.map(k=>`<div class="kid"><b>${esc(k.name)}</b>${k.ports.length?k.ports.map(p=>portEl(p,false)).join(''):'<span class="q">no port</span>'}<code>${esc(k.cmd)}</code></div>`).join('')}</div>`:''}</div>`};
-  const list=roots.map(r=>`<div class="sgp"><div class="sgh">${tile(baseName(r),'s')}</span><b>${esc(baseName(r))}</b></div>`
-    +tops.filter(([t,h])=>(h.root||t)===r).sort(([a],[b])=>(a!==r)-(b!==r)||a.localeCompare(b)).map(([t,h])=>{const can=srvCanStart(t);
-      return `<div class="sgf">${svg(t===r?'folder':'tree')}<span>${t===r?'main checkout':esc(baseName(t))+' · worktree'}</span><span class="gap"></span>${can.length?`<button class="mini" data-srvmenu="${esc(t)}">${svg('play')}Start</button>`:''}</div>`
-        +(h.list.length?h.list.map(s=>row({...s,top:t,root:r})).join(''):'<div class="spq">Nothing running.</div>')}).join('')+'</div>').join('');
+  const sel=pg.dataset.sel,byId=new Map(A.sessions.map(x=>[x.id,x]));
+  const roots=[...new Set(all.map(v=>v.root))].sort((a,b)=>baseName(a).localeCompare(baseName(b)));
+  const dots=(v,users)=>{const st=srvSess(v)?.id;return `<span class="svown">${users.slice(0,3).map(k=>`<i class="${k===st?'':'ring'}" style="--h:${svHue(k)}"></i>`).join('')||'<i class="none"></i>'}${users.length>3?`<em>+${users.length-3}</em>`:''}</span>`};
+  const row=(v,users,here)=>{const gone=!srvUp(v),n=users.length;
+    return `<div class="svrow ${v.id===sel?'on':''} ${gone?'gone':''}" data-srvsel="${esc(v.id)}">${dots(v,users)}<b>${esc(v.name)}</b><span class="svpt">${gone?'':v.ports.length?portsEl(v.ports,PHONE?1:2):'<span class="q">no port</span>'}</span><code>${esc(gone?srvGone(v):v.cmd)}</code>
+      <span class="ra">${here&&v.top!==here?`<span class="svin">in ${esc(baseName(v.top))}</span>`:''}${n>1?`<span class="svlk" data-tip="${n} sessions use it" data-tip-d="${esc(users.map(k=>byId.get(k)?.title||'').filter(Boolean).join('\n'))}">${svg('link')}${n}</span>`:''}${v.who!=='workwood'?`<span class="who">${WHO[v.who]}</span>`:''}${gone?'':clockEl(v.start)}${v.restart?`<button class="mini" data-srvre="${esc(v.id)}">${gone?'Start again':'Restart'}</button>`:''}<button class="mini stop" data-srvstop="${esc(v.id)}">${gone?'Clear':'Stop'}</button></span></div>`
+      +(v.kids||[]).map(k=>`<div class="svrow kid" data-srvsel="${esc(v.id)}"><span></span><b>${esc(k.name)}</b><span class="svpt">${k.ports.map(p=>portEl(p,false)).join('')}</span><code>${esc(k.cmd)}</code><span class="ra"></span></div>`).join('')};
+  const acts=(top,vs,done)=>{const can=top?srvCanStart(top):[],on=vs.filter(srvUp);
+    return `${on.length?`<button class="mini" data-srvstopall="${esc(on.map(v=>v.id).join(' '))}">${done?'Stop these':'Stop all'}</button>`:''}${can.length?`<button class="mini" data-srvmenu="${esc(top)}">${svg('play')}Start</button>`:''}`};
+  const list=roots.map(r=>{
+    const vs=all.filter(v=>v.root===r),cards=new Map(),loose=new Map();
+    for(const v of vs){const us=srvUsers(v);if(!us.length){if(!loose.has(v.top))loose.set(v.top,[]);loose.get(v.top).push(v)}
+      for(const k of us){if(!cards.has(k))cards.set(k,[]);cards.get(k).push([v,us])}}
+    const ks=[...cards.keys()].filter(k=>byId.has(k)).sort((a,b)=>{const x=byId.get(a),y=byId.get(b);return (x.done-y.done)||(SV_ORDER[x.status]??3)-(SV_ORDER[y.status]??3)||(y.mts||0)-(x.mts||0)});
+    const html=ks.map(k=>{const x=byId.get(k),top=sessTop(x),rs=cards.get(k),here=top||rs[0][0].top;
+      return `<div class="svc ${x.done?'done':''}" style="--h:${svHue(k)}"><div class="svch"><i class="svbar"></i><button class="svt" data-srvsess="${esc(k)}" data-tip="Open this session"><i class="svst ${x.done?'done':x.status}"></i><b>${esc(x.title)}</b><span class="st">${esc(svState(x))}</span></button><span class="gap"></span><span class="svwf">${svFolder(here,r)}</span><span class="fa">${acts(top,rs.map(([v])=>v),x.done)}</span></div>`
+        +(x.done&&rs.some(([v])=>srvUp(v))?'<div class="svlft">Its session is done; these run on.</div>':'')+rs.map(([v,us])=>row(v,us,here)).join('')+'</div>'}).join('')
+      +[...loose].map(([top,l])=>`<div class="svc loose"><div class="svch"><i class="svbar"></i><span class="svt"><b>${svFolder(top,r)}</b><span class="st">no session</span></span><span class="gap"></span><span class="fa">${acts(top,l)}</span></div>${l.map(v=>row(v,[],top)).join('')}</div>`).join('');
+    const n=vs.filter(v=>srvUp(v)).length;
+    return `<div class="svp" style="--h:${hueOf(baseName(r))}"><div class="svph">${tile(baseName(r),'s')}</span><b>${esc(baseName(r))}</b><span class="cnt">${n} running${ks.length?' · '+plural(ks.length,'session'):''}</span></div><div class="svbr">${html}</div></div>`}).join('');
   const folders=new Set(up.map(s=>s.top)).size,gone=all.length-up.length;
   pg.querySelector('.sgsub').textContent=all.length?`${up.length} running${up.length?` in ${plural(folders,'folder')}`:''}${gone?` · ${gone} stopped`:''}`:'';
   pg.querySelector('.sgl').innerHTML=list||'<div class="sgempty">Nothing runs in your projects’ folders.<br>Serve, in a session’s header, starts the servers its project lists.</div>';
   const det=pg.querySelector('.sgd'),s=all.find(x=>x.id===sel);
   det.hidden=!s;if(s)srvPaint(det,s,false);else{det.innerHTML='';delete det.dataset.srv}
+}
+// Hovering a server lights every place it shows, and their cards.
+function svTwins(id){const pg=$('srvpg');pg.querySelectorAll('.twin,.svc.lit').forEach(x=>x.classList.remove('twin','lit'));if(!id)return;
+  const l=pg.querySelectorAll(`.svrow:not(.kid)[data-srvsel="${CSS.escape(id)}"]`);if(l.length<2)return;l.forEach(x=>{x.classList.add('twin');x.closest('.svc')?.classList.add('lit')})}
+$('srvpg').addEventListener('mouseover',e=>svTwins(e.target.closest('.svrow')?.dataset.srvsel||null));
+$('srvpg').addEventListener('mouseleave',()=>svTwins(null));
+// Stop all of a card: at once for those Workwood started, after a question when it did not start some of them.
+async function srvStopAll(ids,el,sure){
+  const l=ids.map(srvFind).filter(v=>v&&srvUp(v));if(!l.length)return;
+  if(!sure&&l.some(v=>v.who!=='workwood')){const m=$('srvm');srvOnly();
+    m.innerHTML=`<div class="sq"><b>Stop ${plural(l.length,'server')}?</b><p>${esc(l.map(v=>v.name).join(', '))}. Workwood did not start ${l.filter(v=>v.who!=='workwood').map(v=>esc(v.name)).join(' and ')}.</p><div class="qb"><button data-srvno>Cancel</button><button class="y" data-srvyesall="${esc(l.map(v=>v.id).join(' '))}">Stop</button></div></div>`;
+    return srvPlace(m,el)}
+  $('srvm').hidden=true;
+  const bad=(await Promise.all(l.map(v=>api('servers/stop',{top:v.top,id:v.id}).then(()=>null,e=>e.message)))).filter(Boolean);if(bad.length)oops(bad[0]);
 }
 // Called whenever something changes: the sidebar's entry, and the list, card and page while they show.
 function renderServers(){
@@ -2981,10 +3013,11 @@ function renderServers(){
 }
 function srvAct(e){
   if(e.target.closest('a'))return;   // a port or Open: the page opens
-  const b=e.target.closest('[data-srvmenu],[data-srvc],[data-srvre],[data-srvstop],[data-srvpage],[data-srvsess],[data-srvsel],[data-srvx]');if(!b)return;const d=b.dataset;
+  const b=e.target.closest('[data-srvmenu],[data-srvc],[data-srvre],[data-srvstop],[data-srvstopall],[data-srvpage],[data-srvsess],[data-srvsel],[data-srvx]');if(!b)return;const d=b.dataset;
   if('srvmenu' in d){e.stopPropagation();srvMenu(b,d.srvmenu)}
   else if(d.srvre){const s=srvFind(d.srvre);if(!s)return;b.disabled=true;api('servers/restart',{top:s.top,id:s.id,sessionId:!V.isNew&&s.top===V.place?.top?V.sel:null}).catch(err=>oops(err.message)).finally(()=>{b.disabled=false})}
   else if(d.srvstop){const s=srvFind(d.srvstop);if(s)srvStop(s,b)}
+  else if(d.srvstopall){e.stopPropagation();srvStopAll(d.srvstopall.split(' '),b)}
   else if(d.srvsess){closePops();if(V.page)V.page=null;openSession(d.srvsess)}
   else if(d.srvc){if(!$('srvcard').hidden&&$('srvcard').dataset.srv===d.srvc){srvCardOff();srvPopPaint()}else srvCardOpen(d.srvc,b)}
   else if('srvpage' in d)srvPageOpen();

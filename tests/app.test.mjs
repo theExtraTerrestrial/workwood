@@ -2188,9 +2188,12 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await page.waitForSelector('#srvN:has-text("2")', { timeout: 15000 });   // web and this one; the session counts only its own
     await page.waitForSelector(`${row} .bgc.sv:has-text("1")`);
     await page.click('#bServers');
-    await page.waitForSelector('#srvpg:visible .sgh:has-text("beta")');
+    await page.waitForSelector('#srvpg:visible .svph:has-text("beta")');
     assert.equal(await page.locator('#bServers.on').count(), 1);
-    await page.waitForSelector('#srvpg .sgf:has-text("beta-site · worktree")');
+    // a card for the session, its folder in the corner; web and the one started outside are both in it
+    await page.waitForSelector('#srvpg .svc:has(.svt:has-text("Work on the site")) .svwf:has-text("beta-site")');
+    assert.equal(await page.locator('#srvpg .svc').count(), 1, 'one session, one card');
+    assert.equal(await page.locator('#srvpg .svrow:not(.kid)').count(), 2);
     const yours = '#srvpg .svrow:has(.who:text-is("yours"))';
     await page.waitForSelector(`${yours} .prt:has-text(":4729")`);
     await page.click(yours);
@@ -2206,7 +2209,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await page.keyboard.press('Escape');
     await page.waitForSelector('#srvpg', { state: 'hidden' });
     await page.click('#bServers');
-    await page.click('#srvpg .svrow:has-text("web") .sdl:has-text("Work on the site")');
+    await page.click('#srvpg .svt[data-srvsess]:has-text("Work on the site")');
     await page.waitForSelector('#srvpg', { state: 'hidden' });
 
     await page.click('#bServe'); await page.click('#srvpop .spr:has-text("web")');
@@ -2230,6 +2233,18 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await until(() => listed(id2), 'the second worktree session', 15000);
     assert.equal((await svc.call(`sessions/${id2}/send`, { text: 'hello' })).status, 200); await idle(id2);
     await page.waitForSelector(row2, { timeout: 15000 });
+    // the Servers page: a card for each of the two, the worker in both, solid in its starter's, with how many share it;
+    // sessions with nothing running have no card. Hovering it lights both places.
+    await page.click('#bServers');
+    await page.waitForSelector('#srvpg .svc:has(.svt:has-text("Another look at the site")) .svrow:has-text("worker")');
+    assert.deepEqual((await page.locator('#srvpg .svt b').allInnerTexts()).sort(), ['Another look at the site', 'Work on the site']);
+    assert.equal(await page.locator('#srvpg .svrow:has-text("worker") .svlk').first().innerText(), '2');
+    assert.equal(await page.locator('#srvpg .svc:has(.svt:has-text("Work on the site")) .svrow:has-text("worker") .svown i:not(.ring)').count(), 1);
+    assert.equal(await page.locator('#srvpg .svc:has(.svt:has-text("Another look at the site")) .svrow:has-text("worker") .svown i:not(.ring)').count(), 1, 'the starter’s dot, solid, in the other card too');
+    await page.hover('#srvpg .svrow:has-text("worker") >> nth=0');
+    assert.equal(await page.locator('#srvpg .svrow.twin').count(), 2);
+    assert.equal(await page.locator('#srvpg .svc.lit').count(), 2);
+    await page.keyboard.press('Escape'); await page.waitForSelector('#srvpg', { state: 'hidden' });
     await page.click(row); await page.keyboard.press('Control+d');
     await page.waitForSelector(row, { state: 'detached' });
     await page.waitForTimeout(300);

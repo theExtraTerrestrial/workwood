@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 90: servers for many sessions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#1f2024;--side:#18191c;--blk:#292b2f;--blk2:#33363b;--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);
+    --text:#ecedf0;--dim:#c4c7cd;--faint:#8a8e97;--note:#7fb4ff;--note-soft:rgba(127,180,255,.12);--sv:hsl(152 55% 58%);--hot:#f0706a;--warn:#e8b34a;--pop:#28292e;
+    --shadow:0 14px 40px rgba(0,0,0,.55);--term:#0c0d0f;--term-text:#cfd2d6}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#ffffff;--side:#f5f6f8;--blk:#f2f3f6;--blk2:#e7e9ed;--line:rgba(0,0,0,.085);--line2:rgba(0,0,0,.16);
+    --text:#17191d;--dim:#5a5f69;--faint:#9a9fa9;--note:#2f6fd6;--note-soft:rgba(47,111,214,.09);--sv:hsl(152 60% 30%);--hot:#d2463f;--warn:#b07a10;--pop:#fff;
+    --shadow:0 14px 40px rgba(20,25,40,.16);--term:#16181c;--term-text:#d6d9de}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}
+  .top h1{font-size:17px;margin:0;flex:1}.top>span{color:var(--faint);font-size:12px}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:860px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  .intro ul{margin:6px 0 0;padding-left:18px}.intro li{margin:2px 0}
+  h3{font-size:14px;margin:46px 0 2px;display:flex;align-items:baseline;gap:10px}
+  h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--note);background:var(--note-soft);padding:1px 7px;border-radius:5px}
+  .why{color:var(--dim);margin:0 0 12px;max-width:880px}.why b{color:var(--text);font-weight:600}
+  .hint{color:var(--faint);font-size:11.5px;margin-top:8px}
+  svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* the window: only the page, as in the screenshot */
+  .win{height:600px;border:1px solid var(--line2);border-radius:10px;background:var(--win);display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .head{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 18px;border-bottom:1px solid var(--line)}
+  .head h4{margin:0;font-size:15px}
+  .head small{font-weight:500;color:var(--faint);font-size:12px}
+  .gap{flex:1}
+  .ib{height:26px;min-width:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--faint)}
+  .ib:hover{background:var(--blk);color:var(--text)}
+  .find{height:26px;width:220px;border-radius:7px;background:var(--blk);display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--faint);font-size:12px}
+  .find input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit}
+  .find kbd,.k{font:600 10px "JetBrains Mono",monospace;color:var(--faint);padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2)}
+  .seg{display:inline-flex;background:var(--blk);border-radius:7px;padding:2px}
+  .seg button{height:22px;padding:0 9px;border-radius:5px;font-size:11.5px;color:var(--faint);font-weight:600}
+  .seg button.on{background:var(--win);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .tidy{height:26px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;font-size:12px;font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+  .body{flex:1;display:flex;min-height:0}
+  .list{flex:1;min-width:0;overflow:auto;padding:8px 14px 20px}
+  .det{width:400px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+
+  /* bits */
+  .prt{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font:600 11px "JetBrains Mono",ui-monospace,monospace;color:var(--sv);background:color-mix(in srgb,var(--sv) 13%,transparent);flex:none;white-space:nowrap}
+  .prt svg{width:10px;height:10px}
+  .prt.q{color:var(--faint);background:none;font-weight:500}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--sv);flex:none}
+  .dot.bad{background:var(--hot)}.dot.off{background:var(--faint);opacity:.5}
+  .who{font-size:10.5px;color:var(--faint);padding:0 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+  .mini{height:22px;padding:0 8px;border-radius:6px;font-size:11px;font-weight:600;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .mini:hover{color:var(--text)}.mini.stop:hover{color:var(--hot)}.mini svg{width:10px;height:10px}
+  .mini.q{box-shadow:none;color:var(--faint)}.mini.q:hover{background:var(--blk);color:var(--text)}
+  .tile{width:18px;height:18px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;flex:none}
+  .up{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* a session's state, as the sidebar shows it */
+  .ss{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--dim);border-radius:6px;padding:1px 6px 1px 4px;cursor:pointer;max-width:100%}
+  .ss:hover{background:var(--blk);color:var(--text)}
+  .ss b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .ss .st{font-size:11px;color:var(--faint);white-space:nowrap}
+  .sd{width:7px;height:7px;border-radius:50%;flex:none;background:var(--faint);opacity:.6}
+  .sd.work{background:var(--note);opacity:1;animation:blink 1.4s ease-in-out infinite}
+  .sd.wait{background:var(--warn);opacity:1}
+  .sd.done{background:none;opacity:1;width:auto;height:auto;color:var(--faint)}.sd.done svg{width:11px;height:11px}
+  @keyframes blink{50%{opacity:.35}}
+
+  /* ---------- A: a folder is headed by its session ---------- */
+  .proj{margin-top:10px}
+  .ph{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:13px;font-weight:700}
+  .ph .cnt{font-size:11px;color:var(--faint);font-weight:500}
+  .fh{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 30px;font-size:11.5px;color:var(--faint);margin-top:4px}
+  .fh>svg{width:12px;height:12px}
+  .fh .fn{white-space:nowrap}
+  .fh .fa{display:flex;gap:4px;opacity:0;transition:opacity .1s}.fh:hover .fa{opacity:1}
+  .fold.done .fh .fn,.fold.done .ss b{color:var(--faint)}
+  .fold.done{background:color-mix(in srgb,var(--warn) 5%,transparent);border-radius:9px;padding-bottom:4px}
+  .lft{margin:0 8px 2px 30px;font-size:11.5px;color:var(--warn);display:flex;align-items:center;gap:8px}
+  .r{display:grid;grid-template-columns:8px 110px 76px minmax(0,1fr) auto;align-items:center;gap:10px;height:32px;padding:0 8px 0 30px;border-radius:8px;cursor:pointer}
+  .r:hover{background:color-mix(in srgb,var(--blk) 60%,transparent)}.r.on{background:var(--blk)}
+  .r b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r code{color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .r .ra{display:flex;align-items:center;gap:6px}
+  .r .ra .mini{display:none}.r:hover .ra .mini,.r.on .ra .mini{display:inline-flex}
+  .r:hover .ra .up,.r.on .ra .up{display:none}
+  .r.gone b{color:var(--faint)}.r.gone code{color:var(--hot)}
+  .r.kid{height:24px;font-size:11.5px}.r.kid b{font-weight:500;color:var(--dim);padding-left:12px}
+  .r .alien{font-size:11px;color:var(--faint);display:flex;align-items:center;min-width:0}.r .alien .ss b{max-width:150px}
+  .quiet{margin:10px 0 0 30px;padding:6px 8px;font-size:11.5px;color:var(--faint);display:flex;align-items:center;gap:8px;border-top:1px dashed var(--line)}
+  .quiet button{color:var(--dim);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+  .qrows .fh{opacity:.75}
+
+  /* ---------- B: by session ---------- */
+  .sess{margin-top:8px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);padding:4px 0 6px}
+  .sess.cur{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--note) 40%,transparent)}
+  .sh{display:flex;align-items:center;gap:8px;padding:6px 10px 4px 10px}
+  .sh .ss{font-size:12.5px}.sh .ss b{color:var(--text)}
+  .sh .wh{font-size:11px;color:var(--faint);white-space:nowrap}
+  .sh .fa{display:flex;gap:4px}
+  .sess .r{padding-left:24px}
+  .grp{font-size:11px;font-weight:700;color:var(--faint);padding:16px 6px 2px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+
+  /* ---------- C: a table ---------- */
+  .tb{width:100%;border-collapse:collapse;font-size:12px}
+  .tb th{font-size:11px;color:var(--faint);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--win);cursor:pointer;white-space:nowrap}
+  .tb th.on{color:var(--text)}.tb th.on::after{content:" ↓"}
+  .tb td{padding:0 8px;height:32px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
+  .tb tr.row{cursor:pointer}.tb tr.row:hover td{background:color-mix(in srgb,var(--blk) 60%,transparent)}.tb tr.on td{background:var(--blk)}
+  .tb td b{font-weight:600}.tb .ff{color:var(--faint);font-size:11.5px}
+  .tb tr.sep td{height:26px;font-size:11px;font-weight:700;color:var(--faint);border-bottom:0;padding-top:8px}
+  .tb .ra{display:flex;gap:4px;justify-content:flex-end}.tb tr.row .ra .mini{opacity:0}.tb tr.row:hover .ra .mini,.tb tr.on .ra .mini{opacity:1}
+
+  /* ---------- the detail, all options ---------- */
+  .dh{padding:14px 14px 4px;display:flex;align-items:center;gap:8px}
+  .dh b{font-size:14px}
+  .dw{padding:0 14px 8px;font-size:11.5px;color:var(--faint);display:flex;align-items:center;gap:6px;min-width:0}
+  .dw code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;min-width:0}
+  .inf{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;padding:2px 14px 10px;font-size:11.5px;color:var(--dim)}
+  .inf>span{color:var(--faint)}
+  .inf code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .acts{display:flex;gap:6px;padding:0 14px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .otab{display:flex;align-items:center;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line);background:var(--term)}
+  .otab button{white-space:nowrap;height:26px;padding:0 9px;font-size:11.5px;color:#8a8e97;border-radius:6px 6px 0 0;display:inline-flex;align-items:center;gap:6px}
+  .otab button.on{color:#ecedf0;background:#1a1c20}
+  .otab .ago{white-space:nowrap;margin-left:auto;font-size:11px;color:#8a8e97;padding-right:6px}
+  .otab .ago.stale{color:var(--warn)}
+  .out{flex:1;background:var(--term);color:var(--term-text);padding:10px 12px;font:11px/1.6 "JetBrains Mono",monospace;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0}
+  .out .f{color:#7d828a}.out .g{color:#6fd3a5}.out .y{color:#e8c46a}
+  .out .note{display:block;margin-top:10px;padding:8px 10px;border-radius:7px;background:rgba(232,179,74,.1);color:#e8c46a;font-family:"Manrope",sans-serif;font-size:11.5px;white-space:normal}
+  .out .note button{color:#ecedf0;text-decoration:underline;text-underline-offset:3px}
+  .ofoot{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--term);border-top:1px solid rgba(255,255,255,.06);font-size:11px;color:#8a8e97}
+  .ofoot .live{color:#6fd3a5;display:inline-flex;align-items:center;gap:5px}.ofoot .live::before{content:"";width:5px;height:5px;border-radius:50%;background:#6fd3a5;animation:blink 1.6s infinite}
+
+  .qs{margin-top:50px;max-width:880px}.qs h2{font-size:14px;margin:0 0 6px}.qs ol{color:var(--dim);margin:0;padding-left:18px}.qs li{margin:6px 0}.qs b{color:var(--text);font-weight:600}
+  .cause{max-width:880px;color:var(--dim)}.cause b{color:var(--text);font-weight:600}.cause code{color:var(--text)}
+  .cause ol{padding-left:18px}.cause li{margin:5px 0}
+  .keys{display:flex;flex-wrap:wrap;gap:14px;color:var(--faint);font-size:11.5px;margin-top:8px}.keys span{display:inline-flex;gap:5px;align-items:center}
+
+  /* ---------- grouping: G1 a branch rail ---------- */
+  .g1p{margin:12px 0 18px}
+  .g1h{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:13px;font-weight:700}
+  .g1h .cnt,.g2h .cnt,.g3p .cnt{font-size:11px;color:var(--faint);font-weight:500}
+  .trunk{position:relative;margin-left:15px;padding-left:22px}
+  .br{position:relative;padding-top:2px}
+  .br::before{content:"";position:absolute;left:-22px;top:0;height:17px;width:14px;border-left:2px solid var(--rail);border-bottom:2px solid var(--rail);border-bottom-left-radius:8px}
+  .br:not(:last-child)::after{content:"";position:absolute;left:-22px;top:15px;bottom:-2px;border-left:2px solid var(--rail)}
+  .bh{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;font-size:12.5px}
+  .bh .fn{font-weight:650;color:var(--text);white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .bh .fn svg{width:12px;height:12px;color:var(--rail2)}
+  .bh .tag{font-size:10.5px;color:var(--faint);font-weight:500}
+  .bh .fa{display:flex;gap:4px;opacity:0;transition:opacity .1s}.bh:hover .fa{opacity:1}
+  .br .r{padding-left:24px}
+  .br .rows{position:relative;margin:0 0 6px}
+  .br .rows::before{content:"";position:absolute;left:12px;top:4px;bottom:6px;border-left:1px dashed var(--line2)}
+  .br.bq .bh{height:26px}.br.bq .bh .fn{color:var(--faint);font-weight:500}
+  .br.bq .bh .nr{font-size:11px;color:var(--faint)}
+  .br.done .bh .fn{color:var(--faint)}
+  .br .lft{margin-left:24px}
+
+  /* ---------- G2 folder cards in a project's bracket ---------- */
+  .g2p{margin:12px 0 18px}
+  .g2h{display:flex;align-items:center;gap:8px;padding:4px 6px 6px;font-size:13px;font-weight:700}
+  .bracket{margin-left:14px;padding-left:12px;border-left:2px solid var(--rail);display:flex;flex-direction:column;gap:8px}
+  .card{border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+  .card.done{border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+  .ch{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 10px;background:var(--blk);font-size:12.5px}
+  .card.done .ch{background:color-mix(in srgb,var(--warn) 9%,var(--blk))}
+  .ch .fn{font-weight:650;display:flex;align-items:center;gap:6px;white-space:nowrap}.ch .fn svg{width:12px;height:12px;color:var(--rail2)}
+  .ch .fa{display:flex;gap:4px}
+  .card .r{padding-left:14px;border-radius:0;border-top:1px solid var(--line)}
+  .card .lft{margin:6px 10px}
+  .alsoq{font-size:11.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 2px}
+  .alsoq .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--dim)}
+  .alsoq .pill svg{width:11px;height:11px;color:var(--rail2)}
+
+  /* ---------- G3 coloured bands ---------- */
+  .g3{margin:0 -14px}
+  .g3p{position:sticky;top:-8px;z-index:2;display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--rail) 22%,var(--win));border-top:1px solid var(--line)}
+  .g3f{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px 0 14px;font-size:12.5px;border-left:4px solid var(--rail);background:color-mix(in srgb,var(--rail) 7%,var(--win));margin-left:14px;margin-top:6px;border-radius:0 8px 8px 0}
+  .g3f.wt{border-left-color:color-mix(in srgb,var(--rail) 55%,transparent);margin-left:34px}
+  .g3f .fn{font-weight:650;display:flex;align-items:center;gap:6px;white-space:nowrap}.g3f .fn svg{width:12px;height:12px;color:var(--rail2)}
+  .g3f .fa{display:flex;gap:4px;opacity:0}.g3f:hover .fa{opacity:1}
+  .g3f.q{height:26px;background:none}.g3f.q .fn{color:var(--faint);font-weight:500}.g3f .nr{font-size:11px;color:var(--faint)}
+  .g3r{margin-left:14px;border-left:4px solid color-mix(in srgb,var(--rail) 30%,transparent)}
+  .g3r.wt{margin-left:34px;border-left-color:color-mix(in srgb,var(--rail) 18%,transparent)}
+  .g3r .r{border-radius:0 8px 8px 0;padding-left:14px}
+  .g3r .lft{margin:4px 10px}
+  .g3f.done{background:color-mix(in srgb,var(--warn) 8%,var(--win))}
+  .g3conn{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--faint);margin:6px 0 0 34px;padding-left:8px}
+  .g3conn svg{width:11px;height:11px}
+
+  /* ---------- S: session cards, shared servers marked ---------- */
+  .sp{margin:12px 0 18px}
+  .sph{display:flex;align-items:center;gap:8px;padding:4px 6px 6px;font-size:13px;font-weight:700}.sph .cnt{font-size:11px;color:var(--faint);font-weight:500}
+  .sbr{margin-left:14px;padding-left:12px;border-left:2px solid var(--rail);display:flex;flex-direction:column;gap:8px}
+  .sc{border:1px solid var(--line2);border-radius:10px;overflow:hidden;transition:box-shadow .12s}
+  .sc.done{border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+  .sc.lit{box-shadow:0 0 0 2px color-mix(in srgb,var(--note) 45%,transparent)}
+  .sch{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 8px 4px 0;background:var(--blk);font-size:12.5px}
+  .sc.done .sch{background:color-mix(in srgb,var(--warn) 9%,var(--blk))}
+  .sch+.sch{border-top:1px solid var(--line)}
+  .sbar{width:4px;align-self:stretch;background:var(--sc);flex:none;border-radius:0 3px 3px 0}
+  .sch .t{display:flex;align-items:center;gap:7px;min-width:0;cursor:pointer}
+  .sch .t b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sch .t .st{font-size:11px;color:var(--faint);white-space:nowrap}
+  .sch .wf{font-size:11px;color:var(--faint);display:flex;align-items:center;gap:5px;white-space:nowrap}.sch .wf svg{width:11px;height:11px;color:var(--rail2)}
+  .sch .fa{display:flex;gap:4px}
+  .shr{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--faint);background:var(--blk);border-top:1px solid var(--line)}
+  .shr svg{width:11px;height:11px;color:var(--rail2)}
+  .shr .k2{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .sc .r{padding-left:12px;border-radius:0;border-top:1px solid var(--line);grid-template-columns:22px 104px 76px minmax(0,1fr) auto}
+  .sc .lft{margin:6px 10px}
+  .own{display:inline-flex;align-items:center}
+  .own i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--win);flex:none}
+  .own i+i{margin-left:-3px}
+  .own i.ring{background:var(--win);box-shadow:inset 0 0 0 2px var(--c),0 0 0 2px var(--win)}
+  .r .lk{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);white-space:nowrap;max-width:210px;overflow:hidden;padding:0 6px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--note) 10%,transparent)}
+  .r .lk svg{width:11px;height:11px;color:var(--note)}
+  .r .lk span{font-weight:600;font-variant-numeric:tabular-nums}
+  .own .more{font-style:normal;font-size:9.5px;color:var(--faint);margin-left:3px}
+  .r .lk.in{background:none;color:var(--faint);padding:0}
+  .r.twin{background:var(--note-soft)!important;box-shadow:inset 3px 0 0 var(--note)}
+  .r.ghost{opacity:.85}.r.ghost b,.r.ghost code{font-style:italic}
+  .r.ghost .ra .mini{display:none!important}
+  .nosv{font-size:11.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 2px}
+  .nosv .pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 4px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--dim);cursor:pointer}
+  .nosv .pill i{width:4px;height:14px;border-radius:2px;background:var(--sc)}
+  .nosv .pill svg{width:11px;height:11px;color:var(--rail2)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;color:var(--faint);font-size:11.5px;margin-top:8px}
+  .legend span{display:inline-flex;gap:6px;align-items:center}
+  .pv{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+  .pop{width:420px;background:var(--pop);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:12.5px;overflow:hidden}
+  .pop .chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:12px;background:color-mix(in srgb,var(--sv) 16%,transparent);color:var(--sv);font-weight:600;font-size:12px;margin:10px 12px 2px}
+  .pop .chip i{width:7px;height:7px;border-radius:50%;background:var(--sv)}.pop .chip em{font-style:normal;color:var(--faint);font-weight:500}
+  .pop .ph2{padding:8px 12px 4px;color:var(--faint);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+  .pop .pr{display:grid;grid-template-columns:34px 92px 60px 1fr;align-items:center;gap:6px;padding:5px 12px}
+  .pop .pr b{font-weight:600}.pop .pr small{color:var(--faint)}
+  .pop .pf{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:10px;align-items:center;background:var(--side)}
+  .pop .pf small{color:var(--faint);line-height:1.35}
+  .pop .go2{flex:none;height:26px;padding:0 11px;border-radius:7px;border:0;background:var(--note);color:#fff;font:600 12px Manrope,sans-serif;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  .pop .go2 svg{width:11px;height:11px}
+  .ptab{border-collapse:collapse;font-size:12.5px;min-width:520px}
+  .ptab th{text-align:left;color:var(--faint);font-weight:500;font-size:11px;padding:4px 12px 6px 0;border-bottom:1px solid var(--line2)}
+  .ptab td{padding:6px 12px 6px 0;border-bottom:1px solid var(--line);color:var(--dim);vertical-align:top}
+  .ptab td b{color:var(--text);font-weight:600}.ptab code{color:var(--text);font-size:11.5px}
+  .ptab .n{font-variant-numeric:tabular-nums;color:var(--text)}.ptab .x{color:var(--hot)}
+  .r .lk.cp{background:color-mix(in srgb,var(--sv) 14%,transparent)}
+</style></head><body><div class="wrap">
+
+<div class="top"><h1>Servers for many sessions</h1><span>round 90 · mockup</span>
+  <button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<div class="intro">The Servers page from round 88 held up with one session, not with five working in one project's worktrees. Decided so far: <b>a card per session</b> (S1), on the folder cards of G2; the row layouts A, B and C are dropped. Sessions with nothing running are left out. Stop on a shared server needs no question. The output that looked frozen stays as it is.
+<br>The data is a typical afternoon: <b>realizacija</b> with four worktrees and six sessions, and <b>workwood</b>.</div>
+
+<h3>S · Session cards, overlaps drawn <em>new · from G2</em></h3>
+<p class="why">G2's cards, but <b>a card is a session</b>: its name, state and colour head it, its folder is the small print. Each session gets a colour (a bar on its card, a dot wherever it shows). A server belongs to <b>every session whose folder it runs in</b>, and to the one that started it. When that is more than one, the overlap shows: one dot per session on the row (solid for the one that started it, ringed for the others), and a small link mark with the number of sessions sharing it (their names in its tip, never on the row, as there can be many). A server running in another session's folder says <b>in invoice-pdf</b>. Hover or pick a server and every place it appears lights up, with its cards. Two ways to place the rows:</p>
+<div class="legend"><span><span class="own" style="--c:hsl(20 75% 58%)"><i></i></span>started it</span><span><span class="own" style="--c:hsl(200 70% 58%)"><i class="ring"></i></span>runs in its folder</span><span><span class="own"><i style="--c:hsl(20 75% 58%)"></i><i class="ring" style="--c:hsl(200 70% 58%)"></i></span>shared by two sessions</span></div>
+<h3 style="margin-top:22px">S1 · One card per session; a shared server shows in each <em>Chosen</em></h3>
+<p class="why">Purely by session: every session lists all it can reach, so a card answers “what does this session have running?” alone. <b>web :3000</b> in the main checkout sits in both <i>Hotfix</i> and <i>Review PR 812</i>; <b>pdf preview</b>, started by <i>Inspekciju…</i> in <i>invoice-pdf</i>'s folder, sits in both of theirs. The header counts each server once. Past three sessions the dots end in <b>+2</b>. <b>Sessions with nothing running are left out</b> (here <i>WebSocket reconnect</i>), as are folders with nothing running. Stop on a shared server just stops it.</p>
+<div class="win" id="S1"></div>
+<div class="hint">Hover a shared row (web :3000, pdf preview) to see each place it appears light up. Click a session's name to open it (here: a flash).</div>
+
+<div class="qs"><h2>To decide</h2><ol>
+  <li><b>Tidy up</b>: offer to stop a done session's servers when you mark it done (a line in the toast), as well as on the page?</li>
+</ol></div>
+
+
+</div>
+<script>
+const I={
+  ext:'<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5H5V5h5"/></svg>',
+  folder:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  tree:'<svg viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg>',
+  play:'<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4l13 8-13 8z"/></svg>',
+  re:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  broom:'<svg viewBox="0 0 24 24"><path d="M14 4l6 6M4 20l7-7M9 11l4 4-3 5H4v-6z"/></svg>'};
+const SESS={
+  hot:{t:'Hotfix: invoice rounding',st:'work',l:'working',h:20},
+  rev:{t:'Review PR 812',st:'idle',l:'idle 12m',h:200},
+  insp:{t:'Inspekciju atsauksmes pēc master jaunināšanas',st:'work',l:'working',h:265},
+  pdf:{t:'Rēķinu PDF fonti',st:'wait',l:'waiting on you',h:45},
+  ws4:{t:'WebSocket reconnect after deploy',st:'idle',l:'idle 40m',h:165},
+  csv:{t:'CSV export for accountants',st:'done',l:'done yesterday',h:0},
+  r90:{t:'Servers for many sessions',st:'work',l:'working',h:140}};
+const P=[
+ {n:'realizacija',c:'RE',h:'268 45% 52%',f:[
+  {n:'main checkout',main:1,path:'~/workspace/realizacija',all:['hot','rev'],s:[
+    {id:'red',n:'web',port:3000,who:'Workwood',by:'hot',cmd:'. bin/dev-env.sh && exec bundle exec puma -C config/puma.rb',up:'3h 02m'},
+    {id:'rq',n:'worker',kid:1,who:'Workwood',by:'hot',cmd:'exec bundle exec sidekiq',up:'3h 02m'},
+    {id:'mc',n:'mailcatcher',port:1080,who:'agent',by:'rev',cmd:'mailcatcher -f --http-port 1080',up:'14m'}]},
+  {n:'inspection-signed-by',path:'~/workspace/realizacija/.claude/worktrees/inspection-signed-by',sess:'insp',s:[
+    {id:'w1',n:'web',port:3123,who:'Workwood',cmd:'. bin/dev-env.sh && exec bundle exec puma -C config/puma.rb',up:'2h 21m'},
+    {id:'k1',n:'webpack',port:3124,who:'Workwood',cmd:'exec bin/dev-webpack',up:'2h 44m'},
+    {id:'q1',n:'worker',kid:1,who:'Workwood',cmd:'exec bundle exec sidekiq',up:'2h 21m'}]},
+  {n:'invoice-pdf',path:'~/workspace/realizacija/.claude/worktrees/invoice-pdf',sess:'pdf',s:[
+    {id:'w2',n:'web',port:3020,who:'agent',cmd:'bin/rails s -p 3020',up:'1h 03m'},
+    {id:'t2',n:'pdf preview',port:4020,who:'agent',cmd:'npx http-server tmp/pdf -p 4020',up:'12m',other:'insp'}]},
+  {n:'ws4',path:'~/workspace/realizacija/.claude/worktrees/ws4',sess:'ws4',s:[]},
+  {n:'csv-export',path:'~/workspace/realizacija/.claude/worktrees/csv-export',sess:'csv',s:[
+    {id:'w3',n:'web',port:3133,who:'Workwood',cmd:'. bin/dev-env.sh && exec bundle exec puma -C config/puma.rb',up:'1d 4h'},
+    {id:'k3',n:'webpack',port:3134,who:'Workwood',cmd:'exec bin/dev-webpack',up:'1d 4h'}]},
+  {n:'old-cable',path:'~/workspace/realizacija/.claude/worktrees/old-cable',s:[]}]},
+ {n:'workwood',c:'W',h:'168 55% 38%',f:[
+  {n:'main checkout',main:1,path:'~/workspace/workwood',s:[
+    {id:'ww',n:'workwood',port:7777,who:'yours',cmd:'node service/main.mjs',up:'3d'}]},
+  {n:'servers-sessions',path:'~/workspace/workwood/.claude/worktrees/servers-sessions',sess:'r90',s:[
+    {id:'vi',n:'design',who:'Workwood',cmd:'npx serve design',gone:'Exited · code 1 · port 7790 was taken'}]},
+  {n:'esc-stop',path:'~/workspace/workwood/.claude/worktrees/esc-stop',s:[]}]}];
+// every server, with where it is
+const ALL=P.flatMap(p=>p.f.flatMap(f=>f.s.map(s=>({...s,p,f,sid:s.other||s.by||f.sess}))));
+const find=id=>ALL.find(s=>s.id===id);
+const ss=(k,short)=>{const s=SESS[k];if(!s)return'';return `<span class="ss" data-go="${k}" title="Open this session"><i class="sd ${s.st}">${s.st==='done'?I.check:''}</i><b>${s.t}</b>${short?'':`<span class="st">${s.l}</span>`}</span>`};
+const port=s=>s.gone?'<span class="prt q">—</span>':s.port?`<span class="prt">:${s.port}${I.ext}</span>`:'<span class="prt q">no port</span>';
+const acts=s=>s.gone?`<button class="mini">Start again</button><button class="mini">Clear</button>`:`<button class="mini">${I.re}Restart</button><button class="mini stop">Stop</button>`;
+const match=(s,q)=>!q||[s.n,s.port,s.cmd,s.f.n,s.p.n,SESS[s.sid]?.t].join(' ').toLowerCase().includes(q);
+
+/* ---------- the detail ---------- */
+const OUT={
+  w1:{out:`<span class="f">Puma starting in single mode...</span>
+* Puma version: 6.4.2 (ruby 3.4.9-p82) ("The Eagle of Durango")
+*  Min threads: 3
+*  Max threads: 3
+*  Environment: development
+*          PID: 78223
+* Listening on http://0.0.0.0:3123
+Use Ctrl-C to stop
+2026-12-14T14:09:13.345Z pid=78223 tid=9pef INFO: Sidekiq 7.3.10 connecting to Redis`,ago:'last line 2h 21m ago',
+    log:`<span class="g">Started GET "/inspection_template_editors/14/sources" for 127.0.0.1 at 2026-12-14 16:30:21 +0200</span>
+Processing by InspectionTemplateEditorsController#sources as JSON
+  <span class="f">LightkeeperRequest Exists? (0.3ms)  SELECT 1 AS one FROM \`lightkeeper_requests\` LIMIT 1</span>
+Completed 200 OK in 8ms (Views: 0.2ms | ActiveRecord: 2.2ms (6 queries, 0 cached))
+<span class="g">Started GET "/cable" for 127.0.0.1 at 2026-12-14 16:30:26 +0200</span>
+<span class="f">Started GET "/cable" [WebSocket] for 127.0.0.1</span>
+ActivityChannel is streaming from activity:1
+Finished "/cable" [WebSocket] for 127.0.0.1 at 2026-12-14 16:30:28 +0200
+ActivityChannel stopped streaming from activity:1`},
+  k1:{out:`<span class="f">webpack 5.97.1 compiled</span> <span class="g">successfully</span> in 2841 ms
+<span class="f">[webpack-dev-server] Project is running at:</span>
+<span class="f">[webpack-dev-server] Loopback: http://localhost:3124/</span>
+assets by status 9.1 MiB [cached] 41 assets
+webpack 5.97.1 compiled <span class="g">successfully</span> in 412 ms
+webpack 5.97.1 compiled <span class="g">successfully</span> in 388 ms`,ago:'last line 4m ago'},
+  q1:{out:`2026-12-14T14:09:13Z pid=78260 INFO: Booted Rails 7.2.2 application in development environment
+2026-12-14T14:09:13Z pid=78260 INFO: Starting processing, hit Ctrl-C to stop
+2026-12-14T16:22:40Z pid=78260 class=InspectionMailerJob jid=4b1e INFO: start
+2026-12-14T16:22:41Z pid=78260 class=InspectionMailerJob jid=4b1e elapsed=0.82 INFO: done`,ago:'last line 8m ago'}};
+function detail(el,id,tab){
+  const s=find(id);if(!s){el.innerHTML='';return}
+  const sib=s.f.s.filter(x=>x.who==='Workwood'),own=s.who==='Workwood';
+  tab=tab||'out';
+  const o=OUT[s.id]||{out:s.gone?`<span class="f">> npx serve design -l 7790</span>\n<span class="y"> ERROR  Cannot copy server address to clipboard</span>\n Error: listen EADDRINUSE: address already in use :::7790`:`<span class="f">Booting…</span>\nListening on :${s.port}`,ago:'last line just now'};
+  const tabs=own?sib.map(x=>`<button class="${x.id===s.id&&tab==='out'?'on':''}" data-tab="${x.id}|out"><i class="dot ${x.gone?'bad':''}"></i>${x.n}</button>${x.log?`<button class="${x.id===s.id&&tab==='log'?'on':''}" data-tab="${x.id}|log" title="log/development.log">${x.n} log</button>`:''}`).join(''):'';
+  const body=!own?`<pre class="out" style="background:none;color:var(--faint);font-family:Manrope,sans-serif;font-size:12px">${s.who==='agent'?'Its output goes to the agent\'s command that started it.':'Its output goes to the terminal it was started in.'}</pre>`
+    :tab==='log'?`<pre class="out">${o.log}</pre><div class="ofoot"><span class="live">following</span><span>log/development.log · found for Rails</span><span class="gap"></span><span>Ctrl F find</span></div>`
+    :`<pre class="out">${o.out}${o.stale&&o.log?`<span class="note">Quiet here for 2h 21m, but <b>log/development.log</b> grew 1.4 MB meanwhile: this server writes its log to the file, not to the terminal. <button data-tab="${s.id}|log">Show the log</button></span>`:''}</pre><div class="ofoot"><span class="live">following</span><span class="gap"></span><span>Ctrl F find</span></div>`;
+  el.innerHTML=`<div class="dh"><i class="dot ${s.gone?'bad':''}"></i><b>${s.n}</b>${s.gone?'':port(s)}<span class="who">${s.who}</span></div>
+   <div class="dw" title="${s.f.path}"><span class="tile" style="background:hsl(${s.p.h});width:14px;height:14px;font-size:8px">${s.p.c}</span>${s.p.n} › ${s.f.main?'main checkout':s.f.n}<button class="ib" style="height:20px;min-width:20px" title="Copy the path">${I.copy}</button></div>
+   <div class="inf"><span>Command</span><code title="${s.cmd}">${s.cmd}</code><span>Started</span><div>${s.gone?s.gone:'by '+(s.who==='yours'?'you, in a terminal':s.who==='agent'?'an agent':'Workwood')+' · running '+s.up}</div>${s.sid?`<span>Session</span><div>${ss(s.sid)}</div>`:''}</div>
+   <div class="acts">${s.port&&!s.gone?`<button class="mini">${I.ext}Open :${s.port}</button>`:''}${acts(s)}</div>
+   ${tabs?`<div class="otab">${tabs}<span class="ago ${o.stale&&tab==='out'?'stale':''}">${tab==="log"?"6s ago":o.ago.replace("last line ","")}</span></div>`:''}${body}`;
+}
+
+/* ---------- one window: header, list, detail ---------- */
+function mk(id,layout){
+  const w=document.getElementById(id),V={sel:'w1',q:'',all:true,quiet:false,tab:'out'};
+  w.innerHTML=`<div class="head"><h4>Servers</h4><small data-sub></small><span class="gap"></span>
+    <label class="find">${I.search}<input placeholder="Filter" data-q><kbd>/</kbd></label>
+    <div class="seg"><button data-all="0">Running</button><button data-all="1" class="on">All</button></div>
+    <button class="tidy" data-tidy>${I.broom}Tidy up · 2</button>
+    <button class="ib">${I.x}</button></div>
+    <div class="body"><div class="list" data-list></div><div class="det" data-det></div></div>`;
+  const L=w.querySelector('[data-list]'),D=w.querySelector('[data-det]');
+  const paint=()=>{
+    const list=ALL.filter(s=>(V.all||!s.gone)&&match(s,V.q));
+    const run=ALL.filter(s=>!s.gone&&!s.kid);
+    w.querySelector('[data-sub]').textContent=`${run.length} running in ${new Set(run.map(s=>s.f)).size} folders · from ${new Set(run.map(s=>s.sid).filter(Boolean)).size} sessions${ALL.some(s=>s.gone)?' · 1 stopped':''}`;
+    L.innerHTML=layout(list,V);
+    L.querySelectorAll('[data-s]').forEach(r=>r.classList.toggle('on',r.dataset.s===V.sel));
+    detail(D,V.sel,V.tab);
+  };
+  w.querySelector('[data-q]').oninput=e=>{V.q=e.target.value.toLowerCase();paint()};
+  w.onclick=e=>{
+    const t=e.target.closest('[data-s],[data-all],[data-quiet],[data-tab],[data-go],[data-tidy]');if(!t)return;const d=t.dataset;
+    if(d.go){e.stopPropagation();const s=SESS[d.go];t.animate([{background:'var(--note-soft)'},{background:'transparent'}],{duration:600});return}
+    if(d.tab){const[a,b]=d.tab.split('|');V.sel=a;V.tab=b;return paint()}
+    if(d.s){if(e.target.closest('.mini,.prt'))return;V.sel=d.s;V.tab='out';return paint()}
+    if(d.all){V.all=d.all==='1';w.querySelectorAll('[data-all]').forEach(b=>b.classList.toggle('on',b===t));return paint()}
+    if('quiet' in d){V.quiet=!V.quiet;return paint()}
+    if('tidy' in d)alert('Stop 2 servers that done sessions left running?\n\n  web :3133, webpack :3134 — CSV export for accountants (done yesterday)\n\n[Cancel]  [Stop 2]');
+  };
+  paint();
+}
+const row=(s,showSess)=>`<div class="r ${s.gone?'gone':''} ${s.kid?'kid':''}" data-s="${s.id}"><i class="dot ${s.gone?'bad':''}"></i><b>${s.n}</b>${s.kid?'<span></span>':port(s)}<code>${s.gone||s.cmd}</code>
+  <div class="ra">${s.who!=='Workwood'?`<span class="who">${s.who}</span>`:''}${showSess&&s.other?`<span class="alien">from ${ss(s.other,1)}</span>`:''}${s.gone?'':`<span class="up">${s.up}</span>`}${s.kid?'':acts(s)}</div></div>`;
+
+/* ---------- grouping variants ---------- */
+const railVars=p=>`--rail:hsl(${p.h} / .75);--rail2:hsl(${p.h})`;
+const fname=f=>f.main?'main checkout':f.n;
+const fstart=(f,s)=>`${s.some(x=>!x.gone)?'<button class="mini q">Stop all</button>':''}<button class="mini q">${I.play}Start</button>`;
+const lft=`<div class="lft">Its session is done; these run on.<span class="gap"></span><button class="mini">Stop these</button></div>`;
+const groups=(list,V)=>P.map(p=>({p,fs:p.f.map(f=>({f,s:list.filter(s=>s.f===f)}))})).filter(g=>!V.q||g.fs.some(x=>x.s.length));
+const running=p=>p.f.flatMap(f=>f.s).filter(s=>!s.gone&&!s.kid).length;
+/* ---------- S: session cards ---------- */
+const starter=s=>s.by||s.other||s.f.sess||null;
+const users=s=>[...new Set([starter(s),...(s.f.all||[s.f.sess])].filter(Boolean))];
+const fsess=f=>f.all||(f.sess?[f.sess]:[]);
+const hue=k=>`hsl(${SESS[k].h} 70% 60%)`;
+const own=s=>{const st=starter(s),u=users(s);return `<span class="own" title="${u.map(k=>SESS[k].t+(k===st?' (started it)':'')).join('\n')}">${u.slice(0,3).map(k=>`<i class="${k===st?'':'ring'}" style="--c:${hue(k)}" ></i>`).join('')||'<i style="--c:var(--faint)"></i>'}${u.length>3?`<em class="more">+${u.length-3}</em>`:''}</span>`};
+const LINK='<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
+const srow=(s,k,extra='',ghost)=>{const others=users(s).filter(x=>x!==k);
+  const lab=s.kid?'':ghost?`<span class="lk in">runs in ${s.f.n} ↗</span>`:others.length&&k?`<span class="lk" title="Also in ${others.map(o=>SESS[o].t).join(', ')}">${LINK}<span>${others.length+1}</span></span>`:extra;
+  return `<div class="r ${s.gone?'gone':''} ${s.kid?'kid':''} ${ghost?'ghost':''}" data-s="${s.id}">${s.kid?'<span></span>':own(s)}<b>${s.n}</b>${s.kid?'<span></span>':port(s)}<code>${s.gone||s.cmd}</code>
+  <div class="ra">${lab}${s.who!=='Workwood'?`<span class="who">${s.who}</span>`:''}${s.gone?'':`<span class="up">${s.up}</span>`}${s.kid?'':acts(s)}</div></div>`};
+const order={work:0,wait:1,idle:2,done:3};
+const shead=(k,f,act)=>{const S=SESS[k];return `<div class="sch" style="--sc:${hue(k)}"><span class="sbar"></span><span class="t" data-go="${k}"><i class="sd ${S.st}">${S.st==='done'?I.check:''}</i><b>${S.t}</b><span class="st">${S.l}</span></span><span class="gap"></span>${f?`<span class="wf">${f.main?I.folder:I.tree}${fname(f)}</span>`:''}<span class="fa">${act||''}</span></div>`};
+const pills=list=>list.length?`<div class="nosv">No servers:${list.map(x=>x.k?`<span class="pill" style="--sc:${hue(x.k)}" data-go="${x.k}"><i></i>${SESS[x.k].t}</span>`:`<span class="pill">${I.tree}${fname(x.f)}</span>`).join('')}</div>`:'';
+const twinHover=id=>{const w=document.getElementById(id);
+  w.addEventListener('mouseover',e=>{const r=e.target.closest('[data-s]');w.querySelectorAll('.twin').forEach(x=>x.classList.remove('twin'));w.querySelectorAll('.sc.lit').forEach(x=>x.classList.remove('lit'));
+    if(!r)return;const tw=w.querySelectorAll(`[data-s="${r.dataset.s}"]`);if(tw.length<2)return;tw.forEach(x=>{x.classList.add('twin');x.closest('.sc')?.classList.add('lit')})});
+  w.addEventListener('mouseleave',()=>{w.querySelectorAll('.twin').forEach(x=>x.classList.remove('twin'));w.querySelectorAll('.sc.lit').forEach(x=>x.classList.remove('lit'))})};
+const S1L=(list,V)=>P.map(p=>{
+  const ps=list.filter(s=>s.p===p);
+  const keys=[...new Set([...p.f.flatMap(fsess),...ps.map(starter).filter(Boolean)])].sort((a,b)=>order[SESS[a].st]-order[SESS[b].st]);
+  const cards=[],empty=[];let shown=0;
+  for(const k of keys){const f=p.f.find(f=>fsess(f).includes(k));const s=ps.filter(x=>users(x).includes(k));
+    if(!s.length)continue;shown++;
+    const done=SESS[k].st==='done';
+    cards.push(`<div class="sc ${done?'done':''}">${shead(k,f,`${s.some(x=>!x.gone)?'<button class="mini q">Stop all</button>':''}<button class="mini q">${I.play}Start</button>`)}${done?lft:''}${s.map(x=>srow(x,k,x.f!==f?`<span class="lk in">in ${x.f.n}</span>`:'')).join('')}</div>`)}
+  for(const f of p.f.filter(f=>!fsess(f).length)){const s=ps.filter(x=>x.f===f&&!starter(x));
+    if(s.length)cards.push(`<div class="sc"><div class="sch"><span class="sbar" style="background:var(--line2)"></span><span class="t"><b style="color:var(--dim)">${fname(f)}</b><span class="st">no session</span></span><span class="gap"></span><span class="fa"><button class="mini q">Stop all</button></span></div>${s.map(x=>srow(x,null)).join('')}</div>`);
+  }
+  if(!cards.length&&V.q)return'';
+  return `<div class="sp" style="${railVars(p)}"><div class="sph"><span class="tile" style="background:hsl(${p.h})">${p.c}</span>${p.n}<span class="cnt">${ps.filter(s=>!s.gone&&!s.kid).length} running · ${shown} sessions</span></div><div class="sbr">${cards.join('')}</div></div>`}).join('');
+mk('S1',S1L);
+twinHover('S1');
+document.addEventListener('keydown',e=>{if(e.key==='/'&&e.target.tagName!=='INPUT'){const i=document.querySelector('#S1 [data-q]');e.preventDefault();i.focus()}});
+</script>
+</body></html>

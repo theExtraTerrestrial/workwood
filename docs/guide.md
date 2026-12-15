@@ -183,10 +183,17 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     page; a row opens a card beside the list with what it is, who started it,
     Open, Restart, Stop and the latest output Workwood holds.
   - Servers, under Home in the sidebar (while any are known), counts those
-    running and opens a page with every one, by project and then folder (the
-    main checkout, then each worktree, each with its Start). The one you pick
-    shows its details and output beside the list; a session's name on a row
-    opens that session. Esc or × closes the page.
+    running and opens a page with a card for each session that has servers,
+    in its project's bracket: the session's name and state (a click opens
+    it), its folder, Stop all and Start. A server is in the card of the
+    session that started it and of every session in the inbox working in its
+    folder, so one that several share shows in each of their cards: a dot per
+    session (solid for the one that started it, ringed for the others) and a
+    link mark with how many share it, their names in its tip. Hovering it
+    lights every place it shows. Sessions with nothing running have no card;
+    servers in a folder no session works in get a card of the folder's own.
+    The one you pick shows its details and output beside the list. Esc or ×
+    closes the page.
   - A group (Foreman, `bin/dev`) shows what it started under it. Stop asks
     first for one Workwood did not start, and stops the whole group. Workwood
     finds them by the ports they listen on and the folder they run in; a

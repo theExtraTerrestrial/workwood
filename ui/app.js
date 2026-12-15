@@ -91,7 +91,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:{},openTools:new Set(),shutTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:{},openTools:new Set(),shutTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -2805,14 +2805,14 @@ function renderTray(){
   const l=bgList(),sv=srvRows(),link=srvByTask(),tr=$('tray'),b=$('bTasks'),any=l.length+sv.length;
   hMute(b,!any,'Nothing running in the background','Running in the background');$('tkN').textContent=any||'';renderServe();renderServers();b.classList.toggle('on',V.side==='tasks'&&!V.pv);
   if(V.side==='tasks'&&!any){V.side=null;renderPanel()}
-  // Only what the agent itself runs in the background, in one line that never opens: a click shows it in the side
-  // panel. Servers have places of their own (the header's chip and its list, and the Servers page).
-  tr.hidden=!l.length;
+  // What the agent itself runs in the background, in a line that opens to a row per task (Output or Steps show it in
+  // the side panel). Servers have places of their own (the header's chip and its list, and the Servers page).
+  tr.hidden=!l.length;tr.classList.toggle('open',!tr.hidden&&V.trayOpen);
   if(tr.hidden)tr.innerHTML='';
   else{
     const names=l.slice(0,3).map(t=>`<span class="tkk ${link.has(t.id)?'server':t.kind}">${esc(t.name)}</span>`).join('')+(l.length>3?`<span class="tkk">+${l.length-3}</span>`:'');
     const ports=[...new Set([...link.values()].flatMap(s=>s.ports))];
-    tr.innerHTML=`<div class="tl" data-tray role="button" tabindex="0"><b>${l.length} running</b>${names}<span class="gap"></span>${portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="mini stop" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">${svg('stop')}Stop all</button>`:''}${svg('chev-r')}</div>`;
+    tr.innerHTML=`<div class="tl" data-tray role="button" tabindex="0"><b>${l.length} running</b>${names}<span class="gap"></span>${portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="mini stop" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">${svg('stop')}Stop all</button>`:''}${svg('chev-d')}</div>${V.trayOpen?`<div class="tasks">${l.map(t=>bgRow(t)).join('')}</div>`:''}`;
     hydrate(tr);
   }
   if(V.side==='tasks'&&!V.pv)renderTasks();
@@ -3078,7 +3078,7 @@ function bgClick(e){
   else if(d.srvstop){const s=srvList().find(x=>x.id===d.srvstop);if(s)srvStop(s,b)}
   else if(d.srvre){b.disabled=true;api('servers/restart',{top:V.place?.top,id:d.srvre,sessionId:V.sel}).catch(err=>oops(err.message)).finally(()=>{b.disabled=false})}
   else if(d.srv){if(e.currentTarget.id==='tkList'){V.task='s:'+d.srv;renderTasks()}}
-  else if('tray' in d){if(V.side==='tasks'&&!V.pv){V.side=null;renderPanel();renderTray()}else openTask(V.task||bgList()[0]?.id)}
+  else if('tray' in d){V.trayOpen=!V.trayOpen;renderTray()}
   else if(d.bgout)openTask(d.bgout);
   else if(d.bgsteps){const t=bgList().find(x=>x.id===d.bgsteps),it=t&&V.items.find(i=>i.kind==='tools'&&i.tools.some(s=>s.id===t.tool));
     if(it){V.openTools.add(it.n);V.shutTools.delete(it.n);renderThread();document.querySelector(`#thread [data-step="${CSS.escape(t.tool)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})}}

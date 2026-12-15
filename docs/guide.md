@@ -101,6 +101,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   step short and sends it at once. The send button stops the
   turn only while the message box is empty; Esc stops it either way and keeps
   what you typed (unless a menu, card or find bar is open: Esc closes that first).
+  Above the message box, a line names what the agent runs in the background
+  (servers are on the Servers page instead); a click opens it to a row per task
+  with Output (Steps for an agent) and Stop, and closes it again.
   Stopping ends only the turn: what the agent left running in the background
   goes on, and has its own Stop. Under Interrupted a line says what still runs,
   with Stop them too; Shift+Esc stops the turn and all of it at once, and the

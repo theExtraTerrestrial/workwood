@@ -2271,7 +2271,7 @@ ui('window: a reply with a list inside a list shows it nested', async () => {
   assert.equal(await page.locator('.ai ul ul ol li').innerText(), 'deeper');
 });
 
-ui('window: background work: a line over the message box that opens the side panel, a header button, a badge in the sidebar, each task\'s output in the side panel', async () => {
+ui('window: background work: a tray over the message box that opens to a row per task, a header button, a badge in the sidebar, each task\'s output in the side panel', async () => {
   const id = await newSession('start BACKGROUND work'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('#tray .tl:has-text("2 running")');
@@ -2284,17 +2284,19 @@ ui('window: background work: a line over the message box that opens the side pan
   assert.match((await page.locator('.agb .agt').innerText()).replace(/\s+/g, ' '), /1 step · 22k tokens/);
   assert.match(await page.locator('.agb .steps').innerText(), /Read\s+README\.md/);
   assert.match(await page.locator('.agr').innerText(), /^Report\. Found it in README\.md\./);
-  await page.click('#tray .tl');   // one line, never a drawer: it opens the side panel
-  assert.equal(await page.locator('#tray .tk').count(), 0);
-  await page.waitForSelector('#tkList .tk:has-text("Start the dev server") .tk2:has-text("ready on http://localhost:4310")');
-  await page.click('#tkList .tk:has-text("Start the dev server") [data-bgout]');
+  await page.click('#tray .tl');   // opens in place: a row per task, servers not among them
+  await page.waitForSelector('#tray.open .tk:has-text("Start the dev server") .tk2:has-text("ready on http://localhost:4310")');
+  assert.equal(await page.locator('#tray .tk').count(), 2);
+  assert.equal(await page.locator('#bTasks.on').count(), 0, 'the side panel stays shut');
+  await page.click('#tray .tk:has-text("Start the dev server") [data-bgout]');
   await page.waitForFunction(() => /Error: port in use|ready on/.test(document.querySelector('#tkOut')?.textContent || ''));
   assert.equal(await page.locator('#bTasks.on').count(), 1);
   // the monitor's event shows in the conversation, before the reply it woke
   await page.waitForSelector('.bgn.monitor:has-text("FAIL parser test")');
   await page.waitForSelector('.bgn.bad:has-text("failed with exit code 1")');
   await page.waitForSelector('#tray .tl:has-text("1 running")');
-  await page.click('#tkList .tk:has-text("Watch the tests") [data-bgstop]');
+  assert.equal(await page.locator('#tray .tk').count(), 1);
+  await page.click('#tray .tk:has-text("Watch the tests") [data-bgstop]');
   await page.waitForSelector('#tray', { state: 'hidden' });
   await page.waitForSelector('#bTasks.mute');   // stays, muted: nothing moves
   await page.waitForFunction(r => !document.querySelector(r + ' .bgc'), row);

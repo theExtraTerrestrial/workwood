@@ -182,7 +182,8 @@ async function goAuto(id, run) {
   try {
     const env = await src.envForProfile(to, state.profiles);
     touch(id); keep();
-    await startTurn({ sessionId: id, cwd: s.cwd, profile: to, env, text: run.stopped?.redo || CONTINUE, readable: [src.ATTACH_ROOT], model: run.model, effort: run.effort, mode: modeOf(run.mode) || undefined, claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(id), note: await serveNote(s.cwd) });
+    const at = await workDir(s);
+    await startTurn({ sessionId: id, cwd: at, profile: to, env, text: run.stopped?.redo || CONTINUE, readable: [src.ATTACH_ROOT], model: run.model, effort: run.effort, mode: modeOf(run.mode) || undefined, claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(id), note: await serveNote(at) });
   } catch (e) { console.error('[workwood] continuing on another profile:', e.message); }
   pushState();
 }
@@ -315,6 +316,20 @@ const transcriptFile = (cwd, id) => path.join(src.PROJECTS_ROOT, cwd.replace(/[^
 // A running session's transcript, for the notes Claude Code saves there: where the list found it, or where it will be.
 const fileOf = cwd => id => state.sessions.find(x => x.id === id)?.file || transcriptFile(cwd, id);
 
+// Where a session goes on: the worktree its agent last worked in, at the worktree's top, when that is a worktree of the
+// same project and still there; otherwise the folder it is filed under. Claude Code starts a resumed session in the
+// folder it is started from and finds the transcript there all the same, so without this every new message put the
+// agent back in the main checkout, to `cd` into its worktree again (or work in the wrong one).
+async function workDir(s) {
+  const now = s.file ? await src.lastCwd(s.file, s.cwd).catch(() => s.cwd) : s.cwd;
+  if (!now || now === s.cwd) return s.cwd;
+  const pl = await src.placeOf(now).catch(() => null);
+  if (!pl?.worktree || pl.top === s.cwd) return s.cwd;
+  if ((await src.placeOf(s.cwd).catch(() => null))?.root !== pl.root) return s.cwd;
+  try { if (!(await fs.stat(pl.top)).isDirectory()) return s.cwd; } catch { return s.cwd; }
+  return pl.top;
+}
+
 // Servers running in the folders the window shows (servers.mjs), as of the last look.
 let srvState = {};
 async function srvChanged() { srvState = await sv.serversNow(); pushState(); }
@@ -435,7 +450,7 @@ async function listNew(id, cwd, title, profile) {
 
 /**
  * Hands a session off: its handoff is written (by the model picked, or by Auto), and a new session starts from it, in
- * the same folder and on the same profile, continuing the thread. Answers at once; events tell how it goes.
+ * the same folder (the worktree it worked in) and on the same profile, continuing the thread. Answers at once; events tell how it goes.
  */
 // After a rewind or its undo the history file is shorter or longer than anything read of it: read it afresh.
 function rewound(s) {
@@ -463,11 +478,12 @@ async function handOff(s, b) {
     const sections = await ho.writeSections({ digest: c.digest, previous: ho.readHandoff(s.id)?.sections || null, model, effort, cwd: s.cwd, env, claude: state.claude });
     const first = String(b.text || '').trim() || ho.FIRST;
     const h = { from: s.id, model, effort, auto: pref === 'auto', at: Date.now(), sections, facts: ho.factsText(c.facts), first, own: !!String(b.text || '').trim() };
-    const id = await startTurn({ cwd: s.cwd, profile, env, text: first, readable: [src.ATTACH_ROOT], model: use.model || run?.model || undefined, effort: use.effort || run?.effort || undefined,
-      mode: modeOf(use.mode) || undefined, claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(null, h, s.id), note: await serveNote(s.cwd) });
+    const at = await workDir(s);   // in the worktree the session worked in, filed under it
+    const id = await startTurn({ cwd: at, profile, env, text: first, readable: [src.ATTACH_ROOT], model: use.model || run?.model || undefined, effort: use.effort || run?.effort || undefined,
+      mode: modeOf(use.mode) || undefined, claude: state.claude, emit, transcript: fileOf(at), thread: threadFor(null, h, s.id), note: await serveNote(at) });
     prevOf.set(id, s.id); await ho.saveHandoff(id, h);
     titleLater.set(id, s.title);
-    await listNew(id, s.cwd, s.title, profile);
+    await listNew(id, at, s.title, profile);
     if (runs.get(id)?.status === 'idle') nameLater(id);   // its first turn ended before it was listed
     done.set(s.id, Math.max(nowS(), s.mts)); unread.delete(s.id); await keep();   // the thread goes on in the new session: the old one leaves the inbox
     handing.delete(s.id);
@@ -838,7 +854,8 @@ async function api(req, res, url, who = null) {
     const env = await src.envForProfile(profile, state.profiles);
     let content; try { content = await src.takeAttachments(b.text, b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
     touch(s.id); unread.delete(s.id); keep(); rw.forget(s.id);   // the session goes on: a rewind before stays
-    await startTurn({ sessionId: s.id, cwd: s.cwd, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model, effort: b.effort, mode: modeOf(b.mode), claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(s.id), note: await serveNote(s.cwd) });
+    const at = await workDir(s);
+    await startTurn({ sessionId: s.id, cwd: at, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model, effort: b.effort, mode: modeOf(b.mode), claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(s.id), note: await serveNote(at) });
     pushState();
     return send(res, 200, { ok: true });
   }
@@ -912,7 +929,7 @@ async function api(req, res, url, who = null) {
       touch(s.id); keep();
       runs.delete(s.id); dropAuto(s.id);                 // the chat's last turn is over; from here the history file is the record
       const again = () => { pushState(); setTimeout(() => { refreshAll(); refreshLive(); }, 800); };
-      openTerm({ sessionId: s.id, cwd: s.cwd, file: state.claude || 'claude', args: ['--resume', s.id], env, cols: b.cols, rows: b.rows, onChange: again });
+      openTerm({ sessionId: s.id, cwd: await workDir(s), file: state.claude || 'claude', args: ['--resume', s.id], env, cols: b.cols, rows: b.rows, onChange: again });
     } else resize(s.id, b.cols, b.rows);
     return send(res, 200, { ok: true });
   }
@@ -938,7 +955,7 @@ async function api(req, res, url, who = null) {
       if (live) return send(res, 409, { error: 'This session is already open in a terminal.' });
       const profile = run?.profile || s.profile, p = state.profiles.find(x => x.name === profile);
       if (p && !p.global) await src.envForProfile(profile, state.profiles);   // wired and signed in, as for a turn here
-      await src.openTerminal(s.cwd, !p || p.global ? ['claude', '--resume', s.id] : ['env', 'CLAUDE_CONFIG_DIR=' + src.configDir(profile, state.profiles), 'claude', '--resume', s.id]);
+      await src.openTerminal(await workDir(s), !p || p.global ? ['claude', '--resume', s.id] : ['env', 'CLAUDE_CONFIG_DIR=' + src.configDir(profile, state.profiles), 'claude', '--resume', s.id]);
       setTimeout(refreshLive, 2500);
     } else {
       if (busy) return send(res, 409, { error: 'This session is working. Stop it before deleting it.' });

@@ -19,7 +19,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made
   from. Under the title, always in the same place, the header names the worktree
-  (or the branch when there is none), then the project.
+  (or the branch when there is none), then the project. A session whose agent
+  moved into a worktree goes on there: each message you send, a handoff, and the
+  terminal open it at the worktree's top, until the worktree is removed.
 - The header's actions: Preview and Running (background work) are always there,
   muted when there is nothing to show, so nothing moves; Serve comes in at their
   left in a project that lists or runs servers. The rest is in ⋮: Changes,

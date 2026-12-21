@@ -1164,6 +1164,27 @@ test('previews: a path an answer names is found from the top of the worktree the
   }
 });
 
+test('worktrees: a session goes on in the worktree its agent moved into, at its top, in the transcript it has; back home once the worktree is gone', async () => {
+  const main = sb.projects.beta, wt = path.join(main, '.claude', 'worktrees', 'goes-on'), genv = { ...process.env, HOME: sb.home, GIT_CONFIG_NOSYSTEM: '1' };
+  execFileSync('git', ['-C', main, 'worktree', 'add', '-q', '-b', 'goes-on', wt], { env: genv, stdio: 'ignore' });
+  fs.mkdirSync(path.join(wt, '.scratch', 'deep'), { recursive: true });
+  const id = addSession(sb, 'beta', 'other', 'work in a worktree', 'ok', 5);
+  const filed = path.join(sb.home, '.claude', 'projects', main.replace(/[^A-Za-z0-9]/g, '-'), id + '.jsonl');
+  fs.appendFileSync(filed, JSON.stringify({ type: 'assistant', cwd: path.join(wt, '.scratch', 'deep'), sessionId: id, isSidechain: false, message: { role: 'assistant', content: [{ type: 'text', text: 'moved' }] } }) + '\n');
+  const started = () => readLog(sb).filter(l => l.startsWith(`folder ${id} `)).map(l => l.slice(`folder ${id} `.length));
+  try {
+    await until(() => listed(id), 'the session', 15000);
+    assert.equal((await svc.call(`sessions/${id}/send`, { text: 'go on' })).status, 200); await idle(id);
+    assert.deepEqual(started(), [fs.realpathSync(wt)]);   // the worktree's top, not the main checkout nor the subfolder
+    assert.match(fs.readFileSync(filed, 'utf8'), /go on/);  // the transcript it has, filed under the main checkout
+    assert.equal((await svc.call(`sessions/${id}/send`, { text: 'and again' })).status, 200); await idle(id);
+    assert.deepEqual(started(), [fs.realpathSync(wt), fs.realpathSync(wt)]);
+  } finally { execFileSync('git', ['-C', main, 'worktree', 'remove', '--force', wt], { env: genv, stdio: 'ignore' }); }
+  // the worktree removed: it goes on where it is filed
+  assert.equal((await svc.call(`sessions/${id}/send`, { text: 'after the merge' })).status, 200); await idle(id);
+  assert.equal(started().at(-1), fs.realpathSync(main));
+});
+
 test('previews: cards are there by the time the agent asks about them', async () => {
   const id = await newSession('a MOCKUP then ASK');
   await pending(id);

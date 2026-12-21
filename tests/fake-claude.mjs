@@ -37,7 +37,8 @@ const cwd = process.cwd();
 // Typed into directly (the terminal view): a tiny prompt that answers each line, so the tests can see a real terminal at work.
 if (process.stdin.isTTY && !args.some(a => a.startsWith('--input-format'))) {
   const w = t => process.stdout.write(t), dims = () => `${process.stdout.columns}x${process.stdout.rows}`;
-  const file = path.join(home, '.claude', 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'), sessionId + '.jsonl');
+  const root = path.join(home, '.claude', 'projects'), mine = d => path.join(root, d, sessionId + '.jsonl');
+  const file = (() => { try { const d = fs.readdirSync(root).find(x => fs.existsSync(mine(x))); if (d) return mine(d); } catch {} return mine(cwd.replace(/[^A-Za-z0-9]/g, '-')); })();
   const add = o => fs.appendFileSync(file, JSON.stringify({ cwd, sessionId, timestamp: new Date().toISOString(), gitBranch: 'main', isSidechain: false, ...o }) + '\n');
   log(`terminal account=${identity.emailAddress} config=${configDir ? path.basename(configDir) : 'global'} resume=${arg('--resume') || 'no'}`);
   w(`Fake Claude Code, resumed ${sessionId}, ${dims()}\r\n> `);
@@ -58,11 +59,16 @@ if (process.stdin.isTTY && !args.some(a => a.startsWith('--input-format'))) {
 const persist = !args.includes('--no-session-persistence');   // a one-off run (the handoff writer) is saved nowhere
 let mcp = []; try { mcp = Object.keys(JSON.parse(arg('--mcp-config') || '{}').mcpServers || {}); } catch {}
 log(`session account=${identity.emailAddress} config=${configDir ? path.basename(configDir) : 'global'} resume=${arg('--resume') || 'no'} model=${arg('--model') || 'default'} effort=${arg('--effort') || 'default'} mode=${arg('--permission-mode') || 'default'}${persist ? '' : ' persist=no'}${mcp.length ? ' mcp=' + mcp.join(',') : ''}`);
+if (arg('--resume')) log(`folder ${sessionId} ${cwd}`);   // where a resumed session was started
 let mode = arg('--permission-mode') || 'default';   // changed mid-session by set_permission_mode
 
 const out = o => process.stdout.write(JSON.stringify(o) + '\n');
-// The shared history lives under ~/.claude whichever account is in use, as Claudius arranges.
-const transcript = path.join(home, '.claude', 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'), sessionId + '.jsonl');
+// The shared history lives under ~/.claude whichever account is in use, as Claudius arranges. A resumed session goes on in
+// the file it has, wherever it is filed, as Claude Code does when it is resumed from another folder (a worktree).
+const filedAt = () => { const root = path.join(home, '.claude', 'projects');
+  try { for (const d of fs.readdirSync(root)) { const f = path.join(root, d, sessionId + '.jsonl'); if (fs.existsSync(f)) return f; } } catch {}
+  return path.join(root, cwd.replace(/[^A-Za-z0-9]/g, '-'), sessionId + '.jsonl'); };
+const transcript = arg('--resume') ? filedAt() : path.join(home, '.claude', 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'), sessionId + '.jsonl');
 // what you write is saved with the mode it was written in, as Claude Code does
 const record = o => { if (!persist) return; fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, JSON.stringify({ cwd, sessionId, timestamp: new Date().toISOString(), gitBranch: 'main', isSidechain: false, ...(o.type === 'user' && typeof o.message?.content === 'string' ? { permissionMode: mode } : {}), ...o }) + '\n'); };
 const say = content => {

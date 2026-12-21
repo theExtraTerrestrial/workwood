@@ -1013,12 +1013,25 @@ const dirsBySession = new Map();
 function previewDirs(id) { let d = dirsBySession.get(id); if (!d) dirsBySession.set(id, d = new Set()); return d; }
 const pointed = new Map();   // session -> files you pointed at or clicked in what it wrote (real paths)
 function pointedAt(id) { let p = pointed.get(id); if (!p) pointed.set(id, p = new Set()); return p; }
-// A path as an answer wrote it: a full one, ~/…, or one from the folder the session works in or its project.
+// The folders a relative path in an answer may be written from: where the shell last was, each folder above it up to the
+// top of the checkout it is in (a worktree's own top, so `.scratch/x.html` from a session working in a subfolder of a
+// worktree is found there, not in the main checkout), then the folder the session is filed under.
+async function namedBases(s) {
+  const now = s.file ? await src.lastCwd(s.file, s.cwd).catch(() => null) : null, out = [];
+  if (now) {
+    const top = (await src.placeOf(now).catch(() => null))?.top || now;
+    out.push(now);
+    if (inside(now, top)) for (let d = now; d !== top;) { const up = path.dirname(d); if (up === d) break; out.push(d = up); }
+  }
+  if (s.cwd) out.push(s.cwd);
+  return [...new Set(out)];
+}
+// A path as an answer wrote it: a full one, ~/…, or one from a folder namedBases gives.
 async function namedFile(s, raw) {
   raw = raw.trim().replace(/^file:\/\//, '');
   if (!raw || raw.length > 1000 || /[\0\n]/.test(raw) || !previewKind(raw)) return null;
   const p = raw.replace(/^~(?=$|[\\/])/, os.homedir());
-  const bases = path.isAbsolute(p) ? [''] : [...new Set([s.file ? await src.lastCwd(s.file, s.cwd).catch(() => null) : null, s.cwd].filter(Boolean))];
+  const bases = path.isAbsolute(p) ? [''] : await namedBases(s);
   for (const b of bases) {
     const f = b ? path.resolve(b, p) : path.resolve(p);
     try { const st = await fs.stat(f); if (st.isFile()) return fileEntry(f, st, new Date().toISOString()); } catch {}
@@ -1031,7 +1044,7 @@ async function namedPath(s, raw) {
   if (!raw || raw.length > 1000 || /[\0\n]/.test(raw)) return null;
   const m = raw.match(/^(.*?)(?::(\d+)(?::(\d+))?)?$/), p = m[1].replace(/^~(?=$|[\\/])/, os.homedir());
   if (!p) return null;
-  const bases = path.isAbsolute(p) ? [''] : [...new Set([s.file ? await src.lastCwd(s.file, s.cwd).catch(() => null) : null, s.cwd].filter(Boolean))];
+  const bases = path.isAbsolute(p) ? [''] : await namedBases(s);
   for (const b of bases) {
     const f = b ? path.resolve(b, p) : path.resolve(p);
     try { const st = await fs.stat(f); if (st.isFile() || st.isDirectory()) return { path: f, dir: st.isDirectory(), line: m[2] ? +m[2] : null, col: m[3] ? +m[3] : null }; } catch {}

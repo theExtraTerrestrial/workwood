@@ -1139,6 +1139,31 @@ test('previews: a path an answer names is found from the project or as written, 
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
+test('previews: a path an answer names is found from the top of the worktree the session works in, and from the folders between', async () => {
+  const main = sb.projects.beta, wt = path.join(main, '.claude', 'worktrees', 'named-paths'), genv = { ...process.env, HOME: sb.home, GIT_CONFIG_NOSYSTEM: '1' };
+  execFileSync('git', ['-C', main, 'worktree', 'add', '-q', '-b', 'named-paths', wt], { env: genv, stdio: 'ignore' });
+  const fb = path.join(wt, '.scratch', 'fb'), deep = path.join(fb, 'mockups');
+  fs.mkdirSync(deep, { recursive: true }); fs.mkdirSync(path.join(fb, 'stills'));
+  fs.writeFileSync(path.join(deep, 'page.html'), '<p>x</p>'); fs.writeFileSync(path.join(fb, 'stills', 'a.png'), 'png'); fs.writeFileSync(path.join(main, 'only-main.html'), 'm');
+  // filed under the main checkout, the shell last in a subfolder of the worktree
+  const id = addSession(sb, 'beta', 'other', 'make a mockup in the worktree', 'ok', 5);
+  const file = path.join(sb.home, '.claude', 'projects', main.replace(/[^A-Za-z0-9]/g, '-'), id + '.jsonl');
+  fs.appendFileSync(file, JSON.stringify({ type: 'assistant', cwd: deep, sessionId: id, isSidechain: false, message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } }) + '\n');
+  const ask = p => svc.call(`sessions/${id}/file?path=${encodeURIComponent(p)}`);
+  try {
+    await until(() => listed(id), 'the session', 15000);
+    assert.equal((await ask('.scratch/fb/mockups/page.html')).body.path, path.join(deep, 'page.html'));   // from the worktree's top
+    assert.equal((await ask('stills/a.png')).body.path, path.join(fb, 'stills', 'a.png'));                 // from a folder between
+    assert.equal((await ask('page.html')).body.path, path.join(deep, 'page.html'));                         // from where the shell is
+    assert.equal((await ask('only-main.html')).body.path, path.join(main, 'only-main.html'));               // and the folder it is filed under
+    const r = await svc.call(`sessions/${id}/paths`, { paths: ['.scratch/fb/stills', 'gone.html'] });
+    assert.deepEqual(r.body, { '.scratch/fb/stills': { path: path.join(fb, 'stills'), dir: true }, 'gone.html': null });
+  } finally {
+    execFileSync('git', ['-C', main, 'worktree', 'remove', '--force', wt], { env: genv, stdio: 'ignore' });
+    fs.rmSync(path.join(main, 'only-main.html'), { force: true });
+  }
+});
+
 test('previews: cards are there by the time the agent asks about them', async () => {
   const id = await newSession('a MOCKUP then ASK');
   await pending(id);

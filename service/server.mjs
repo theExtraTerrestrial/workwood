@@ -70,6 +70,8 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   showLimits: kept.showLimits === true,
   // the projects in the sidebar, top first: a new one joins at the top, and you can drag them
   projectOrder: Array.isArray(kept.projectOrder) ? kept.projectOrder.filter(x => typeof x === 'string') : [],
+  // the sessions pinned to the top of their project in the sidebar
+  pinned: Array.isArray(kept.pinned) ? kept.pinned.filter(x => typeof x === 'string') : [],
   // the phone's notifications while you are at this PC (wait a minute, don't send, send at once), and after how many
   // minutes without input you are away
   pcHold: pc.HOLDS.includes(kept.pcHold) ? kept.pcHold : 'wait', awayMin: pc.AWAY_MINS.includes(kept.awayMin) ? kept.awayMin : 5,
@@ -268,10 +270,26 @@ function decorate(s) {
   } else if (outside) elsewhere('In a terminal');
   if (handing.has(s.id)) { status = 'work'; line = 'Writing the handoff'; }
   return { id: s.id, title: s.title, project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
-    root: s.root || s.cwd, top: s.top || s.cwd, profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
+    root: s.root || s.cwd, top: s.top || s.cwd, ...(rows.get(s.id)?.v || {}), profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
     unread: status === 'idle' && unread.has(s.id), done: isDone(s, status), ...workOf(s.id),
     auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length } : {}),
     ...(mine && run.status === 'waiting' && run.pending ? { ask: askOf(run.pending) } : {}) };
+}
+// What a sidebar row says besides its name: the agent's last words in a line, and the worktree it moved into, if it did.
+// Read for the sessions in the inbox when their history has grown.
+const rows = new Map();   // session -> { mt, v: { say, tree, branch } }
+async function readRows() {
+  const live = new Set(state.sessions.map(s => s.id));
+  for (const id of rows.keys()) if (!live.has(id)) rows.delete(id);
+  await Promise.all(state.sessions.filter(s => s.file && !isDone(s, decorate(s).status)).map(async s => {
+    let mt; try { mt = (await fs.stat(s.file)).mtimeMs; } catch { return; }
+    if (rows.get(s.id)?.mt === mt) return;
+    const [w, now] = await Promise.all([home.lastWords(s.file), src.lastCwd(s.file, s.cwd)]), pl = await src.placeOf(now).catch(() => null);
+    const same = pl && pl.root === (s.root || s.cwd), v = {};
+    if (w?.say) v.say = w.say;
+    if (same && pl.worktree) { v.tree = pl.worktree; if (pl.branch) v.branch = pl.branch; }
+    rows.set(s.id, { mt, v });
+  }));
 }
 // The servers that are this session's: started by its agent, or started from it in Workwood. `srv`: how many are not
 // already counted among its background tasks; `nets`: what they are, for the sidebar's tooltip.
@@ -418,6 +436,7 @@ async function doRefresh() {
   // holds projects (the workspace) is not one of them.
   { const skip = new Set(folders()); sv.lookIn(state.sessions.flatMap(s => [s.root, s.cwd]).filter(d => d && !skip.has(d))); }
   state.ready = true; state.fresh = !!(profiles && sessions);
+  await readRows().catch(() => {});
   pushState();
   state.next = await nextP;
   pushState();
@@ -425,7 +444,7 @@ async function doRefresh() {
 }
 async function refreshLive() { state.live = await src.loadLive(); pushState(); }
 
-// Home (see home.mjs): where each piece of work was left, what is not committed, what was made lately, and how each
+// Home (see home.mjs): where each piece of work was left, what is not committed, and how each
 // profile's limits are moving. Git is asked at most every 15 seconds; the rest is remembered per transcript.
 let uncommitted = { at: 0, list: null, busy: null };
 async function readUncommitted() {
@@ -461,14 +480,7 @@ async function homeNow() {
     const first = home.brief(src.openingPrompt(s.file));
     if (w || ask || first) words[s.id] = { ...(w || {}), ...(ask ? { ask: String(ask) } : {}), ...(first ? { first } : {}) };
   }));
-  // What the agents made lately: the newest files of the newest sessions, ones that are still there.
-  const made = [];
-  for (const s of all.filter(x => now - x.mts < 14 * 86400).slice(0, 8)) {
-    for (const f of (await home.madeBy(s.file, s.cwd)).slice(0, 6)) { made.push({ ...f, sessionId: s.id }); previewDirs(s.id).add(path.dirname(f.path)); }
-  }
-  made.sort((a, b) => b.v - a.v);
-  const seenPath = new Set();
-  return { words, uncommitted: uncommitted.list || [], made: made.filter(f => !seenPath.has(f.path) && seenPath.add(f.path)).slice(0, 10),
+  return { words, uncommitted: uncommitted.list || [],
     trends: await home.trends(state.profiles.map(p => p.name)) };
 }
 
@@ -792,6 +804,7 @@ async function api(req, res, url, who = null) {
       const to = [...new Set(b.projectOrder.filter(x => typeof x === 'string' && prefs.projectOrder.includes(x)))];
       prefs.projectOrder = [...to, ...prefs.projectOrder.filter(x => !to.includes(x))];
     }
+    if (typeof b.pin === 'string') prefs.pinned = b.on === false ? prefs.pinned.filter(x => x !== b.pin) : [...new Set([...prefs.pinned, b.pin])];
     if ('speech' in b) { prefs.speech = b.speech === 'turbo' ? 'turbo' : 'small'; voice.choose(prefs.speech); }
     if ('readVoice' in b) prefs.readVoice = speech.VOICES.includes(b.readVoice) ? b.readVoice : speech.VOICES[0];
     if ('readPlace' in b) prefs.readPlace = READ_PLACES.includes(b.readPlace) ? b.readPlace : 'strip';

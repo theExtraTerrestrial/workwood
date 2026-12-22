@@ -370,6 +370,7 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     const code = new URL((await svc.call('phone')).body.url).searchParams.get('pair');
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true });
     const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    await page.addInitScript(more => localStorage.setItem('ww.more', more), JSON.stringify({ [sb.projects.alpha]: 1, [sb.projects.beta]: 1 }));   // every session, not a project's newest three
     // a finger: Playwright has taps but no swipes
     const cdp = await ctx.newCDPSession(page);
     const swipe = async (x, y1, y2, steps = 8, x2 = x) => {
@@ -410,10 +411,11 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await page.evaluate(() => { document.querySelector('#box').classList.remove('rec'); document.querySelector('#voice').hidden = true; document.querySelector('#mic').classList.remove('live'); });
     if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT + '-idle.png' }); }
     // a queued message: one short line over it, no keyboard hint, and buttons a finger can hit
-    await page.evaluate(() => { V.run = { ...(V.run || {}), status: 'working', queued: [{ id: 'q1', text: 'while testing this i also noticed a bug with the preview panel' }] }; renderQueue(); });
-    assert.equal(await page.locator('#queue .qh>span:first-child').textContent(), 'Queued for the end of this step');
-    assert.equal(await page.locator('#queue .hint').isVisible(), false);
-    assert.equal((await page.locator('#queue .qh').boundingBox()).height < 24, true, 'the line over the queue is one line');
+    const line = await page.evaluate(() => { V.run = { ...(V.run || {}), status: 'working', queued: [{ id: 'q1', text: 'while testing this i also noticed a bug with the preview panel' }] }; renderQueue();
+      const q = document.querySelector('#queue .qh');   // read in the same step: a state pushed in between would put the real queue back
+      return { says: q.querySelector('span').textContent, hint: !!document.querySelector('#queue .hint')?.getClientRects().length, h: q.getBoundingClientRect().height }; });
+    assert.equal(line.says, 'Queued for the end of this step'); assert.equal(line.hint, false);
+    assert.ok(line.h > 0 && line.h < 24, 'the line over the queue is one line');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-queue.png' });
     await page.evaluate(() => { V.run.queued = []; V.run.status = 'idle'; renderQueue(); renderComposer(); });
     // a preview: Fit lays the page out at a desktop width and scales it to the screen, inside the app

@@ -48,7 +48,7 @@ test('the interface keeps to its text sizes', () => {
   const css = fs.readFileSync(new URL('../ui/app.css', import.meta.url), 'utf8'), odd = [];
   for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (/\.sky|\.wor|\.wq \.tm|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings, the Wall's clock, and letters in a mark
-    for (const [, px] of body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) if (![11, 12, 13, 14, 15, 16, 20, 26].includes(+px)) odd.push(`${sel.trim()} ${px}px`);
+    for (const [, px] of body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) if (![11, 12, 13, 14, 15, 16, 18, 20, 24, 26].includes(+px)) odd.push(`${sel.trim()} ${px}px`);
   }
   assert.deepEqual(odd, []);
 });
@@ -1639,6 +1639,14 @@ test('changes: what differs from the last commit, file by file, and nothing outs
   assert.equal((await svc.call(`sessions/${sb.sessions.alphaLive}/changes`)).body.repo, false);
 });
 
+test('home: a reply in one line is its closing question, or else its first sentence', async () => {
+  const { gist } = await import('../service/home.mjs');
+  assert.equal(gist('The grid is faster now. It loads in 0.4 s.'), 'The grid is faster now.');
+  assert.equal(gist('Rounded once, at the end. Should credit notes follow the same rule?'), 'Should credit notes follow the same rule?');
+  assert.equal(gist('Done. All icons in app.css are replaced. Nothing else.'), 'Done. All icons in app.css are replaced.');   // too short to say anything alone
+  assert.equal(gist(''), ''); assert.ok(gist('word '.repeat(80)).length <= 140);
+});
+
 test('home: where each session was left, what is not committed, and each profile\'s limits over time', async () => {
   const h = (await svc.call('home')).body, s = await state();
   const newest = s.sessions.filter(x => x.root === sb.projects.beta).sort((a, b) => b.mts - a.mts)[0];
@@ -1650,7 +1658,7 @@ test('home: where each session was left, what is not committed, and each profile
   assert.equal(s.sessions.find(x => x.id === beta.sessionId)?.root, sb.projects.beta); // a click opens the newest session there
   assert.ok(!h.uncommitted.some(u => u.project === 'alpha'));                       // not a repository
   assert.deepEqual(h.trends.map(t => t.name).sort(), ['full', 'live', 'other']);
-  assert.ok(Array.isArray(h.made));
+  const row = s.sessions.find(x => x.id === sb.sessions.betaOther); assert.equal(row.branch, 'main'); assert.ok(row.say, 'its last reply in a line');   // what its row in the list says
 });
 
 test('home: a profile\'s rate and when it would reach the limit, as Claudius reckons them', async () => {
@@ -1812,11 +1820,11 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
   const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
   const { projectOrder } = (await state()).prefs;
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
-  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));
   assert.deepEqual([kept.defaultProfile, kept.language, typeof kept.done], ['other', 'latvian', 'object']);
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const a = (await svc.call('about')).body;
   assert.deepEqual([a.version, a.claude, typeof a.speech.model], [JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, '2.1.322', 'string']);
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);
@@ -2117,6 +2125,7 @@ const ui = (name, fn) => nodeTest(name, { skip: chrome ? false : 'no Chromium fo
     browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
     page = await browser.newPage({ viewport: { width: 1400, height: 880 } });
     page.setDefaultTimeout(8000);
+    await page.addInitScript(more => { if (!localStorage.getItem('ww.more')) localStorage.setItem('ww.more', more); }, JSON.stringify(Object.fromEntries([sb.projects.alpha, sb.projects.beta].map(k => [k, 1]))));   // every session in the list, not a project's newest three
     await page.context().tracing.start({ screenshots: true, snapshots: true });
     await page.goto(svc.address + '#' + sb.sessions.alphaLive);
   }
@@ -2146,7 +2155,7 @@ async function settle(before) {
 const send = async text => { await page.fill('#input', text); await page.press('#input', 'Enter'); };
 const more = async k => { await page.click('#bMore'); await page.click(`#hmenu [data-h="${k}"]`); };   // one of the header's actions in ⋮
 const startNew = async (text, pick = {}) => {
-  await page.click('#newBtn');
+  await page.click('#newSess');
   if (pick.project) { await page.click('#pProject'); await page.click(`#mProject .item:has-text("${pick.project}")`); }
   if (pick.profile) { await page.click('#pProfile'); await page.click(`#mProfile [data-prof="${pick.profile}"]`); }
   await send(text);
@@ -2203,7 +2212,7 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   assert.ok(!readLog(sb).some(l => l.includes(`resume=${sb.sessions.alphaLive}`)), readLog(sb).join('|'));
   await page.waitForSelector('.sess .xb');
   assert.equal(await page.locator('.sess .xb').count(), 1);
-  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .st .spin`).count(), 1);
+  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .spin`).count(), 1);
 });
 
 ui('window: the message box keeps a draft per session: it never follows you to another session, and comes back with the one it was written in', async () => {
@@ -2216,7 +2225,7 @@ ui('window: the message box keeps a draft per session: it never follows you to a
   assert.equal(await row(sb.sessions.alphaLive).locator('.l2 .dft').innerText(), 'Draft');
   assert.match(await row(sb.sessions.alphaLive).locator('.l2').innerText(), /Yes, keep the QR code/);
   await page.fill('#input', 'For beta');
-  await page.click('#newBtn');
+  await page.click('#newSess');
   assert.equal(await page.inputValue('#input'), '');
   await page.fill('#input', 'A new one');
   await row(sb.sessions.alphaLive).click();
@@ -2227,7 +2236,7 @@ ui('window: the message box keeps a draft per session: it never follows you to a
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('ww.drafts') || '{}').new?.text === 'A new one');
   await page.reload(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   assert.equal(await page.inputValue('#input'), 'Yes, keep the QR code');
-  await page.click('#newBtn'); assert.equal(await page.inputValue('#input'), 'A new one');
+  await page.click('#newSess'); assert.equal(await page.inputValue('#input'), 'A new one');
   // an emptied box is no draft
   await page.fill('#input', '');
   await row(sb.sessions.betaOther).click(); assert.equal(await page.inputValue('#input'), 'For beta');
@@ -2242,7 +2251,9 @@ ui('window: New session is a plain message box with the projects to pick from, w
   await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.click('#newSess');
   await page.waitForSelector('#newSess.on'); assert.equal(await page.locator('#newBtn.on').count(), 0);
-  assert.equal(await page.locator('#dash').isHidden(), true); assert.equal(await page.locator('#pProject').isHidden(), true);
+  assert.equal(await page.locator('#dash').isHidden(), true); assert.equal(await page.evaluate(() => document.activeElement?.id), 'input');   // ready to type
+  await page.fill('#npQ', 'bet'); await page.waitForFunction(() => [...document.querySelectorAll('#npick [data-np]')].every(b => /beta/.test(b.innerText)));
+  await page.press('#npQ', 'Escape'); await page.waitForSelector('#npick [data-np$="/alpha"]');
   await page.click('#npick [data-np$="/beta"]'); await page.waitForSelector('#npick .on:has-text("beta")');
   assert.equal(await page.evaluate(() => V.project), sb.projects.beta);
   await page.click('#npick [data-npo]'); await page.click('#mProject .item:has-text("alpha")');
@@ -2323,7 +2334,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     assert.deepEqual(await page.evaluate(() => window.wwBackground()), [{ title: 'Servers in beta-site', n: 2 }], 'quitting asks about them');
     // the sidebar: on the session they were started from, the background chip with a network icon; the project's
     // heading counts none, and Servers under Home counts them all
-    await page.waitForSelector(`${row} .bgc.sv:has-text("2")`);
+    await page.waitForSelector(`${row} .l2:has-text("2 still running")`);
     assert.equal(await page.locator(`${row} .bgc.sv`).getAttribute('data-tip'), `web :${port}, worker running`);
     assert.equal(await page.locator('.grp .gsv').count(), 0);
     await page.waitForSelector('#bServers:visible #srvN:has-text("2")');
@@ -2355,7 +2366,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     const { spawn } = await import('node:child_process');
     const mine = spawn('/bin/sh', ['-c', 'python3 -m http.server 4729 --bind 127.0.0.1; true'], { cwd: wt, detached: true, stdio: 'ignore' }); mine.unref(); pids.push(mine.pid);
     await page.waitForSelector('#srvN:has-text("2")', { timeout: 15000 });   // web and this one; the session counts only its own
-    await page.waitForSelector(`${row} .bgc.sv:has-text("1")`);
+    await page.waitForSelector(`${row} .l2:has-text("1 still running")`);
     await page.click('#bServers');
     await page.waitForSelector('#srvpg:visible .svph:has-text("beta")');
     assert.equal(await page.locator('#bServers.on').count(), 1);
@@ -2449,7 +2460,7 @@ ui('window: background work: a tray over the message box that opens to a row per
   assert.equal(await page.locator('#tray .tk').count(), 0, 'the tray starts closed');
   assert.deepEqual(await page.locator('#tray .tkk').allInnerTexts(), ['Start the dev server', 'Watch the tests']);
   assert.equal(await page.locator('#tkN').innerText(), '2');
-  assert.equal(await page.locator(`${row} .bgc`).innerText(), '2');
+  await page.waitForSelector(`${row}:has(.bgc) .l2:has-text("2 still running")`);
   // the agent's step holds its own steps, its size and a few lines of its report
   await page.click('.acts .act');
   assert.match((await page.locator('.agb .agt').innerText()).replace(/\s+/g, ' '), /1 step · 22k tokens/);
@@ -2543,8 +2554,19 @@ ui('window: new session with project and profile menus', async () => {
   await page.waitForSelector('.tfoot');
 });
 
+ui('window: on New session, with the box mid-page, the menus stay whole inside the window', async () => {
+  await page.click('#newSess');
+  for (const [btn, pop] of [['#pProject', '#mProject'], ['#pProfile', '#mProfile'], ['#pMode', '#mMode'], ['#pModel', '#mModel']]) {
+    await page.click(btn); await page.waitForSelector(`${pop}:visible`);
+    const r = await page.evaluate(([b, p]) => { const m = document.querySelector(p).getBoundingClientRect(), k = document.querySelector(b).getBoundingClientRect(), a = document.querySelector('#main').getBoundingClientRect();
+      return { h: m.height, inside: m.top >= a.top && m.bottom <= a.bottom, clear: m.bottom <= k.top + 1 || m.top >= k.bottom - 1 }; }, [btn, pop]);
+    assert.ok(r.inside && r.clear && r.h > 80, `${pop} ${JSON.stringify(r)}`);
+    await page.keyboard.press('Escape'); await page.waitForSelector(pop, { state: 'hidden' });
+  }
+});
+
 ui('window: the + on a project in the sidebar starts a session there, on the profile last used in it', async () => {
-  await page.click('#newBtn');
+  await page.click('#newSess');
   await page.click('#pProject'); await page.click('#mProject .item:has-text("alpha")');
   assert.equal(await page.locator('#pProfile').innerText(), 'live');
   const grp = page.locator('.grp[data-grp$="beta"]');
@@ -2565,7 +2587,7 @@ ui('window: model and effort menus apply to the next message', async () => {
 });
 
 ui('window: the mode picker starts a session in a mode, Shift+Tab switches it mid-turn, and Bypass waits for the setting', async () => {
-  await page.click('#newBtn');
+  await page.click('#newSess');
   await page.click('#pProject'); await page.click('#mProject .item:has-text("alpha")');
   await page.click('#pMode');
   assert.deepEqual(await page.locator('#mMode .item[data-mode] b').allInnerTexts(), ['Ask', 'Accept edits', 'Plan', 'Auto']);
@@ -2871,16 +2893,15 @@ ui('window: an option whose preview is a file\'s path shows that file, even one 
   await page.waitForSelector('.ai:has-text("PICKED")');
 });
 
-ui('window: a session working in the app says what it is doing under its name; not one in a terminal, not in the compact sidebar', async () => {
+ui('window: a session working in the app says what it is doing under its name, one in a terminal that it is there; not in the compact sidebar', async () => {
   await startNew('be SLOW for the second line');
   await page.waitForSelector('.sess.sel .l2:has-text("Running Wait a long time")');
-  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .l2`).count(), 0);   // working, but in a terminal
-  assert.equal(await page.locator('.sess .l2').count(), 1);
+  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .l2`).innerText(), 'In a terminal · working');
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('b');
   await page.waitForSelector('.app.compact'); assert.equal(await page.locator('.sess .l2').count(), 0);
   await page.keyboard.press('b'); await page.waitForSelector('.app:not(.compact)');
   await page.click('#send'); await page.waitForSelector('.sys:has-text("Interrupted")');
-  await page.waitForFunction(() => !document.querySelector('.sess .l2'));       // it goes when the session stops
+  await page.waitForFunction(() => !document.querySelector('.sess.sel .l2'));       // it goes when the session stops
 });
 
 ui('window: limit card continues on another profile, and goes the moment you press', async () => {
@@ -2966,7 +2987,7 @@ ui('window: preview cards open at full width, the header button beside the conve
 });
 
 ui('window: new folder from the project menu', async () => {
-  await page.click('#newBtn'); await page.click('#pProject'); await page.click('[data-mk]');
+  await page.click('#newSess'); await page.click('#pProject'); await page.click('[data-mk]');
   await page.fill('#mkName', 'delta'); await page.press('#mkName', 'Enter');
   await page.waitForFunction(() => document.querySelector('#pProject').innerText.includes('delta'));
   assert.ok(fs.existsSync(path.join(sb.home, 'workspace', 'delta')));
@@ -2987,15 +3008,15 @@ ui('window: a session that starts in a terminal elsewhere shows up without a rel
   setLive(sb, [{ pid: 2, cwd: sb.projects.beta, kind: 'interactive', sessionId: id, name: 'x', status: 'waiting', waitingFor: 'input needed' }]);
   await svc.call(`sessions/${sb.sessions.alphaLive}/send`, { text: 'nudge a refresh' }); // a finished turn re-reads the pool
   await page.waitForSelector(`.sess[data-id="${id}"] .xb`, { timeout: 15000 });
-  assert.match(await page.locator(`.sess[data-id="${id}"]`).getAttribute('data-tip'), /In a terminal · waiting for you/);
+  assert.equal(await page.locator(`.sess[data-id="${id}"] .xb`).getAttribute('data-tip'), 'In a terminal');
   assert.equal(await page.locator(`.sess[data-id="${id}"] .askl`).innerText(), 'Waiting');
 });
 
 ui('window: session menu: rename in place, open in a terminal', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
-  await page.hover(row); await page.click(`${row} [data-dots]`);
-  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Markdone', 'Delete']);
+  await page.click(row, { button: 'right' });
+  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Pin', 'Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Markdone', 'Delete']);
   await page.click('#smenu [data-do=rename]');
   assert.equal(await page.inputValue('#renIn'), 'Tidy the alpha readme');
   await page.keyboard.press('Escape');                                   // Escape leaves the name alone
@@ -3037,12 +3058,12 @@ ui('window: done takes a session out of the sidebar; search finds it, and it can
   await page.waitForFunction(r => !document.querySelector(r).classList.contains('isdone'), row);
   await page.keyboard.press('Control+d');                                    // the key does the same as the button
   await page.waitForFunction(r => !document.querySelector(r), row);
-  await page.click('#bHist'); await page.fill('#fQ', 'readme tidy'); await page.click(`#fList [data-find="${id}"]`);
+  await page.click('#bFind'); await page.fill('#fQ', 'readme tidy'); await page.click(`#fList [data-find="${id}"]`);
   await page.waitForSelector(row + '.isdone'); await page.click('#bDone');
   await page.waitForFunction(r => !document.querySelector(r).classList.contains('isdone'), row);
 });
 
-ui('window: Done can be undone, and History lists only what is done, with Reopen', async () => {
+ui('window: Done can be undone, and Find has what is done, with Reopen', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForFunction(id => V.sel === id && !V.loading, id);
   await page.keyboard.press('Control+d');
@@ -3050,9 +3071,7 @@ ui('window: Done can be undone, and History lists only what is done, with Reopen
   await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);     // back, and open again
   assert.equal(await page.locator('#dtoast').isHidden(), true);
   await page.keyboard.press('Control+d'); await page.waitForFunction(r => !document.querySelector(r), row);
-  await page.click('#bHist'); assert.deepEqual(await page.locator('#fList .lab').allInnerTexts(), ['Done']);
-  const done = (await state()).sessions.filter(s => s.done).map(s => s.id);
-  assert.ok((await page.locator('#fList [data-find]').evaluateAll(l => l.map(b => b.dataset.find))).every(x => done.includes(x)));
+  await page.click('#bFind'); await page.fill('#fQ', 'readme tidy'); await page.waitForSelector(`#fList [data-find="${id}"] [data-reop]`);
   await page.hover(`#fList [data-find="${id}"]`); await page.click(`#fList [data-find="${id}"] [data-reop]`);
   await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);
 });
@@ -3169,7 +3188,7 @@ ui('window: shows the model and effort a session was using, and keeps them for t
 });
 
 ui('window: a new session shows the real default model and effort, marked as the default in the menu', async () => {
-  await page.click('#newBtn');
+  await page.click('#newSess');
   await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High' || !document.querySelector('#mFrom').hidden);
   if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // the project's last session ran on another
   await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High');
@@ -3190,7 +3209,7 @@ ui('window: a new session in a project starts on its last session\'s model and e
   await idle(r.body.sessionId);   // beta: no other session there runs on meanwhile
   const file = path.join(sb.home, '.claude', 'settings.json'), had = fs.readFileSync(file, 'utf8');
   try {
-    await page.click('#newBtn'); await page.click('#pProject'); await page.click(`#mProject [data-proj="${sb.projects.beta}"]`);
+    await page.click('#newSess'); await page.click('#pProject'); await page.click(`#mProject [data-proj="${sb.projects.beta}"]`);
     await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Haiku 5.5 · Low');
     await page.waitForSelector('#pModel.last .lst');
     assert.match(await page.locator('#mFrom').innerText(), /Last session's\s*Use default/);
@@ -3245,7 +3264,7 @@ ui('window: the cog opens Settings itself, once when one press arrives as two cl
 });
 
 ui('window: the model menu lists Claude Code\'s models, older ones under More models; About updates Claude Code', async () => {
-  await page.click('#newBtn');
+  await page.click('#newSess');
   await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High' || !document.querySelector('#mFrom').hidden);
   if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // not the last session's model, which would show among them
   await page.click('#pModel');
@@ -3582,7 +3601,7 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   await page.waitForFunction(() => document.getElementById('scroll').scrollTop < 40);
   await page.click('#olClose'); await page.waitForSelector('#panel', { state: 'hidden' });
   const id = await page.locator('.sess.sel').getAttribute('data-id');              // a session not started shows no rail from the one before
-  await page.click('#newBtn'); await page.waitForSelector('#dash .hs');
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
   assert.equal(await page.locator('#rail').isHidden(), true);
   await page.click(`.sess[data-id="${id}"]`);
   await page.waitForFunction(() => document.querySelectorAll('#rail button').length === 3);
@@ -3940,20 +3959,21 @@ ui('window: rewind from the arrow beside a message, Esc Esc or /rewind, and the 
   await idle(id); await page.click('#olClose'); fs.rmSync(plan, { force: true });
 });
 
-ui('window: home shows where work was left and each profile\'s limits, with two other views a click away', async () => {
-  await page.click('#newBtn'); await page.waitForSelector('#dash .hcard');
-  const widths = sel => page.$$eval(sel, l => { l[0].classList.add('waits'); return [...new Set(l.map(e => Math.round(e.getBoundingClientRect().width)))].length; });
-  assert.equal(await widths('#dash .hcard'), 1);                                    // a card waiting on you is as wide as the rest
+ui('window: Home says what is going on: the day by project, what happened since you looked, and each profile\'s limits', async () => {
+  const seen = await newSession('home says this'); await idle(seen);
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
   assert.equal(await page.locator('#title').innerText(), 'Home');
-  assert.equal(await page.locator('#hello').isHidden(), true);
-  assert.equal(await page.locator('#dash .hlr').count(), 3);
-  await page.waitForSelector('#dash .hlr .hlw.hot:has-text("clears in")');
-  await page.waitForSelector('#dash .hrow:has-text("beta")');
-  await page.click('#dash .hlr[data-prof="other"]');                               // a profile's row opens that profile's settings
+  assert.equal(await page.locator('#box').isVisible(), false);                      // writing is New session's
+  assert.match(await page.locator('#dash h1').innerText(), /need|working|finished|All quiet/);
+  await page.waitForSelector('#dash .h-today .hr:has-text("alpha") .trk i');
+  await page.waitForSelector(`#dash .h-since .hr[data-sid="${seen}"] small:has-text("Echo: home says this")`);   // its last words
+  assert.equal(await page.locator('#dash .hpf').count(), 3);
+  await page.waitForSelector('#dash .hpf:has(.hlx.hot) .top small:has-text("Clears in")');
+  await page.click('#dash .hpf[data-prof="other"]');                               // a profile's card opens that profile's settings
   await page.waitForSelector('#spage .pfd[data-p="other"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
-  await page.waitForSelector('#hbg:not([hidden]) .blob');                           // the background, aurora unless you chose another
-  await page.click('#hset'); await page.waitForSelector('#spage .hbgt.on[data-bgk="aurora"]');   // the quiet button beside the views: Settings, Look
+  await page.waitForSelector('#hbg:not([hidden]) .horizon');   // the background, Horizon unless you chose another
+  await page.click('#hset'); await page.waitForSelector('#spage .hbgt.on[data-bgk="horizon"]');   // the quiet button beside the Wall: Settings, Look
   await page.click('#spage [data-bgk="constel"]'); await page.waitForSelector('#spage .hbgt.on[data-bgk="constel"]');
   await page.waitForSelector('#spage [data-tk="constel"] svg.sky .star');            // its preview is the same drawing
   await page.keyboard.press('Escape');
@@ -3969,27 +3989,47 @@ ui('window: home shows where work was left and each profile\'s limits, with two 
   await page.click('#hset'); await page.click('#spage [data-bgk="none"]'); await page.keyboard.press('Escape');
   assert.equal(await page.locator('#hbg .fld:not(.glow), #hbg svg').count(), 0);
   await page.evaluate(() => localStorage.removeItem('ww.bg.home'));
-  await page.click('#dseg [data-hv="projects"]'); await page.waitForSelector('#dash .pj:has-text("alpha")');
-  assert.equal(await widths('#dash .pj'), 1);
-  await page.click('#dseg [data-hv="time"]'); await page.waitForSelector('#dash .hstat');
-  await page.click('#dash [data-tscale="week"]'); await page.waitForSelector('#dash .lane .ltrk b');
-  await page.click('#dash [data-tscale="30"]'); await page.waitForSelector('#dash .heat .c.l1, #dash .heat .c.l2, #dash .heat .c.l3, #dash .heat .c.l4');
-  assert.equal(await page.locator('#dash .heat > i.c').count() % 30, 0);            // 30 days a row
-  await page.click('#dash [data-tby="profiles"]'); await page.waitForSelector('#dash [data-tby="profiles"].on');
-  await page.waitForSelector('#dash .heat .hpn');
-  await page.click('#dash [data-tby="projects"]');
-  await page.click('#dash .heat .c[data-tday="0"] >> nth=0'); await page.waitForSelector('#dash [data-tscale="day"].on');   // a day in the heatmap opens that day
-  assert.equal(await page.locator('#dash .tlbl').innerText(), 'Today');
-  await page.click('#dash [data-tstep="1"]'); assert.equal(await page.locator('#dash .tlbl').innerText(), 'Yesterday');
-  assert.equal(await page.locator('#dash .sk').count(), 0);                          // read once, nothing is a skeleton any more
-  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ww.homeCache')).act.projects.length));   // and it is remembered for next time
-  await page.click('#dash [data-tscale="week"]');
-  await page.click('#dseg [data-hv="pick"]'); await page.waitForSelector('#dash .hcard');
-  const id = await page.locator('#dash .hcard').first().getAttribute('data-sid');
-  await page.click('#dash .hcard >> nth=0'); await page.waitForSelector(`.sess.sel[data-id="${id}"]`);
+  await page.click(`#dash .hr[data-sid="${seen}"]`); await page.waitForSelector(`.sess.sel[data-id="${seen}"]`);
   assert.equal(await page.locator('#dash').isHidden(), true);
   assert.equal(await page.locator('#dseg').isHidden(), true);
   assert.equal(await page.locator('#hbg .fld:not(.glow), #hbg svg').count(), 0);    // a conversation starts with a plain background
+});
+
+ui('window: Settings, Reports shows when you worked, by day, week or 30 days, per project or profile', async () => {
+  await page.click('#bGear'); await page.click('#stabs button:has-text("Reports")'); await page.waitForSelector('#spage .hstat');
+  await page.click('#spage [data-tscale="week"]'); await page.waitForSelector('#spage .lane .ltrk b');
+  await page.click('#spage [data-tscale="30"]'); await page.waitForSelector('#spage .heat .c.l1, #spage .heat .c.l2, #spage .heat .c.l3, #spage .heat .c.l4');
+  assert.equal(await page.locator('#spage .heat > i.c').count() % 30, 0);            // 30 days a row
+  await page.click('#spage [data-tby="profiles"]'); await page.waitForSelector('#spage [data-tby="profiles"].on');
+  await page.waitForSelector('#spage .heat .hpn');
+  await page.click('#spage [data-tby="projects"]');
+  await page.click('#spage .heat .c[data-tday="0"] >> nth=0'); await page.waitForSelector('#spage [data-tscale="day"].on');   // a day in the heatmap opens that day
+  assert.equal(await page.locator('#spage .tlbl').innerText(), 'Today');
+  await page.click('#spage [data-tstep="1"]'); assert.equal(await page.locator('#spage .tlbl').innerText(), 'Yesterday');
+  assert.equal(await page.locator('#spage .sk').count(), 0);                          // read once, nothing is a skeleton any more
+  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ww.homeCache')).act.projects.length));   // and it is remembered for next time
+  await page.click('#spage [data-tscale="week"]'); await page.click('#dClose');
+});
+
+ui('window: a project shows its three newest quiet sessions, "n more" the rest; a pinned one stays, first', async () => {
+  const ids = []; for (const t of ['one', 'two', 'three', 'four', 'five']) { const id = await newSession('quiet ' + t); await idle(id); ids.push(id); }
+  await page.click(`.sess[data-id="${sb.sessions.betaOther}"]`);
+  const row = id => `.sess[data-id="${id}"]`, more = `#list [data-smore="${sb.projects.alpha}"]`;
+  try {
+    await page.evaluate(ids => { for (const s of A.sessions) if (ids.includes(s.id)) s.unread = false; V.more = {}; renderList(); }, ids);
+    for (const id of ids) await svc.call(`sessions/${id}/seen`, {});
+    await page.waitForFunction(([a, b]) => !document.querySelector(a) && document.querySelector(b), [row(ids[0]), row(ids[4])]);
+    assert.match(await page.locator(more).innerText(), /^\d+ more$/);
+    await page.click(more); await page.waitForSelector(row(ids[0])); assert.equal(await page.locator(more).innerText(), 'Show fewer');
+    await page.hover(row(ids[0])); await page.click(`${row(ids[0])} [data-spin]`);
+    await until(async () => (await state()).prefs.pinned.includes(ids[0]), 'the pin to be saved');
+    await page.click(more); await page.waitForFunction(([k, id]) => document.querySelector(`#list .grp[data-grp="${k}"]`).nextElementSibling.dataset.id === id, [sb.projects.alpha, ids[0]]);
+    await page.click(row(ids[0]), { button: 'right' }); await page.click('#smenu button:has-text("Unpin")');
+    await until(async () => !(await state()).prefs.pinned.includes(ids[0]), 'the pin to go');
+  } finally {
+    await page.evaluate(ks => { V.more = Object.fromEntries(ks.map(k => [k, 1])); localStorage.setItem('ww.more', JSON.stringify(V.more)); renderList(); }, [sb.projects.alpha, sb.projects.beta]);
+    for (const id of ids) await svc.call(`sessions/${id}/delete`, {});
+  }
 });
 
 ui('window: Look sets the theme, and a background for a session and the sidebar with their own motion', async () => {
@@ -4201,7 +4241,7 @@ ui('window: the setting to continue at a limit by itself, and the card counts do
 
 ui('window: a project can be given by typing its folder', async () => {
   const dir = path.join(sb.home, 'somewhere', 'theta'); fs.mkdirSync(dir, { recursive: true });
-  await page.click('#newBtn'); await page.click('#pProject');
+  await page.click('#newSess'); await page.click('#pProject');
   await page.fill('#pFind', '~/somewhere/nope'); await page.click('#mProject [data-path]');
   await page.waitForSelector('text=There is no folder at');
   await page.fill('#pFind', '~/somewhere/theta'); await page.click('#mProject [data-path]');
@@ -4215,10 +4255,11 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
   const width = () => page.evaluate(() => document.querySelector('.side').offsetWidth);
   try {
     assert.equal(await compact(), false); assert.equal(await page.locator('#envl').isHidden(), true);   // one place only: no switch
-    await page.click('#bSide'); assert.equal(await compact(), true); assert.equal(await width(), 52);
-    // a tile per project with its count; a click lists its sessions beside it, and one of those opens
+    await page.click('#bSide'); assert.equal(await compact(), true); assert.equal(await width(), 56);
+    // a tile per project; a click lists its sessions beside it, and one of those opens
     assert.equal(await page.locator('#list .sess').count(), 0);
-    const tile = page.locator('#list [data-fly$="/beta"]'), n = +(await tile.locator('u').innerText());
+    const tile = page.locator('#list [data-fly$="/beta"]'), n = await page.evaluate(k => A.sessions.filter(s => !s.done && s.status !== 'wait' && s.root === k).length, sb.projects.beta);
+    assert.equal(await tile.locator('u').count(), 0);
     await tile.click(); await page.waitForSelector('#cfly:visible'); assert.equal(await page.locator('#cfly .sess').count(), n);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('#cfly').isHidden(), true);
     await tile.click(); await page.click(`#cfly .sess[data-id="${sb.sessions.betaOther}"]`);
@@ -4245,16 +4286,16 @@ ui('window: the sidebar and the side panel are as wide as you drag their edges; 
     const tag = await page.locator('#rzTag').innerText(); if (!end) await page.mouse.up(); return tag;
   };
   try {
-    // the sidebar: 200–420 px, the strip below 150, back at your width, double-click for 268
-    assert.equal(await w('.side'), 268);
-    assert.equal(await drag('#rszS', 60), '328 px'); assert.equal(await w('.side'), 328);
+    // the sidebar: 200–420 px, the strip below 150, back at your width, double-click for 296
+    assert.equal(await w('.side'), 296);
+    assert.equal(await drag('#rszS', 60), '356 px'); assert.equal(await w('.side'), 356);
     assert.equal(await page.locator('#rzTag').isHidden(), true);
-    assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), '328');
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), '356');
     await drag('#rszS', 400); assert.equal(await w('.side'), 420);
-    assert.equal(await drag('#rszS', -330), 'Strip'); assert.equal(await w('.side'), 52);
+    assert.equal(await drag('#rszS', -330), 'Strip'); assert.equal(await w('.side'), 56);
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'compact');
-    await drag('#rszS', 250); assert.equal(await w('.side'), 302); assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'auto');
-    await page.dblclick('#rszS'); assert.equal(await w('.side'), 268);
+    await drag('#rszS', 250); assert.equal(await w('.side'), 306); assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'auto');
+    await page.dblclick('#rszS'); assert.equal(await w('.side'), 296);
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), null);
 
     // the panel: a preview keeps its own width, as a share of the room; over the conversation it goes full width
@@ -4376,8 +4417,8 @@ ui('window: Settings, Profiles: a profile\'s problems with what to do, its own d
 ui('window: the settings dialog: tabs, default profile for new sessions, sign in again from the Profiles tab', async () => {
   await page.click('#bGear');
   await page.waitForSelector('#spage .pgh:has-text("General")');
-  // General, Sessions and Speech come first; a line sets them apart from Profiles, Skills and About
-  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'About']);
+  // General, Sessions and Speech come first; a line sets them apart from Profiles, Skills, Reports and About
+  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'Reports', 'About']);
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
@@ -4418,7 +4459,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.waitForSelector('#spage .pfd[data-p="full"]');
   await page.click('#dClose');
   assert.equal(await page.isVisible('#sdim'), false);
-  await page.click('#newBtn');
+  await page.click('#newSess');
   await page.waitForSelector('#pProfile:has-text("other")');           // new sessions now start on the chosen profile
   await svc.call('settings', { defaultProfile: null, language: null });
   // a turn that stopped on a lost sign-in offers the same sign-in, one click away
@@ -4476,28 +4517,28 @@ ui('window: an answered card goes at once, and comes back if the answer could no
   await page.waitForSelector('#send[data-tip="Send"]');
 });
 
-ui('window: a session that waits is answered on its Home card, or reviewed in the session when the card cannot show all of it', async () => {
-  await page.click('#newBtn'); await page.click('#dseg [data-hv="pick"]'); await page.waitForSelector('#dash .hcard');
-  for (const s of (await state()).sessions.filter(s => s.status === 'wait' && !s.done)) { if (s.ask) { await svc.call(`sessions/${s.id}/stop`, {}); await idle(s.id); } await svc.call(`sessions/${s.id}/done`, { on: true }); }   // a card shows for the three that waited longest
-  const card = id => `#dash .hcard.waits[data-sid="${id}"]`;
-  const perm = await newSession('PERMISSION please'); await pending(perm);
-  await page.waitForSelector(`${card(perm)} code:has-text("touch probe.txt")`);
+ui('window: a session that waits is answered on the card its row opens, or reviewed in the session when the card cannot show all of it', async () => {
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  const card = id => `#scard[data-sid="${id}"]:visible`, point = async id => { await page.mouse.move(700, 860); await page.hover(`.sess.need[data-id="${id}"] .l1 b`); await page.waitForSelector(card(id)); };
+  const perm = await newSession('PERMISSION please'); await pending(perm); await page.waitForSelector(`.sess.need[data-id="${perm}"]`);
+  await point(perm); await page.waitForSelector(`${card(perm)} code:has-text("touch probe.txt")`);
   await page.click(`${card(perm)} [data-nact="allow"]`);
   await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed');
-  await page.waitForSelector(card(perm), { state: 'detached' });
-  const q = await newSession('POINTED pick one'); await pending(q);
-  await page.waitForSelector(`${card(q)} .hq:has-text("Which one?")`); await page.click(`${card(q)} [data-nopt="0"]`);
+  await page.waitForSelector('#scard', { state: 'hidden' });
+  const q = await newSession('POINTED pick one'); await pending(q); await page.waitForSelector(`.sess.need[data-id="${q}"]`);
+  await point(q); await page.waitForSelector(`${card(q)} .hq:has-text("Which one?")`); await page.click(`${card(q)} [data-nopt="0"]`);
   await until(async () => (lastText(await idle(q)) || '').includes('PICKED'), 'the pick to arrive');
-  const edit = await newSession('an EDIT please'); await pending(edit);                    // its lines are not on the card: no Allow there
-  await page.waitForSelector(`${card(edit)} code:has-text("app.rb")`);
+  const edit = await newSession('an EDIT please'); await pending(edit); await page.waitForSelector(`.sess.need[data-id="${edit}"]`);   // its lines are not on the card: no Allow there
+  await point(edit); await page.waitForSelector(`${card(edit)} code:has-text("app.rb")`);
   assert.equal(await page.locator(`${card(edit)} [data-nact="allow"]`).count(), 0);
   await page.click(`${card(edit)} [data-nopen]`); await page.waitForSelector('#qcard .peek');
+  assert.equal(await page.locator('#scard').isHidden(), true);
   await page.click('#qcard [data-act="deny"]'); await idle(edit);
 });
 
 ui('window: Home\'s Wall is its background and a dock of what is live, answered from the dock or a star that says what waits', async () => {
   await page.evaluate(() => localStorage.setItem('ww.bg.home', 'constel'));
-  await page.click('#newBtn'); await page.waitForSelector('#dash .hcard');
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
   assert.equal(await page.locator('#now').isVisible(), false);                           // the dock is the Wall's alone
   await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall');
   assert.equal(await page.locator('#dash').isVisible(), false);
@@ -4542,7 +4583,7 @@ ui('window: Home\'s Wall is its background and a dock of what is live, answered 
   await page.click('#spage [data-set="skylab"]'); await page.waitForSelector('#hbg.nolab');
   await page.click('#spage [data-set="wall"]'); await page.waitForSelector('#spage [data-set="wall"]:not(.on)');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('#dseg [data-hv="pick"].on'); await page.waitForSelector('#main:not(.wall)');
+  await page.waitForSelector('#main.home:not(.wall)');
   await page.waitForSelector('#now', { state: 'hidden' });
   assert.equal(await page.locator('#dseg [data-hv="wall"]').count(), 0);
   await page.evaluate(() => { for (const k of ['ww.bg.home', 'ww.wall', 'ww.skylabels', 'ww.home']) localStorage.removeItem(k); });
@@ -4552,7 +4593,7 @@ ui('window: Home\'s Wall is its background and a dock of what is live, answered 
 ui('window: a quiet Wall shows the time and what finished last, the profiles\' limits live in its scene, and a session in a terminal is watched from the dock', async () => {
   const was = fs.readFileSync(sb.agents, 'utf8'), nudge = () => svc.call(`sessions/${sb.sessions.alphaLive}/send`, { text: 'nudge a refresh' });   // a finished turn re-reads the pool
   const show = async bg => { await page.evaluate(bg => { localStorage.setItem('ww.bg.home', bg); localStorage.setItem('ww.home', 'wall'); }, bg);
-    await page.click('#dseg [data-hv="pick"]'); await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall'); };
+    if (await page.locator('#dseg [data-hv="pick"]').count()) await page.click('#dseg [data-hv="pick"]'); await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall'); };
   try {
     await page.click('#newBtn'); await page.waitForSelector('#dseg');
     await show('constel');
@@ -4572,7 +4613,7 @@ ui('window: a quiet Wall shows the time and what finished last, the profiles\' l
     await page.evaluate(() => localStorage.removeItem('ww.wallclock')); await show('constel');
     // the sidebar's New, pressed on the Wall, stays on the Wall: the message box slides up over it; Esc puts it away
     assert.equal(await page.locator('#box').isVisible(), false);
-    await page.click('#newBtn'); await page.waitForSelector('#main.wall.wc #box:visible');
+    await page.click('#newSess'); await page.waitForSelector('#main.wall.wc #box:visible');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
     // the box's menus open over the dock's cards, not under them
     const over = async (btn, pop) => { await page.click(btn); await page.waitForSelector(`${pop}:visible`);
@@ -4645,14 +4686,14 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
     if (Math.abs(V.context.at - t) > 60000) { V.context.at = t; renderStrip(); set = false; }
     if (!set || !document.querySelector(sel)) return false;
     const q = x => document.querySelector(x), strip = q('#hstrip');
-    return { tip: q(row + ' .wdial')?.dataset.tip ?? null, dials: document.querySelectorAll(row + ' .wdial').length, strip: strip.hidden ? null : strip.innerText,
+    return { tip: q(row + ' .wb:not(.no), ' + row + ' time.cool')?.dataset.tip ?? null, dials: document.querySelectorAll(row + ' .wb:not(.no), ' + row + ' time.cool').length, strip: strip.hidden ? null : strip.innerText,
       go: document.querySelectorAll('#hstrip [data-hgo]').length, warm: !q('#cWarm').hidden }; }, [id, min, sel, row], { polling: 200 }).then(h => h.jsonValue());
   // warm: a clock by the session and in the composer, its tooltip saying what it means; no strip
-  let now = await at(22, `${row} .wdial`);
+  let now = await at(22, `${row} .wb:not(.no)`);
   await page.waitForSelector('#cWarm .wdial');
   assert.equal(now.strip, null);
-  assert.match(now.tip, /^Cache warm · 38 min left$/);
-  await page.hover(`${row} .wdial`);
+  assert.match(now.tip, /^Warm for 38 min$/);
+  await page.hover(`${row} .wb`);
   await page.waitForTimeout(700);
   const list = await page.locator('#list').boundingBox();
   await shot('warm-list', { x: list.x, y: list.y, width: list.width, height: Math.min(list.height, 360) });
@@ -4664,6 +4705,7 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
   // eight minutes left: the quiet countdown too
   now = await at(52, '#hstrip.cache:not(.expired)');
   assert.match(now.strip, /Cache cools in 8 min/);
+  assert.equal(now.tip, 'Cools in 8 min'); assert.equal(await page.locator(`${row} time.cool`).innerText(), '8m');   // and in the list, in place of the time
   assert.equal(now.go, 0);
   await page.waitForTimeout(400);
   const box = await page.locator('#hstrip').boundingBox(), clip = { x: box.x - 30, y: box.y - 20, width: box.width + 60, height: box.height + 140 };
@@ -4683,7 +4725,7 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
   await svc.call('settings', { cacheMinutes: 0 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 0);
   await at(22, 'body');
-  await page.waitForFunction(r => !document.querySelector(r + ' .wdial') && !document.querySelector('#cWarm .wdial'), row);
+  await page.waitForFunction(r => !document.querySelector(r + ' .wb, ' + r + ' .cool') && !document.querySelector('#cWarm .wdial'), row);
   await svc.call('settings', { cacheMinutes: 60 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 60);
 });

@@ -1,81 +1,85 @@
 // Workwood window. Draws what the service reports and sends back what you do.
+// Lucide's icons (lucide.dev, ISC), but for a few drawn for this app.
 const P={
+  'need':'<path d="M19.4 14.9C20.2 16.4 21 17 21 17H3s3-2 3-9c0-3.3 2.7-6 6-6 .7 0 1.3.1 1.9.3"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><circle cx="18" cy="8" r="3"/>',
+  'panel-open':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+  'folder-open':'<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
   bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/>',
-  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
-  cold:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
+  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  cold:'<path d="M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
   pr:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>',
   merge:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M6 8c0 3 3 4 9.8 4"/>',
   issue:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
   issuex:'<circle cx="12" cy="12" r="8"/><path d="m9 12 2 2 4-4"/>',
   chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-  term:'<path d="m4 17 6-6-6-6M12 19h8"/>',
-  diff:'<path d="M12 4v8M8 8h8M8 18h8"/>',
-  code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
-  clip:'<path transform="translate(12 12) scale(.8) translate(-12 -12)" stroke-width="2.19" d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',   // drawn edge to edge, so shrunk to sit at the size of the composer's other marks
-  up:'<path d="M12 19V5M5 12l7-7 7 7"/>','arrow-down':'<path d="M12 5v14M6 13l6 6 6-6"/>',
-  max:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  term:'<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
+  diff:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M9 10h6"/><path d="M12 13V7"/><path d="M9 17h6"/>',
+  code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  clip:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',   // drawn edge to edge, so shrunk to sit at the size of the composer's other marks
+  up:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>','arrow-down':'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  max:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
   zoomout:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>',
-  min:'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
-  ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
-  x:'<path d="M18 6 6 18M6 6l12 12"/>',
-  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+  min:'<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  ext:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
-  pencil:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   archive:'<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
-  trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-  dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  pin:'<path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4z"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  dots:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   kebab:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   rewind:'<path d="M11 6.5v11L3.5 12z"/><path d="M20.5 6.5v11L13 12z"/>',
-  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   cog:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   'chev-d':'<path d="m6 9 6 6 6-6"/>',
-  'chev-u':'<path d="m6 15 6-6 6 6"/>',
+  'chev-u':'<path d="m18 15-6-6-6 6"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
-  'chev-r':'<path d="m9 6 6 6-6 6"/>',
-  star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  'chev-r':'<path d="m9 18 6-6-6-6"/>',
+  star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  'chev-l':'<path d="m15 6-6 6 6 6"/>',
+  'chev-l':'<path d="m15 18-6-6 6-6"/>',
   play:'<path d="M6 4l14 8-14 8z"/>',
-  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
-  server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
-  folder:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  server:'<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   'folder-plus':'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM12 11v6M9 14h6"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
-  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  user:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>',
+  mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+  list:'<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
   gauge:'<path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/>',
   cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   pulse:'<path d="M4 12h3l2-6 4 12 2-6h5"/>',
-  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7"/><circle cx="12" cy="12" r="3"/>',
   spk:'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   rplay:'<path d="M9 5.4v13.2c0 .8.9 1.3 1.6.8l9.6-6.6c.6-.4.6-1.2 0-1.6L10.6 4.6C9.9 4.1 9 4.6 9 5.4z" fill="currentColor" stroke="none"/>',
   rpause:'<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
   rback:'<g fill="currentColor" stroke="none"><rect x="5" y="5.5" width="2.6" height="13" rx="1"/><path d="M19 6.6v10.8c0 .8-.9 1.2-1.5.8l-7.9-5.4a1 1 0 0 1 0-1.6l7.9-5.4c.6-.4 1.5 0 1.5.8z"/></g>',
   rfwd:'<g fill="currentColor" stroke="none"><rect x="16.4" y="5.5" width="2.6" height="13" rx="1"/><path d="M5 6.6v10.8c0 .8.9 1.2 1.5.8l7.9-5.4a1 1 0 0 0 0-1.6L6.5 5.8C5.9 5.4 5 5.8 5 6.6z"/></g>',
-  layers:'<path d="M12 4 3 8.5l9 4.5 9-4.5z" stroke-linejoin="round"/><path d="m3 13 9 4.5 9-4.5" stroke-linejoin="round"/>',
-  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
   bgdown:'<path d="M12 4v10m-4-4 4 4 4-4M5 19h14"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
-  panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  panel:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
   spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="currentColor"/>',
-  tree:'<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 7.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2M12 12.5v4"/>',
-  slash:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="m14.2 8.2-4.4 7.6"/>',
+  tree:'<path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><path d="M18 19c-2.8 0-5-2.2-5-5v8"/><circle cx="20" cy="19" r="2"/>',
+  slash:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
   done:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
-  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-  monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
-  branch:'<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
-  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  monitor:'<path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/>',
+  branch:'<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   chevL:'<path d="m15 18-6-6 6-6"/>',chevR:'<path d="m9 18 6-6-6-6"/>',
-  home:'<path d="m3 10.5 9-7.5 9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sliders:'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   flag:'<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
   link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
-  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
 };
 const svg=(n,c='')=>`<svg viewBox="0 0 24 24" class="${c}">${P[n]||''}</svg>`;
 const hydrate=(r=document)=>r.querySelectorAll('[data-i]').forEach(e=>{e.innerHTML=svg(e.dataset.i)});
@@ -95,7 +99,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:{},openTools:new Set(),shutTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),openTools:new Set(),shutTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -177,7 +181,7 @@ function freshDef(){
 const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===id);if(known)return known[1];const big=/\[1m\]/i.test(id),p=id.replace(/\[1m\]/i,'').replace(/^claude-/,'').replace(/-\d{8}$/,'').split('-');
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
 const hueOf=name=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%360};
-const monogram=name=>{const p=String(name).replace(/^\.+/,'').split(/[^A-Za-z0-9]+/).filter(Boolean);return ((p.length>1?p[0][0]+p[1][0]:(p[0]||'?').slice(0,2))).toUpperCase()};
+const monogram=name=>(String(name).match(/[\p{L}\p{N}]/u)?.[0]||'?').toUpperCase();
 const tile=(name,c='')=>`<span class="tile ${c}" style="--h:${hueOf(name)}">${esc(monogram(name))}`;
 const ago=mts=>{const s=Math.max(0,Date.now()/1000-mts);return s<90?'now':s<3600?Math.round(s/60)+'m':s<86400?Math.round(s/3600)+'h':Math.round(s/86400)+'d'};
 const until=ts=>{const s=Math.max(0,ts-Date.now()/1000);return s<3600?Math.max(1,Math.round(s/60))+'m':s<86400?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':Math.round(s/86400)+'d'};
@@ -359,11 +363,12 @@ function md(src){
 const shown=s=>!s.done||(!V.isNew&&s.id===V.sel);
 const needsYou=s=>s.status==='wait'?2:s.unread?1:0;
 const askLabel=l=>{const m=/^(\d+) question/.exec(l);return m?m[1]+' question'+(m[1]>1?'s':''):/plan/i.test(l)?'Plan':/^Wants/.test(l)?'Approve':/sign-in/.test(l)?'Sign in':/^Stopped|^Paused/.test(l)?'Stopped':'Waiting'};
-// Background work: a count, and a network icon in place of the dot when the session's servers are among it.
-const stateOf=s=>{const n=(s.bg||0)+(s.srv||0),k=s.nets?.length||0;if(!n||s.status!=='idle')return stateOf1(s);
-  const tip=k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`;
-  return `<span class="bgc${k?' sv':''}" data-tip="${esc(tip)}">${k?svg('globe','nw'):'<i></i>'}${n}</span>`+stateOf1(s)};
-const stateOf1=s=>s.status==='work'?'<i class="spin"></i>':s.status==='wait'?`<span class="askl">${esc(askLabel(s.line))}</span>`:`${s.unread?'<i class="dot"></i>':''}<time>${ago(s.mts)}</time>`;
+// Work left running in the background, or servers: how many, for the row's second line and its mark.
+const leftOver=s=>s.status==='idle'?(s.bg||0)+(s.srv||0):0;
+const leftTip=s=>{const n=leftOver(s),k=s.nets?.length||0;return k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`};
+// The mark before a name: working, something still running, or finished and not read yet.
+const markOf=s=>s.status==='work'?'<i class="spin"></i>':leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?'<i class="dot"></i>':'';
+const stateOf=s=>s.status==='wait'?`<span class="askl">${esc(askLabel(s.line))}</span>`:s.status==='work'?'<i class="spin"></i>':`${s.unread?'<i class="dot"></i>':''}<time>${ago(s.mts)}</time>`;
 // The prompt cache: kept for a while after each reply (an hour on a subscription), then the next message reads the
 // whole conversation again, at full price against your limits. Settings sets how long; a reply that wrote a shorter
 // cache (five minutes, once usage runs into overage) counts that. In the list too, the last reply counts, not the file's time: opening a session adds lines to it.
@@ -374,7 +379,18 @@ const warmLeft=end=>{const l=end-Date.now();return l>0?l:0};
 function warmDial(end,total){const l=warmLeft(end);if(!l)return'';
   return `<span class="wdial" style="--left:${Math.min(1,l/total).toFixed(3)}" data-tip="Cache warm · ${hm(l)} left" data-tip-d="A reply sent within this time reads the conversation from Claude's cache, which costs far less of your limits. After it, the next message reads it all again."></span>`}
 const coldAt=c=>!c?.at||!cacheMin()?null:c.at+Math.min(cacheMin()*60,c.ttl||Infinity)*1000;
-const listWarm=s=>{const end=s.done||s.status!=='idle'?null:coldAt(s.reply);return end?warmDial(end,end-s.reply.at):''};
+// In the list: a bar that drains over the time its cache lasts, beside when it was last worked on. The last ten minutes are
+// said instead, with a snowflake. One that works, or has cooled, shows nothing.
+const COOL=600000;
+function whenOf(s){
+  const t=`<time>${ago(s.mts)}</time>`;if(!cacheMin())return t;
+  const end=s.done||s.status==='work'?null:coldAt(s.reply),l=end?warmLeft(end):0,no='<i class="wb no"></i>',d='A reply before then costs far less of your limits; after it, the next message reads the whole conversation again.';
+  if(!l)return t+no;
+  if(l<=COOL)return `<time class="cool" data-tip="Cools in ${hm(l)}" data-tip-d="${d}">${svg('cold')}${Math.max(1,Math.round(l/60000))}m</time>${no}`;
+  return `${t}<i class="wb" style="--w:${Math.round(Math.min(1,l/(end-s.reply.at))*100)}%" data-tip="Warm for ${hm(l)}" data-tip-d="${d}"></i>`}
+// Where it works, when that is not the project's own folder on its main branch: the worktree, else the branch.
+const treeOf=s=>s.tree||(s.top&&s.root&&s.top!==s.root?s.top.split(/[\\/]/).pop():null);
+const whereOf=s=>{const t=treeOf(s);return t?['tree',t]:s.branch&&!/^(main|master)$/.test(s.branch)?['branch',s.branch]:null};
 let drawing=false;
 function renderList(){drawing=true;try{drawList()}finally{drawing=false}renderBgs()
   const r=$('renIn');if(r){r.value=V.renameText;r.focus();r.setSelectionRange(V.caret,V.caret)}}
@@ -386,42 +402,52 @@ function projGroups(){
   const g=new Map(),at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i]));
   for(const s of A.sessions.filter(s=>shown(s)&&s.status!=='wait').sort((a,b)=>b.mts-a.mts)){const k=projKey(s);if(!g.has(k))g.set(k,{name:s.project,list:[]});g.get(k).list.push(s)}
   return [...g].sort((a,b)=>(at.get(a[0])??-1)-(at.get(b[0])??-1))}
+const pinned=s=>!!A.prefs?.pinned?.includes(s.id);
+const setPin=(s,on)=>{const l=(A.prefs?.pinned||[]).filter(x=>x!==s.id);A.prefs={...A.prefs,pinned:on?[...l,s.id]:l};renderList();api('settings',{pin:s.id,on}).catch(e=>oops(e.message))};
 function sessRow(s){
   const sel=!V.isNew&&s.id===V.sel,need=s.status==='wait';
-  if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}">${tile(s.project)}</span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
-  const tip=s.line?` data-tip="${esc(s.title+' — '+s.project+' · '+s.line)}"`:'',dft=!sel&&DRAFTS.has(s.id);
-  const acts=`<span class="sact"><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span><span data-dots>${svg('dots')}</span></span>`;
-  const l1=`<b>${esc(s.title)}</b>${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${s.outside||s.term?`<em class="xb">${svg('term')}</em>`:''}`;
-  return `<button class="sess ${s.status} ${need?'need':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"${tip}>${listWarm(s)}${tile(s.project,s.thread?'stack':'')}</span><span class="txt">`
-    +(need?`<span class="l1">${l1}</span><span class="l3"><em class="askl">${esc(askLabel(s.line))}</em>${dft?'<em class="dft">Draft</em>':''}<span>${esc(s.project)}</span></span>${acts}`
-      :`<span class="l1">${l1}<span class="st">${stateOf(s)}</span>${acts}</span>${dft?`<span class="l2"><em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span></span>`:s.status==='work'&&!s.outside&&!s.term&&s.line?`<span class="l2">${esc(s.line)}</span>`:''}`)+'</span></button>';
+  if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}"><span class="sm"></span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
+  const dft=!sel&&DRAFTS.has(s.id),n=leftOver(s),w=whereOf(s),pin=pinned(s),here=s.outside||s.term;
+  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`<em class="askl">${esc(askLabel(s.line))}</em>`
+    :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
+  const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
+  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
+    +`<span class="l1"><b>${esc(s.title)}</b>${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
+    +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
+}
+// Of a project's quiet sessions the three newest show; what works, is unread, pinned or open always does.
+const RESTING=3;
+function groupRows(k,l){
+  l=[...l].sort((a,b)=>pinned(b)-pinned(a));
+  const vis=l.filter((s,i)=>i<RESTING||s.status!=='idle'||s.unread||leftOver(s)||pinned(s)||DRAFTS.has(s.id)||s.id===V.renaming||(!V.isNew&&s.id===V.sel)),m=l.length-vis.length;
+  return (V.more[k]?l:vis).map(sessRow).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
 }
 function drawList(){
   if(V.dragP)return;                                        // a heading is being dragged: drawing now would take it from under the pointer
   $('prog').classList.toggle('on',!A.fresh);$('list').classList.toggle('stale',A.ready&&!A.fresh);
   $('newBtn').classList.toggle('on',isHome()&&!V.page);$('newSess').classList.toggle('on',V.isNew&&!isHome()&&!V.pend&&!V.page);
-  $('bHist').innerHTML=`${svg('history')}<span>History</span>`;$('bHist').dataset.tip=V.compact?'History':'';$('bHist').dataset.tipD='Sessions that are done.';
+  renderFoot();
   if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
   const need=waiting(),groups=projGroups();
   if(V.compact){drawStrip(need,groups);return}
-  $('list').innerHTML=((need.length?`<div class="grp needs"><b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}`:'')+groups.map(([k,g])=>{
-    const shut=!!V.shut[k],n=g.list.filter(needsYou).length;
-    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${n?`<i class="dot"></i>`:''}${g.list.length}</small>`:''}<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':g.list.map(sessRow).join(''));
-  }).join(''))||`<div class="none inbox0">Nothing needs you.<br>Older sessions are under History.</div>`;
+  $('list').innerHTML=((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
+    const shut=!!V.shut[k],mk=g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':'';
+    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':groupRows(k,g.list));
+  }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`;
   if(V.fly)flyOff();
 }
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
-  const cur=!V.isNew&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}<u>${n}</u></button>`;
-  $('list').innerHTML=(need.length?btn('need','nd',svg('bell'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
-    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,g.list.length,g.name)).join('');
+  const cur=!V.isNew&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
+  $('list').innerHTML=(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
+    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,0,g.name)).join('');
   drawFly(need,groups);
 }
 function drawFly(need,groups){
   if(!V.fly)return;
   const at=[...$('list').querySelectorAll('[data-fly]')].find(b=>b.dataset.fly===V.fly),g=groups.find(x=>x[0]===V.fly)?.[1];if(!at)return flyOff();
   const f=$('cfly'),top=f.scrollTop,plus=V.fly==='need'?'':`<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span>`;
-  f.innerHTML=`<div class="grp" data-flyhead><b>${V.fly==='need'?'Needs you':esc(g.name)}</b>${plus}</div>`+(V.fly==='need'?need:g.list).map(sessRow).join('');
+  cardOff();f.innerHTML=`<div class="grp ${V.fly==='need'?'needs':''}" data-flyhead>${V.fly==='need'?svg('need'):tile(g.name,'s')+'</span>'}<b>${V.fly==='need'?'Needs you':esc(g.name)}</b>${plus}</div>`+(V.fly==='need'?need:g.list).map(sessRow).join('');
   f.hidden=false;const r=at.getBoundingClientRect();f.style.left=r.right+10+'px';f.style.top=Math.max(8,Math.min(r.top-6,innerHeight-f.offsetHeight-8))+'px';f.scrollTop=top}
 function flyOff(){if(!V.fly)return;V.fly=null;$('cfly').hidden=true;$('list').querySelector('.ptile.open')?.classList.remove('open')}
 document.addEventListener('pointerdown',e=>{if(V.fly&&!e.target.closest('#cfly,#smenu,[data-fly]'))flyOff()});
@@ -430,11 +456,12 @@ const listClick=e=>{
   const fl=e.target.closest('[data-fly]');if(fl){hideTip();const k=fl.dataset.fly;if(V.fly===k)flyOff();else{V.fly=k;renderList()}return}
   const g=e.target.closest('[data-grp]'),b=e.target.closest('[data-id]');
   if(e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();const k=g?g.dataset.grp:V.fly;flyOff();startSession(k)}
+  else if(e.target.closest('[data-smore]')){const k=e.target.closest('[data-smore]').dataset.smore;if(V.more[k])delete V.more[k];else V.more[k]=1;localStorage.setItem('ww.more',JSON.stringify(V.more));renderList()}
   else if(g){V.shut[g.dataset.grp]=!V.shut[g.dataset.grp];localStorage.setItem('ww.shut',JSON.stringify(V.shut));renderList()}
   else if(b&&!b.classList.contains('ren')){
-    const s=A.sessions.find(x=>x.id===b.dataset.id),d=e.target.closest('[data-dots]');
+    const s=A.sessions.find(x=>x.id===b.dataset.id);cardOff();
     if(e.target.closest('[data-done]')){e.stopPropagation();closePops();hideTip();setDone(s,!s.done)}
-    else if(d){e.stopPropagation();const r=d.getBoundingClientRect();openMenu(s.id,r.left,r.bottom+4)}
+    else if(e.target.closest('[data-spin]')){e.stopPropagation();hideTip();setPin(s,!pinned(s))}
     else{flyOff();openSession(s.id)}
   }
 };
@@ -455,12 +482,49 @@ $('list').onclick=$('cfly').onclick=listClick;
     renderList()});
   L.addEventListener('dragend',()=>{V.dragP=null;renderList()})}
 
+// The foot: the profile this conversation runs on (or a new session would), how much of its 5 hours is used and when they
+// start over; the week instead when that is the one near its end. A click opens the profiles in Settings.
+function renderFoot(){
+  const el=$('fLim'),p=profile(V.isNew?V.profile||A.next:curProfile())||A.profiles[0];el.hidden=!p;if(!p)return;
+  const wk=(p.d7||0)>=80&&(p.d7||0)>(p.h5||0),v=wk?p.d7:p.h5,at=wk?p.r7:p.r5,full=v>=100;
+  el.className='flim '+lvl(v??0);el.dataset.prof=p.name;
+  el.innerHTML=`<svg class="rg2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/>${v?`<circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${Math.min(100,v)} 100"/>`:''}</svg><span><b>${esc(p.name)}</b><small>${v==null?'Not read yet':`${v}%${wk?' of the week':''}${at?` · ${full?'clears':'resets'} in ${until(at)}`:''}`}</small></span>`;
+  el.dataset.tip=`5 hours ${p.h5==null?'not read yet':p.h5+'%'} · 7 days ${p.d7==null?'not read yet':p.d7+'%'}`;el.dataset.tipD='Opens the profiles.'}
+$('fLim').onclick=()=>{hideTip();openSettings(STABS.indexOf('Profiles'))};
+
+// The card beside a session you point at, in the sidebar or on Home: what it said or wants, where it works, and what is not
+// committed there. A command, or one question with a few answers, is answered right here.
+const CARD={id:null,on:0,off:0};
+function cardOff(){clearTimeout(CARD.on);clearTimeout(CARD.off);if(!CARD.id)return;CARD.id=null;$('scard').hidden=true}
+function cardPaint(){
+  const s=A.sessions.find(x=>x.id===CARD.id);if(!s)return cardOff();
+  const [a,acts]=askBits(s,true),w=H.d?.words?.[s.id],u=(H.d?.uncommitted||[]).find(u=>u.sessionId===s.id||(treeOf(s)?u.worktree===treeOf(s)&&u.root===s.root:u.cwd===s.top)),t=treeOf(s);
+  const say=s.status==='work'?s.line:s.status==='wait'?s.line:w?.text||s.say||'';
+  const rows=[t&&['Worktree',svg('tree')+esc(t)],s.branch&&['Branch',svg('branch')+esc(s.branch)],u&&['Changes',plural(u.count,'file')+' not committed'],s.profile&&A.profiles.length>1&&['Profile',esc(s.profile)]].filter(Boolean);
+  $('scard').dataset.sid=s.id;$('scard').innerHTML=`<h3>${esc(s.title)}</h3>${a||(say?`<p>${esc(say)}</p>`:'')}${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${acts}`;
+}
+function cardOn(id,el){
+  if(PHONE||V.renaming||V.menuFor||V.dragP)return;CARD.id=id;hideTip();if(!(Date.now()-H.at<60000))loadHome();cardPaint();if(!CARD.id)return;
+  const c=$('scard'),b=el.getBoundingClientRect();c.hidden=false;
+  const x=b.right+10+c.offsetWidth<=innerWidth-8?b.right+10:Math.max(8,b.left-c.offsetWidth-10);
+  c.style.left=x+'px';c.style.top=Math.max(8,Math.min(b.top,innerHeight-c.offsetHeight-8))+'px'}
+{const at=e=>{const el=e.target.closest?.('.sess[data-id]:not(.ren),.hr[data-sid]');return el&&[el.dataset.id||el.dataset.sid,el]};
+  for(const el of [$('list'),$('cfly'),$('dash')]){
+    el.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||e.buttons)return;const h=at(e);clearTimeout(CARD.on);
+      if(!h||e.target.closest('.sact,[data-tip]')){if(CARD.id)CARD.off=setTimeout(cardOff,120);return}
+      clearTimeout(CARD.off);if(CARD.id===h[0])return;CARD.on=setTimeout(()=>{const now=[...document.querySelectorAll(`.sess[data-id="${h[0]}"],.hr[data-sid="${h[0]}"]`)].find(x=>x.matches(':hover'));if(now)cardOn(h[0],now)},CARD.id?60:450)});
+    el.addEventListener('pointerleave',()=>{clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.off=setTimeout(cardOff,160)})}
+  $('scard').addEventListener('pointerenter',()=>{clearTimeout(CARD.off);clearTimeout(CARD.on)});$('scard').addEventListener('pointerleave',()=>{CARD.off=setTimeout(cardOff,160)});
+  $('list').addEventListener('scroll',cardOff,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')cardOff()});
+  $('scard').onclick=e=>{const s=A.sessions.find(x=>x.id===CARD.id);if(!s)return;const b=e.target.closest('[data-nact],[data-nopt]');
+    if(b){answerHere(s,b).finally(cardOff);cardPaint()}else if(e.target.closest('[data-nopen]')){cardOff();openSession(s.id)}}}
+
 /* ---------- session actions: rename, open elsewhere, archive, delete ---------- */
 function openMenu(id,x,y){
   const s=A.sessions.find(z=>z.id===id);if(!s)return;
   closePops();V.menuFor=id;
   const m=$('smenu');
-  m.innerHTML=`<button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
+  cardOff();m.innerHTML=`<button data-do="pin">${svg('pin')}${pinned(s)?'Unpin':'Pin'}</button><button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
   m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
   document.querySelector(`.sess[data-id="${id}"]`)?.classList.add('mopen');
 }
@@ -480,6 +544,7 @@ function sessAct(d,s){
   else if(d==='code')api('open-editor',{sessionId:s.id}).catch(fail);
   else if(d==='term')api(`sessions/${s.id}/terminal`,{}).catch(fail);
   else if(d==='done')setDone(s,!s.done);
+  else if(d==='pin')setPin(s,!pinned(s));
   else if(d==='serve')srvMenu($('bServe').offsetParent?$('bServe'):$('tray').hidden?null:$('tray'));
   else askDelete(s);
 }
@@ -535,20 +600,34 @@ $('dim').onclick=async e=>{
   try{await api(`sessions/${id}/delete`,{});A.sessions=A.sessions.filter(s=>s.id!==id);$('dim').hidden=true;leave(id)}
   catch(err){$('dim').hidden=true;oops(err.message)}
 };
-$('newBtn').onclick=()=>startNew();   // on the Wall, the message box slides up over it
+$('newBtn').onclick=()=>{if(inWall())setHome('pick');else newSession()};
 // New session: just the message box and your projects to pick from; what was typed for a new session stays
 // (On the Wall it stays there: the message box slides up over it.)
 function startSession(project){inWall()?startNew(project):newSession(project,true)}
 $('newSess').onclick=()=>startSession();
-// The projects it offers: those of the sidebar, in their order there, and the one picked. "Other…" opens the whole menu.
+// The projects it offers under the message box: those of the sidebar, in their order there, and the one picked. The search
+// looks through all of them; "Other folder…" opens the menu that also takes a path or makes a folder.
+let npQ='';
 function renderPick0(){
-  const el=$('npick'),on=!PHONE&&V.isNew&&!V.pend&&!isHome();el.hidden=!on;$('box').classList.toggle('plain',on);if(!on)return;$('hello').hidden=true;
-  const at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i])),l=A.projects.filter(p=>at.has(p.cwd)).sort((a,b)=>at.get(a.cwd)-at.get(b.cwd)).slice(0,6),cur=A.projects.find(p=>p.cwd===V.project);
-  for(const p of [cur,...A.projects])if(p&&!l.includes(p)&&(p===cur||l.length<3))l.push(p);
-  el.innerHTML=`<h2>New session in</h2><div>${l.map(p=>`<button class="${p===cur?'on':''}" data-np="${esc(p.cwd)}" data-tip-path="${esc(short(p.cwd))}">${tile(p.name,'s')}</span><span>${esc(p.name)}</span></button>`).join('')}<button data-npo>${svg('folder')}<span>Other…</span></button></div>`;
+  const el=$('npick'),on=!PHONE&&V.isNew&&!V.pend&&!isHome();el.hidden=!on;if(!on){npQ='';el.innerHTML='';return}
+  $('hello').hidden=false;$('hello').textContent='What should the agent do?';
+  if(!el.firstChild){el.innerHTML=`<header><h2>Projects</h2><label>${svg('search')}<input id="npQ" placeholder="Find a project" aria-label="Find a project" autocomplete="off" spellcheck="false"></label></header><div class="ntl" id="npT"></div>`}
+  const h=npTiles();if($('npT').innerHTML!==h)$('npT').innerHTML=h;
+}
+function npTiles(){
+  const at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i])),q=npQ.trim().toLowerCase(),cur=A.projects.find(p=>p.cwd===V.project);
+  let l=A.projects.filter(p=>at.has(p.cwd)).sort((a,b)=>at.get(a.cwd)-at.get(b.cwd));
+  if(q)l=[...l,...A.projects.filter(p=>!l.includes(p))].filter(p=>p.name.toLowerCase().includes(q)).slice(0,11);
+  else{for(const p of A.projects)if(l.length<3&&!l.includes(p))l.push(p);l=l.slice(0,5);if(cur&&!l.includes(cur))l=[cur,...l.slice(0,4)]}
+  const last=new Map();for(const s of A.sessions){const k=projKey(s);if(!(last.get(k)>s.mts))last.set(k,s.mts)}
+  const about=p=>{const n=(H.d?.uncommitted||[]).filter(u=>u.root===p.cwd).reduce((n,u)=>n+u.count,0),t=last.get(p.cwd);
+    return n?plural(n,'file')+' not committed':t?t>=dayStart()?'Used today':t>=dayStart(1)?'Used yesterday':`Used ${ago(t)} ago`:'Not used here yet'};
+  return l.map(p=>`<button class="${p===cur?'on':''}" data-np="${esc(p.cwd)}" data-tip-path="${esc(short(p.cwd))}">${tile(p.name)}</span><span><b>${esc(p.name)}</b><small>${about(p)}</small></span></button>`).join('')+`<button class="oth" data-npo>${svg('folder-open')}<span>Other folder…</span></button>`;
 }
 $('npick').onclick=e=>{const b=e.target.closest('[data-np]');hideTip();
-  if(b){V.project=b.dataset.np;render();loadDefaults();$('input').focus()}else if(e.target.closest('[data-npo]'))$('pProject').click()};
+  if(b){V.project=b.dataset.np;render();loadDefaults();$('input').focus()}else if(e.target.closest('[data-npo]')){e.stopPropagation();$('pProject').click()}};
+$('npick').oninput=e=>{if(e.target.id==='npQ'){npQ=e.target.value;$('npT').innerHTML=npTiles()}};
+$('npick').onkeydown=e=>{if(e.target.id!=='npQ')return;if(e.key==='Enter'){e.preventDefault();$('npT').querySelector('[data-np]')?.click()}else if(e.key==='Escape'&&npQ){e.stopPropagation();npQ=e.target.value='';$('npT').innerHTML=npTiles()}};
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.repeat||e.key.toLowerCase()!=='n'||e.target.closest?.('#xt,#lgx')||PHONE||!$('fdim').hidden||!$('sdim').hidden)return;
   e.preventDefault();startSession()});
 
@@ -561,7 +640,8 @@ function newSession(project,plain=false){
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
-  render();$('input').focus();loadDefaults();H.sig='';homeSoon();
+  if(plain&&!PHONE)loadHome();   // for what is not committed, on the project tiles
+  cardOff();render();if(PHONE||!isHome()||H.wc)$('input').focus();loadDefaults();H.sig='';homeSoon();
 }
 // A session as the service has it, and the live events that came while it was being read. The two travel apart, so
 // either may arrive first: the events wait until the read has landed, and only those numbered after it are applied,
@@ -2023,7 +2103,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey&&e.shiftKey&&!e.altKey&&!
   e.preventDefault();if(R){if(!R.done)stopVoice();return}startVoice(document.activeElement?.id==='qText'?'qText':'input')});
 
 /* ---------- settings dialog ---------- */
-const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications'],SORDER=[0,5,6,8,7,4,-1,1,2,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
+const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications','Reports'],SORDER=[0,5,6,8,7,4,-1,1,2,9,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null,PM=false; // PSel: the profile open on the Profiles page (null: the list); PM: its model menu is open; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
  // L: the sign-in terminal on screen {name, term, es, ro}; PE: a profile being renamed or asked about {name, kind}
@@ -2050,7 +2130,7 @@ function renderLook(pg){
   if(pg.dataset.look===key&&pg.querySelector('.hbgs')){for(const t of pg.querySelectorAll('[data-tk="constel"]'))skyMark(t);return}
   pg.dataset.look=key;
   const seg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
-  const tiles=list=>`<div class="hbgs">${list.filter(v=>!(v==='constel'&&ed!=='home')).map(v=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="hbg ${ed==='session'?'insession':ed==='side'?'inside':''}${BGCALM.includes(v)?' calm':''}${v==='paper'?' paperbg':''}" data-tk="${v}"></span><b>${BG.find(x=>x[0]===v)[1]}</b></button>`).join('')}</div>`;
+  const tiles=list=>`<div class="hbgs">${list.filter(v=>!(BGHOME.includes(v)&&ed!=='home')).map(v=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="hbg ${ed==='session'?'insession':ed==='side'?'inside':''}${BGCALM.includes(v)?' calm':''}${v==='paper'?' paperbg':''}" data-tk="${v}"></span><b>${BG.find(x=>x[0]===v)[1]}</b></button>`).join('')}</div>`;
   pg.innerHTML=`<div class="pgh">Look</div>
     <div class="srow"><span>Theme${th==='auto'?'<small>Follows your system.</small>':''}</span>${seg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>
     <div class="lhead"><span>Background</span>${seg(BGPLACES,ed,'bgp')}</div>
@@ -2086,6 +2166,7 @@ function renderSettings(){
   else if(stab===7)renderPhonePage(pg);
   else if(stab===8)renderNotifyPage(pg);
   else if(stab===4)renderLook(pg);
+  else if(stab===9)renderReports(pg);
   else if(stab===2){needSkills();const all=skillList();pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`:all.map(s=>`<div class="srow" data-tip="${esc(s.about)}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">/${esc(s.name)}</span><span class="sstate">${s.from}</span></div>`).join('')+`<div class="cap2" style="padding:10px 8px">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
   else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`<div class="srow"><span>Workwood</span><span class="sstate">${esc(about.version)}</span></div>
     ${updRow()}
@@ -2444,6 +2525,7 @@ $('dClose').onclick=closeSettings;
 $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettings()});
 $('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
 $('spage').onclick=async e=>{
+  if(stab===9&&reportClick(e.target))return;
   const s=e.target.closest('[data-set]'),l=e.target.closest('[data-login]');
   const rp=e.target.closest('[data-rplace]'),rs=e.target.closest('[data-rspd]');
   try{
@@ -2545,7 +2627,7 @@ $('spage').onchange=async e=>{
   window.workwood.onEnvStatus?.(now=>{st=now||{};draw()})}}
 
 /* ---------- sidebar width: full, or a strip of project tiles when room is short or you ask for it ---------- */
-const RZ={side:{min:200,max:420,strip:150,def:268},panel:{min:340,conv:480}};
+const RZ={side:{min:200,max:420,strip:150,def:296},panel:{min:340,conv:480}};
 let sideW=+localStorage.getItem('ww.sideW')||0,pwKind='pv',pwCanFull=false,pwLive=0;   // sideW 0: the default; pwKind: pv (a preview) or side; pwLive: the share being dragged
 const pwKey=k=>'ww.panelW.'+k;
 const pwSaved=k=>{const f=+localStorage.getItem(pwKey(k));return f>0&&f<1?f:0};
@@ -2562,7 +2644,7 @@ const autoCompact=()=>{if(innerWidth<1000)return true;
   return rest-pwPx(rest)<RZ.panel.conv};     // a side panel must leave the conversation room to read
 function fitSide(){const c=!PHONE&&(sidePref==='compact'||(sidePref==='auto'&&autoCompact()));if(c===V.compact)return;
   V.compact=c;document.querySelector('.app').classList.toggle('compact',c);hideTip();
-  $('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';flyOff();renderList()}
+  $('bSide').innerHTML=svg(c?'panel-open':'panel');$('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';flyOff();renderList()}
 function setSide(p){sidePref=p;localStorage.setItem('ww.side',p);fitSide()}
 const toggleSide=()=>{const a=autoCompact();setSide(V.compact?(a?'full':'auto'):(a?'auto':'compact'))};
 $('bSide').onclick=toggleSide;
@@ -2578,7 +2660,7 @@ function dragEdge(el,move,done){
       el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);done()};
     el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
 function rzTag(x,text,snap,left){const t=$('rzTag');t.hidden=x==null;if(t.hidden)return;t.textContent=text;t.style.left=x+'px';t.classList.toggle('snap',!!snap);t.classList.toggle('l',!!left)}
-dragEdge($('rszS'),x=>{const r=document.querySelector('.side').getBoundingClientRect(),w=x-r.left;
+dragEdge($('rszS'),x=>{const r=document.querySelector('.side').getBoundingClientRect(),w=x+4-r.left;   // the handle's middle is 4 px inside the edge
   if(w<RZ.side.strip){if(!V.compact)setSide('compact');rzTag(r.left+60,'Strip',1);return}
   sideW=Math.round(Math.max(RZ.side.min,Math.min(RZ.side.max,w)));applySw();
   if(V.compact)setSide(autoCompact()?'full':'auto');
@@ -2952,8 +3034,13 @@ async function makeDefault(patch){
     if(V.isNew&&V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}renderComposer();if(PD?.name===who)PD={name:who,d};renderSettings()}
   catch(err){oops(err.message)}
 }
+// A menu of the message box opens up, or down where there is more room (New session, with the box mid-page), and fits what is there.
+function placePop(m){
+  m.classList.remove('down');m.style.maxHeight='';if(PHONE||!m.closest('.composer'))return;
+  const b=m.parentElement.getBoundingClientRect(),pg=$('main').getBoundingClientRect(),up=b.top-pg.top-16,below=pg.bottom-b.bottom-16;
+  m.classList.toggle('down',m.offsetHeight>up&&below>up);m.style.maxHeight=Math.min(innerHeight*.6,Math.max(m.classList.contains('down')?below:up,160))+'px'}
 function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('emenu').hidden=true;$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;srvCardOff();V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
-const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;$(btn).classList.add('open');then?.()}};
+const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
 $('pModel').onclick=toggle('pModel','mModel',loadModels);
@@ -2963,7 +3050,7 @@ $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data
     try{await api('default-mode',{profile:who,mode:m});if(curProfile()===who)V.def.mode=m;renderComposer()}catch(err){oops(err.message)}}};
 // Menus close when you press anywhere outside them. (Listening for a click instead let a second click event, which some
 // windows deliver for one press, close a menu the moment it opened.)
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe,[data-dots]'))closePops()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe'))closePops()});
 // The model menu on a profile's page: taken away without drawing the page again, so what you pressed still gets its click.
 const closePM=()=>{const m=$('spage').querySelector('.pmm'),was=PM;PM=false;m?.remove();return was&&!!m};
 document.addEventListener('pointerdown',e=>{if(PM&&!e.target.closest('.pmm,[data-pmenu]'))closePM()});
@@ -3414,10 +3501,10 @@ async function sendText(text,asProfile,attachments){
 /* ---------- home: where you left off ---------- */
 // Shown in place of an empty new session: the message box stays under it, so starting new work is still one step.
 // Three views of the same things: what to pick up, each project, and when you worked.
-const H={seen:new Set(),d:null,act:null,fresh:false,view:(v=>v==='week'?'time':v)(localStorage.getItem('ww.home')||'pick'),busy:false,again:false,sig:'',actAt:0,actBusy:false};
-const HVIEWS=[['pick','Pick up','Where each piece of work was left'],['projects','Projects','Each project at a glance'],['time','Time','When you worked: a day, a week or 30 days'],['wall','Wall','The background and what’s running, to watch from']];
+const H={seen:new Set(),d:null,act:null,fresh:false,view:localStorage.getItem('ww.home')==='wall'?'wall':'pick',busy:false,again:false,sig:'',actAt:0,actBusy:false};
 const wallOn=()=>localStorage.getItem('ww.wall')!=='off'&&!PHONE;
-const homeViews=()=>HVIEWS.filter(v=>v[0]!=='wall'||wallOn());
+// Home is one page; the Wall is a button away, and brings you back.
+const setHome=v=>{H.view=v;localStorage.setItem('ww.home',v);hideTip();cardOff();renderHome();$('scroll').scrollTop=0};
 const inWall=()=>isHome()&&H.view==='wall'&&wallOn();
 // Starting something from the Wall stays on the Wall: the message box slides up from the bottom, over the sky.
 // Esc, or a click on the open sky, puts it away again (what you wrote is kept as the new session's draft).
@@ -3436,21 +3523,20 @@ function saveHome(){try{localStorage.setItem(HCACHE,JSON.stringify({d:H.d,act:H.
 const skl=(w,c='')=>`<span class="sk ${c}" style="width:${w}"></span>`;
 const isHome=()=>V.isNew&&!V.plain&&!V.pend&&A.ready&&A.sessions.length>0;
 async function loadHome(){
-  if(H.busy){H.again=true;return}H.busy=true;
+  if(H.busy){H.again=true;return}H.busy=true;H.at=Date.now();
   try{H.d=await api('home');H.fresh=true;saveHome()}catch{}
   H.busy=false;if(H.again){H.again=false;return loadHome()}
-  renderHome();
+  renderHome();renderPick0();if(CARD.id&&!$('scard').hidden)cardPaint();
 }
 async function loadActivity(force){
   if(H.actBusy||(!force&&H.act&&Date.now()-H.actAt<300000))return;H.actBusy=true;
   try{H.act=await api('home/activity');H.actAt=Date.now();saveHome()}catch{}
-  H.actBusy=false;renderHome();
+  H.actBusy=false;renderHome();if(stab===9)renderSettings();
 }
 // It follows what changes while you look at it: a session's state or time, a profile's reading.
 const homeSig=()=>A.sessions.map(s=>s.id+s.mts+s.status+(s.unread?1:0)).join()+A.profiles.map(p=>p.name+p.at+p.h5+p.d7+(p.reading?1:0)).join();
 let homeT=null;
 function homeSoon(){if(!isHome())return;const g=homeSig();if(g===H.sig&&H.d)return;H.sig=g;clearTimeout(homeT);homeT=setTimeout(()=>{loadHome();loadActivity()},H.fresh?2500:0)}
-const homeUrl=f=>`${A.preview}/${f.sessionId}/${f.path.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join('/')}?v=${f.v}`;
 const dayStart=(back=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-back);return d.getTime()/1000};
 const dayName=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
 const hsec=(k,title,right,body)=>[k,`<section class="hs hs-${k}"><h4><span>${title}</span><span class="gap"></span>${right||''}</h4>${body}</section>`];
@@ -3460,10 +3546,14 @@ const pickups=n=>A.sessions.filter(s=>!s.done).sort((a,b)=>(b.status==='wait')-(
 // can show all of it: a command, or one question with a few options. Anything larger is reviewed in the session.
 // The command or file it waits on; a file by its path in the session's folder.
 const askWhat=s=>s.ask.what.startsWith(s.cwd+'/')?s.ask.what.slice(s.cwd.length+1):short(s.ask.what);
-function leftCard(s){
+function askBits(s,parts){
   const a=s.status==='wait'&&!s.outside&&!s.term?s.ask:null,busy=NOW.busy.has(s.id)?' disabled':'',btn=(t,d,c='')=>`<button class="qbtn ${c}" ${d}${busy}>${esc(t)}</button>`;
-  const acts=a?.kind==='permission'?`${a.what?`<code class="${a.cut?'cut':''}">${esc(askWhat(s))}</code>`:`<p>${esc(s.line)}</p>`}<span class="hca">${a.cut?btn('Review','data-nopen','pri'):btn('Allow once','data-nact="allow"','pri')}${btn('Deny','data-nact="deny"')}</span>`
-    :a?.opts?`<p class="hq">${esc(a.q)}</p><span class="hca">${a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join('')}</span>`:'';
+  const said=a?.kind==='permission'?a.what?`<code class="${a.cut?'cut':''}">${esc(askWhat(s))}</code>`:`<p>${esc(s.line)}</p>`:a?.opts?`<p class="hq">${esc(a.q)}</p>`:'';
+  const acts=!said?'':`<span class="hca">${a.opts?a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join(''):(a.cut?btn('Review','data-nopen','pri'):btn('Allow once','data-nact="allow"','pri'))+btn('Deny','data-nact="deny"')}</span>`;
+  return parts?[said,acts]:said+acts;
+}
+function leftCard(s){
+  const acts=askBits(s);
   if(acts)return `<div class="hcard waits" data-sid="${s.id}"><button class="hct">${tile(s.project,'s')}</span><b>${esc(s.title)}</b></button>${acts}</div>`;
   const w=H.d?.words?.[s.id],say=w?.ask||w?.first||w?.text||(s.status==='work'?s.line:'');
   const chip=s.status==='wait'?`<span class="hchip w">${esc(askLabel(s.line))}</span>`:s.status==='work'?`<span class="hchip"><i class="spin"></i>Working</span>`:s.unread?'<span class="hchip">New</span>':'';
@@ -3476,6 +3566,7 @@ function winMeter(p,k,tr){
   const v=p[k],r=p[WIN[k][1]],h=k==='h5',rate=tr?.[h?'rate5':'rate7'],eta=tr?.[h?'eta5':'eta7'],full=v>=100;
   const when=eta?(h?clock(eta*1000):new Date(eta*1000).toLocaleDateString([],{weekday:'short'})+' '+clock(eta*1000)):'';
   const more=[r?`${full?'Clears':'Resets'} ${fullAt(r)}.`:'',rate!=null?`Used at ${rate.toFixed(1)}% an hour${when&&!full?`, which reaches the limit ${h?'at':'on'} ${when}`:''}.`:''].filter(Boolean).join(' ');
+  if(!PHONE)return `<span class="hlx ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5 hours':'7 days'}</span><span class="trk ${lvl(v??0)}"><i style="left:0;width:${Math.min(100,v||0)}%"></i></span><b>${v==null?'–':v+'%'}</b></span>`;
   return `<span class="hlw ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5h':'7d'}</span><i><u style="width:${Math.min(100,v||0)}%"></u></i><b>${v==null?'–':v+'%'}</b><small>${r?`${full?'clears':'resets'} in ${until(r)}`:''}</small></span>`;
 }
 function profRow(p,tr){
@@ -3487,32 +3578,40 @@ const limRead=()=>{const at=A.profiles.map(p=>p.at).filter(Boolean);if(A.profile
 const limits=()=>{if(!A.profiles.length)return null;const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t])),busy=A.profiles.some(p=>p.reading);
   return hsec('lim','Limits',`<button class="ib hrf ${busy?'busy':''}" data-limrefresh data-tip="Read the limits again" data-tip-d="${limRead()}. Nothing is sent to Claude.">${svg('refresh')}</button>`,`<div class="hlims">${A.profiles.map(p=>profRow(p,tr.get(p.name))).join('')}</div>`)};
 
-const where=u=>u.worktree?`${svg('tree')}${esc(u.worktree)}`:u.branch?`${svg('branch')}${esc(u.branch)}`:'';
-const notCommitted=()=>{const l=H.d?.uncommitted||[];
-  if(!H.d)return hsec('unc','Not committed','',`<div class="hrows">${[0,1].map(()=>`<div class="hrow">${skl('18px','sq')}${skl('90px','ln')}<span class="gap"></span>${skl('120px','ln')}</div>`).join('')}</div>`);
-  if(!l.length)return null;
-  return hsec('unc','Not committed','',`<div class="hrows">${l.map(u=>`<button class="hrow" data-ch="${u.sessionId}" data-tip="${esc(short(u.cwd))}">${tile(u.project,'s')}</span><b>${esc(u.project)}</b><span class="hbr">${where(u)}</span><span class="gap"></span><span class="hn">${plural(u.count,'file')} · <i>+${u.add}</i> <u>−${u.del}</u></span><time>${ago(u.mts)}</time></button>`).join('')}</div>`)};
-const madeLately=()=>{const l=H.d?.made||[];if(!A.preview)return null;
-  if(!H.d)return hsec('made','Made lately','',`<div class="hshots">${[0,1,2,3].map(()=>`<div class="hc hshot"><span class="ht">${skl('100%','fill')}</span><span class="cap">${skl('60%','ln')}</span></div>`).join('')}</div>`);
-  if(!l.length)return null;
-  return hsec('made','Made lately','',`<div class="hshots">${l.slice(0,8).map(f=>{const s=A.sessions.find(x=>x.id===f.sessionId);
-    return `<button class="hc hshot" data-made="${esc(f.path)}" data-sid="${f.sessionId}" data-tip-path="${esc(f.path)}"><span class="ht k-${f.kind}">${H.fresh?thumb(f,homeUrl(f)):''}</span><span class="cap"><b>${esc(f.name)}</b><span>${esc(s?.title||'')}</span></span></button>`}).join('')}</div>`)};
-
-function perDay(turns,days,back=0){const base=dayStart(days-1+back),out=new Array(days).fill(0);for(const t of turns){const i=Math.floor((t-base)/86400);if(i>=0&&i<days)out[i]++}return out}
-// Projects: each one worked on this month, newest first, with where its latest session was left.
-function projectsView(){
-  const now=Date.now()/1000,by=new Map();
-  for(const s of [...A.sessions].sort((a,b)=>b.mts-a.mts)){const k=s.root||s.cwd;if(now-s.mts>30*86400)continue;if(!by.has(k))by.set(k,{root:k,name:s.project,list:[]});by.get(k).list.push(s)}
-  const act=new Map((H.act?.projects||[]).map(p=>[p.root,p]));
-  const cards=[...by.values()].slice(0,12).map(g=>{const s=g.list[0],w=H.d?.words?.[s.id],open=g.list.filter(x=>!x.done).length,ask=g.list.some(x=>x.status==='wait');
-    const unc=(H.d?.uncommitted||[]).filter(u=>u.root===g.root),files=unc.reduce((n,u)=>n+u.count,0),d=act.has(g.root)?perDay(act.get(g.root).turns,14):null,mx=Math.max(1,...(d||[0]));
-    return `<div class="pj ${ask?'waits':''}" data-sid="${s.id}"><div class="pjt">${tile(g.name)}</span><span class="pjn"><b>${esc(g.name)}</b><small>${open?plural(open,'open session'):'nothing open'}</small></span><span class="gap"></span><button class="ib" data-pnew="${esc(g.root)}" data-tip="New session in ${esc(g.name)}">${svg('plus')}</button></div>
-      <div class="pjl"><b>${esc(s.title)}</b><time>${ago(s.mts)}</time></div><p>${esc(w?.ask||w?.text||'')}</p>
-      <div class="pjm">${s.branch?`<span>${svg('branch')}${esc(s.branch)}</span>`:''}${files?`<span class="w">${plural(files,'file')} not committed</span>`:''}<span class="gap"></span>${d?`<span class="bars" data-tip="${plural(d.reduce((a,b)=>a+b,0),'message')} in the last 2 weeks">${d.map(n=>`<i style="height:${n?3+Math.round(n/mx*17):1}px" class="${n?'':'z'}"></i>`).join('')}</span>`:''}</div></div>`}).join('');
-  return [['projects',`<section class="hs"><div class="pjs">${cards}<button class="pj add" data-pnew="">${svg('plus')}<span>New session somewhere else</span></button></div></section>`]];
+// Home on the PC (design/round104.html): what is going on, in a sentence; the day by project; what happened since you looked;
+// and each profile's limits. There is nothing to fill in: New session is for that.
+const NUM=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'],say9=n=>NUM[n]||String(n);
+function homeSays(){
+  const l=A.sessions.filter(s=>!s.done),w=l.filter(s=>s.status==='wait').length,k=l.filter(s=>s.status==='work').length,u=l.filter(s=>s.unread).length;
+  const p=[w&&`${say9(w)} need${w===1?'s':''} you`,k&&`${say9(k)} ${k===1?'is':'are'} working`,!w&&!k&&u&&`${say9(u)} finished`].filter(Boolean);
+  return p.length?p.map((t,i)=>i?t[0].toLowerCase()+t.slice(1):t).join(', '):'All quiet'}
+const hcard=(k,title,body)=>`<section class="hcd h-${k}"><h2>${title}</h2>${body}</section>`;
+// Each project worked on today, along the day: its stretches of work, and how it stands.
+function todayCard(){
+  const t0=dayStart(),now=Date.now()/1000,rows=(H.act?.projects||[]).map(p=>({...p,b:p.blocks.filter(b=>b[1]>t0).map(b=>[Math.max(b[0],t0),b[1]])})).filter(p=>p.b.length);
+  const at=p=>A.sessions.filter(s=>projKey(s)===p.root&&!s.done);
+  for(const s of A.sessions)if(s.mts>t0&&!s.done&&!rows.some(p=>p.root===projKey(s)))rows.push({root:projKey(s),name:s.project,b:[[s.mts-60,s.mts]]});   // newer than the last reading of the histories
+  if(!H.act&&!rows.length)return hcard('today','Today',[0,1,2].map(()=>`<div class="hr">${skl('18px','sq')}${skl('80px','ln')}<span class="trk"></span></div>`).join(''));
+  if(!rows.length)return hcard('today','Today','<p>Nothing yet today.</p>');
+  const from=Math.min(t0+8*3600,...rows.map(p=>p.b[0][0])),to=Math.max(now,from+12*3600),pc=t=>((t-from)/(to-from)*100).toFixed(1);
+  rows.sort((a,b)=>b.b[b.b.length-1][1]-a.b[a.b.length-1][1]);
+  return hcard('today','Today',rows.slice(0,6).map(p=>{const l=at(p),n=k=>l.filter(s=>s.status===k).length,w=n('wait'),k=n('work'),f=l.filter(s=>s.status==='idle'&&s.mts>t0).length,files=(H.d?.uncommitted||[]).filter(u=>u.root===p.root).reduce((n,u)=>n+u.count,0);
+    return `<div class="hr" style="--h:${hueOf(p.name)}">${tile(p.name)}</span><span class="pn">${esc(p.name)}</span><span class="trk day" data-tip="${esc(p.b.map(b=>clock(b[0]*1000)+'–'+clock(b[1]*1000)).join(', '))}"${files?` data-tip-d="${plural(files,'file')} not committed"`:''}>${p.b.map(b=>`<i style="left:${pc(b[0])}%;width:max(4px,${(pc(b[1])-pc(b[0])).toFixed(1)}%)"></i>`).join('')}</span><small class="rt ${w?'w':''}">${w?w+' waiting':k?k+' working':f?f+' finished':'Quiet'}</small></div>`}).join(''));
+}
+// Who waits first (three at most, so they never crowd out the news; the sidebar has them all), then what finished unread, what works, and what else finished today.
+function sinceCard(){
+  const t0=dayStart(),rank=s=>s.status==='wait'?0:s.unread?1:s.status==='work'?2:3;
+  const l=A.sessions.filter(s=>!s.done&&(rank(s)<3||s.mts>t0)).sort((a,b)=>rank(a)-rank(b)||(rank(a)?b.mts-a.mts:(a.waitNo||0)-(b.waitNo||0))).filter((s,i)=>i<3||rank(s)).slice(0,6);
+  return hcard('since','Since you looked',l.length?l.map(s=>`<button class="hr" data-sid="${s.id}">${tile(s.project)}</span><span class="gx"><b>${esc(s.title)}</b><small class="${s.status==='wait'?'w':''}">${esc(s.status!=='idle'?s.line:s.say||'Finished')}</small></span><time>${ago(s.mts)}</time></button>`).join(''):'<p>Nothing new.</p>');
+}
+function limitCards(){
+  const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t]));
+  return A.profiles.length?`<div class="hpfs">${A.profiles.map(p=>{const full=Math.max(p.h5||0,p.d7||0)>=100,why=p.failed&&WHY[p.failed],r=full&&(p.d7||0)>=100?p.r7:p.r5,t=tr.get(p.name),say=why?why.split(' · ')[0]:p.reading&&!p.at?'Reading…':r?`${full?'Clears':'Resets'} in ${until(r)}`:'';
+    return `<button class="hcd hpf" data-prof="${esc(p.name)}"><span class="top"><b>${esc(p.name)}</b><small class="${full?'hot':why?'w':''}">${esc(say)}</small></span>${winMeter(p,'h5',t)}${winMeter(p,'d7',t)}</button>`}).join('')}</div>`:'';
 }
 
-// Time: when you worked, as a day, a week or the last 30 days, in rows per project or per profile. A day and a week
+function perDay(turns,days,back=0){const base=dayStart(days-1+back),out=new Array(days).fill(0);for(const t of turns){const i=Math.floor((t-base)/86400);if(i>=0&&i<days)out[i]++}return out}
+// Settings, Reports: when you worked, as a day, a week or the last 30 days, in rows per project or per profile. A day and a week
 // show each stretch of work; 30 days is a heatmap of the messages you wrote. A click on a day opens that day.
 const TV={scale:localStorage.getItem('ww.tscale')||'week',by:localStorage.getItem('ww.tby')||'projects',back:0};
 const TSCALES=[['day','Day'],['week','Week'],['30','30 days']],TMAX={day:29,week:3,30:0};
@@ -3536,7 +3635,7 @@ function timeView(){
   const stat=(v,l,c='')=>`<div class="hstat ${c}"><b>${a?esc(String(v)):skl('56px','num')}</b><span>${l}</span></div>`;
   const stats=TV.scale==='day'
     ?[stat(hrs(secs),'hours of work'),stat(msgs,msgs===1?'message':'messages'),stat(all.length,all.length===1?'stretch':'stretches'),stat(all.length?clock(Math.min(...all.map(b=>b[0]))*1000)+'–'+clock(Math.min(r.e,Math.max(...all.map(b=>b[1])))*1000):'–','first to last','rng')]
-    :[stat(hrs(secs),'hours of work'),stat(msgs,msgs===1?'message':'messages'),stat(perDayS.size,perDayS.size===1?'day worked':'days worked'),stat(best?dayName(best[0]):'–','busiest day')];
+    :[stat(hrs(secs),'hours of work'),stat(msgs,msgs===1?'message':'messages'),stat(perDayS.size,perDayS.size===1?'day worked':'days worked'),stat(best?new Date(best[0]*1000).toLocaleDateString([],{day:'numeric',month:'short'}):'–','busiest day')];
   // the bar above: scale, back and forth, and what the rows are
   const max=TMAX[TV.scale];
   const bar=`<div class="ttb"><div class="dseg">${TSCALES.map(([k,n])=>`<button class="${TV.scale===k?'on':''}" data-tscale="${k}">${n}</button>`).join('')}</div>
@@ -3570,36 +3669,37 @@ function renderHome(){
   renderNow();skyPaint();
   if(!on)return;
   if(H.view==='wall'&&!wallOn())H.view='pick';
-  $('dseg').innerHTML=homeViews().map(([k,n,t])=>`<button class="${H.view===k?'on':''}" data-hv="${k}" data-tip="${t}">${n}</button>`).join('');
-  const parts=PHONE?[pcLine(),leftOff(),limits()].filter(Boolean):H.view==='wall'?[]:H.view==='projects'?projectsView():H.view==='time'?timeView():[leftOff(),limits(),notCommitted(),madeLately()].filter(Boolean);
-  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));fitThumbs();
+  $('dseg').innerHTML=inWall()?`<button data-hv="pick">${svg('home')}Home</button>`:wallOn()?`<button data-hv="wall" data-tip="The background and what’s running, to watch from">${svg('monitor')}Wall</button>`:'';
+  const parts=PHONE?[pcLine(),leftOff(),limits()].filter(Boolean):H.view==='wall'?[]:[['say',`<h1 class="hh1">${homeSays()}</h1>`],['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));if(CARD.id&&!$('scard').hidden)cardPaint();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
 }
-$('dseg').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;H.view=b.dataset.hv;localStorage.setItem('ww.home',H.view);hideTip();renderHome();$('scroll').scrollTop=0};
+$('dseg').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;setHome(b.dataset.hv)};
 $('dash').onclick=async e=>{
   const t=e.target;
-  const pn=t.closest('[data-pnew]');if(pn){e.stopPropagation();hideTip();if(pn.dataset.pnew)newSession(pn.dataset.pnew);else{newSession();$('pProject').click()}return}
-  const tsc=t.closest('[data-tscale]');if(tsc){TV.scale=tsc.dataset.tscale;TV.back=0;localStorage.setItem('ww.tscale',TV.scale);hideTip();renderHome();return}
-  const tby=t.closest('[data-tby]');if(tby){TV.by=tby.dataset.tby;localStorage.setItem('ww.tby',TV.by);hideTip();renderHome();return}
-  const tst=t.closest('[data-tstep]');if(tst){TV.back=Math.max(0,Math.min(TMAX[TV.scale],TV.back+ +tst.dataset.tstep));renderHome();return}
-  const td=t.closest('[data-tday]');if(td){TV.scale='day';TV.back=+td.dataset.tday;hideTip();renderHome();return}
   if(t.closest('[data-limrefresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderHome();return}
   const an=t.closest('[data-nact],[data-nopt]');if(an){const x=A.sessions.find(x=>x.id===an.closest('[data-sid]').dataset.sid);if(x)answerHere(x,an);return}
   const pr=t.closest('[data-prof]');if(pr){if(PHONE)return;hideTip();openSettings(STABS.indexOf('Profiles'),pr.dataset.prof);return}
-  const m=t.closest('[data-made]');if(m){hideTip();await openSession(m.dataset.sid);if(V.sel===m.dataset.sid&&V.work.some(f=>f.path===m.dataset.made))showWork(m.dataset.made,true);return}
-  const c=t.closest('[data-ch]');if(c){hideTip();await openSession(c.dataset.ch);if(V.sel===c.dataset.ch){V.side='changes';V.pv=null;renderPanel();loadChanges()}return}
-  const s=t.closest('[data-sid]');if(s){hideTip();openSession(s.dataset.sid)}
+  const s=t.closest('[data-sid]');if(s){hideTip();cardOff();openSession(s.dataset.sid)}
 };
-new ResizeObserver(fitThumbs).observe($('dash'));
+// Reports, in Settings.
+function renderReports(pg){loadActivity();pg.innerHTML='<div class="pgh">Reports</div>'+timeView().map(([,h])=>h).join('')}
+function reportClick(t){
+  const tsc=t.closest('[data-tscale]'),tby=t.closest('[data-tby]'),tst=t.closest('[data-tstep]'),td=t.closest('[data-tday]');if(!(tsc||tby||tst||td))return false;
+  if(tsc){TV.scale=tsc.dataset.tscale;TV.back=0;localStorage.setItem('ww.tscale',TV.scale)}
+  else if(tby){TV.by=tby.dataset.tby;localStorage.setItem('ww.tby',TV.by)}
+  else if(tst)TV.back=Math.max(0,Math.min(TMAX[TV.scale],TV.back+ +tst.dataset.tstep));
+  else{TV.scale='day';TV.back=+td.dataset.tday}
+  hideTip();renderSettings();return true}
 
 // Backgrounds: one for Home, one behind a session, one behind the sidebar, each chosen under Settings, Look and kept in
 // this window. The moving kinds are slow fields in the projects' colours; the calm ones are made for reading. Motion says
 // when a background may move (always, only while an agent works, never) and Warn at limits adds a glow near a limit —
 // two settings, so any mix works: still with a glow, moving only while working with none, and so on.
-const BG=[['aurora','Aurora'],['caustics','Caustics'],['orbits','Orbits'],['constel','Constellation'],['paper','Paper'],['dusk','Dusk'],['edges','Edges'],['lines','Lines'],['none','None']];
-const BGMOVE=['aurora','caustics','orbits','constel'],BGCALM=['paper','dusk','edges','lines'],BGSTILL=['paper','lines','none'];
-const BGDEF={home:{kind:'aurora',motion:'always',limits:true},session:{kind:'none',motion:'working',limits:true},side:{kind:'none',motion:'working',limits:false}};
+const BG=[['horizon','Horizon'],['aurora','Aurora'],['caustics','Caustics'],['orbits','Orbits'],['constel','Constellation'],['paper','Paper'],['dusk','Dusk'],['edges','Edges'],['lines','Lines'],['none','None']];
+const BGMOVE=['aurora','caustics','orbits','constel'],BGCALM=['horizon','paper','dusk','edges','lines'],BGSTILL=['horizon','paper','lines','none'],BGHOME=['constel','horizon'];
+const BGDEF={home:{kind:'horizon',motion:'always',limits:true},session:{kind:'none',motion:'working',limits:true},side:{kind:'none',motion:'working',limits:false}};
 const BGPLACES=[['home','Home'],['session','Sessions'],['side','Sidebar']];
 // The Home background's old keys carry over once.
 {const o=localStorage.getItem('ww.hbg');if(o!=null&&localStorage.getItem('ww.bg.home')==null)localStorage.setItem('ww.bg.home',o);
@@ -3607,7 +3707,7 @@ const BGPLACES=[['home','Home'],['session','Sessions'],['side','Sidebar']];
  localStorage.removeItem('ww.hbg');localStorage.removeItem('ww.hlive')}
 function bgOf(place){
   const d=BGDEF[place],k=localStorage.getItem('ww.bg.'+place),m=localStorage.getItem('ww.motion.'+place),l=localStorage.getItem('ww.limits.'+place);
-  const kind=BG.some(x=>x[0]===k)&&!(k==='constel'&&place!=='home')?k:d.kind;   // the constellation maps the inbox: Home only
+  const kind=BG.some(x=>x[0]===k)&&!(BGHOME.includes(k)&&place!=='home')?k:d.kind;   // the constellation maps the inbox, and the sky is the day's: Home only
   return {kind,motion:['always','working','never'].includes(m)?m:d.motion,limits:l==null?d.limits:l==='on'};
 }
 const setBg=(place,what,v)=>{localStorage.setItem(`ww.${what}.${place}`,v);renderBgs()};
@@ -3623,6 +3723,7 @@ function hbgHTML(kind){
   if(kind==='aurora')return '<span class="fld blob b1"></span><span class="fld blob b2"></span><span class="fld blob b3"></span>';
   if(kind==='caustics')return '<span class="fld caustic c1"></span><span class="fld caustic c2"></span><span class="fld caustic c3"></span>';
   if(kind==='orbits')return '<span class="fld tone"></span><span class="fld orbits"><i style="--h:var(--h1)"></i><i style="--h:var(--h2)"></i><i style="--h:var(--h3)"></i></span>';
+  if(kind==='horizon'){const h=new Date().getHours();return `<span class="fld horizon ${h>=9&&h<17?'day':h>=21||h<6?'night':''}"></span>`}
   if(kind==='paper')return '<span class="fld paper"></span><span class="fld fibre"></span>';
   if(kind==='dusk')return '<span class="fld dusk"></span>';
   if(kind==='edges')return '<span class="fld edges"></span>';
@@ -3961,19 +4062,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 $('bDone').onclick=()=>{const s=selSession();if(s)setDone(s,!s.done)};
 
 /* ---------- find: every session, in the inbox or done, by its name, project or branch ---------- */
-let fSel=0,fHits=[],fHist=false;
+let fSel=0,fHits=[];
 function renderFinder(){
   const q=$('fQ').value.trim().toLowerCase(),hit=A.sessions.filter(s=>!q||(s.title+' '+s.project+' '+(s.branch||'')+' '+(s.line||'')).toLowerCase().includes(q)).sort((a,b)=>b.mts-a.mts);
-  const inb=fHist?[]:hit.filter(s=>!s.done).slice(0,30),dn=hit.filter(s=>s.done).slice(0,fHist?200:60);fHits=inb.concat(dn);fSel=Math.min(fSel,Math.max(fHits.length-1,0));
-  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.branch?`<i class="fbr">${svg('branch')}${esc(s.branch)}</i>`:''}${s.line?' · '+esc(s.line):''}</span>${fHist?'<em class="reop" data-reop>Reopen</em>':''}${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
-  $('fList').innerHTML=(inb.length?'<div class="lab">In the sidebar</div>'+inb.map(row).join(''):'')+(dn.length?'<div class="lab">Done</div>'+dn.map((s,i)=>row(s,i+inb.length)).join(''):'')||`<div class="lab" style="padding:14px 12px">${q?'No session matches.':fHist?'Nothing is done yet.':'No sessions yet.'}</div>`;
+  const inb=hit.filter(s=>!s.done).slice(0,30),dn=hit.filter(s=>s.done).slice(0,q?200:60);fHits=inb.concat(dn);fSel=Math.min(fSel,Math.max(fHits.length-1,0));
+  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.branch?`<i class="fbr">${svg('branch')}${esc(s.branch)}</i>`:''}${s.line?' · '+esc(s.line):''}</span>${s.done?'<em class="reop" data-reop>Reopen</em>':''}${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
+  $('fList').innerHTML=(inb.length?'<div class="lab">In the sidebar</div>'+inb.map(row).join(''):'')+(dn.length?'<div class="lab">Done</div>'+dn.map((s,i)=>row(s,i+inb.length)).join(''):'')||`<div class="lab" style="padding:14px 12px">${q?'No session matches.':'No sessions yet.'}</div>`;
   $('fList').querySelector('.on')?.scrollIntoView({block:'nearest'});
 }
-// History is the same search over the sessions that are done, where Reopen puts one back in the sidebar.
-function openFinder(hist=false){fHist=hist;$('fQ').placeholder=hist?'Find a session that is done':'Find a session';closePops();flyOff();hideTip();$('fdim').hidden=false;$('fQ').value='';fSel=0;renderFinder();$('fQ').focus()}
+function openFinder(){cardOff();closePops();flyOff();hideTip();$('fdim').hidden=false;$('fQ').value='';fSel=0;renderFinder();$('fQ').focus()}
 const closeFinder=()=>{$('fdim').hidden=true};
 const pickFound=id=>{closeFinder();openSession(id)};
-$('bFind').onclick=()=>openFinder();$('bHist').onclick=()=>openFinder(true);
+$('bFind').onclick=()=>openFinder();
 $('fQ').oninput=()=>{fSel=0;renderFinder()};
 $('fQ').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(fHits.length){fSel=(fSel+(e.key==='ArrowDown'?1:-1)+fHits.length)%fHits.length;renderFinder()}}
   else if(e.key==='Enter'){e.preventDefault();if(fHits[fSel])pickFound(fHits[fSel].id)}else if(e.key==='Escape'){e.stopPropagation();closeFinder()}};
@@ -4173,7 +4273,7 @@ function phInit(){
     el.addEventListener('touchmove',e=>{if(y0!=null&&y0-e.touches[0].clientY>40){y0=null;phOpen('main')}},{passive:true});
     el.addEventListener('touchend',()=>{y0=null},{passive:true});el.addEventListener('touchcancel',()=>{y0=null},{passive:true})}
   phDrag();phSwipeDone();
-  $('list').addEventListener('click',e=>{const b=e.target.closest('.sess[data-id]');if(b&&!e.target.closest('[data-dots]'))PT='session'},true);
+  $('list').addEventListener('click',e=>{const b=e.target.closest('.sess[data-id]');if(b)PT='session'},true);
   $('dash').addEventListener('click',e=>{if(e.target.closest('[data-sid],[data-made],[data-ch]'))PT='session'},true);
   // Back closes an open preview (or other panel) first, and only then leaves the session
   addEventListener('popstate',()=>{if(phSkipPop){phSkipPop=false;return}

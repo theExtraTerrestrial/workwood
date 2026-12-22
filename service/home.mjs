@@ -1,12 +1,11 @@
 // Home: what the window shows before you open a session. Where each piece of work was left, what is not committed,
-// what the agents made lately, how each profile's limits are moving, and when you worked. Everything here is read
+// how each profile's limits are moving, and when you worked. Everything here is read
 // from files already on this machine (transcripts, git, the usage logs Claudius and Workwood keep); nothing is sent.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
 import { PROFILE_ROOT, PLAIN } from './sources.mjs';
-import { readTranscript } from './transcript.mjs';
 
 const WORDS = 360;   // characters of a prompt or reply a card may show
 
@@ -19,6 +18,13 @@ function plain(t) {
     .replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\s+/g, ' ').trim();
+}
+
+/** A reply in one line: what it asks you, when it ends in a question, otherwise its first sentence. */
+export function gist(t) {
+  const s = plain(t).match(/[^.!?…]+(?:[.!?…]+(?=\s|$)|[.!?…](?=\S)[^.!?…]*)*/g)?.map(x => x.trim()).filter(Boolean) || [];
+  const g = s.length && s[s.length - 1].endsWith('?') ? s[s.length - 1] : s[0]?.length < 14 && s[1] ? s[0] + ' ' + s[1] : s[0] || '';
+  return g.length > 140 ? g.slice(0, 139) + '…' : g;
 }
 
 /** A prompt as a card shows it: plain words, cut to a few lines. */
@@ -48,23 +54,11 @@ export async function lastWords(file) {
       const c = o.message?.content;
       const t = typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b?.type === 'text').map(b => b.text).join('\n') : '';
       const p = plain(t);
-      if (p) out = { text: p.length > WORDS ? p.slice(0, WORDS - 1) + '…' : p, ts: Date.parse(o.timestamp) / 1000 || null };
+      if (p) out = { say: gist(p), text: p.length > WORDS ? p.slice(0, WORDS - 1) + '…' : p, ts: Date.parse(o.timestamp) / 1000 || null };
     }
   } catch {} finally { await fh?.close().catch(() => {}); }
   wordsCache.set(file, { mt: st.mtimeMs, out });
   return out;
-}
-
-/** Previewable files a session made, newest first: [{ path, name, kind, v, ts }]. Remembered until the transcript changes. */
-const madeCache = new Map();   // file -> { mt, work }
-export async function madeBy(file, cwd) {
-  if (!file) return [];
-  let st; try { st = await fsp.stat(file); } catch { return []; }
-  const had = madeCache.get(file);
-  if (had && had.mt === st.mtimeMs) return had.work;
-  const work = (await readTranscript(file, 1, cwd).catch(() => ({ work: [] }))).work || [];
-  madeCache.set(file, { mt: st.mtimeMs, work });
-  return work;
 }
 
 /**

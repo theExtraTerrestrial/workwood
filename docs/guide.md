@@ -79,12 +79,20 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Send follow-up messages and stop a turn. The model and effort menus show what
   the session last ran on (read from its history, wherever it was run) and the
   next message uses the same unless you pick another; the choice is per session.
-  A leading `*` marks your default, taken from your Claude Code settings (the
-  project's settings win over the profile's).
+  Your default, taken from your Claude Code settings (the project's settings win over the profile's), wears a
+  "default" tag, and the default effort a dot. A new session in a project starts on the model and effort the
+  project's last session ran on: the model picker wears a dot, and a "Last session's · Use default" chip beside it (and
+  the same at the top of the menu) goes back to your default.
   The context meter uses that model's window size.
-  The model menu lists the models your Claude Code offers, as its own `/model` menu does, so a new model shows up
-  once Claude Code is updated (Settings, About); the older ones sit under "More models". A default of `opus[1m]` is
-  shown as plain Opus: a Claude 5 model has the million-token window anyway.
+  The model menu lists the models your Claude Code offers, as its own `/model` menu does: a row per family (Opus,
+  Sonnet, Fable, Haiku) with its current version, always the newest, and the other versions under "Older versions".
+  A new model shows up once Claude Code is updated (Settings, About). The star on a row makes it the profile's
+  default: a family is saved as its alias (`"model": "opus"`), so the default follows new versions; an older version
+  is saved as its id (`claude-opus-5-5`) and marked "pinned". When what you picked differs from your default, "Make …
+  the default" at the bottom of the menu saves the model and effort together. A default of `opus[1m]` is shown as
+  plain Opus: a Claude 5 model has the million-token window anyway.
+  Settings, Profiles sets the same default: the family, then "Newest" or a pinned version; "Let Claude Code choose"
+  takes the setting out.
 - The permission mode (Ask, Accept edits, Plan, Auto) has its own picker next to
   the model; Shift+Tab in the message box cycles through them, as in Claude Code.
   A change applies at once, even mid-turn; a permission card already waiting stays

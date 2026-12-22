@@ -908,7 +908,9 @@
   .ring{width:14px;height:14px;-webkit-mask:radial-gradient(circle,transparent 4px,#000 4.5px);mask:radial-gradient(circle,transparent 4px,#000 4.5px)}
   .item.on{background:var(--sel)}
   small.def{font-size:10.5px;font-weight:600;color:var(--faint);background:rgba(128,128,128,.16);padding:1px 6px;border-radius:5px}
-  .eseg{display:flex;background:var(--surface);border-radius:9px;padding:2px;margin:2px 4px 2px}
+  /* the rail shows on the menu's own colour too: a tint of the text, not a surface that matches the menu */
+  .eseg{display:flex;background:color-mix(in srgb,var(--text) 7%,transparent);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px;padding:3px;margin:2px 4px 4px}
+  .eseg .d{position:relative}.eseg .d::after{content:"";position:absolute;top:4px;right:5px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
   .eseg button{flex:1;text-align:center;height:26px;border-radius:7px;font-size:12px;color:var(--dim)}
   .eseg button:hover{color:var(--text)}
   .eseg .on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2);font-weight:600}
@@ -2223,3 +2225,50 @@ body.rsz-on{cursor:col-resize;user-select:none}body.rsz-on iframe,body.rsz-on we
 #rzTag{position:fixed;top:58px;z-index:90;padding:2px 8px;border-radius:6px;background:var(--pop);box-shadow:0 0 0 1px var(--line2),0 4px 14px rgba(0,0,0,.3);font-size:11.5px;font-weight:600;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #rzTag.l{transform:translateX(-100%)}#rzTag.snap{color:var(--accent)}
 html.ph .rsz{display:none}
+
+/* the model menu: a row per family with its mark and version, older versions below; a star makes one the default */
+.mgl{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:none;font-size:11px;font-weight:700;
+  color:hsl(var(--h) 70% 70%);background:hsl(var(--h) 70% 62%/.16)}
+[data-theme=light] .mgl{color:hsl(var(--h) 60% 42%);background:hsl(var(--h) 60% 45%/.12)}
+.mgl::before{content:attr(data-l)}
+.mgl.s{width:16px;height:16px;border-radius:5px;font-size:8.5px}
+.item.mrw{gap:10px;padding:6px 8px}
+.item.mrw .nm{display:flex;align-items:baseline;gap:6px}.item.mrw .nm b{font-weight:650}
+.item.mrw .mv{font:600 10.5px "Cascadia Code","JetBrains Mono",ui-monospace,monospace;color:var(--faint)}
+.item.mrw.old{padding:5px 8px 5px 12px}.item.mrw.old .nm b{font-weight:500;color:var(--dim)}
+.item.mrw.on{background:var(--accent-soft)}
+.mdef{font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:1px 7px;border-radius:999px}
+.mdef.pin{color:var(--dim);background:rgba(128,128,128,.16)}
+.mstar{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:opacity .12s}
+.mstar svg{width:13px;height:13px}
+.item.mrw:hover .mstar{opacity:1}.mstar:hover{color:var(--accent);background:var(--accent-soft)}
+#mModel .item.mmore{gap:6px}#mModel .item.mmore small{margin-left:auto}
+.msrc{display:flex;align-items:center;gap:8px;margin:2px 2px 6px;padding:6px 6px 6px 10px;border-radius:9px;background:color-mix(in srgb,var(--text) 6%,transparent);font-size:11.5px;color:var(--faint)}
+.msrc b{color:var(--text);font-weight:650}.msrc .gap{flex:1}
+.msrc button{height:22px;padding:0 9px;border-radius:7px;background:var(--pop);box-shadow:0 0 0 1px var(--line2);font-size:11px;font-weight:650;color:var(--dim)}
+.msrc button:hover{color:var(--text)}
+.item.mmk{margin-top:6px;background:color-mix(in srgb,var(--text) 6%,transparent);padding:7px 10px}
+.item.mmk:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}.item.mmk>svg{color:var(--accent);width:14px;height:14px}
+.item.mmk .nm b{font-weight:650;font-size:12.5px}
+/* a new session on the last session's model: a dot on the pill, and a chip back to your default */
+.support .pick .mgl.s{margin-right:3px}
+.support .pick .lst{width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:3px}
+.mfrom{flex:0 1 auto;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 3px 0 9px;margin-right:12px;border-radius:999px;font-size:11px;color:var(--faint);box-shadow:inset 0 0 0 1px var(--line2);white-space:nowrap;min-width:0}
+.mfrom>span{overflow:hidden;text-overflow:ellipsis}
+.mfrom button{flex:none;height:16px;padding:0 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:10.5px}
+/* Settings, Profiles: the default model as a family, then newest or a pinned version */
+.pmod{min-width:0}
+.pfam{display:flex;gap:6px}
+.pfam button{flex:1;min-width:0;height:52px;border-radius:10px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:650;color:var(--dim)}
+.pfam button .mgl{width:20px;height:20px;font-size:9.5px;border-radius:6px}
+.pfam button:hover{color:var(--text);background:var(--surface2)}
+.pfam button.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--text)}
+.pver{display:flex;flex-wrap:wrap;gap:2px;background:color-mix(in srgb,var(--text) 7%,transparent);box-shadow:inset 0 0 0 1px var(--line);border-radius:9px;padding:3px;margin-top:8px}
+.pver button{flex:1;min-width:max-content;height:26px;padding:0 8px;border-radius:7px;font-size:11.5px;font-weight:600;color:var(--faint);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.pver button:hover{color:var(--text)}
+.pver button.on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+.pver svg{width:11px;height:11px}
+.pnote{font-size:11px;color:var(--faint);margin-top:7px}.pnote code{font-size:10.5px;color:var(--dim)}
+.pnote .lnk{font-size:11px;color:var(--faint);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px;margin-left:4px}
+.pnote .lnk:hover{color:var(--text)}
+@media (max-width:640px){.mfrom>span{display:none}}

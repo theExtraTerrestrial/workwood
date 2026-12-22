@@ -27,7 +27,8 @@ function prefs() {
   const s = readJson(path.join(HOME, '.claude', 'settings.json')) || {}, c = readJson(path.join(HOME, '.claude.json')) || {};
   const offBy = process.env.DISABLE_AUTOUPDATER ? 'DISABLE_AUTOUPDATER is set where Workwood was started'
     : s.env?.DISABLE_AUTOUPDATER ? 'DISABLE_AUTOUPDATER is set in ~/.claude/settings.json'
-    : c.autoUpdates === false ? 'autoUpdates is false in ~/.claude.json' : '';
+    // a native install marks an autoUpdates: false it was moved over with as not counting, as Claude Code itself reads it
+    : c.autoUpdates === false && !(c.installMethod === 'native' && c.autoUpdatesProtectedForNative === true) ? 'autoUpdates is false in ~/.claude.json' : '';
   return { channel: s.autoUpdatesChannel === 'stable' ? 'stable' : 'latest', auto: !offBy, offBy };
 }
 async function tags(pkg) {

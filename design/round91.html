@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Workwood — round 91: the model picker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#1f2024;--blk:#292b2f;--blk2:#33363b;--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);
+    --text:#ecedf0;--dim:#c4c7cd;--faint:#8a8e97;--acc:hsl(168 62% 62%);--acc-soft:hsl(168 62% 60%/.14);--pop:#28292e;--shadow:0 18px 50px rgba(0,0,0,.6);
+    --f:hsl(28 80% 62%);--o:hsl(262 70% 72%);--s:hsl(205 75% 64%);--h:hsl(150 50% 58%)}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#fff;--blk:#f2f3f6;--blk2:#e7e9ed;--line:rgba(0,0,0,.085);--line2:rgba(0,0,0,.16);
+    --text:#17191d;--dim:#5a5f69;--faint:#9a9fa9;--acc:hsl(168 70% 34%);--acc-soft:hsl(168 70% 40%/.10);--pop:#fff;--shadow:0 18px 50px rgba(20,25,40,.18);
+    --f:hsl(28 75% 46%);--o:hsl(262 55% 52%);--s:hsl(205 70% 44%);--h:hsl(150 55% 34%)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:80px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--dim)}
+  svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;gap:10px;padding:24px 0 4px}.top h1{font-size:17px;margin:0;flex:1}
+  .tbtn{padding:4px 10px;border-radius:8px;background:var(--blk);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);max-width:820px;margin:4px 0 0}.intro b{color:var(--text);font-weight:600}
+  h3{font-size:14px;margin:40px 0 4px}.why{color:var(--dim);margin:0 0 14px;max-width:820px}
+  .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .cap{font-size:11.5px;color:var(--faint);margin:10px 0 0 4px;max-width:300px}
+
+  /* the composer it opens from */
+  .stage{width:340px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .pill{height:28px;display:inline-flex;align-items:center;gap:7px;padding:0 10px 0 8px;border-radius:8px;background:var(--blk);font-size:12px;font-weight:600;color:var(--dim)}
+  .pill .gl{width:16px;height:16px}.pill small{color:var(--faint);font-weight:500}
+
+  /* the menu */
+  .pop{width:320px;background:var(--pop);border-radius:14px;box-shadow:var(--shadow),0 0 0 1px var(--line2);padding:6px}
+  .lab{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+  .m{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:10px;text-align:left}
+  .m:hover,.m.hov{background:rgba(128,128,128,.13)}
+  .m.on{background:var(--acc-soft)}
+  .gl{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font:700 11px "Manrope";color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);flex:none}
+  .m b{font-weight:650;font-size:13px}.m .v{font:600 10.5px "JetBrains Mono";color:var(--faint);margin-left:6px}
+  .m .nm{flex:1;min-width:0;display:flex;align-items:baseline}
+  .def{font-size:10.5px;font-weight:700;color:var(--acc);padding:1px 7px;border-radius:999px;background:var(--acc-soft)}
+  .def.pin{color:var(--dim);background:var(--blk2)}
+  .ck{color:var(--acc)}
+  .star{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--faint);opacity:0}
+  .m:hover .star,.m.hov .star{opacity:1}.star:hover{color:var(--acc);background:var(--acc-soft)}
+  .tipx{position:absolute;right:-4px;top:-30px;font-size:11px;background:var(--text);color:var(--win);padding:3px 8px;border-radius:6px;white-space:nowrap;font-weight:600}
+  .more{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;font-size:12px;color:var(--faint);border-radius:8px}
+  .more:hover{color:var(--text)}
+  .m.old .gl{width:20px;height:20px;font-size:9px;border-radius:6px;margin:0 3px}.m.old b{font-weight:500;font-size:12.5px;color:var(--dim)}
+  .sep{height:1px;background:var(--line);margin:6px 4px}
+  .eseg{display:flex;background:var(--blk);border-radius:10px;padding:3px;margin:2px 4px 4px}
+  .eseg button{flex:1;height:26px;border-radius:7px;font-size:12px;color:var(--faint);font-weight:600}
+  .eseg .on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+  .eseg .d{position:relative}.eseg .d::after{content:"";position:absolute;top:4px;right:6px;width:4px;height:4px;border-radius:50%;background:var(--acc)}
+  .mk{display:flex;align-items:center;gap:10px;width:calc(100% - 8px);margin:6px 4px 2px;padding:8px 10px;border-radius:10px;background:var(--blk);text-align:left}
+  .mk:hover{background:var(--blk2)}.mk .i{color:var(--acc)}
+  .mk b{font-size:12.5px;font-weight:650}.mk span{display:block;font-size:11px;color:var(--faint)}
+
+  /* settings, profiles */
+  .set{width:420px;background:var(--win);border-radius:12px;box-shadow:0 0 0 1px var(--line2);padding:14px 16px}
+  .kv{display:grid;grid-template-columns:90px 1fr;gap:10px 14px;align-items:center;font-size:12.5px}.kv>span:nth-child(odd){color:var(--faint)}
+  .sel{height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;background:var(--blk);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+  .sel .gl{width:18px;height:18px;font-size:9px;border-radius:5px}.sel small{color:var(--faint);font-weight:500}.sel svg{margin-left:auto;color:var(--faint)}
+
+  /* the composer */
+  .comp{width:640px;background:var(--win);border-radius:14px;box-shadow:0 0 0 1px var(--line2);padding:12px}
+  .box{background:var(--blk);border-radius:12px;padding:10px 12px;color:var(--faint);font-size:13px;height:66px;display:flex;flex-direction:column;justify-content:space-between}
+  .box .r{display:flex;align-items:center;gap:8px}.box .r .gap{flex:1}
+  .proj{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dim)}
+  .tile{width:16px;height:16px;border-radius:5px;background:hsl(30 60% 45%);color:#fff;font-size:8px;font-weight:700;display:grid;place-items:center}
+  .send{width:28px;height:28px;border-radius:8px;background:var(--text);color:var(--win);display:grid;place-items:center}
+  .sup{display:flex;align-items:center;gap:8px;padding:8px 2px 0;font-size:12px;color:var(--faint)}.sup .gap{flex:1}
+  .chip{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border-radius:8px;font-size:11.5px;color:var(--dim)}
+  .chip.prof{background:var(--blk)}
+  .from{height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 9px;border-radius:999px;font-size:11px;color:var(--faint);box-shadow:inset 0 0 0 1px var(--line2)}
+  .from button{height:18px;padding:0 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font-weight:700;font-size:10.5px}
+  .pill.last{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--o) 55%,transparent)}
+  .pill .lst{width:5px;height:5px;border-radius:50%;background:var(--o)}
+  .src{display:flex;align-items:center;gap:8px;margin:2px 4px 6px;padding:7px 10px;border-radius:10px;background:var(--blk);font-size:11.5px;color:var(--faint)}
+  .src b{color:var(--text);font-weight:650}.src .gap{flex:1}
+  .src button{height:22px;padding:0 9px;border-radius:7px;background:var(--pop);box-shadow:0 0 0 1px var(--line2);font-size:11px;font-weight:650;color:var(--dim)}
+  /* the profile's default */
+  .fam{display:flex;gap:6px}
+  .fam button{flex:1;height:54px;border-radius:10px;background:var(--blk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:650;color:var(--dim)}
+  .fam button .gl{width:20px;height:20px;font-size:9px;border-radius:6px}
+  .fam button.on{background:var(--acc-soft);box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--text)}
+  .ver{display:flex;background:var(--blk);border-radius:9px;padding:3px;margin-top:8px}
+  .ver button{flex:1;height:26px;border-radius:7px;font-size:11.5px;font-weight:600;color:var(--faint);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+  .ver .on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+  .ver svg{width:11px;height:11px}
+  .note{font-size:11px;color:var(--faint);margin-top:8px}.note code{font-size:10.5px}
+  .set.wide{width:480px}
+  details{margin-top:46px;color:var(--dim);max-width:820px}summary{cursor:pointer;font-weight:600;color:var(--text)}
+  details li{margin:3px 0}
+  .q{margin-top:34px;max-width:820px}.q h3{margin-top:0}.q ol{color:var(--dim);padding-left:18px}.q li{margin:6px 0}.q b{color:var(--text)}
+</style></head><body><div class="wrap">
+<div class="top"><h1>Round 91 · the model picker</h1><button class="tbtn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button></div>
+<p class="intro">One row per family, always its <b>newest</b>: made default, it follows new versions. An <b>older version</b> made default is <b>pinned</b>. A new session in a project starts on what its last session used, and says so, with one click back to your default.</p>
+
+<h3>The menu</h3>
+<p class="why">Left: your default in use, hovering Fable. Right: Sonnet picked for this session, so the button at the bottom offers to make it the default.</p>
+<div class="row">
+  <div class="stage">
+    <span class="pill"><span class="gl" style="--c:var(--o)">O</span>Opus 5.6 <small>· Medium</small></span>
+    <div class="pop">
+      <div class="lab">Model</div>
+      <button class="m hov"><span class="gl" style="--c:var(--f)">F</span><span class="nm"><b>Fable</b><span class="v">5.2</span></span><span class="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span><span class="tipx">Make default</span></button>
+      <button class="m on"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus</b><span class="v">5.6</span></span><span class="def">default</span><svg class="ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
+      <button class="m"><span class="gl" style="--c:var(--s)">S</span><span class="nm"><b>Sonnet</b><span class="v">5.5</span></span><span class="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span></button>
+      <button class="m"><span class="gl" style="--c:var(--h)">H</span><span class="nm"><b>Haiku</b><span class="v">5.5</span></span><span class="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span></button>
+      <button class="more"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>Older versions <span style="margin-left:auto">3</span></button>
+      <div class="sep"></div>
+      <div class="lab">Effort</div>
+      <div class="eseg"><button>Low</button><button class="on d">Medium</button><button>High</button><button>Extra</button><button>Max</button></div>
+    </div>
+    <p class="cap">The dot on Medium: your default effort.</p>
+  </div>
+
+  <div class="stage">
+    <span class="pill"><span class="gl" style="--c:var(--s)">S</span>Sonnet 5.5 <small>· High</small></span>
+    <div class="pop">
+      <div class="lab">Model</div>
+      <button class="m"><span class="gl" style="--c:var(--f)">F</span><span class="nm"><b>Fable</b><span class="v">5.2</span></span></button>
+      <button class="m"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus</b><span class="v">5.6</span></span><span class="def">default</span></button>
+      <button class="m on"><span class="gl" style="--c:var(--s)">S</span><span class="nm"><b>Sonnet</b><span class="v">5.5</span></span><svg class="ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
+      <button class="m"><span class="gl" style="--c:var(--h)">H</span><span class="nm"><b>Haiku</b><span class="v">5.5</span></span></button>
+      <button class="more" style="color:var(--dim)"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>Older versions</button>
+      <button class="m old"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus 5.5</b></span></button>
+      <button class="m old"><span class="gl" style="--c:var(--f)">F</span><span class="nm"><b>Fable 5.1</b></span></button>
+      <button class="m old"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus 4.8</b></span></button>
+      <div class="sep"></div>
+      <div class="lab">Effort</div>
+      <div class="eseg"><button>Low</button><button class="d">Medium</button><button class="on">High</button><button>Extra</button><button>Max</button></div>
+      <button class="mk"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><div><b>Make Sonnet · High the default</b><span>For new sessions on axius</span></div></button>
+    </div>
+    <p class="cap">An older version picked as default shows <span class="def pin">pinned</span>: it stays on that version.</p>
+  </div>
+</div>
+
+<h3>A new session in a project</h3>
+<p class="why">It starts on the last session's model here. The pill wears a dot, and a chip offers your default; both go once you pick or send.</p>
+<div class="row">
+  <div>
+  <div class="comp">
+    <div class="box"><span>Message the agent…</span><div class="r"><span class="proj"><span class="tile">WW</span>workwood</span><span class="gap"></span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div>
+    <div class="sup"><span class="chip prof">axius</span><span class="gap"></span>
+      <span class="from">Last session's · <button>Use default · Opus 5.6</button></span>
+      <span class="chip">Accept edits</span>
+      <span class="pill last"><span class="gl" style="--c:var(--o)">O</span>Opus 5.5 <small>· High</small><span class="lst"></span></span></div>
+  </div>
+  <p class="cap" style="max-width:600px">The chip sits where the toolbar has room, so nothing moves when it goes. In the menu, the same choice at the top:</p>
+  </div>
+  <div class="stage">
+    <div class="pop">
+      <div class="src"><span>From <b>the last session</b> here</span><span class="gap"></span><button>Use default</button></div>
+      <div class="lab">Model</div>
+      <button class="m"><span class="gl" style="--c:var(--f)">F</span><span class="nm"><b>Fable</b><span class="v">5.2</span></span></button>
+      <button class="m"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus</b><span class="v">5.6</span></span><span class="def">default</span></button>
+      <button class="m"><span class="gl" style="--c:var(--s)">S</span><span class="nm"><b>Sonnet</b><span class="v">5.5</span></span></button>
+      <button class="m"><span class="gl" style="--c:var(--h)">H</span><span class="nm"><b>Haiku</b><span class="v">5.5</span></span></button>
+      <button class="more" style="color:var(--dim)"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>Older versions</button>
+      <button class="m old on"><span class="gl" style="--c:var(--o)">O</span><span class="nm"><b>Opus 5.5</b></span><svg class="ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<h3>Settings, Profiles</h3>
+<p class="why">The default is a family, then newest or a version. Newest is the usual; pinning is a deliberate second step.</p>
+<div class="row">
+  <div class="set wide">
+    <div class="kv"><span>Model</span><div>
+      <div class="fam"><button><span class="gl" style="--c:var(--f)">F</span>Fable</button><button class="on"><span class="gl" style="--c:var(--o)">O</span>Opus</button><button><span class="gl" style="--c:var(--s)">S</span>Sonnet</button><button><span class="gl" style="--c:var(--h)">H</span>Haiku</button></div>
+      <div class="ver"><button class="on">Newest · 5.6</button><button><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>5.5</button><button><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>4.8</button></div>
+      <div class="note">Follows new versions of Opus. Saved as <code>opus</code>.</div>
+    </div>
+    <span>Effort</span><span class="sel">Medium<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  </div>
+  <div class="set wide">
+    <div class="kv"><span>Model</span><div>
+      <div class="fam"><button><span class="gl" style="--c:var(--f)">F</span>Fable</button><button class="on"><span class="gl" style="--c:var(--o)">O</span>Opus</button><button><span class="gl" style="--c:var(--s)">S</span>Sonnet</button><button><span class="gl" style="--c:var(--h)">H</span>Haiku</button></div>
+      <div class="ver"><button>Newest · 5.6</button><button class="on"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>5.5</button><button><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>4.8</button></div>
+      <div class="note">Pinned to Opus 5.5; 5.6 is out. Saved as <code>claude-opus-5-5</code>.</div>
+    </div>
+    <span>Effort</span><span class="sel">Medium<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  </div>
+</div>
+<p class="cap" style="max-width:none">A family with no older versions shows only Newest. "Claude Code's choice" stays as a small link under the families.</p>
+
+<details><summary>Under the hood</summary><ul>
+  <li>Newest is written as Claude Code's alias (<code>"model": "opus"</code>), which Claude Code resolves to its newest Opus. That's why your three profiles on <code>opus[1m]</code> moved to 5.6 by themselves, and the global one, on a full id, didn't.</li>
+  <li>A pinned version is written as its full id (<code>claude-opus-5-5</code>). The menu's star and the bottom button write the same as Settings: a family row → alias, an older version → full id.</li>
+  <li>Today a new session in a project takes the profile its last session ran on, and that profile's default model. Carrying the last session's model and effort over too is new; the session list already knows both.</li>
+  <li>A project's own <code>.claude/settings.json</code> model still wins over the profile's; the chip then reads "Project setting" and offers nothing.</li>
+  <li>Versions come from Claude Code's <code>supportedModels()</code>, fetched again after an update.</li>
+</details>
+
+<div class="q"><h3>Open questions</h3><ol>
+  <li><b>Menu's bottom button:</b> model and effort together (as shown), or model only?</li>
+  <li><b>New session in a project:</b> carry over the last session's model <i>and</i> effort, or the model only?</li>
+  <li><b>Your profiles:</b> switch the global one (<code>claude-opus-5-6</code>, pinned) and the three on <code>opus[1m]</code> to plain <code>opus</code>, so all four follow the newest Opus?</li>
+</ol></div>
+</div></body></html>

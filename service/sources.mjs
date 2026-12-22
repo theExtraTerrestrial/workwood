@@ -428,20 +428,23 @@ const homeOf = (profile, profiles) => { const p = profiles.find(x => x.name === 
 export async function defaultsFor(cwd, profile, profiles) {
   const own = path.join(homeOf(profile, profiles), 'settings.json');
   const files = [own, ...(cwd ? [path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')] : [])];
-  let model = null, effort = null, mode = null, bad = null;
+  let model = null, effort = null, mode = null, bad = null, modelFrom = null, effortFrom = null;
   for (const f of files) {
     let s; try { s = JSON.parse(await fs.readFile(f, 'utf8')); } catch (e) { if (f === own && e.code !== 'ENOENT') bad = own; continue; }
-    if (typeof s.model === 'string' && s.model) model = s.model;
-    if (typeof s.effortLevel === 'string' && s.effortLevel) effort = s.effortLevel;
+    const from = f === own ? 'profile' : 'project';
+    if (typeof s.model === 'string' && s.model) { model = s.model; modelFrom = from; }
+    if (typeof s.effortLevel === 'string' && s.effortLevel) { effort = s.effortLevel; effortFrom = from; }
     if (typeof s.permissions?.defaultMode === 'string' && MODES.includes(s.permissions.defaultMode)) mode = s.permissions.defaultMode;
   }
-  const m = model && /^([a-z]+)(\[1m\])?$/i.exec(model);
-  if (m && ALIAS[m[1].toLowerCase()]) model = ALIAS[m[1].toLowerCase()] + (m[2] || '');
+  // An alias (opus, sonnet…) follows the newest of its family: `follows` names it, and `model` is what it stands for now.
+  // A full id is pinned to that version.
+  const m = model && /^([a-z]+)(\[1m\])?$/i.exec(model), follows = m && ALIAS[m[1].toLowerCase()] ? m[1].toLowerCase() : null;
+  if (follows) model = ALIAS[follows] + (m[2] || '');
   // "opus[1m]" asks for the million-token window, which a Claude 5 model has anyway: it is the same model as plain Opus,
   // and the menus show it as that rather than as one more Opus.
   const base = model && model.replace(/\[1m\]$/i, '');
   if (base && base !== model && windowByName(base) >= 1000000) model = base;
-  return { model, effort, mode, ...(bad ? { bad } : {}) };
+  return { model, effort, mode, follows, modelFrom, effortFrom, ...(bad ? { bad } : {}) };
 }
 
 export const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
@@ -458,7 +461,9 @@ export function shapeModels(list) {
     const id = String(m?.resolvedModel || m?.value || '');
     if (!id || m.value === 'default' || seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, name: String(m.displayName || id), about: String(m.description || ''), more: !!m.overflow });
+    // A family's own row is its alias (opus: always the newest Opus); every other one is an older version, kept as is.
+    const alias = /^[a-z]+$/.test(m.value) ? m.value : null, name = String(m.displayName || id);
+    out.push({ id, name, about: String(m.description || ''), more: !alias, alias, family: name.replace(/\s+[\d.]+$/, ''), version: (/\s([\d.]+)$/.exec(name) || [])[1] || '' });
   }
   return out;
 }
@@ -475,7 +480,7 @@ export function learnModels(list) {
  */
 export async function setProfileDefaults(profile, profiles, { model, effort, mode } = {}) {
   if (mode !== undefined && mode && !MODES.includes(mode)) throw new Error('No such mode.');
-  if (model !== undefined && model && !MODELS.includes(String(model).replace(/\[1m\]$/, ''))) throw new Error('No such model.');
+  if (model !== undefined && model && !MODELS.includes(String(model).replace(/\[1m\]$/, '')) && !ALIAS[String(model).replace(/\[1m\]$/, '')]) throw new Error('No such model.');
   if (effort !== undefined && effort && !EFFORTS.includes(effort)) throw new Error('No such effort.');
   const home = homeOf(profile, profiles), file = path.join(home, 'settings.json');
   let s = {};

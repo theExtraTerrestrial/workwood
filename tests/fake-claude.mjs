@@ -80,6 +80,8 @@ if (process.stdin.isTTY && !args.some(a => a.startsWith('--input-format'))) {
 }
 const persist = !args.includes('--no-session-persistence');   // a one-off run (the handoff writer) is saved nowhere
 let mcp = []; try { mcp = Object.keys(JSON.parse(arg('--mcp-config') || '{}').mcpServers || {}); } catch {}
+// The model it answers with: the one asked for, as Claude Code does; "claude-test" when none was.
+const RAN_ON = (arg('--model') || 'claude-test').replace(/\[1m\]$/, '');
 log(`session account=${identity.emailAddress} config=${configDir ? path.basename(configDir) : 'global'} resume=${arg('--resume') || 'no'} model=${arg('--model') || 'default'} effort=${arg('--effort') || 'default'} mode=${arg('--permission-mode') || 'default'}${persist ? '' : ' persist=no'}${mcp.length ? ' mcp=' + mcp.join(',') : ''}`);
 if (arg('--resume')) log(`folder ${sessionId} ${cwd}`);   // where a resumed session was started
 let mode = arg('--permission-mode') || 'default';   // changed mid-session by set_permission_mode
@@ -94,7 +96,7 @@ const transcript = arg('--resume') ? filedAt() : path.join(home, '.claude', 'pro
 // what you write is saved with the mode it was written in, as Claude Code does
 const record = o => { if (!persist) return; fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, JSON.stringify({ cwd, sessionId, timestamp: new Date().toISOString(), gitBranch: 'main', isSidechain: false, ...(o.type === 'user' && typeof o.message?.content === 'string' ? { permissionMode: mode } : {}), ...o }) + '\n'); };
 const say = content => {
-  const message = { id: 'msg_' + randomUUID(), type: 'message', role: 'assistant', model: 'claude-test', content, usage: { input_tokens: 50000, output_tokens: 1000 } };
+  const message = { id: 'msg_' + randomUUID(), type: 'message', role: 'assistant', model: RAN_ON, content, usage: { input_tokens: 50000, output_tokens: 1000 } };
   out({ type: 'assistant', message, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
   record({ type: 'assistant', uuid: randomUUID(), message });
 };
@@ -115,7 +117,7 @@ const sys = (subtype, o = {}) => out({ type: 'system', subtype, ...o, session_id
 const notice = (inner, reply) => {
   record({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: `<task-notification>\n${inner}\n</task-notification>` }, origin: { kind: 'task-notification' } });
   if (!reply) return;
-  sys('init', { cwd, tools: [], mcp_servers: [], model: 'claude-test', permissionMode: mode, slash_commands: [], apiKeySource: 'none', output_style: 'default' });
+  sys('init', { cwd, tools: [], mcp_servers: [], model: RAN_ON, permissionMode: mode, slash_commands: [], apiKeySource: 'none', output_style: 'default' });
   text(reply);
   out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 300, duration_api_ms: 200, num_turns: 1, result: reply, session_id: sessionId, total_cost_usd: 0,
     usage: { input_tokens: 50000, output_tokens: 100 }, modelUsage: {}, permission_denials: [], uuid: randomUUID(), queued_turn_count: 0 });

@@ -203,6 +203,15 @@ const readings = usage.makeQueue((name, ev) => {
 // Profiles being added: their folder exists, but they are not listed until the sign-in has landed in it.
 const adding = new Set();
 let claudeVer;
+// The model and effort a project's most recent session last ran on, which a new session there starts with.
+async function lastRanIn(cwd) {
+  const s = state.sessions.filter(x => (x.root || x.cwd) === cwd).sort((a, b) => b.mts - a.mts)[0];
+  if (!s) return null;
+  const run = runs.get(s.id);
+  if (run?.builder?.model) return { model: run.builder.model, effort: run.effort || null, sessionId: s.id };
+  const t = s.file ? await readTranscript(s.file, 1, s.cwd, null).catch(() => null) : null;
+  return t?.model ? { model: t.model, effort: t.effort || null, sessionId: s.id } : null;
+}
 const version = async () => claudeVer ??= await src.claudeVersion(state.claude);
 // Claude Code's own sign-in for a profile, in the terminal the settings dialog shows. When it ends, `finish`
 // decides from the folder whether it worked; then the list and the profile's limits are read again.
@@ -556,7 +565,10 @@ async function api(req, res, url, who = null) {
     res.writeHead(200, { 'content-type': TYPES[path.extname(parts[1])] || 'application/octet-stream', 'cache-control': 'private, max-age=31536000, immutable' });
     return res.end(data);
   }
-  if (req.method === 'GET' && parts[0] === 'defaults') return send(res, 200, await src.defaultsFor(url.searchParams.get('cwd'), url.searchParams.get('profile'), state.profiles));
+  if (req.method === 'GET' && parts[0] === 'defaults') {   // a new session's: Claude Code's settings, and what the project's last session ran on
+    const cwd = url.searchParams.get('cwd');
+    return send(res, 200, { ...await src.defaultsFor(cwd, url.searchParams.get('profile'), state.profiles), last: cwd ? await lastRanIn(cwd) : null });
+  }
   if (req.method === 'GET' && parts[0] === 'about') {
     return send(res, 200, { version: lib('../package.json').version, claude: await src.claudeVersion(state.claude), sdk: cc.status().sdk, node: process.version, speech: voice.status });
   }

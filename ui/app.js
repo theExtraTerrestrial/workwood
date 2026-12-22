@@ -34,6 +34,8 @@ const P={
   'chev-u':'<path d="m6 15 6-6 6 6"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
   'chev-r':'<path d="m9 6 6 6-6 6"/>',
+  star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   'chev-l':'<path d="m15 6-6 6 6 6"/>',
   play:'<path d="M6 4l14 8-14 8z"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -106,14 +108,21 @@ const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     
 const FD={list:[],i:-1,cur:null,open:null,hidden:0,earlier:[],turns:new Map(),t:0};  // session actions                                                    // files the agent made; the one shown in the side panel
 // The models Claude Code offers, as its own /model menu lists them (loadModels); older ones under "More models". Until
 // it has answered, the ones it had when this was written.
-let MODELS=[['','Default','Whatever Claude Code picks'],['claude-fable-5-2','Fable 5.2','Most capable'],['claude-opus-5-5','Opus 5.5','Strong, lighter on your limit'],['claude-sonnet-5-5','Sonnet 5.5','Fast, for everyday work'],['claude-haiku-5-5','Haiku 5.5','Fastest']],MORE=[];
+// A row: [id, name, about, alias, family, version]. A family's row (with its alias) always means its newest version; the
+// older ones (MORE) are versions as they are.
+let MODELS=[['','Default','Whatever Claude Code picks'],['claude-fable-5-2','Fable 5.2','For your toughest challenges','fable','Fable','5.2'],['claude-opus-5-5','Opus 5.5','For complex work and everyday tasks','opus','Opus','5.5'],['claude-sonnet-5-5','Sonnet 5.5','Most efficient for simpler tasks','sonnet','Sonnet','5.5'],['claude-haiku-5-5','Haiku 5.5','Fastest for quick answers','haiku','Haiku','5.5']],MORE=[];
+const mrowOf=m=>[m.id,m.name,m.about,m.alias||null,m.family||m.name,m.version||''];
+// A family's mark: its letter in its own colour.
+const FAMHUE={fable:28,opus:262,sonnet:205,haiku:150};
+const famOf=id=>{const r=[...MODELS,...MORE].find(m=>m[0]===id);return (r?.[4]||modelName(id||'').split(' ')[0]||'?')};
+const glyph=(id,c='')=>{const f=famOf(id),h=FAMHUE[f.toLowerCase()]??hueOf(f);return `<span class="mgl ${c}" style="--h:${h}" data-l="${esc(f[0]||'?')}"></span>`};   // the letter from CSS, so it is no part of the row's text
 const ML={key:null,busy:null,more:false};   // which profile and Claude Code the lists are for; More models shown
 function loadModels(){
   const prof=curProfile()||startProfile()?.name||'',key=prof+'|'+(A.claudeCode?.installed||'');
   if(ML.key===key||ML.busy===key)return;ML.busy=key;
   api('models?profile='+encodeURIComponent(prof)).then(r=>{
     if(!r.models?.length)return;ML.key=key;
-    MODELS=[MODELS[0],...r.models.filter(m=>!m.more).map(m=>[m.id,m.name,m.about])];MORE=r.models.filter(m=>m.more).map(m=>[m.id,m.name,m.about]);
+    MODELS=[MODELS[0],...r.models.filter(m=>!m.more).map(mrowOf)];MORE=r.models.filter(m=>m.more).map(mrowOf);
     renderComposer();if(!$('mModel').hidden)renderMenus();renderSettings();
   }).catch(()=>{}).finally(()=>{if(ML.busy===key)ML.busy=null});
 }
@@ -124,8 +133,13 @@ const EFFORTS=[['','Default','Whatever Claude Code picks'],['low','Low','Quick a
 /* ---------- small helpers ---------- */
 // The model and effort the next message goes out with: your choice for this session if you made one, else what it last used.
 const pickKey=()=>V.isNew?'new':V.sel;
-const curModel=()=>V.pick[pickKey()]?.model??(V.isNew?'':V.used.model||'');
-const curEffort=()=>V.pick[pickKey()]?.effort??(V.isNew?'':V.used.effort||'');
+// A new session in a project starts on what the project's last session ran on (V.last), until you pick or press "Use default".
+const curModel=()=>V.pick[pickKey()]?.model??(V.isNew?V.last?.model||'':V.used.model||'');
+const curEffort=()=>V.pick[pickKey()]?.effort??(V.isNew?V.last?.effort||'':V.used.effort||'');
+// Whether the last session's model or effort is in use where your default would be.
+const fromLast=()=>{if(!V.isNew||!V.last)return false;const p=V.pick.new||{};
+  return (p.model==null&&!!V.last.model&&V.last.model!==V.def.model)||(p.effort==null&&!!V.last.effort&&V.last.effort!==V.def.effort)};
+const useDefault=()=>{V.last=null;closePops();renderComposer()};
 // The permission mode: one you picked that has not reached a run yet, else what the session is in, else the profile's default.
 const shownMode=()=>V.pick[pickKey()]?.mode||(V.isNew?'':V.used.mode)||V.def.mode||'default';
 const modeName=m=>MODES.find(x=>x[0]===m)?.[1]||m;
@@ -141,9 +155,14 @@ async function pickMode(m){
 const choose=(k,v)=>{V.pick[pickKey()]={...V.pick[pickKey()],[k]:v}};
 // What the pickers show: always the real model and effort. A leading * marks the default, the one your Claude Code settings give.
 const shownModel=()=>curModel()||V.def.model||'',shownEffort=()=>curEffort()||V.def.effort||'';
+const defName=()=>{const m=V.def.model?modelName(V.def.model):'Claude Code\'s choice',e=EFFORTS.find(x=>x[0]===V.def.effort)?.[1];return m+(e&&V.def.effort&&V.last?.effort&&V.last.effort!==V.def.effort?' · '+e:'')};
 async function loadDefaults(){ // for a session not started yet: depends on the project and the profile
-  const key=V.project+'|'+V.profile;try{const d=await api(`defaults?cwd=${encodeURIComponent(V.project||'')}&profile=${encodeURIComponent(V.profile||'')}`);if(V.isNew&&key===V.project+'|'+V.profile){V.def={model:d.model||'',effort:d.effort||'',mode:d.mode||''};renderComposer()}}catch{}
+  const key=V.project+'|'+V.profile;V.last=null;
+  try{const d=await api(`defaults?cwd=${encodeURIComponent(V.project||'')}&profile=${encodeURIComponent(V.profile||'')}`);if(V.isNew&&key===V.project+'|'+V.profile){V.def=defOf(d);V.last=d.last||null;renderComposer()}}catch{}
 }
+// Claude Code's defaults as the window keeps them: follows names the family an alias default keeps to its newest of;
+// from says the project's settings set the model.
+const defOf=d=>({model:d?.model||'',effort:d?.effort||'',mode:d?.mode||'',follows:d?.follows||'',from:d?.modelFrom||''});
 // "claude-opus-5-5[1m]" reads as "Opus 5.5 (1M)"
 const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===id);if(known)return known[1];const big=/\[1m\]/i.test(id),p=id.replace(/\[1m\]/i,'').replace(/^claude-/,'').replace(/-\d{8}$/,'').split('-');
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
@@ -464,7 +483,7 @@ const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.
 function newSession(project){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   keepDraft();const was=V.isNew;
-  resetJump();V.page=null;V.isNew=true;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  resetJump();V.page=null;V.isNew=true;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
@@ -494,7 +513,7 @@ async function openSession(id,sending){
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def={model:d.defaults?.model||'',effort:d.defaults?.effort||'',mode:d.defaults?.mode||''}}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults)}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
@@ -2218,6 +2237,20 @@ async function ccUpdate(){
   try{await api('claude-code/update',{})}catch(e){CC.err=e.message}
   ML.key=null;loadModels();renderSettings();
 }
+// A profile's default model: its family, then the newest (saved as the alias, so it follows new versions) or a version
+// pinned (saved as that version's id).
+function pmodel(d){
+  const dis=!d||d.bad,fams=MODELS.slice(1),all=[...fams,...MORE];
+  const row=d?.model&&all.find(r=>r[0]===d.model),fam=d?.follows?fams.find(r=>r[3]===d.follows)?.[4]:row?.[4]||(d?.model?famOf(d.model):'');
+  const F=fams.find(r=>r[4]===fam),olds=MORE.filter(r=>r[4]===fam);
+  const pin=!d?.follows&&d?.model;if(pin&&!olds.some(r=>r[0]===d.model))olds.unshift([d.model,modelName(d.model),'',null,fam,'']);
+  const vname=r=>r[5]||r[1].replace(/^\S+\s*/,'')||r[1];
+  const tiles=`<div class="pfam">${fams.map(r=>`<button class="${r[4]===fam?'on':''}" data-pfam="${esc(r[3])}" ${dis?'disabled':''}>${glyph(r[0])}<span>${esc(r[4])}</span></button>`).join('')}</div>`;
+  const vers=fam&&F?`<div class="pver">${[`<button class="${d.follows?'on':''}" data-pfam="${esc(F[3])}" ${dis?'disabled':''}>Newest · ${esc(F[5]||F[1])}</button>`,...olds.map(r=>`<button class="${pin&&d.model===r[0]?'on':''}" data-pver="${esc(r[0])}" ${dis?'disabled':''} data-tip="Pin to ${esc(r[1])}">${svg('lock')}${esc(vname(r))}</button>`)].join('')}</div>`:'';
+  const note=!d?.model?"Claude Code picks the model.":d.follows&&F?`Follows new versions of ${esc(fam)}. Saved as <code>${esc(d.follows)}</code>.`
+    :`Pinned to ${esc(modelName(d.model))}${F&&F[0]!==d.model?`; ${esc(F[5]||F[1])} is out`:''}. Saved as <code>${esc(d.model)}</code>.`;
+  return `<div class="pmod">${tiles}${vers}<div class="pnote">${note}${d?.model&&!dis?' <button class="lnk" data-pcc>Let Claude Code choose</button>':''}</div></div>`;
+}
 // ---------- the Profiles page: the list on the left, the open profile on the right ----------
 const avHue=n=>[...n].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%360;
 const avatar=(n,c='')=>`<span class="pav ${c}" style="--h:${avHue(n)}">${esc((n[0]||'?').toUpperCase())}</span>`;
@@ -2266,7 +2299,7 @@ function renderProfilePage(pg){
         <span>Plan</span><span>${esc(cap(p.plan||'')||'—')}</span>
         <span>Limits</span><span class="pms">${p.h5==null&&p.d7==null?'<span class="pdim">Not known yet</span>':meter('h5')+meter('d7')}<button class="ib rf ${p.reading?'busy':''}" data-fix="read" data-tip="Read this profile's limits again. Nothing is sent to Claude.">${svg('refresh')}</button></span>
         <span>New sessions</span><span>${isDefault(p)?`<span class="pdim">Start on this profile</span>${A.prefs?.defaultProfile===p.name&&!p.global?' <button class="sval q" data-fix="undef">Use the global one</button>':''}`:`<button class="sval" data-fix="mkdef" data-name="${esc(p.name)}">Start them here</button>`}</span>
-        <span>Model</span><span>${sel('sModel',[...MODELS,...MORE],d?.model,!d||d.bad)}</span>
+        <span>Model</span>${pmodel(d)}
         <span>Effort</span><span>${sel('sEffort',EFFORTS,d?.effort,!d||d.bad)}</span>
         <span>Permissions</span><span>${sel('sMode',[['',''],...modes],d?.mode,!d||d.bad)}</span>
       </div><div class="cap2" style="padding:6px 0 0">Model, effort and permissions are this profile's own Claude Code settings. A project's settings win over them.</div>`
@@ -2342,6 +2375,10 @@ $('spage').onclick=async e=>{
   const ps=e.target.closest('[data-psel]');if(ps){PSel=ps.dataset.psel;PAdd=false;PE=null;renderSettings();return}
   if(e.target.closest('[data-padd]')){PAdd=true;PE=null;renderSettings();return}
   if(e.target.closest('[data-pcancel]')){PAdd=false;renderSettings();return}
+  const pm=e.target.closest('[data-pfam],[data-pver],[data-pcc]');
+  if(pm&&PD){const name=PD.name,model=pm.dataset.pfam||pm.dataset.pver||null;
+    try{PD={name,d:await api(`profiles/${encodeURIComponent(name)}/defaults`,{model})};renderSettings();if(V.isNew&&V.profile===name)loadDefaults();else if(curProfile()===name&&V.def.from!=='project')V.def={...V.def,...defOf(PD.d),mode:V.def.mode}}catch(err){oops(err.message)}
+    renderComposer();return}
   const fx=e.target.closest('[data-fix]');
   if(fx){const k=fx.dataset.fix,name=fx.closest('[data-p]')?.dataset.p;
     try{if(k==='read'){api('limits/refresh',{profile:name}).catch(err=>oops(err.message));const p=profile(name);if(p){p.reading=true;renderSettings()}}
@@ -2382,7 +2419,7 @@ $('spage').addEventListener('keydown',async e=>{
   try{await api(`profiles/${from}/rename`,{to});PE=null;if(PSel===from)PSel=to;renderSettings()}catch(err){oops(err.message)}
 });
 $('spage').onchange=async e=>{
-  try{const pk={sModel:'model',sEffort:'effort',sMode:'mode'}[e.target.id];
+  try{const pk={sEffort:'effort',sMode:'mode'}[e.target.id];
     if(pk&&PD){const name=PD.name;PD={name,d:await api(`profiles/${name}/defaults`,{[pk]:e.target.value})};e.target.blur();renderSettings();if(V.isNew&&V.profile===name)loadDefaults()}
     if(e.target.id==='sDays')A.prefs=await api('settings',{doneDays:+e.target.value});
     if(e.target.id==='sLang')A.prefs=await api('settings',{language:e.target.value});
@@ -2727,7 +2764,12 @@ function renderComposer(){
   // One row, always: the meter beside it already shows which limit is full, so the note only says when it clears, and it is the part that gives way when the row is tight.
   $('limNote').textContent=top>=100?(rs?`${full7?'7d':'5h'} limit clears in ${until(rs)}`:`${full7?'7d':'5h'} limit reached`):top>=80&&rs?`resets in ${until(rs)}`:'';
   const eff=EFFORTS.find(m=>m[0]===shownEffort())?.[1]||shownEffort();
-  $('pModel').innerHTML=`<span>${shownModel()?esc(modelName(shownModel())):'Default model'}${eff&&eff!=='Default'?`<span class="eff"> <i>·</i> ${esc(eff)}</span>`:''}</span>${svg('chev-d','cv')}`;
+  const last=fromLast();
+  $('pModel').innerHTML=`${shownModel()?glyph(shownModel(),'s'):''}<span>${shownModel()?esc(modelName(shownModel())):'Default model'}${eff&&eff!=='Default'?`<span class="eff"> <i>·</i> ${esc(eff)}</span>`:''}</span>${last?'<i class="lst"></i>':''}${svg('chev-d','cv')}`;
+  $('pModel').classList.toggle('last',last);
+  $('pModel').dataset.tip=last?"The last session's here. Your default is "+defName():'Model and effort for your next message';
+  $('mFrom').hidden=!last;
+  if(last){$('mFrom').innerHTML=`<span>Last session's</span><button data-usedef>Use default</button>`;$('mFrom').dataset.tip='Your default: '+defName()}
   const md=shownMode();
   $('pMode').className='pick mode k-'+md+($('mMode').hidden?'':' open');
   $('pMode').innerHTML=`<i class="dot"></i><span class="lbl">${esc(modeName(md))}</span>${svg('chev-d','cv')}`;
@@ -2769,17 +2811,34 @@ function renderMenus(){
   $('mMode').innerHTML=`<div class="lab">Permission mode <span class="kbd">Shift+Tab</span></div>`+modeList().map(([v,n,d])=>`<button class="item k-${v} ${v===md?'on':''}" data-mode="${v}"><i class="dot"></i><span class="nm"><b>${n}</b><span>${d}</span></span>${v===dmo?'<small class="def">default</small>':''}${v===md?svg('check','ck'):''}</button>`).join('')
     +(md!==dmo&&who?`<div class="sep"></div><button class="item" data-mkdef><span class="nm"><b>Make ${esc(modeName(md))} the default</b><span>For new sessions on ${esc(who)}, here and in Claude Code</span></span></button>`:'')
     +`<div class="cap2" style="padding-top:6px">${V.isNew?'New sessions start in it.':'Changes right away, even mid-turn. A card already waiting stays until you answer it.'}</div>`;
-  // Model and effort are one decision, so they share one menu.
-  // An older model in use or as your default shows among the main ones, so what is chosen is always in sight.
-  const inMore=m=>MORE.find(x=>x[0]===m);
-  const extra=[[V.used.model,'Used in this session'],[V.def.model,'Your default']].filter(([m],i,a)=>m&&!MODELS.some(x=>x[0]===m)&&a.findIndex(y=>y[0]===m)===i).map(([m,d])=>[m,inMore(m)?.[1]||modelName(m),d]);
-  const dm=V.def.model,de=V.def.effort,tag='<small class="def">default</small>';
-  const mrow=([v,n,d])=>`<button class="item ${v===shownModel()?'on':''}" data-v="${esc(v)}"><span class="nm"><b>${esc(n)}</b><span>${esc(d)}</span></span>${v&&v===dm?tag:''}${v===shownModel()?svg('check','ck'):''}</button>`;
-  const more=MORE.filter(([v])=>!extra.some(x=>x[0]===v));
-  $('mModel').innerHTML='<div class="lab">Model</div>'+[MODELS[0],...extra,...MODELS.slice(1)].filter(x=>x[0]||!dm).map(mrow).join('')
-    +(more.length?`<button class="item mmore" data-mmore><span class="nm">${ML.more?'Fewer models':'More models'}<small>${ML.more?'':plural(more.length,'older model')}</small></span>${svg(ML.more?'chev-d':'chev-r')}</button>`+(ML.more?more.map(mrow).join(''):''):'')
-    +'<div class="sep"></div><div class="lab">Effort</div><div class="eseg">'+EFFORTS.filter(x=>x[0]||!de).map(([v,n,d])=>`<button class="${v===shownEffort()?'on':''}" data-e="${esc(v)}" data-tip="${esc(d+(v&&v===de?'. Your default.':''))}">${n}</button>`).join('')+'</div>'
-    +`<div class="cap2" style="padding-top:6px">${de?`${esc(EFFORTS.find(x=>x[0]===de)?.[1]||de)} is your default effort. `:''}Applies from your next message.</div>`;
+  // Model and effort are one decision, so they share one menu. A row per family, always its newest; older versions
+  // below, open when one of them is in use. The star makes a row your default (a family's follows its newest, an older
+  // version is pinned); the button at the bottom makes the model and effort you picked the default together.
+  const dm=V.def.model,de=V.def.effort,sm=shownModel(),se=shownEffort();
+  const pinned=!V.def.follows&&!!dm;
+  const isDef=r=>r[3]?(V.def.follows?V.def.follows===r[3]:dm===r[0]):dm===r[0];
+  const star=`<span class="mstar" data-star data-tip="Make default">${svg('star')}</span>`;
+  const mrow=(r,old)=>{const [v,n,,al,fam,ver]=r,on=v===sm,d=isDef(r);
+    return `<button class="item mrw ${old?'old':''} ${on?'on':''}" data-v="${esc(v)}" data-al="${esc(al||'')}">${glyph(v,old?'s':'')}<span class="nm"><b>${esc(old?n:fam)}</b>${!old&&ver?`<span class="mv">${esc(ver)}</span>`:''}</span>`
+      +(d?`<small class="mdef ${pinned?'pin':''}" data-tip="${pinned?'Your default, pinned to this version':'Your default: always the newest '+esc(fam)}">${pinned?'pinned':'default'}</small>`:who?star:'')+(on?svg('check','ck'):'')+'</button>'};
+  const fams=MODELS.slice(1),olds=[...MORE];
+  for(const m of [V.used.model,dm,sm])if(m&&![...fams,...olds].some(r=>r[0]===m))olds.unshift([m,modelName(m),'',null,modelName(m).split(' ')[0],'']);
+  const open=ML.more||olds.some(r=>r[0]===sm);
+  const lastTop=fromLast()?`<div class="msrc"><span>From <b>the last session</b> here</span><span class="gap"></span><button data-usedef>Use default</button></div>`:'';
+  const pickDiff=who&&V.def.from!=='project'&&((sm&&!isDef([...fams,...olds].find(r=>r[0]===sm)||[sm]))||(se&&se!==de));
+  const mk=pickDiff?`<button class="item mmk" data-mkdefm>${svg('star')}<span class="nm"><b>Make ${esc(sm?(fams.find(r=>r[0]===sm)?.[4]||modelName(sm)):'Default')}${se?' · '+esc(EFFORTS.find(x=>x[0]===se)?.[1]||se):''} the default</b><span>For new sessions on ${esc(who)}</span></span></button>`:'';
+  $('mModel').innerHTML=lastTop+'<div class="lab">Model</div>'+fams.map(r=>mrow(r)).join('')
+    +(olds.length?`<button class="item mmore" data-mmore>${svg(open?'chev-d':'chev-r')}<span class="nm">Older versions</span><small>${open?'':olds.length}</small></button>`+(open?olds.map(r=>mrow(r,true)).join(''):''):'')
+    +'<div class="sep"></div><div class="lab">Effort</div><div class="eseg">'+EFFORTS.filter(x=>x[0]).map(([v,n,d])=>`<button class="${v===se?'on':''} ${v&&v===de?'d':''}" data-e="${esc(v)}" data-tip="${esc(d+(v&&v===de?'. Your default.':''))}">${n}</button>`).join('')+'</div>'
+    +mk+(V.def.from==='project'?'<div class="cap2" style="padding:6px 8px 2px">This project\'s settings choose its model.</div>':'');
+}
+// The default model as Claude Code's settings keep it: a family's alias follows its newest, an older version is pinned.
+const defValue=(v,al)=>al||([...MODELS].find(r=>r[0]===v)?.[3])||v;
+async function makeDefault(patch){
+  const who=curProfile();if(!who)return;closePops();
+  try{const d=await api(`profiles/${encodeURIComponent(who)}/defaults`,patch);if(curProfile()===who){const nd=defOf(d);if(V.def.from==='project')nd.model=V.def.model;V.def={...V.def,...nd,mode:V.def.mode};}
+    if(V.isNew&&V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}renderComposer();if(PD?.name===who)PD={name:who,d};renderSettings()}
+  catch(err){oops(err.message)}
 }
 function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('emenu').hidden=true;$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;srvCardOff();V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;$(btn).classList.add('open');then?.()}};
@@ -2805,7 +2864,13 @@ $('mProject').onclick=async e=>{
   else if('create' in t.dataset){try{const p=await api('projects',{name:$('mkName').value.trim()});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
 };
 $('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);V.limBase=null;renderComposer()}};
-$('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}const t=e.target.closest('[data-v]'),f=e.target.closest('[data-e]');if(t){choose('model',t.dataset.v);closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
+$('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}
+  if(e.target.closest('[data-usedef]'))return useDefault();
+  if(e.target.closest('[data-mkdefm]')){const sm=shownModel(),se=shownEffort();return makeDefault({...(sm?{model:defValue(sm)}:{}),...(se?{effort:se}:{})})}
+  const t=e.target.closest('[data-v]'),f=e.target.closest('[data-e]');
+  if(t&&e.target.closest('[data-star]')){hideTip();return makeDefault({model:defValue(t.dataset.v,t.dataset.al)})}
+  if(t){choose('model',t.dataset.v);closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
+$('mFrom').onclick=e=>{if(e.target.closest('[data-usedef]'))useDefault()};
 
 const input=$('input');
 const grow=()=>{input.style.height='auto';input.style.height=Math.min(220,input.scrollHeight)+'px'};

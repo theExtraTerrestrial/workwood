@@ -1221,17 +1221,25 @@ test('a session reports the model and effort it last ran on, and the context win
   assert.equal(plain.model, 'claude-test'); assert.equal(plain.effort, null); assert.equal(plain.context.window, 200000);
 });
 
-test('defaults come from Claude Code settings, the project\'s over the profile\'s', async () => {
-  const q = cwd => svc.call(`defaults?cwd=${encodeURIComponent(cwd)}&profile=live`).then(r => r.body);
-  assert.deepEqual(await q(sb.projects.beta), { model: 'claude-sonnet-5-5', effort: 'high', mode: null });
+test('defaults come from Claude Code settings, the project\'s over the profile\'s; a new session there starts on its last session\'s', async () => {
+  const all = cwd => svc.call(`defaults?cwd=${encodeURIComponent(cwd)}&profile=live`).then(r => r.body);
+  const q = async cwd => { const { model, effort, mode } = await all(cwd); return { model, effort, mode }; };
+  let d = await all(sb.projects.beta);
+  assert.deepEqual([d.model, d.effort, d.mode, d.follows, d.modelFrom, d.effortFrom], ['claude-sonnet-5-5', 'high', null, 'sonnet', 'profile', 'profile']);   // "sonnet": the newest Sonnet
+  const last = await session(d.last.sessionId);   // the project's most recent session, and what it last ran on
+  assert.equal(d.last.model, last.model); assert.equal(d.last.effort, last.effort);
   const dir = path.join(sb.home, 'workspace', 'epsilon', '.claude'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ model: 'opus[1m]', effortLevel: 'low' }));
   fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ effortLevel: 'max', permissions: { defaultMode: 'acceptEdits' } }));
   assert.deepEqual(await q(path.dirname(dir)), { model: 'claude-opus-5-5', effort: 'max', mode: 'acceptEdits' });   // [1m]: a Claude 5 model has a million anyway
+  d = await all(path.dirname(dir));
+  assert.deepEqual([d.follows, d.modelFrom, d.effortFrom, d.last], ['opus', 'project', 'project', null]);
   fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ model: 'claude-sonnet-4-5[1m]' }));
-  assert.equal((await q(path.dirname(dir))).model, 'claude-sonnet-4-5[1m]');   // an older one only has it so
+  d = await all(path.dirname(dir));
+  assert.deepEqual([d.model, d.follows], ['claude-sonnet-4-5[1m]', null]);   // an older one only has it so; a full id is pinned
   fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ effortLevel: 'max', permissions: { defaultMode: 'acceptEdits' } }));
-  assert.deepEqual((await session(sb.sessions.betaFable)).defaults, { model: 'claude-sonnet-5-5', effort: 'high', mode: null });
+  const { model, effort, mode } = (await session(sb.sessions.betaFable)).defaults;
+  assert.deepEqual({ model, effort, mode }, { model: 'claude-sonnet-5-5', effort: 'high', mode: null });
 });
 
 test('permission mode: chosen for a new session, changed mid-turn, kept for the next turn, and read back from the history', async () => {
@@ -1272,13 +1280,16 @@ test('a profile\'s own model, effort and permission mode: set, cleared, checked,
   try {
     fs.writeFileSync(file, JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, theme: 'dark' }));
     let r = await svc.call('profiles/other/defaults', { model: 'claude-opus-5-5', effort: 'high', mode: 'plan' });
-    assert.equal(r.status, 200); assert.deepEqual(r.body, { model: 'claude-opus-5-5', effort: 'high', mode: 'plan' });
+    assert.equal(r.status, 200); assert.deepEqual([r.body.model, r.body.effort, r.body.mode, r.body.follows], ['claude-opus-5-5', 'high', 'plan', null]);   // a full id: pinned
     let s = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(s.model, 'claude-opus-5-5'); assert.equal(s.effortLevel, 'high'); assert.equal(s.permissions.defaultMode, 'plan');
     assert.deepEqual(s.permissions.allow, ['Bash(ls)']); assert.equal(s.theme, 'dark');
     r = await svc.call('profiles/other/defaults', { effort: '' });          // only the key given changes
     s = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(s.effortLevel, undefined); assert.equal(s.model, 'claude-opus-5-5'); assert.equal(r.body.effort, null);
+    r = await svc.call('profiles/other/defaults', { model: 'opus' });   // a family's alias: always its newest
+    assert.equal(r.status, 200); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).model, 'opus');
+    assert.deepEqual([r.body.model, r.body.follows], ['claude-opus-5-5', 'opus']);
     assert.equal((await svc.call('profiles/other/defaults', { model: 'gpt-9' })).status, 400);
     assert.equal((await svc.call('profiles/other/defaults', { effort: 'huge' })).status, 400);
     assert.equal((await svc.call('profiles/other/defaults', { mode: 'bypassPermissions' })).status, 400);
@@ -1836,7 +1847,8 @@ test('models come from Claude Code; Claude Code is checked against npm and updat
     sb.ccLatest = '2.1.400';
     let c = (await auto.call('claude-code/check', {})).body;
     assert.deepEqual([c.state, c.auto, c.offBy, updates()], ['ready', false, 'autoUpdates is false in ~/.claude.json', before]);
-    fs.writeFileSync(cj, cjWas);
+    // a native install's autoUpdates: false that it marks as protected does not count, as for Claude Code
+    fs.writeFileSync(cj, JSON.stringify({ ...JSON.parse(cjWas), autoUpdates: false, installMethod: 'native', autoUpdatesProtectedForNative: true }));
     c = (await auto.call('claude-code/check', {})).body;
     assert.deepEqual([c.state, c.installed, c.byItself, c.auto, c.offBy, updates()], ['updated', '2.1.400', true, true, '', before + 1]);
     assert.equal((await auto.call('about')).body.claude, '2.1.400');
@@ -2513,7 +2525,7 @@ ui('window: the + on a project in the sidebar starts a session there, on the pro
 });
 
 ui('window: model and effort menus apply to the next message', async () => {
-  await page.click('#pModel'); await page.click('#mModel .item:has-text("Sonnet 5.5")');
+  await page.click('#pModel'); await page.click('#mModel [data-v="claude-sonnet-5-5"]');
   await page.click('#pModel'); await page.click('#mModel [data-e=max]'); await page.keyboard.press('Escape');
   assert.equal(await page.locator('#pModel').innerText(), 'Sonnet 5.5 · Max');
   const before = readLog(sb).length;
@@ -3082,16 +3094,51 @@ ui('window: shows the model and effort a session was using, and keeps them for t
 
 ui('window: a new session shows the real default model and effort, marked as the default in the menu', async () => {
   await page.click('#newBtn');
+  await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High' || !document.querySelector('#mFrom').hidden);
+  if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // the project's last session ran on another
   await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High');
   await page.click('#pModel');
-  const names = await page.locator('#mModel .item b').allInnerTexts();
-  assert.ok(names.includes('Sonnet 5.5') && !names.includes('Default'), names.join());
-  assert.deepEqual(await page.locator('#mModel .item:has(small.def) b').allInnerTexts(), ['Sonnet 5.5']);
-  assert.match(await page.locator('#mModel .cap2').innerText(), /High is your default effort/);
+  const names = await page.locator('#mModel .item.mrw b').allInnerTexts();
+  assert.deepEqual(names, ['Opus', 'Sonnet', 'Fable', 'Haiku']);   // a row per family, its version beside it
+  assert.deepEqual(await page.locator('#mModel .item:has(small.mdef) b').allInnerTexts(), ['Sonnet']);
+  assert.equal(await page.locator('#mModel small.mdef').innerText(), 'default');
+  assert.equal(await page.locator('#mModel .eseg .d').innerText(), 'High');   // the default effort
   await page.click('#mModel [data-v="claude-haiku-5-5"]');
   assert.equal(await page.locator('#pModel').innerText(), 'Haiku 5.5 · High');
   await page.click('#pModel'); await page.click('#mModel [data-v="claude-sonnet-5-5"]');
   assert.equal(await page.locator('#pModel').innerText(), 'Sonnet 5.5 · High');
+});
+
+ui('window: a new session in a project starts on its last session\'s model and effort, says so, and goes back to the default or makes it the default', async () => {
+  const r = await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text: 'ran on haiku', model: 'claude-haiku-5-5', effort: 'low' });
+  await idle(r.body.sessionId);   // beta: no other session there runs on meanwhile
+  const file = path.join(sb.home, '.claude', 'settings.json'), had = fs.readFileSync(file, 'utf8');
+  try {
+    await page.click('#newBtn'); await page.click('#pProject'); await page.click(`#mProject [data-proj="${sb.projects.beta}"]`);
+    await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Haiku 5.5 · Low');
+    await page.waitForSelector('#pModel.last .lst');
+    assert.match(await page.locator('#mFrom').innerText(), /Last session's\s*Use default/);
+    assert.equal(await page.locator('#mFrom').getAttribute('data-tip'), 'Your default: Sonnet 5.5 · High');
+    await page.click('#pModel'); await page.waitForSelector('#mModel .msrc:has-text("the last session")');
+    assert.match(await page.locator('#mModel [data-mkdefm]').innerText(), /Make Haiku · Low the default/);
+    await page.click('#mModel .msrc [data-usedef]');   // back to your default
+    await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High');
+    assert.ok(await page.locator('#mFrom').isHidden());
+    // pick Haiku and Low again, and make them the default together: the family as its alias
+    await page.click('#pModel'); await page.click('#mModel [data-v="claude-haiku-5-5"]');
+    await page.click('#pModel'); await page.click('#mModel [data-e=low]');
+    await page.click('#mModel [data-mkdefm]');
+    await until(() => { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j.model === 'haiku' && j.effortLevel === 'low'; }, 'Haiku and Low to be the default');
+    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-haiku-5-5"] small.mdef:has-text("default")');
+    assert.equal(await page.locator('#mModel [data-mkdefm]').count(), 0);
+    // the star on an older version pins it
+    await page.click('#mModel [data-mmore]');
+    await page.hover('#mModel .item[data-v="claude-opus-4-8"]'); await page.click('#mModel .item[data-v="claude-opus-4-8"] [data-star]');
+    await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).model === 'claude-opus-4-8', 'Opus 4.8 to be pinned');
+    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-opus-4-8"] small.mdef.pin');
+    await page.keyboard.press('Escape');
+  } finally { fs.writeFileSync(file, had); }
+  await page.click('#newBtn');
 });
 
 ui('window: the cog opens Settings itself, once when one press arrives as two clicks', async () => {
@@ -3105,10 +3152,14 @@ ui('window: the cog opens Settings itself, once when one press arrives as two cl
 
 ui('window: the model menu lists Claude Code\'s models, older ones under More models; About updates Claude Code', async () => {
   await page.click('#newBtn');
+  await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High' || !document.querySelector('#mFrom').hidden);
+  if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // not the last session's model, which would show among them
   await page.click('#pModel');
   await page.waitForSelector('#mModel [data-mmore]');
-  assert.deepEqual(await page.locator('#mModel .item[data-v] b').allInnerTexts(), ['Opus 5.5', 'Sonnet 5.5', 'Fable 5.2', 'Haiku 5.5']);
-  assert.match(await page.locator('#mModel [data-mmore]').innerText(), /More models[\s\S]*2 older models/);
+  if (await page.locator('#mModel .item.mrw.old').count()) await page.click('#mModel [data-mmore]');   // left open before
+  assert.deepEqual(await page.locator('#mModel .item[data-v] b').allInnerTexts(), ['Opus', 'Sonnet', 'Fable', 'Haiku']);
+  assert.deepEqual(await page.locator('#mModel .item[data-v] .mv').allInnerTexts(), ['5.5', '5.5', '5.2', '5.5']);
+  assert.match(await page.locator('#mModel [data-mmore]').innerText(), /Older versions\s*2/);
   await page.click('#mModel [data-mmore]');
   assert.deepEqual((await page.locator('#mModel .item[data-v] b').allInnerTexts()).slice(-2), ['Fable 5.1', 'Opus 4.8']);
   await page.click('#mModel [data-v="claude-fable-5-1"]');
@@ -3143,7 +3194,7 @@ ui('window: the model menu lists Claude Code\'s models, older ones under More mo
     await page.click('#ccupd [data-c=later]');
     await page.waitForSelector('#ccupd', { state: 'hidden' });
     await page.click('#pModel');   // asked again after the update: the new Opus is there
-    await page.waitForSelector('#mModel .item[data-v="claude-opus-5-6"]:has-text("Opus 5.6")');
+    await page.waitForSelector('#mModel .item[data-v="claude-opus-5-6"] .mv:has-text("5.6")');
     await page.keyboard.press('Escape');
   } finally { fs.writeFileSync(cj, cjWas); fs.rmSync(vfile, { force: true }); sb.ccLatest = null; await svc.call('claude-code/check', {}); }
 });
@@ -4184,9 +4235,14 @@ ui('window: Settings, Profiles: a profile\'s problems with what to do, its own d
   // its own model, written into its settings.json
   const file = path.join(sb.home, '.claude-profiles', 'other', 'settings.json'), had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   try {
-    await page.waitForSelector('#sModel:not([disabled])');
-    await page.selectOption('#sModel', 'claude-sonnet-5-5');
-    await until(() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).model === 'claude-sonnet-5-5'; } catch { return false; } }, 'the model to be saved');
+    const saved = m => until(() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).model === m; } catch { return false; } }, 'the model ' + m + ' to be saved');
+    await page.click('#spage [data-pfam="sonnet"]:not([disabled])');   // a family: its newest, saved as the alias
+    await saved('sonnet');
+    await page.waitForSelector('#spage .pnote:has-text("Follows new versions of Sonnet")');
+    await page.click('#spage [data-pfam="opus"]'); await saved('opus');
+    await page.click('#spage [data-pver="claude-opus-4-8"]'); await saved('claude-opus-4-8');   // an older version: pinned
+    await page.waitForSelector('#spage .pnote:has-text("Pinned to Opus 4.8; 5.")');   // and the newest Opus is out
+    await page.click('#spage .pnote [data-pcc]'); await saved(undefined);
   } finally { if (had == null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, had); }
   // new sessions start here
   await page.click('#spage .pfr[data-psel="live"]'); await page.click('#spage [data-fix="mkdef"][data-name="live"]');

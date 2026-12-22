@@ -1041,6 +1041,9 @@ test('previews: a command\'s file is found from the folder its shell was in, and
     const long = await readTranscript(write('long.jsonl', [...made, ...padding(80)]), 400, project);   // 8 MB: the page is before the part that is read
     assert.ok(long.cut && !long.items.some(i => i.kind === 'work'));
     assert.deepEqual(long.work.map(f => f.path), [page]);
+    const whole = await readTranscript(path.join(dir, 'long.jsonl'), 400, project, null, true);        // as a session you open: all of it
+    assert.ok(!whole.cut && whole.items.some(i => i.kind === 'work') && whole.items.filter(i => i.kind === 'user').length === 80);
+    assert.deepEqual(whole.work.map(f => f.path), [page]);
     fs.rmSync(page);
     assert.deepEqual((await readTranscript(path.join(dir, 'long.jsonl'), 400, project)).work, []);   // gone since: left out
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -3566,8 +3569,14 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   assert.equal(await page.locator('#oll .daysep').innerText(), 'Today');
   assert.equal(await page.locator('#thread .dayline').count(), 0);                     // all of it today: no day line in the thread
   await page.fill('#olQ', 'screenshot is ready');                                  // finds what the agent said, too
-  assert.deepEqual(await page.locator('#oll .olrow b').allInnerTexts(), ['take a SCREENSHOT']);
-  await page.waitForSelector('#oll .olrow .snip mark:has-text("screenshot is ready")');   // with a line of the answer that matched
+  await page.waitForSelector('#oll .olrow .snip mark:has-text("screenshot is ready")');   // the message that says it, and whose it is
+  assert.deepEqual(await page.locator('#oll .olrow .mt').allInnerTexts(), ['Agent']);
+  await page.fill('#olQ', 'third and last');                                       // both of you said it: only yours, or only the agent's
+  assert.deepEqual(await page.locator('#oll .olrow .mt').allInnerTexts(), ['You', 'Agent']);
+  await page.click('#olWho [data-who="agent"]'); assert.deepEqual(await page.locator('#oll .olrow .mt').allInnerTexts(), ['Agent']);
+  await page.click('#olWho [data-who="you"]'); assert.deepEqual(await page.locator('#oll .olrow .mt').allInnerTexts(), ['You']);
+  await page.fill('#olQ', 'zebra'); await page.waitForSelector('#oll:has-text("Nothing you wrote matches.")');
+  await page.click('#olWho [data-who="all"]');
   await page.fill('#olQ', 'zebra'); await page.waitForSelector('#oll:has-text("Nothing in this conversation matches.")');
   await page.fill('#olQ', ''); await page.click('#oll .olrow >> nth=0');
   await page.waitForFunction(() => document.getElementById('scroll').scrollTop < 40);

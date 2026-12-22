@@ -137,7 +137,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   message carries on from it.
 - Long conversations: marks along the right edge, one per turn, jump to that
   turn; Outline (in ⋮, or pinned to the header) opens an outline of the turns that you
-  can search.
+  can search: every message, yours and the agent's, or only one of the two (All,
+  You, Agent). A result leads to the message itself.
 - Context: the figure under the message box opens what fills the agent's
   context, as Claude Code counts it, with two ways on: "Continue in a new
   session" (a handoff) and "Summarise to make room" (Compact).

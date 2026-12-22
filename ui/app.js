@@ -182,10 +182,12 @@ const tile=(name,c='')=>`<span class="tile ${c}" style="--h:${hueOf(name)}">${es
 const ago=mts=>{const s=Math.max(0,Date.now()/1000-mts);return s<90?'now':s<3600?Math.round(s/60)+'m':s<86400?Math.round(s/3600)+'h':Math.round(s/86400)+'d'};
 const until=ts=>{const s=Math.max(0,ts-Date.now()/1000);return s<3600?Math.max(1,Math.round(s/60))+'m':s<86400?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':Math.round(s/86400)+'d'};
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
-const clock=ts=>{const d=new Date(ts);return isNaN(d)?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+// The formatters are made once: a long conversation writes thousands of times each time it is drawn.
+const clockF=new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit'}),dayF=new Intl.DateTimeFormat([],{weekday:'short',day:'numeric',month:'short'});
+const clock=ts=>{const d=new Date(ts);return isNaN(d)?'':clockF.format(d)};
 // A reset time in full, for hovering over the relative one: "Tue 25 Nov, 14:30".
 // When you sent a message, in full, for hovering over its time: "Thu 10 Dec, 09:41".
-const dayAt=ts=>new Date(ts).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+', '+clock(ts);
+const dayAt=ts=>dayF.format(new Date(ts))+', '+clock(ts);
 const fullAt=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+', '+clock(ts*1000);
 const selSession=()=>A.sessions.find(s=>s.id===V.sel)||null;
 const profile=n=>A.profiles.find(p=>p.name===n);
@@ -850,12 +852,12 @@ const stageOf=f=>{const u=esc(fileUrl(f));
 
 /* ---------- long conversations: a rail of turns beside the thread, and an outline in the side panel ---------- */
 function turnsOf(items=V.items,h=items===V.items?V.thread?.handoff:V.older.get(items[0]?.sid)?.handoff){const out=[];let cur=null;const skip=firstAuto(items,h);
-  for(const it of items){if(it.n===skip){cur={n:it.n,body:'',files:0,cmds:0,ms:0,asked:0,hide:true};continue}
-    if(it.kind==='user'){cur={n:it.n,ts:it.ts,text:((it.skill?'/'+it.skill+' ':'')+(it.text||'')).trim()||(it.files?.length||it.pics?.length?'Attachment':'…'),body:'',files:0,cmds:0,ms:0,asked:it.asked||0};out.push(cur)}
+  for(const it of items){if(it.n===skip){cur={n:it.n,files:0,cmds:0,ms:0,asked:0,hide:true};continue}
+    if(it.kind==='user'){cur={n:it.n,ts:it.ts,text:((it.skill?'/'+it.skill+' ':'')+(it.text||'')).trim()||(it.files?.length||it.pics?.length?'Attachment':'…'),files:0,cmds:0,ms:0,asked:it.asked||0};out.push(cur)}
     else if(cur){if(it.kind==='tools')for(const t of it.tools){if(t.group==='edit')cur.files++;else if(t.group==='run')cur.cmds++}
-      else if(it.kind==='done')cur.ms+=it.ms||0;else if(it.kind==='assistant')cur.body+=' '+it.text}}
+      else if(it.kind==='done')cur.ms+=it.ms||0}}
   return out.filter(t=>!t.hide)}
-const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const plural=(n,w)=>`${n} ${w}${n===1?'':w.endsWith('ch')?'es':'s'}`;
 const turnMeta=(t,html)=>[t.files&&plural(t.files,'file'),t.cmds&&plural(t.cmds,'command'),t.ms&&dur(t.ms),t.asked&&(html?`<em>${plural(t.asked,'question')}</em>`:plural(t.asked,'question'))].filter(Boolean).join(' · ');
 const dayOf=ts=>{const d=new Date(ts);if(!ts||isNaN(d))return '';const a=new Date();a.setHours(0,0,0,0);const b=new Date(d);b.setHours(0,0,0,0);const diff=Math.round((a-b)/864e5);
   return diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'short'})};
@@ -878,14 +880,30 @@ function markTurn(){const sc=$('scroll'),top=sc.scrollTop+70,end=sc.scrollTop+sc
   cur=end?last:cur??null;if(cur===curTurn)return;curTurn=cur;renderRail();if(V.side==='outline')renderOutline()}
 $('scroll').addEventListener('scroll',()=>{paintJump();clearTimeout(railT);railT=setTimeout(markTurn,80)},{passive:true});
 $('rail').onclick=e=>{const b=e.target.closest('[data-turn]');if(!b)return;if(FD.turns.has(+b.dataset.turn)&&cfTurn(+b.dataset.turn))return;goTurn(+b.dataset.turn)};
+// What Find in the outline looks through: each message, yours and the agent's, on its own, so a row is what was found
+// and leads to it. The message a session of a thread started with by itself is not one of yours, but what the agent
+// said to it counts. An answered question counts as yours, with what was asked.
+const olWho=()=>{const w=localStorage.getItem('ww.olWho');return w==='you'||w==='agent'?w:'all'};
+function olHits(items,h,q){const skip=firstAuto(items,h),w=olWho(),out=[];
+  for(const it of items){const you=it.kind==='user'||it.kind==='answers';
+    if(it.n===skip||!you&&it.kind!=='assistant'||w!=='all'&&(w==='you')!==you)continue;
+    const text=(it.kind==='user'?(it.skill?'/'+it.skill+' ':'')+(it.text||''):it.kind==='answers'?[it.said,...(it.answers||[]).map(a=>[a.q,a.a,a.note].filter(Boolean).join(' '))].filter(Boolean).join(' '):plainMd(it.text)).replace(/\s+/g,' ').trim(),n=cfCount(text,q);
+    if(n)out.push({n:it.n,ts:it.ts,you,text,hits:n})}
+  return out}
+const olHit=(t,q,sid)=>{const at=lower(t.text).indexOf(q),a=at>60?t.text.indexOf(' ',at-50)+1:0;
+  return `<div class="olw"><button class="olrow hit" data-turn="${t.n}"${sid?` data-sid="${esc(sid)}"`:''}><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><span class="snip">${a?'…':''}${hlite(t.text.slice(a,a+q.length+200),q)}</span><span class="mt">${t.you?'You':'Agent'}${t.hits>1?` · ${t.hits} times`:''}</span></span></button><button class="olk" data-olk="${t.n}"${sid?` data-sid="${esc(sid)}"`:''} data-tip="More">${svg('kebab')}</button></div>`};
+const olNone=what=>olWho()==='all'?`Nothing in this ${what} matches.`:`Nothing ${olWho()==='you'?'you':'the agent'} wrote matches.`;
+function olWhoShow(q){$('olWho').classList.toggle('idle',!q);for(const b of $('olWho').children){const on=b.dataset.who===olWho();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}}
+$('olWho').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;localStorage.setItem('ww.olWho',b.dataset.who);renderOutline();$('olQ').focus()};
 function renderOutline(){
+  olWhoShow($('olQ').value.trim());
   if(V.thread)return renderThreadOutline();
-  const all=turnsOf(),q=$('olQ').value.trim().toLowerCase(),hit=q?all.filter(t=>(t.text+' '+t.body).toLowerCase().includes(q)):all;
+  const all=turnsOf(),q=lower($('olQ').value.trim()),hit=q?olHits(V.items,null,q):all;
   $('olT').textContent=`Conversation · ${plural(all.length,'turn')}`;$('olQ').placeholder='Find in this conversation';$('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
   let day=null;
   $('oll').innerHTML=hit.length?hit.map(t=>{const d=dayOf(t.ts),sep=d&&d!==day?`<div class="daysep">${d}</div>`:'';day=d||day;
-    return sep+`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b>${q?snip(t,q):''}<span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-tip="More">${svg('kebab')}</button></div>`}).join('')
-    :`<div class="skl" style="padding:14px 10px">${q?'Nothing in this conversation matches.':'Nothing here yet.'}</div>`}
+    return sep+(q?olHit(t,q):`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-tip="More">${svg('kebab')}</button></div>`)}).join('')
+    :`<div class="skl" style="padding:14px 10px">${q?olNone('conversation'):'Nothing here yet.'}</div>`}
 $('bOutline').onclick=()=>{V.side=V.side==='outline'&&!V.pv?null:'outline';V.pv=null;V.full=false;$('olQ').value='';renderPanel();if(V.side){markTurn();$('olQ').focus()}};
 $('olClose').onclick=()=>{V.side=null;renderPanel()};
 $('olQ').oninput=renderOutline;
@@ -977,25 +995,22 @@ document.addEventListener('click',e=>{
 // The outline of a thread: one group per session, the current one open; Find looks through all of them.
 let olWant=null;
 function renderThreadOutline(){
-  const T=V.thread,E=T.sessions,q=$('olQ').value.trim().toLowerCase(),cur=turnsOf();
+  const T=V.thread,E=T.sessions,q=lower($('olQ').value.trim()),cur=turnsOf();
   const groups=[...E.map(x=>({x,items:V.older.get(x.id)?.items})),{x:{id:V.sel,n:T.n,turns:cur.length,now:true},items:V.items}];
   if(q){const miss=E.filter(x=>!V.older.has(x.id));if(miss.length&&olWant!==q){olWant=q;Promise.all(miss.map(x=>loadOlder(x.id))).then(()=>{olWant=null;renderOutline()})}}
   $('olT').textContent=`Thread · ${plural(T.n,'session')} · ${plural(E.reduce((n,x)=>n+(x.turns||0),0)+cur.length,'turn')}`;$('olQ').placeholder='Find in this thread';
   $('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
   const fid=V.focus||null;
   const html=groups.map(({x,items})=>{
-    const ts=items?turnsOf(items):null,hits=q&&ts?ts.filter(t=>(t.text+' '+t.body).toLowerCase().includes(q)):ts;
+    const ts=items?turnsOf(items):null,hits=q&&items?olHits(items,x.now?T.handoff:V.older.get(x.id)?.handoff,q):ts;
     if(q&&ts&&!hits.length)return '';
     const open=!!q||V.olOpen.has(x.id),n=x.now?cur.length:x.turns||0;
     const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>Session ${x.n}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.topic?esc(x.topic)+' · ':''}${plural(n,'turn')}</small></span></button>`;
-    const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=> `<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${q?hlite(t.text.split('\n')[0],q):esc(t.text.split('\n')[0])}</b>${q?snip(t,q):''}<span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
+    const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=>q?olHit(t,q,x.id):`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
     return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${fid===x.id?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
-  $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':'Nothing in this thread matches.'}</div>`;
+  $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':olNone('thread')}</div>`;
 }
-// Under a turn found by what the agent said, a line of it around the words, so it's clear why the turn is there.
-const snip=(t,q)=>{if(t.text.split('\n')[0].toLowerCase().includes(q))return '';const b=plainMd(t.body),i=b.toLowerCase().indexOf(q);if(i<0)return '';
-  const a=Math.max(0,i-40);return `<span class="snip">${a?'…':''}${hlite(b.slice(a,i+q.length+120),q)}</span>`};
-const hlite=(t,q)=>{const i=t.toLowerCase().indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
+const hlite=(t,q)=>{const i=lower(t).indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
 
 
 /* ---------- context: how full it is, what fills it, and compacting on request ---------- */

@@ -81,6 +81,7 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
 const folders = () => prefs.folders.length ? prefs.folders : [src.WORKSPACE];   // where the project menu looks
 // A mode you may pick: any Workwood offers, but Bypass only once it is turned on in Settings. Null for none.
 const modeOf = m => !m ? null : src.MODES.includes(m) && (m !== 'bypassPermissions' || prefs.bypass) ? m : undefined;
+const ITEMS = 2000;   // how much of a conversation the window is given: all of it, but for a rare giant
 // Threads: a session handed off goes on in a new one. Each new session points at the one it continues.
 const prevOf = new Map(Object.entries(kept.chains || {}));
 const keep = () => src.writeKept({ done: Object.fromEntries(done), own: [...(own || [])], unread: [...unread], chains: Object.fromEntries(prevOf), ...prefs });
@@ -97,7 +98,7 @@ async function chainPrs(id, repo) {
     const f = state.sessions.find(z => z.id === x)?.file; if (!f) continue;
     let size; try { size = fss.statSync(f).size; } catch { continue; }
     let c = prsOfFile.get(f);
-    if (!c || c.size !== size || c.repo !== repo) prsOfFile.set(f, c = { size, repo, prs: (await readTranscript(f, 1, null, repo).catch(() => null))?.prs || [] });
+    if (!c || c.size !== size || c.repo !== repo) prsOfFile.set(f, c = { size, repo, prs: (await readTranscript(f, 1, null, repo, true).catch(() => null))?.prs || [] });
     out.push(...c.prs);
   }
   return out;
@@ -700,7 +701,7 @@ async function api(req, res, url, who = null) {
     const cwd = s.file ? await src.lastCwd(s.file, s.cwd) : s.cwd, pl = await src.placeOf(cwd), home = await src.placeOf(s.cwd);
     const place = { cwd, top: pl.top, project: path.basename(home.root), worktree: pl.worktree || (pl.root !== home.root ? path.basename(pl.root) : null), branch: pl.branch, repo: pl.repo || home.repo || null };
     sv.watch(pl.top);
-    const t = s.file ? await readTranscript(s.file, 400, s.cwd, place.repo) : { items: [], context: null, total: 0, work: [], model: null, effort: null, prs: [] };
+    const t = s.file ? await readTranscript(s.file, ITEMS, s.cwd, place.repo, true) : { items: [], context: null, total: 0, work: [], model: null, effort: null, prs: [] };
     if (prevOf.has(s.id)) t.prs = [...new Set([...(await chainPrs(s.id, place.repo)), ...(t.prs || [])].reverse())].reverse();   // the thread's, then its own
     const run = runs.get(s.id), seq = evSeq;   // what has been sent so far; the items and state below are as of then
     if (run && (run.status !== 'idle' || run.q || (run.endedAt != null && performance.now() - run.endedAt < 5000))) {

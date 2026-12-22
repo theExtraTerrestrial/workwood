@@ -572,7 +572,6 @@ export function prsIn(items, repo = null) {
   return [...seen.keys()];
 }
 
-/** Reads a transcript file into items. Returns only the newest `limit` items. */
 /** What you wrote mid-turn, from a transcript line, when it is that: not a background task's news or a subagent's hand-back. */
 export function midTurn(m) {
   const a = m?.attachment;
@@ -581,11 +580,15 @@ export function midTurn(m) {
   if (/^\s*<agent-message\b/.test(text)) return null;
   return a.prompt || null;
 }
-export async function readTranscript(file, limit = 400, cwd = null, repo = null) {
+/**
+ * Reads a transcript file into items. Returns only the newest `limit` items. With `whole` every message is read, as a
+ * conversation you open needs (what was said early is shown, and found); without it a very long file is read from its
+ * end only, for callers that want just its latest state.
+ */
+export async function readTranscript(file, limit = 400, cwd = null, repo = null, whole = false) {
   const b = new Builder(0, cwd);
   if (!fs.existsSync(file)) return { items: [], context: null, total: 0, work: [] };
-  // Very long sessions are read from the end only, so opening one stays quick.
-  const size = fs.statSync(file).size, start = size > TAIL ? size - TAIL : 0;
+  const size = fs.statSync(file).size, start = !whole && size > TAIL ? size - TAIL : 0;
   const head = start > 0 ? earlyWork(file, start, cwd) : null;
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8', start }), crlfDelay: Infinity });
   let skip = start > 0; // the first line of a tail read is cut in half (the early part reads it whole)

@@ -2205,7 +2205,9 @@ html.ph .side-foot kbd,html.ph kbd{display:none}
 [data-theme=light] .acts .act .fnd,[data-theme=light] .tstub .fnd{color:#8a5a00}
 .rail .fh i{width:15px;background:var(--find-cur);opacity:.7}
 .rail .fc i{width:22px;background:var(--find-cur);opacity:1}
-.olrow .snip{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.olrow .snip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.olwho{display:flex;flex:none;gap:2px;transition:opacity .15s}.olwho.idle{opacity:.55}
+.olwho button{height:24px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--dim)}.olwho button:hover{color:var(--text)}.olwho button.on{background:var(--surface2);color:var(--text)}
 /* an open menu in the message box or the row under it rises over the live dock above (.now), which otherwise wins where the box's entrance animation makes it a layer of its own */
 .box:has(>.row .pop:not([hidden])),.support:has(.pop:not([hidden])){position:relative;z-index:3}
 

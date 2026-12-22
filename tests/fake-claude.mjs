@@ -9,7 +9,29 @@ import { randomUUID } from 'node:crypto';
 
 const args = process.argv.slice(2);
 const log = line => { if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, line + '\n'); };
-if (args[0] === '--version') { console.log('2.1.322 (Claude Code)'); process.exit(0); }
+// Its version, and `claude update` to the next one: kept in a file in the sandbox home, which a test removes after.
+const VERSION_FILE = path.join(process.env.HOME || '', '.fake-claude-version');
+const version = () => { try { return fs.readFileSync(VERSION_FILE, 'utf8').trim() || '2.1.322'; } catch { return '2.1.322'; } };
+if (args[0] === '--version') { console.log(version() + ' (Claude Code)'); process.exit(0); }
+if (args[0] === 'update') {
+  log('update from ' + version());
+  if (process.env.FAKE_CLAUDE_UPDATE === 'fail') { console.error('Error: could not write to the install folder'); process.exit(1); }
+  const was = version(); fs.writeFileSync(VERSION_FILE, '2.1.400');
+  console.log(`Current version: ${was}\nSuccessfully updated from ${was} to version 2.1.400`); process.exit(0);
+}
+// The models it offers, as its /model menu has them. 2.1.400 knows a new Opus, which the opus alias then stands for.
+const models = () => {
+  const opus = version() === '2.1.400' ? ['claude-opus-5-6', 'Opus 5.6'] : ['claude-opus-5-5', 'Opus 5.5'];
+  return [
+    { value: 'default', resolvedModel: opus[0], displayName: 'Default (recommended)', description: opus[1] + ' · Best for everyday, complex tasks' },
+    { value: 'opus', resolvedModel: opus[0], displayName: opus[1], description: 'For complex work and everyday tasks' },
+    { value: 'sonnet', resolvedModel: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5', description: 'Most efficient for simpler tasks' },
+    { value: 'fable', resolvedModel: 'claude-fable-5-2', displayName: 'Fable 5.2', description: 'For your toughest challenges' },
+    { value: 'haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Haiku 5.5', description: 'Fastest for quick answers' },
+    { value: 'claude-fable-5-1', resolvedModel: 'claude-fable-5-1', displayName: 'Fable 5.1', description: 'Most capable for your hardest tasks', overflow: true },
+    { value: 'claude-opus-4-8', resolvedModel: 'claude-opus-4-8', displayName: 'Opus 4.8', description: 'Opus 4.8', overflow: true },
+  ];
+};
 if (args[0] === 'agents') { console.log(fs.readFileSync(process.env.FAKE_CLAUDE_AGENTS, 'utf8')); process.exit(0); }
 // `claude auth login`, as Workwood runs it for a profile: asks for a code; "good" signs in, into the config folder.
 if (args[0] === 'auth' && args[1] === 'login') {
@@ -532,7 +554,7 @@ readline.createInterface({ input: process.stdin }).on('close', () => setTimeout(
       { name: 'compact', description: 'Free up context by summarizing the conversation so far', argumentHint: '', builtin: true },
       { name: '__internal', description: 'Not for people', argumentHint: '', builtin: true },
       { name: 'extra-usage', description: 'Renamed to /usage-credits', argumentHint: '', builtin: true },
-    ], agents: [], output_style: 'default', available_output_styles: ['default'], models: [], account: {} });
+    ], agents: [], output_style: 'default', available_output_styles: ['default'], models: models(), account: {} });
     if (m.request.subtype === 'get_context_usage') return ok({ model: 'claude-test', totalTokens: 51000, maxTokens: 167000, rawMaxTokens: judged ? 100000 : 200000, percentage: 26, categories: [
       { name: 'Messages', tokens: 30000, kind: 'used' }, { name: 'System tools', tokens: 16000, kind: 'used' }, { name: 'System prompt', tokens: 5000, kind: 'used' },
       { name: 'Free space', tokens: 116000, kind: 'free' }, { name: 'Autocompact buffer', tokens: 33000, kind: 'buffer' }], mcp_tools: [] });

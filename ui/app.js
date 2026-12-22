@@ -104,7 +104,19 @@ const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     
   thread:null,handing:null,older:new Map(),shown:0,focus:null,hopen:new Set(),olOpen:new Set(),hpick:{}};
 // Find in the conversation (Ctrl F): the matches in order, the one you're on, and the steps it opened to show one.
 const FD={list:[],i:-1,cur:null,open:null,hidden:0,earlier:[],turns:new Map(),t:0};  // session actions                                                    // files the agent made; the one shown in the side panel
-const MODELS=[['','Default','Whatever Claude Code picks'],['claude-fable-5-2','Fable 5.2','Most capable'],['claude-opus-5-5','Opus 5.5','Strong, lighter on your limit'],['claude-sonnet-5-5','Sonnet 5.5','Fast, for everyday work'],['claude-haiku-5-5','Haiku 5.5','Fastest']];
+// The models Claude Code offers, as its own /model menu lists them (loadModels); older ones under "More models". Until
+// it has answered, the ones it had when this was written.
+let MODELS=[['','Default','Whatever Claude Code picks'],['claude-fable-5-2','Fable 5.2','Most capable'],['claude-opus-5-5','Opus 5.5','Strong, lighter on your limit'],['claude-sonnet-5-5','Sonnet 5.5','Fast, for everyday work'],['claude-haiku-5-5','Haiku 5.5','Fastest']],MORE=[];
+const ML={key:null,busy:null,more:false};   // which profile and Claude Code the lists are for; More models shown
+function loadModels(){
+  const prof=curProfile()||startProfile()?.name||'',key=prof+'|'+(A.claudeCode?.installed||'');
+  if(ML.key===key||ML.busy===key)return;ML.busy=key;
+  api('models?profile='+encodeURIComponent(prof)).then(r=>{
+    if(!r.models?.length)return;ML.key=key;
+    MODELS=[MODELS[0],...r.models.filter(m=>!m.more).map(m=>[m.id,m.name,m.about])];MORE=r.models.filter(m=>m.more).map(m=>[m.id,m.name,m.about]);
+    renderComposer();if(!$('mModel').hidden)renderMenus();renderSettings();
+  }).catch(()=>{}).finally(()=>{if(ML.busy===key)ML.busy=null});
+}
 // Permission modes, in the order Shift+Tab goes through them. Bypass only once it is turned on in Settings.
 const MODES=[['default','Ask','Asks before edits and commands'],['acceptEdits','Accept edits','Edits files without asking; asks before commands'],['plan','Plan','Reads and plans; changes nothing until you approve'],['auto','Auto','Approves what is safe, asks about the rest'],['bypassPermissions','Bypass','Never asks. Turned on in Settings']];
 const EFFORTS=[['','Default','Whatever Claude Code picks'],['low','Low','Quick answers, least of your limit'],['medium','Medium','A balance for routine work'],['high','High','Thinks longer on each step'],['xhigh','Extra','For hard problems'],['max','Max','Slowest, uses the most of your limit']];
@@ -133,7 +145,7 @@ async function loadDefaults(){ // for a session not started yet: depends on the 
   const key=V.project+'|'+V.profile;try{const d=await api(`defaults?cwd=${encodeURIComponent(V.project||'')}&profile=${encodeURIComponent(V.profile||'')}`);if(V.isNew&&key===V.project+'|'+V.profile){V.def={model:d.model||'',effort:d.effort||'',mode:d.mode||''};renderComposer()}}catch{}
 }
 // "claude-opus-5-5[1m]" reads as "Opus 5.5 (1M)"
-const modelName=id=>{const known=MODELS.find(m=>m[0]===id);if(known)return known[1];const big=/\[1m\]/i.test(id),p=id.replace(/\[1m\]/i,'').replace(/^claude-/,'').replace(/-\d{8}$/,'').split('-');
+const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===id);if(known)return known[1];const big=/\[1m\]/i.test(id),p=id.replace(/\[1m\]/i,'').replace(/^claude-/,'').replace(/-\d{8}$/,'').split('-');
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
 const hueOf=name=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%360};
 const monogram=name=>{const p=String(name).replace(/^\.+/,'').split(/[^A-Za-z0-9]+/).filter(Boolean);return ((p.length>1?p[0][0]+p[1][0]:(p[0]||'?').slice(0,2))).toUpperCase()};
@@ -1022,10 +1034,11 @@ function rwPickKey(e){
   return false;
 }
 // Esc twice within half a second: as in Claude Code, it first clears what you typed; in an empty box it opens the list.
-let lastEsc=-Infinity;
+// Both presses in the same session: an Esc that stopped another one a moment ago is not the first of two here.
+let lastEsc=-Infinity,lastEscIn=null;
 function escEsc(e){
   if(e.key!=='Escape'||e.repeat||V.isNew)return false;
-  const now=performance.now(),twice=now-lastEsc<500;lastEsc=twice?-Infinity:now;if(!twice)return false;
+  const now=performance.now(),twice=lastEscIn===V.sel&&now-lastEsc<500;lastEsc=twice?-Infinity:now;lastEscIn=V.sel;if(!twice)return false;
   if(input.value){input.value='';V.att=[];renderAtt();grow();fitSend();renderSlash();return true}
   if(!busy()){e.stopPropagation();setTimeout(openPick);return true}
   return false;
@@ -1967,7 +1980,7 @@ function renderSettings(){
   else if(stab===2){needSkills();const all=skillList();pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`:all.map(s=>`<div class="srow" data-tip="${esc(s.about)}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">/${esc(s.name)}</span><span class="sstate">${s.from}</span></div>`).join('')+`<div class="cap2" style="padding:10px 8px">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
   else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`<div class="srow"><span>Workwood</span><span class="sstate">${esc(about.version)}</span></div>
     ${updRow()}
-    <div class="srow"><span>Claude Code<small>Runs your sessions.</small></span><span class="sstate ${about.claude?'':'bad'}">${esc(about.claude||'Not found')}</span></div>
+    ${ccRows()}
     <div class="srow"><span>Speech model<small>${esc(about.speech.model)}, on ${about.speech.device==='cuda'?'the graphics card':'the processor'}.</small></span><span class="sstate ${about.speech.state==='failed'?'bad':''}">${{idle:'Loads when you dictate',loading:'Loading…',ready:'Ready',failed:'Could not be loaded'}[about.speech.state]}</span></div>
     <div class="srow"><span>Service<small>Node ${esc(about.node)}</small></span><span class="sstate">Running</span></div>`:'<div class="cap2">Loading…</div>');
     if(!about)api('about').then(a=>{about=a;renderSettings()}).catch(()=>{})}
@@ -2117,8 +2130,9 @@ function updView(){
 }
 function renderUpd(){
   const v=updView(),el=$('upd'),u=A.update||{};
-  $('bGear').classList.toggle('pip',!!v&&v.k!=='going');
-  $('gUpd').hidden=!v||v.k==='going';if(v)$('gUpd').innerHTML=`${svg(v.k==='fail'?'alert':'up')}${esc(v.t)}<span>${v.k==='fail'?'Show':canRestart()?'Restart':'Update'}</span>`;
+  const ccNew=A.claudeCode?.state==='ready'&&!A.claudeCode.updating;
+  $('bGear').classList.toggle('pip',!!v&&v.k!=='going');$('bGear').classList.toggle('pipcc',ccNew);
+  $('bGear').dataset.tip=v&&v.k!=='going'?'Settings · '+v.t:ccNew?`Settings · Claude Code ${A.claudeCode.latest} is out`:'Settings';
   el.hidden=!v;if(!v){el.innerHTML='';el.dataset.k='';return}
   const titles=(u.titles||[]).join('\n')+(u.behind>3?`\nand ${u.behind-3} more`:''),go=canRestart()?'Restart':'Update';
   const btns=v.k==='going'?'<div class="ubar"><i></i></div>'
@@ -2142,7 +2156,6 @@ function updAct(k){
   else if(k==='show')openSettings(3);
 }
 $('upd').onclick=e=>{const b=e.target.closest('[data-u]');if(b)updAct(b.dataset.u)};
-$('gUpd').onclick=()=>{closePops();const v=updView();updAct(v?.k==='fail'?'show':v?.k==='done'?'restart':'go')};
 // Settings, About: where things stand, and a check right now.
 function updRow(){
   const u=A.update||{},a=u.at?ago(u.at/1000):'',when=a?` · checked ${a==='now'?'just now':a+' ago'}`:'';
@@ -2156,6 +2169,28 @@ function updRow(){
     :u.state==='updated'?(canRestart()?'<button class="sval" data-set="updrestart">Restart</button>':'')
     :`<button class="sval" data-set="updcheck" ${u.checking||U.busy?'disabled':''}>Check now</button>`;
   return `<div class="srow" id="sUpd"><span>Updates<small class="${bad?'bad':''}">${esc(line)}</small></span>${btn}</div>`;
+}
+// Settings, About: Claude Code (your own `claude`, which Workwood runs, and its models with it) and the Agent SDK
+// Workwood is built with. Claude Code updates here; a newer SDK comes with a Workwood update.
+const CC={err:''};
+function ccRows(){
+  const c=A.claudeCode||{},v=c.installed||about?.claude,a=c.at?ago(c.at/1000):'',when=a?` · checked ${a==='now'?'just now':a+' ago'}`:'';
+  const line=c.checking?'Checking for a newer Claude Code…':c.updating?'Updating Claude Code…':CC.err||c.error?CC.err||c.error
+    :c.state==='ready'?`${c.latest} is out${c.channel==='stable'?' on the stable channel':''}. New models come with it.`
+    :c.state==='updated'?'Updated. New sessions and messages use it; one running now keeps the one it started with.'
+    :c.state==='current'?'Up to date'+when:'Not checked yet';
+  const off=c.auto===false&&c.state==='ready'?" Claude Code's own updates are off.":'';
+  const btn=c.state==='ready'&&!c.updating?'<button class="sval pri" data-set="ccgo">Update</button>'
+    :`<button class="sval" data-set="cccheck" ${c.checking||c.updating?'disabled':''}>Check now</button>`;
+  const sdkNew=c.sdk&&c.sdkLatest&&verCmp(c.sdkLatest,c.sdk)>0;
+  return `<div class="srow" id="sCC"><span>Claude Code<small class="${CC.err||c.error?'bad':''}">Runs your sessions. ${esc(line+off)}</small></span><span class="sstate ${v?'':'bad'}">${esc(v||'Not found')}</span>${btn}</div>
+    <div class="srow" id="sSDK"><span>Agent SDK<small>How Workwood talks to Claude Code.${sdkNew?` ${esc(c.sdkLatest)} is out; it comes with a Workwood update.`:''}</small></span><span class="sstate">${esc(c.sdk||about?.sdk||'—')}</span></div>`;
+}
+const verCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0)?-1:1;return 0};
+async function ccUpdate(){
+  CC.err='';renderSettings();
+  try{await api('claude-code/update',{})}catch(e){CC.err=e.message}
+  ML.key=null;loadModels();renderSettings();
 }
 // ---------- the Profiles page: the list on the left, the open profile on the right ----------
 const avHue=n=>[...n].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%360;
@@ -2205,7 +2240,7 @@ function renderProfilePage(pg){
         <span>Plan</span><span>${esc(cap(p.plan||'')||'—')}</span>
         <span>Limits</span><span class="pms">${p.h5==null&&p.d7==null?'<span class="pdim">Not known yet</span>':meter('h5')+meter('d7')}<button class="ib rf ${p.reading?'busy':''}" data-fix="read" data-tip="Read this profile's limits again. Nothing is sent to Claude.">${svg('refresh')}</button></span>
         <span>New sessions</span><span>${isDefault(p)?`<span class="pdim">Start on this profile</span>${A.prefs?.defaultProfile===p.name&&!p.global?' <button class="sval q" data-fix="undef">Use the global one</button>':''}`:`<button class="sval" data-fix="mkdef" data-name="${esc(p.name)}">Start them here</button>`}</span>
-        <span>Model</span><span>${sel('sModel',MODELS,d?.model,!d||d.bad)}</span>
+        <span>Model</span><span>${sel('sModel',[...MODELS,...MORE],d?.model,!d||d.bad)}</span>
         <span>Effort</span><span>${sel('sEffort',EFFORTS,d?.effort,!d||d.bad)}</span>
         <span>Permissions</span><span>${sel('sMode',[['',''],...modes],d?.mode,!d||d.bad)}</span>
       </div><div class="cap2" style="padding:6px 0 0">Model, effort and permissions are this profile's own Claude Code settings. A project's settings win over them.</div>`
@@ -2251,7 +2286,6 @@ async function startLogin(name,add){
   term.attachCustomKeyEventHandler(e=>{if(e.type==='keydown'&&e.ctrlKey&&e.shiftKey&&e.code==='KeyC'){navigator.clipboard?.writeText(term.getSelection());return false}return true});
   me.ro=new ResizeObserver(()=>{try{fit.fit()}catch{}});me.ro.observe($('lgx'));term.focus();
 }
-$('gAll').onclick=()=>openSettings(0);
 $('dClose').onclick=closeSettings;
 $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettings()});
 $('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);PE=null;stab=+b.dataset.st;renderSettings()};
@@ -2309,6 +2343,8 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='updcheck'){U.err='';U.later=null;localStorage.removeItem('ww.updLater');api('update/check',{}).catch(err=>oops(err.message));setTimeout(renderSettings,50)}
   if(s?.dataset.set==='updgo'){U.later=null;localStorage.removeItem('ww.updLater');closeSettings();doUpdate()}
   if(s?.dataset.set==='updrestart')window.workwood.restart().catch(()=>{});
+  if(s?.dataset.set==='cccheck'){CC.err='';api('claude-code/check',{}).catch(err=>oops(err.message));setTimeout(renderSettings,50)}
+  if(s?.dataset.set==='ccgo')ccUpdate();
 };
 $('spage').addEventListener('keydown',async e=>{
   if(e.target.id==='sNew'&&e.key==='Enter'){e.preventDefault();$('spage').querySelector('[data-add]').click();return}
@@ -2708,17 +2744,22 @@ function renderMenus(){
     +(md!==dmo&&who?`<div class="sep"></div><button class="item" data-mkdef><span class="nm"><b>Make ${esc(modeName(md))} the default</b><span>For new sessions on ${esc(who)}, here and in Claude Code</span></span></button>`:'')
     +`<div class="cap2" style="padding-top:6px">${V.isNew?'New sessions start in it.':'Changes right away, even mid-turn. A card already waiting stays until you answer it.'}</div>`;
   // Model and effort are one decision, so they share one menu.
-  const extra=[[V.used.model,'Used in this session'],[V.def.model,'Your default']].filter(([m],i,a)=>m&&!MODELS.some(x=>x[0]===m)&&a.findIndex(y=>y[0]===m)===i).map(([m,d])=>[m,esc(modelName(m)),d]);
+  // An older model in use or as your default shows among the main ones, so what is chosen is always in sight.
+  const inMore=m=>MORE.find(x=>x[0]===m);
+  const extra=[[V.used.model,'Used in this session'],[V.def.model,'Your default']].filter(([m],i,a)=>m&&!MODELS.some(x=>x[0]===m)&&a.findIndex(y=>y[0]===m)===i).map(([m,d])=>[m,inMore(m)?.[1]||modelName(m),d]);
   const dm=V.def.model,de=V.def.effort,tag='<small class="def">default</small>';
-  $('mModel').innerHTML='<div class="lab">Model</div>'+[MODELS[0],...extra,...MODELS.slice(1)].filter(x=>x[0]||!dm).map(([v,n,d])=>`<button class="item ${v===shownModel()?'on':''}" data-v="${esc(v)}"><span class="nm"><b>${n}</b><span>${d}</span></span>${v&&v===dm?tag:''}${v===shownModel()?svg('check','ck'):''}</button>`).join('')
+  const mrow=([v,n,d])=>`<button class="item ${v===shownModel()?'on':''}" data-v="${esc(v)}"><span class="nm"><b>${esc(n)}</b><span>${esc(d)}</span></span>${v&&v===dm?tag:''}${v===shownModel()?svg('check','ck'):''}</button>`;
+  const more=MORE.filter(([v])=>!extra.some(x=>x[0]===v));
+  $('mModel').innerHTML='<div class="lab">Model</div>'+[MODELS[0],...extra,...MODELS.slice(1)].filter(x=>x[0]||!dm).map(mrow).join('')
+    +(more.length?`<button class="item mmore" data-mmore><span class="nm">${ML.more?'Fewer models':'More models'}<small>${ML.more?'':plural(more.length,'older model')}</small></span>${svg(ML.more?'chev-d':'chev-r')}</button>`+(ML.more?more.map(mrow).join(''):''):'')
     +'<div class="sep"></div><div class="lab">Effort</div><div class="eseg">'+EFFORTS.filter(x=>x[0]||!de).map(([v,n,d])=>`<button class="${v===shownEffort()?'on':''}" data-e="${esc(v)}" data-tip="${esc(d+(v&&v===de?'. Your default.':''))}">${n}</button>`).join('')+'</div>'
     +`<div class="cap2" style="padding-top:6px">${de?`${esc(EFFORTS.find(x=>x[0]===de)?.[1]||de)} is your default effort. `:''}Applies from your next message.</div>`;
 }
-function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('gmenu').hidden=true;$('emenu').hidden=true;$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;srvCardOff();V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'));$('bGear').classList.remove('on')}
+function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('emenu').hidden=true;$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;srvCardOff();V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
-$('pModel').onclick=toggle('pModel','mModel');
+$('pModel').onclick=toggle('pModel','mModel',loadModels);
 $('pMode').onclick=toggle('pMode','mMode');
 $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data-mode]');if(t)return pickMode(t.dataset.mode);
   if(e.target.closest('[data-mkdef]')){const m=shownMode(),who=curProfile();closePops();
@@ -2738,7 +2779,7 @@ $('mProject').onclick=async e=>{
   else if('create' in t.dataset){try{const p=await api('projects',{name:$('mkName').value.trim()});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
 };
 $('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);V.limBase=null;renderComposer()}};
-$('mModel').onclick=e=>{e.stopPropagation();const t=e.target.closest('[data-v]'),f=e.target.closest('[data-e]');if(t){choose('model',t.dataset.v);closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
+$('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}const t=e.target.closest('[data-v]'),f=e.target.closest('[data-e]');if(t){choose('model',t.dataset.v);closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
 
 const input=$('input');
 const grow=()=>{input.style.height='auto';input.style.height=Math.min(220,input.scrollHeight)+'px'};
@@ -3798,18 +3839,14 @@ const root=document.documentElement;
 const themePref=()=>{const t=localStorage.getItem('ww.theme');return ['dark','light','auto'].includes(t)?t:'dark'};
 const sysDark=matchMedia('(prefers-color-scheme: dark)');
 const setTheme=t=>{localStorage.setItem('ww.theme',t);root.dataset.theme=t==='auto'?(sysDark.matches?'dark':'light'):t;
-  $('gThemeV').textContent={dark:'Dark',light:'Light',auto:'Auto'}[t];if(T?.term)T.term.options.theme=termTheme()};
+  if(T?.term)T.term.options.theme=termTheme()};
 sysDark.addEventListener('change',()=>{if(themePref()==='auto'){setTheme('auto');renderSettings()}});
 let gearAt=-1e9;
-$('bGear').onclick=e=>{e.stopPropagation();if(e.timeStamp-gearAt<350)return;gearAt=e.timeStamp;$('bGear').blur();const was=$('gmenu').hidden;closePops();if(was){$('gProf').hidden=A.profiles.length<2;$('gProfV').textContent=A.prefs?.defaultProfile||A.profiles.find(p=>p.global)?.name||'';const r=$('bGear').getBoundingClientRect(),m=$('gmenu');m.hidden=false;m.style.left=r.left+'px';m.style.top='auto';m.style.bottom=(innerHeight-r.top+6)+'px';$('bGear').classList.add('on')}};
-$('gmenu').onclick=e=>e.stopPropagation();
-$('gTheme').onclick=()=>setTheme({dark:'light',light:'auto',auto:'dark'}[themePref()]);   // Dark, Light, Auto in turn
+// The cog opens Settings itself: on About while an update waits there (the cog's dot), else on General.
+$('bGear').onclick=e=>{e.stopPropagation();if(e.timeStamp-gearAt<350)return;gearAt=e.timeStamp;$('bGear').blur();openSettings(/\bpip/.test($('bGear').className)?3:0)};
 // Open at login: only where the window can arrange it (the Windows window).
 const LOGIN=window.workwood?.login||null;let loginOn=!!LOGIN?.on;
-async function setLogin(on){try{loginOn=!!(await LOGIN.set(on))}catch{}$('gLoginV').textContent=loginOn?'On':'Off'}
-$('gLogin').hidden=!LOGIN;$('gLoginV').textContent=loginOn?'On':'Off';
-$('gLogin').onclick=()=>setLogin(!loginOn);
-$('gProf').onclick=()=>openSettings(1,startProfile()?.name);
+async function setLogin(on){try{loginOn=!!(await LOGIN.set(on))}catch{}}
 
 /* ---------- the system's own notifications on this PC (design/round83.html) ----------
    The service sends each piece of news it would give a phone, for the kinds turned on here (Settings › Notifications);
@@ -3860,7 +3897,7 @@ function connect(){
     if(first&&A.ready){first=false;const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else
     if(V.isNew){if(!V.profile)V.profile=startProfile()?.name;if(!V.project)V.project=A.projects[0]?.cwd||null}
-    render();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
+    loadModels();render();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
   });
   es.addEventListener('run',take(d=>{if(d.sessionId!==V.sel)return;const end=!awayNow();const was=V.run?.status;V.run=d.run;if(V.ans&&d.run?.pending?.id!==V.ans)V.ans=null;
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree

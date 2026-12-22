@@ -168,10 +168,24 @@ async function fakeTokens(sb) {
   return { url: `http://127.0.0.1:${srv.address().port}/v1/oauth/token`, close: () => srv.close() };
 }
 
+/**
+ * npm's dist-tags, where Workwood looks for the newest Claude Code and Agent SDK. Claude Code's newest is `sb.ccLatest`
+ * (a test sets it), else the version the stand-in `claude` says it is, so nothing waits to be updated.
+ */
+async function fakeRegistry(sb) {
+  const srv = http.createServer((req, res) => {
+    const tags = req.url.includes('claude-code') ? { latest: sb.ccLatest || '2.1.322', stable: '2.1.322' }
+      : req.url.includes('claude-agent-sdk') ? { latest: sb.sdkLatest || '0.0.1' } : null;
+    res.writeHead(tags ? 200 : 404, { 'content-type': 'application/json' }); res.end(JSON.stringify(tags || {}));
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${srv.address().port}`, close: () => srv.close() };
+}
+
 /** Starts the Workwood service inside the sandbox. */
 export async function startService(sb, extra = {}) {
-  const fake = await fakeUsage(sb), tokens = await fakeTokens(sb);
-  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const fake = await fakeUsage(sb), tokens = await fakeTokens(sb), npm = await fakeRegistry(sb);
+  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_NPM_REGISTRY: npm.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = ''; child.stderr.on('data', d => { err += d; });
   const address = await new Promise((resolve, reject) => {
     let out = '';
@@ -183,7 +197,7 @@ export async function startService(sb, extra = {}) {
     const r = await fetch(new URL('/api/' + p, address), { method: body ? 'POST' : 'GET', headers: { 'x-workwood-token': 'test-token', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json().catch(() => ({})) };
   };
-  return { address, call, tokenUrl: tokens.url, stop: () => { child.kill(); fake.close(); tokens.close(); }, stderr: () => err };
+  return { address, call, tokenUrl: tokens.url, stop: () => { child.kill(); fake.close(); tokens.close(); npm.close(); }, stderr: () => err };
 }
 
 export const readLog = sb => fs.readFileSync(sb.log, 'utf8').split('\n').filter(Boolean);

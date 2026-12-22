@@ -416,18 +416,20 @@ export function answer(sessionId, { requestId, action, choice, answers, notes, t
   p.finish({ behavior: 'deny', message });
 }
 
-/**
- * The slash commands and skills a session in this folder would have, as Claude Code itself reports them at
- * start-up. Nothing is sent to the agent and no session is created.
- */
-export async function listCommands({ cwd, env, claude }) {
+// Claude Code started with no message, asked one thing about itself, and closed: nothing is sent to the agent and no
+// session is created.
+async function probe({ cwd, env, claude }, ask) {
   let release; const held = new Promise(r => { release = r; });
   const q = query({ prompt: (async function* () { await held; })(), options: { cwd, env, pathToClaudeCodeExecutable: claude,
     settingSources: ['user', 'project', 'local'], stderr: () => {} } });
   let timer;
-  try { return await Promise.race([q.supportedCommands(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('Claude Code did not answer.')), 20000); })]); }
+  try { return await Promise.race([ask(q), new Promise((_, no) => { timer = setTimeout(() => no(new Error('Claude Code did not answer.')), 20000); })]); }
   finally { clearTimeout(timer); release(); try { q.close?.(); } catch {} }
 }
+/** The slash commands and skills a session in this folder would have, as Claude Code itself reports them at start-up. */
+export const listCommands = opts => probe(opts, q => q.supportedCommands());
+/** The models this Claude Code offers the account it runs under, as its own /model menu lists them. */
+export const listModels = opts => probe(opts, q => q.supportedModels());
 
 /** Queues a message while the agent works; it goes to the agent when the step it is on ends. */
 export function addToTurn(sessionId, msg) {

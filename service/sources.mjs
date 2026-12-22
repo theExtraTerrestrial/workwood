@@ -401,7 +401,8 @@ export async function createProject(name, folder = WORKSPACE) {
   return { cwd, name, recent: false };
 }
 
-let version;   // Claude Code's, read once
+let version;   // Claude Code's, read once (and again after it was updated)
+export const forgetClaudeVersion = () => { version = undefined; };
 /** Environment for a session on a given profile. The global profile is simply ~/.claude. */
 // What every session Workwood runs gets on top: how to reach `workwood serve`.
 const turnEnv = {};
@@ -420,6 +421,7 @@ export async function envForProfile(profile, profiles) {
 
 // What a session gets when you choose nothing: the model, effort and permission mode from Claude Code's own settings,
 // the project's over the profile's, as Claude Code reads them. Null where no setting says.
+// Until Claude Code has said which models it has (learnModels), the ones it had when this was written.
 const ALIAS = { fable: 'claude-fable-5-2', opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' };
 const homeOf = (profile, profiles) => { const p = profiles.find(x => x.name === profile); return !p || p.global ? path.join(HOME, '.claude') : path.join(PROFILE_ROOT, profile); };
 export async function defaultsFor(cwd, profile, profiles) {
@@ -440,6 +442,28 @@ export async function defaultsFor(cwd, profile, profiles) {
 export const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'];
 
 export const MODELS = Object.values(ALIAS), EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+/**
+ * Claude Code's own model list (supportedModels) as the window shows it: one row per model, its full id, name and
+ * what it is for; `more` for the older ones its /model menu keeps under "more". Its "Default (recommended)" row is left
+ * out: the window shows the model it stands for. An alias row (opus) and a row for the id it means count once.
+ */
+export function shapeModels(list) {
+  const out = [], seen = new Set();
+  for (const m of Array.isArray(list) ? list : []) {
+    const id = String(m?.resolvedModel || m?.value || '');
+    if (!id || m.value === 'default' || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name: String(m.displayName || id), about: String(m.description || ''), more: !!m.overflow });
+  }
+  return out;
+}
+/** What Claude Code said it has: the aliases settings may use (opus, sonnet…) and the models a default may name. */
+export function learnModels(list) {
+  const shaped = shapeModels(list);
+  if (!shaped.length) return;
+  for (const m of list) if (m?.resolvedModel && /^[a-z]+$/.test(m.value) && m.value !== 'default') ALIAS[m.value] = m.resolvedModel;
+  for (const m of shaped) if (!MODELS.includes(m.id)) MODELS.push(m.id);
+}
 /**
  * A profile's own Claude Code defaults, in its settings.json: `model`, `effortLevel` and `permissions.defaultMode`.
  * A key given as null or '' is taken out, so Claude Code picks again. Keys not given are left alone.

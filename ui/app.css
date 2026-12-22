@@ -295,6 +295,7 @@
   .item .nm span{display:block;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .item>svg{color:var(--dim)}
   .item .ck{color:var(--accent)}
+  .item.mmore{color:var(--dim,var(--faint));font-size:12px;padding:5px 8px}.item.mmore small{margin-left:6px;color:var(--faint);font-size:11px}.item.mmore svg{width:14px;height:14px;flex:none;color:var(--faint)}
   .sep{height:1px;background:var(--line);margin:5px 2px}
   .mk{display:flex;align-items:center;gap:6px;padding:6px 8px}
   .mk span{color:var(--faint);font-size:12px}
@@ -1299,11 +1300,10 @@
 .ubar{flex:1;height:3px;margin:6px 4px 6px 0;border-radius:2px;background:var(--line2);overflow:hidden}
 .ubar i{display:block;height:100%;width:40%;background:var(--accent);border-radius:2px;animation:ubar 1.3s ease-in-out infinite}
 @keyframes ubar{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
-#bGear.pip{position:relative}
-#bGear.pip::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--side,var(--bg))}
-.app:not(.compact) #bGear.pip::after{display:none}   /* the card says it already */
+#bGear.pip,#bGear.pipcc{position:relative}
+#bGear.pip::after,#bGear.pipcc::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--side,var(--bg))}
+.app:not(.compact) #bGear.pip:not(.pipcc)::after{display:none}   /* the card says it already; a new Claude Code has no card */
 .app.compact .upd{display:none}
-#gUpd{color:var(--text);font-weight:600}#gUpd svg{color:var(--accent)}#gUpd span{margin-left:auto;color:var(--accent);font-weight:600}
 .srow small.bad{color:var(--hot)}
 
   /* ---------- home: where you left off ---------- */

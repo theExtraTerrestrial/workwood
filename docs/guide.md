@@ -82,6 +82,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   A leading `*` marks your default, taken from your Claude Code settings (the
   project's settings win over the profile's).
   The context meter uses that model's window size.
+  The model menu lists the models your Claude Code offers, as its own `/model` menu does, so a new model shows up
+  once Claude Code is updated (Settings, About); the older ones sit under "More models".
 - The permission mode (Ask, Accept edits, Plan, Auto) has its own picker next to
   the model; Shift+Tab in the message box cycles through them, as in Claude Code.
   A change applies at once, even mid-turn; a permission card already waiting stays
@@ -133,7 +135,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Files a shell command made (a screenshot, a page written by a script) get
   preview cards too, when the command names them.
 - New session: the project menu also takes a typed folder or "Browse…".
-- "Open at login" (Windows window): in the gear menu and Settings.
+- "Open at login" (Windows window): in Settings, General.
 - Compare: when the agent asks a question about things it made in the same
   turn, the options become pictures of them, and you pick by clicking one. Each
   option is matched to the file its wording names (or to the text the agent
@@ -270,9 +272,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   than the browser's: a name, sometimes a line on what it does, and its keys.
   Single keys (B, N, M, and ← → in a preview) work whenever you are not typing in a field or
   the terminal.
-- Settings (gear, "All settings…"): theme, the profile new sessions start on,
+- Settings (the gear, bottom left, opens it): theme, the profile new sessions start on,
   when quiet sessions clear themselves, the dictation language, your profiles with their usage,
   the skills list, and versions.
+- Settings, About: the versions of Workwood, Claude Code and the Agent SDK. Workwood looks for a newer Claude Code
+  on npm (on the channel Claude Code follows, `autoUpdatesChannel`) when it starts and every three hours, and
+  "Update" runs `claude update`; the gear shows a dot meanwhile and opens on About. New messages use the new Claude
+  Code, a session already running keeps the one it started with. A newer Agent SDK is only noted: it comes with a
+  Workwood update.
 - Managing profiles: Settings, Profiles.
   - "Add a profile" takes a name and runs Claude Code's own sign-in
     (`claude auth login`) for a new folder, in a terminal inside the dialog. The
@@ -287,7 +294,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     and usage history; sessions and the shared history stay. The profile
     `~/.claude` is signed in to cannot be removed (switch with Claudius first),
     and a profile cannot be renamed or removed while a session is using it.
-- Dark and light theme (gear, bottom left).
+- Dark and light theme (Settings, Look).
 - Your phone, on your home Wi-Fi (Settings, Phone; off until you turn it on). Scan the code with the
   phone's camera; a setup page walks it through trusting this PC (Workwood makes its own certificate
   authority, limited to home-network addresses) and opening the app. Each phone gets its own key, which

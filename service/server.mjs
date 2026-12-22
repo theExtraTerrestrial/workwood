@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as src from './sources.mjs';
 import { readTranscript, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
-import { runs, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
+import { runs, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
 import { terms, openTerm, attach, typeInto, resize, closeTerm, closeAll } from './terminals.mjs';
 import { changesFor, changeOf } from './changes.mjs';
 import * as home from './home.mjs';
@@ -21,6 +21,7 @@ import * as speech from './speech.mjs';
 import * as usage from './usage.mjs';
 import * as prof from './profiles.mjs';
 import * as update from './update.mjs';
+import * as cc from './claude-code.mjs';
 import * as ho from './handoff.mjs';
 import * as rw from './rewind.mjs';
 import * as phone from './phone.mjs';
@@ -347,7 +348,7 @@ async function serveNote(cwd) {
 
 const snapshot = () => ({
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: state.sessions.map(decorate), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), pc: pcState(),
+  sessions: state.sessions.map(decorate), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
 function pushState() { const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } }
@@ -511,6 +512,18 @@ const body = req => new Promise((res, rej) => { let s = ''; req.on('data', d => 
 const send = (res, code, data) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
 
 const skills = new Map();   // folder|profile -> { at, list }, kept for two minutes
+// The models Claude Code offers each profile's account, as its /model menu has them; asked again after an hour, or at
+// once when Claude Code was updated (a new Claude Code knows new models).
+const modelLists = new Map();   // profile -> { at, list }
+function modelsFor(prof) {
+  const key = prof?.name || '', had = modelLists.get(key);
+  if (had && Date.now() - had.at < 3600e3) return had.list;
+  const env = src.cleanEnv(prof && !prof.global ? { CLAUDE_CONFIG_DIR: src.configDir(prof.name, state.profiles) } : {});
+  const list = listModels({ cwd: os.homedir(), env, claude: state.claude }).then(l => { src.learnModels(l); return src.shapeModels(l); });
+  modelLists.set(key, { at: Date.now(), list });
+  list.catch(() => modelLists.delete(key));
+  return list;
+}
 async function api(req, res, url, who = null) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // after "api"
   if (who && phoneMayNot(req.method, parts)) return send(res, 403, { error: 'Not from the phone. Use Workwood on the PC for this.' });
@@ -545,7 +558,12 @@ async function api(req, res, url, who = null) {
   }
   if (req.method === 'GET' && parts[0] === 'defaults') return send(res, 200, await src.defaultsFor(url.searchParams.get('cwd'), url.searchParams.get('profile'), state.profiles));
   if (req.method === 'GET' && parts[0] === 'about') {
-    return send(res, 200, { version: lib('../package.json').version, claude: await src.claudeVersion(state.claude), node: process.version, speech: voice.status });
+    return send(res, 200, { version: lib('../package.json').version, claude: await src.claudeVersion(state.claude), sdk: cc.status().sdk, node: process.version, speech: voice.status });
+  }
+  if (req.method === 'GET' && parts[0] === 'models') {
+    const prof = state.profiles.find(p => p.name === url.searchParams.get('profile')) || state.profiles.find(p => p.global);
+    try { return send(res, 200, { models: await modelsFor(prof) }); }
+    catch (e) { return send(res, 502, { error: 'Claude Code did not list its models: ' + String(e.message).split('\n')[0] }); }
   }
   if (req.method === 'GET' && parts[0] === 'profiles' && parts[2] === 'login') {
     if (!terms.has('login:' + parts[1])) return send(res, 404, { error: 'No sign-in is under way for this profile.' });
@@ -698,6 +716,10 @@ async function api(req, res, url, who = null) {
   if (req.method !== 'POST') return send(res, 404, { error: 'Not found.' });
   const b = await body(req);
   if (parts[0] === 'update' && parts[1] === 'check') return send(res, 200, await update.check());
+  if (parts[0] === 'claude-code' && parts[1] === 'check') return send(res, 200, await cc.check());
+  if (parts[0] === 'claude-code' && parts[1] === 'update') {
+    try { return send(res, 200, await cc.apply()); } catch (e) { return send(res, 409, { error: e.message }); }
+  }
   if (parts[0] === 'update' && parts[1] === 'apply') {
     try { return send(res, 200, await update.apply()); } catch (e) { return send(res, 409, { error: e.message }); }
   }
@@ -775,6 +797,7 @@ async function api(req, res, url, who = null) {
     if (!p) return send(res, 404, { error: 'No such profile.' });
     if ('mode' in b && b.mode && modeOf(b.mode) === undefined) return send(res, 400, { error: b.mode === 'bypassPermissions' ? 'Turn on Bypass in Settings first.' : 'No such mode.' });
     const patch = {}; for (const k of ['model', 'effort', 'mode']) if (k in b) patch[k] = b[k] || null;
+    if (patch.model && !src.MODELS.includes(String(patch.model).replace(/\[1m\]$/, ''))) await Promise.resolve(modelsFor(p)).catch(() => {});   // a model Claude Code has newly
     try { await src.setProfileDefaults(p.name, state.profiles, patch); } catch (e) { return send(res, /^No such/.test(e.message) ? 400 : 500, { error: e.message }); }
     return send(res, 200, await src.defaultsFor(null, p.name, state.profiles));
   }
@@ -1187,7 +1210,7 @@ function phoneMayNot(method, parts) {
   if (parts[0] === 'sessions' && ['term', 'terminal', 'delete', 'rewind', 'unrewind'].includes(parts[2])) return true;
   if (parts[0] === 'profiles') return parts[2] === 'login' || (method !== 'GET' && parts[2] !== 'dismiss');
   if (parts[0] === 'voice' && parts[1] === 'better') return true;
-  return ['settings', 'open-editor', 'update', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
+  return ['settings', 'open-editor', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
 }
 function endPhone(id) { for (const [res, pid] of phoneClients) if (pid === id) try { res.end(); } catch {} viewing.delete(id); }
 async function phoneApi(req, res, parts, who) {
@@ -1514,6 +1537,7 @@ export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
   setInterval(refreshAll, +process.env.WORKWOOD_REFRESH_MS || 30000).unref();   // the tests look sooner
   setInterval(() => readings.add(state.profiles), 5 * 60000).unref();   // limits, every five minutes
   update.watch(pushState);
+  cc.watch({ onChange: pushState, file: () => state.claude, onUpdated: () => { claudeVer = undefined; modelLists.clear(); skills.clear(); } });
   if (phone.isOn()) phoneUp();
   setInterval(watchLimits, 60000).unref();
   process.on('exit', closeAll); process.on('exit', speech.stop); process.on('exit', sv.stopAll);

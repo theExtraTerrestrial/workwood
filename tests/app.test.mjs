@@ -1776,6 +1776,44 @@ test('settings: default profile and dictation language are kept; sign-in again r
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);
 });
 
+test('models come from Claude Code; Claude Code is checked against npm and updated with claude update', async () => {
+  const own = await startService(sb), vfile = path.join(sb.home, '.fake-claude-version');
+  try {
+    let m = (await own.call('models')).body.models;
+    assert.deepEqual(m.filter(x => !x.more).map(x => x.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']);   // its order; "Default (recommended)" left out
+    assert.deepEqual(m.filter(x => x.more).map(x => x.name), ['Fable 5.1', 'Opus 4.8']);
+    assert.equal(m[0].about, 'For complex work and everyday tasks');
+    const a = (await own.call('about')).body;
+    assert.match(a.sdk, /^\d+\.\d+\.\d+$/);
+    let c = (await own.call('claude-code/check', {})).body;
+    assert.deepEqual([c.state, c.installed, c.latest, c.sdkLatest], ['current', '2.1.322', '2.1.322', '0.0.1']);
+    sb.ccLatest = '2.1.400';
+    c = (await own.call('claude-code/check', {})).body;
+    assert.deepEqual([c.state, c.latest], ['ready', '2.1.400']);
+    assert.equal((await state()).claudeCode.state, 'current');   // the other service checked before the new one was out
+    c = (await own.call('claude-code/update', {})).body;
+    assert.deepEqual([c.state, c.installed, c.error], ['updated', '2.1.400', '']);
+    assert.ok(readLog(sb).includes('update from 2.1.322'));
+    assert.equal((await own.call('about')).body.claude, '2.1.400');
+    m = (await own.call('models')).body.models;   // asked again: the new Claude Code knows a new Opus
+    assert.deepEqual(m.slice(0, 1).map(x => [x.id, x.name]), [['claude-opus-5-6', 'Opus 5.6']]);
+    const r = await own.call('profiles/other/defaults', { model: 'claude-opus-5-6' });
+    assert.equal(r.status, 200); assert.equal(r.body.model, 'claude-opus-5-6');
+    assert.equal((await own.call('profiles/other/defaults', { model: 'claude-nonesuch-1' })).status, 400);
+    await own.call('profiles/other/defaults', { model: null });
+  } finally { own.stop(); fs.rmSync(vfile, { force: true }); sb.ccLatest = null; }
+  // A failed update says why and leaves the version as it was.
+  sb.ccLatest = '2.1.400';
+  const bad = await startService(sb, { FAKE_CLAUDE_UPDATE: 'fail' });
+  try {
+    await bad.call('claude-code/check', {});
+    const r = await bad.call('claude-code/update', {});
+    assert.equal(r.status, 409); assert.match(r.body.error, /could not write to the install folder/);
+    const c = (await bad.call('claude-code/check', {})).body;
+    assert.deepEqual([c.state, c.installed], ['ready', '2.1.322']);
+  } finally { bad.stop(); sb.ccLatest = null; }
+});
+
 // Claude Code's own sign-in, in a terminal, answered with a code: "good" signs in, anything else fails.
 async function signInWith(name, code, start) {
   assert.equal((await start()).status, 200);
@@ -2063,7 +2101,7 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   assert.equal(head(), tip);
   await page.click('#upd [data-u=later]');
   await page.waitForSelector('#upd', { state: 'hidden' });
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="3"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="3"]');
   await page.waitForSelector('#sUpd:has-text("Updated. Restart Workwood to use it.")');
   await page.click('#dClose');
 });
@@ -2847,8 +2885,8 @@ ui('window: new folder from the project menu', async () => {
   await page.keyboard.press('Escape');
 });
 
-ui('window: theme switch from the settings menu, remembered after reload', async () => {
-  await page.click('#bGear'); await page.click('#gTheme');
+ui('window: theme switch in Settings, Look, remembered after reload', async () => {
+  await page.click('#bGear'); await page.click('#stabs [data-st="4"]'); await page.click('#spage [data-th="light"]'); await page.click('#dClose');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
   await page.reload(); await page.waitForSelector('.sess');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
@@ -3001,13 +3039,45 @@ ui('window: a new session shows the real default model and effort, marked as the
   assert.equal(await page.locator('#pModel').innerText(), 'Sonnet 5.5 · High');
 });
 
-ui('window: the settings menu stays open when one press arrives as two clicks', async () => {
+ui('window: the cog opens Settings itself, once when one press arrives as two clicks', async () => {
   await page.keyboard.press('Escape');
-  await page.evaluate(() => { const g = document.getElementById('bGear'); g.click(); g.click(); document.body.click(); });
-  assert.equal(await page.locator('#gmenu').isVisible(), true);
-  await page.mouse.click(700, 300);                                                    // a press elsewhere closes it
-  assert.equal(await page.locator('#gmenu').isHidden(), true);
-  assert.equal(await page.evaluate(() => document.getElementById('bGear').classList.contains('on')), false);
+  await page.evaluate(() => { const g = document.getElementById('bGear'); g.click(); g.click(); });
+  await page.waitForSelector('#spage .pgh:has-text("General")');
+  assert.equal(await page.locator('#gmenu').count(), 0);   // no quick menu any more
+  await page.click('#dClose');
+  assert.equal(await page.locator('#sdim').isHidden(), true);
+});
+
+ui('window: the model menu lists Claude Code\'s models, older ones under More models; About updates Claude Code', async () => {
+  await page.click('#newBtn');
+  await page.click('#pModel');
+  await page.waitForSelector('#mModel [data-mmore]');
+  assert.deepEqual(await page.locator('#mModel .item[data-v] b').allInnerTexts(), ['Opus 5.5', 'Sonnet 5.5', 'Fable 5.2', 'Haiku 5.5']);
+  assert.match(await page.locator('#mModel [data-mmore]').innerText(), /More models[\s\S]*2 older models/);
+  await page.click('#mModel [data-mmore]');
+  assert.deepEqual((await page.locator('#mModel .item[data-v] b').allInnerTexts()).slice(-2), ['Fable 5.1', 'Opus 4.8']);
+  await page.click('#mModel [data-v="claude-fable-5-1"]');
+  assert.match(await page.locator('#pModel').innerText(), /^Fable 5\.1/);
+  // A newer Claude Code: the cog shows a dot even with the sidebar open, and opens Settings on About.
+  const vfile = path.join(sb.home, '.fake-claude-version');
+  sb.ccLatest = '2.1.400';
+  try {
+    await svc.call('claude-code/check', {});
+    await page.waitForSelector('#bGear.pipcc');
+    assert.notEqual(await page.locator('#bGear').evaluate(g => getComputedStyle(g, '::after').display), 'none');
+    await page.click('#bGear');
+    await page.waitForSelector('#sCC:has-text("2.1.400 is out")');
+    assert.match(await page.locator('#sCC .sstate').innerText(), /^2\.1\.322$/);
+    assert.match(await page.locator('#sSDK').innerText(), /Agent SDK/);
+    await page.click('#sCC [data-set=ccgo]');
+    await page.waitForSelector('#sCC:has-text("Updated.")');
+    assert.equal(await page.locator('#sCC .sstate').innerText(), '2.1.400');
+    await page.waitForSelector('#bGear:not(.pipcc)');
+    await page.click('#dClose');
+    await page.click('#pModel');   // asked again after the update: the new Opus is there
+    await page.waitForSelector('#mModel .item[data-v="claude-opus-5-6"]:has-text("Opus 5.6")');
+    await page.keyboard.press('Escape');
+  } finally { fs.rmSync(vfile, { force: true }); sb.ccLatest = null; await svc.call('claude-code/check', {}); }
 });
 
 /* ---------- last: nothing leaked out of the sandbox ---------- */
@@ -3704,7 +3774,7 @@ ui('window: home shows where work was left and each profile\'s limits, with two 
 
 ui('window: Look sets the theme, and a background for a session and the sidebar with their own motion', async () => {
   await page.click('.sess >> nth=0'); await page.waitForSelector('.sess.sel');
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="4"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="4"]');
   await page.click('#spage [data-th="auto"]');
   assert.equal(await page.evaluate(() => localStorage.getItem('ww.theme')), 'auto');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
@@ -3717,7 +3787,7 @@ ui('window: Look sets the theme, and a background for a session and the sidebar 
   await page.waitForSelector('#hbg.insession .blob');
   assert.equal(await page.evaluate(() => document.getElementById('hbg').classList.contains('moving')), false);
   assert.equal(await page.evaluate(() => document.getElementById('main').classList.contains('bglane')), true);   // the reading column stays calm
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="4"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="4"]');
   await page.click('#spage [data-bgp="side"]'); await page.click('#spage [data-bgk="dusk"]'); await page.keyboard.press('Escape');
   await page.waitForSelector('#sbg.inside .dusk');
   await page.evaluate(() => { for (const k of ['ww.bg.session', 'ww.motion.session', 'ww.bg.side']) localStorage.removeItem(k); });
@@ -3892,7 +3962,7 @@ ui('window: a /compact stopped by a limit offers another profile, and continuing
 });
 
 ui('window: the setting to continue at a limit by itself, and the card counts down with a way to cancel', async () => {
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="5"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="5"]');
   await page.click('#spage [data-set="auto"]');
   await page.waitForSelector('#spage [data-set="auto"].on');
   await page.click('#dClose');
@@ -4000,7 +4070,7 @@ ui('window: Settings is one size on every tab, Profiles too', async () => {
 });
 
 ui('window: Settings, Profiles: add a profile by signing in, rename it in place, remove it after a question', async () => {
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="1"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="1"]');
   await page.click('#spage .pfr[data-psel="live"]');
   await page.waitForSelector('#spage .pfd[data-p="live"] [data-pe="ask"][disabled]');      // the active one cannot be removed
   await page.click('#spage [data-padd]');
@@ -4029,7 +4099,7 @@ ui('window: Settings, Profiles: add a profile by signing in, rename it in place,
 });
 
 ui('window: Settings, Profiles: a profile\'s problems with what to do, its own defaults, and the default for new sessions', async () => {
-  await page.click('#bGear'); await page.click('#gAll'); await page.click('#stabs [data-st="1"]');
+  await page.click('#bGear'); await page.click('#stabs [data-st="1"]');
   // "full" has used its 5 hours: it says so, and when it is the default, offers to start new sessions elsewhere
   await svc.call('settings', { defaultProfile: 'full' });
   await page.click('#spage .pfr[data-psel="full"]');
@@ -4060,7 +4130,7 @@ ui('window: Settings, Profiles: a profile\'s problems with what to do, its own d
 });
 
 ui('window: the settings dialog: tabs, default profile for new sessions, sign in again from the Profiles tab', async () => {
-  await page.click('#bGear'); await page.click('#gAll');
+  await page.click('#bGear');
   await page.waitForSelector('#spage .pgh:has-text("General")');
   // General, Sessions and Speech come first; a line sets them apart from Profiles, Skills and About
   assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'About']);

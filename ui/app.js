@@ -2145,6 +2145,28 @@ function renderUpd(){
   const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-u="later" data-tip="Later">${svg('x')}</button>`}</div><div class="ud"${v.k==='ready'&&titles?` data-tip="${esc(titles)}"`:''}>${esc(v.d)}</div><div class="ub">${btns}</div>`;
   if(el.innerHTML!==html)el.innerHTML=html;el.dataset.k=v.k;
 }
+// The same card for Claude Code: a newer one Workwood will not put in by itself (its own updates are off, or updating it
+// failed), it being updated, and once it was updated by itself. "Later" hides it until the next version.
+const CCU={later:localStorage.getItem('ww.ccLater')||''};
+function ccView(){
+  const c=A.claudeCode||{};
+  if(c.updating)return {k:'going',t:'Updating Claude Code',d:'Running claude update…'};
+  if(c.state==='ready'&&c.latest!==CCU.later)return c.error?{k:'fail',t:`Claude Code ${c.latest} is out`,d:'Updating it failed: '+c.error,v:c.latest}
+    :{k:'ready',t:`Claude Code ${c.latest} is out`,d:c.auto===false?`Its own updates are off (${c.offBy||'in its settings'}), so it waits for you.`:'New models come with it.',v:c.latest};
+  if(c.state==='updated'&&c.byItself&&c.installed!==CCU.later)return {k:'done',t:'Claude Code updated',d:`To ${c.installed}. New messages use it.`,v:c.installed};
+  return null;
+}
+function renderCcUpd(){
+  const v=ccView(),el=$('ccupd');
+  el.hidden=!v;if(!v){el.innerHTML='';el.dataset.k='';return}
+  const btns=v.k==='going'?'<div class="ubar"><i></i></div>':v.k==='done'?'<button class="ubtn ghost" data-c="later">OK</button>'
+    :`<button class="ubtn" data-c="go">Update</button>${v.k==='fail'?'<button class="ubtn ghost" data-c="show">Show</button>':''}<button class="ubtn ghost" data-c="later">Later</button>`;
+  const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-c="later" data-tip="${v.k==='done'?'Close':'Later'}">${svg('x')}</button>`}</div><div class="ud">${esc(v.d)}</div><div class="ub">${btns}</div>`;
+  if(el.innerHTML!==html)el.innerHTML=html;el.dataset.k=v.k;el.dataset.v=v.v||'';
+}
+$('ccupd').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;
+  if(k==='go')ccUpdate();else if(k==='show')openSettings(3);
+  else if(k==='later'){CCU.later=$('ccupd').dataset.v||'';localStorage.setItem('ww.ccLater',CCU.later);renderCcUpd()}};
 async function doUpdate(){
   U.busy=true;U.err='';renderUpd();
   try{await api('update/apply',{})}catch(e){U.busy=false;U.err=e.message;renderUpd();return}
@@ -2174,15 +2196,16 @@ function updRow(){
   return `<div class="srow" id="sUpd"><span>Updates<small class="${bad?'bad':''}">${esc(line)}</small></span>${btn}</div>`;
 }
 // Settings, About: Claude Code (your own `claude`, which Workwood runs, and its models with it) and the Agent SDK
-// Workwood is built with. Claude Code updates here; a newer SDK comes with a Workwood update.
+// Workwood is built with. Claude Code is updated by itself, unless its own updates are off (then with Update here); a
+// newer SDK comes with a Workwood update.
 const CC={err:''};
 function ccRows(){
   const c=A.claudeCode||{},v=c.installed||about?.claude,a=c.at?ago(c.at/1000):'',when=a?` · checked ${a==='now'?'just now':a+' ago'}`:'';
   const line=c.checking?'Checking for a newer Claude Code…':c.updating?'Updating Claude Code…':CC.err||c.error?CC.err||c.error
     :c.state==='ready'?`${c.latest} is out${c.channel==='stable'?' on the stable channel':''}. New models come with it.`
-    :c.state==='updated'?'Updated. New sessions and messages use it; one running now keeps the one it started with.'
+    :c.state==='updated'?`Updated${c.byItself?' by itself':''} to ${c.installed}. New sessions and messages use it; one running now keeps the one it started with.`
     :c.state==='current'?'Up to date'+when:'Not checked yet';
-  const off=c.auto===false&&c.state==='ready'?" Claude Code's own updates are off.":'';
+  const off=c.auto===false?` Its own updates are off (${c.offBy||'in its settings'}), so Workwood updates it only when you press Update. To have it kept up to date, turn them on there.`:'';
   const btn=c.state==='ready'&&!c.updating?'<button class="sval pri" data-set="ccgo">Update</button>'
     :`<button class="sval" data-set="cccheck" ${c.checking||c.updating?'disabled':''}>Check now</button>`;
   const sdkNew=c.sdk&&c.sdkLatest&&verCmp(c.sdkLatest,c.sdk)>0;
@@ -3744,7 +3767,7 @@ function renderHead(){
 function render(){
   const nw=V.isNew,s=selSession();
   if(s?.unread&&!nw&&!document.hidden){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
-  renderList();renderUpd();renderThread();renderHome();renderCard();renderQueue();renderComposer();renderPanel();renderTerm();renderHead();raSeen();
+  renderList();renderUpd();renderCcUpd();renderThread();renderHome();renderCard();renderQueue();renderComposer();renderPanel();renderTerm();renderHead();raSeen();
   $('tools').style.visibility=nw||!s?'hidden':'visible';
   $('main').classList.toggle('newmode',nw&&!V.pend);
   if(PHONE)phRender();

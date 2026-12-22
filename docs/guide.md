@@ -83,7 +83,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   project's settings win over the profile's).
   The context meter uses that model's window size.
   The model menu lists the models your Claude Code offers, as its own `/model` menu does, so a new model shows up
-  once Claude Code is updated (Settings, About); the older ones sit under "More models".
+  once Claude Code is updated (Settings, About); the older ones sit under "More models". A default of `opus[1m]` is
+  shown as plain Opus: a Claude 5 model has the million-token window anyway.
 - The permission mode (Ask, Accept edits, Plan, Auto) has its own picker next to
   the model; Shift+Tab in the message box cycles through them, as in Claude Code.
   A change applies at once, even mid-turn; a permission card already waiting stays
@@ -281,9 +282,13 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   when quiet sessions clear themselves, the dictation language, your profiles with their usage,
   the skills list, and versions.
 - Settings, About: the versions of Workwood, Claude Code and the Agent SDK. Workwood looks for a newer Claude Code
-  on npm (on the channel Claude Code follows, `autoUpdatesChannel`) when it starts and every three hours, and
-  "Update" runs `claude update`; the gear shows a dot meanwhile and opens on About. New messages use the new Claude
-  Code, a session already running keeps the one it started with. A newer Agent SDK is only noted: it comes with a
+  on npm (on the channel Claude Code follows, `autoUpdatesChannel`) when it starts and every three hours, and runs
+  `claude update` when there is one: Claude Code started by Workwood does not update itself. When Claude Code's own
+  updates are off (`autoUpdates` false in `~/.claude.json`, or `DISABLE_AUTOUPDATER` set), Workwood leaves it as it
+  is, About says so and where, and "Update" runs `claude update` when you choose; the gear shows a dot meanwhile and
+  opens on About, as it does when an update failed. A card above the gear tells of it too (with Update and Later,
+  which hides it until the next version), and after Workwood updated Claude Code by itself, says to which version. New messages use the new Claude Code, a session already running
+  keeps the one it started with. A newer Agent SDK is only noted: it comes with a
   Workwood update.
 - Managing profiles: Settings, Profiles.
   - "Add a profile" takes a name and runs Claude Code's own sign-in

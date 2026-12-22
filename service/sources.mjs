@@ -9,6 +9,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as prof from './profiles.mjs';
 import { readCreds } from './oauth.mjs';
+import { windowByName } from './transcript.mjs';
 
 const run = promisify(execFile);
 export const HOME = os.homedir();
@@ -436,6 +437,10 @@ export async function defaultsFor(cwd, profile, profiles) {
   }
   const m = model && /^([a-z]+)(\[1m\])?$/i.exec(model);
   if (m && ALIAS[m[1].toLowerCase()]) model = ALIAS[m[1].toLowerCase()] + (m[2] || '');
+  // "opus[1m]" asks for the million-token window, which a Claude 5 model has anyway: it is the same model as plain Opus,
+  // and the menus show it as that rather than as one more Opus.
+  const base = model && model.replace(/\[1m\]$/i, '');
+  if (base && base !== model && windowByName(base) >= 1000000) model = base;
   return { model, effort, mode, ...(bad ? { bad } : {}) };
 }
 

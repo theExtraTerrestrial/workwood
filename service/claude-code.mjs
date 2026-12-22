@@ -1,6 +1,6 @@
 // Claude Code's own version against the newest one, and `claude update` to get it; the Agent SDK Workwood is built
 // with, against its newest. Workwood runs your own `claude`, so a model Claude Code learns about reaches Workwood's
-// menus once that `claude` is updated. The SDK comes with Workwood: a newer one arrives with a Workwood update.
+// menus once that `claude` is updated, which Workwood does by itself unless Claude Code's own updates are off. The SDK comes with Workwood: a newer one arrives with a Workwood update.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +20,15 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-// Which of its release channels Claude Code follows (settings.json `autoUpdatesChannel`), and whether it updates itself.
+// Which of its release channels Claude Code follows (settings.json `autoUpdatesChannel`), and whether it updates itself:
+// when it does, Workwood updates it too (Claude Code started by the SDK, as Workwood starts it, does not update itself).
+// `offBy` says where its updates were turned off, for the window to tell; Workwood leaves that setting to you.
 function prefs() {
   const s = readJson(path.join(HOME, '.claude', 'settings.json')) || {}, c = readJson(path.join(HOME, '.claude.json')) || {};
-  return { channel: s.autoUpdatesChannel === 'stable' ? 'stable' : 'latest', auto: c.autoUpdates !== false && !process.env.DISABLE_AUTOUPDATER };
+  const offBy = process.env.DISABLE_AUTOUPDATER ? 'DISABLE_AUTOUPDATER is set where Workwood was started'
+    : s.env?.DISABLE_AUTOUPDATER ? 'DISABLE_AUTOUPDATER is set in ~/.claude/settings.json'
+    : c.autoUpdates === false ? 'autoUpdates is false in ~/.claude.json' : '';
+  return { channel: s.autoUpdatesChannel === 'stable' ? 'stable' : 'latest', auto: !offBy, offBy };
 }
 async function tags(pkg) {
   const r = await fetch(`${REGISTRY}/-/package/${pkg}/dist-tags`, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
@@ -32,14 +37,19 @@ async function tags(pkg) {
 }
 
 // What the window shows (Settings, About). state: unknown (not checked, or Claude Code not found), current, ready, updated.
-const st = { state: 'unknown', installed: null, latest: null, channel: 'latest', auto: true, sdk: sdkVersion(), sdkLatest: null,
+const st = { state: 'unknown', installed: null, latest: null, channel: 'latest', auto: true, offBy: '', byItself: false, sdk: sdkVersion(), sdkLatest: null,
   checking: false, updating: false, error: '', at: 0 };
 let changed = () => {}, claudeFile = () => undefined, updated = () => {};
 const set = patch => { Object.assign(st, patch); changed(); };
 export const status = () => ({ ...st });
 
-let checking = null;
-export function check() { return checking ||= doCheck().finally(() => { checking = null; }); }
+let checking = null, failedOn = null, failedWhy = '';   // failedOn: the version Workwood failed to update to by itself; not tried again
+export function check() { return checking ||= doCheck().then(autoUpdate).finally(() => { checking = null; }); }
+// A newer Claude Code is put in at once when Claude Code's own updates are on; one that failed is left to the Update button.
+async function autoUpdate(s) {
+  if (s.state !== 'ready' || !s.auto || s.updating || failedOn === s.latest) return s;
+  try { return await apply({ byItself: true }); } catch { failedOn = s.latest; failedWhy = st.error; return status(); }
+}
 async function doCheck() {
   if (st.updating) return status();
   set({ checking: true, ...prefs() });
@@ -49,13 +59,14 @@ async function doCheck() {
     const latest = cc instanceof Error ? st.latest : cc[st.channel] || cc.latest || null;
     const state = !installed || !latest ? 'unknown' : compareVersions(latest, installed) > 0 ? 'ready' : 'current';
     set({ installed, latest, sdkLatest: sdk?.latest || st.sdkLatest, state, at: Date.now(),
-      error: cc instanceof Error ? 'Could not reach npm to check: ' + cc.message : !installed ? 'Claude Code was not found' : '' });
+      error: cc instanceof Error ? 'Could not reach npm to check: ' + cc.message : !installed ? 'Claude Code was not found'
+        : state === 'ready' && failedOn === latest ? failedWhy : '' });
   } finally { set({ checking: false }); }
   return status();
 }
 
 /** Runs `claude update`, then reads the version again. A session already running keeps the Claude Code it started with. */
-export async function apply() {
+export async function apply({ byItself = false } = {}) {
   if (st.updating) throw new Error('Claude Code is already being updated.');
   const file = claudeFile() || 'claude', before = st.installed;
   set({ updating: true, error: '' });
@@ -66,9 +77,10 @@ export async function apply() {
     const now = await claudeVersion(file);
     if (now && before && compareVersions(now, before) <= 0) {
       set({ updating: false, error: 'Claude Code is still ' + now + ': ' + (out.split('\n').filter(Boolean).pop() || 'claude update changed nothing') });
+      if (byItself) { failedOn = st.latest; failedWhy = st.error; }
       return status();
     }
-    set({ updating: false, installed: now, state: st.latest && now && compareVersions(st.latest, now) > 0 ? 'ready' : 'updated', at: Date.now() });
+    set({ updating: false, installed: now, state: st.latest && now && compareVersions(st.latest, now) > 0 ? 'ready' : 'updated', at: Date.now(), byItself });
     updated(now);
   } catch (e) { set({ updating: false, error: 'claude update failed: ' + e.message }); throw e; }
   return status();

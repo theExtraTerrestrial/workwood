@@ -1227,7 +1227,10 @@ test('defaults come from Claude Code settings, the project\'s over the profile\'
   const dir = path.join(sb.home, 'workspace', 'epsilon', '.claude'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ model: 'opus[1m]', effortLevel: 'low' }));
   fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ effortLevel: 'max', permissions: { defaultMode: 'acceptEdits' } }));
-  assert.deepEqual(await q(path.dirname(dir)), { model: 'claude-opus-5-5[1m]', effort: 'max', mode: 'acceptEdits' });
+  assert.deepEqual(await q(path.dirname(dir)), { model: 'claude-opus-5-5', effort: 'max', mode: 'acceptEdits' });   // [1m]: a Claude 5 model has a million anyway
+  fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ model: 'claude-sonnet-4-5[1m]' }));
+  assert.equal((await q(path.dirname(dir))).model, 'claude-sonnet-4-5[1m]');   // an older one only has it so
+  fs.writeFileSync(path.join(dir, 'settings.local.json'), JSON.stringify({ effortLevel: 'max', permissions: { defaultMode: 'acceptEdits' } }));
   assert.deepEqual((await session(sb.sessions.betaFable)).defaults, { model: 'claude-sonnet-5-5', effort: 'high', mode: null });
 });
 
@@ -1797,7 +1800,7 @@ test('settings: default profile and dictation language are kept; sign-in again r
 });
 
 test('models come from Claude Code; Claude Code is checked against npm and updated with claude update', async () => {
-  const own = await startService(sb), vfile = path.join(sb.home, '.fake-claude-version');
+  const own = await startService(sb, { DISABLE_AUTOUPDATER: '1' }), vfile = path.join(sb.home, '.fake-claude-version');
   try {
     let m = (await own.call('models')).body.models;
     assert.deepEqual(m.filter(x => !x.more).map(x => x.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']);   // its order; "Default (recommended)" left out
@@ -1807,12 +1810,14 @@ test('models come from Claude Code; Claude Code is checked against npm and updat
     assert.match(a.sdk, /^\d+\.\d+\.\d+$/);
     let c = (await own.call('claude-code/check', {})).body;
     assert.deepEqual([c.state, c.installed, c.latest, c.sdkLatest], ['current', '2.1.322', '2.1.322', '0.0.1']);
+    assert.deepEqual([c.auto, c.offBy], [false, 'DISABLE_AUTOUPDATER is set where Workwood was started']);
     sb.ccLatest = '2.1.400';
     c = (await own.call('claude-code/check', {})).body;
-    assert.deepEqual([c.state, c.latest], ['ready', '2.1.400']);
+    assert.deepEqual([c.state, c.latest], ['ready', '2.1.400']);   // its own updates are off: left to Update
+    assert.ok(!readLog(sb).some(l => l.startsWith('update from')));
     assert.equal((await state()).claudeCode.state, 'current');   // the other service checked before the new one was out
     c = (await own.call('claude-code/update', {})).body;
-    assert.deepEqual([c.state, c.installed, c.error], ['updated', '2.1.400', '']);
+    assert.deepEqual([c.state, c.installed, c.error, c.byItself], ['updated', '2.1.400', '', false]);
     assert.ok(readLog(sb).includes('update from 2.1.322'));
     assert.equal((await own.call('about')).body.claude, '2.1.400');
     m = (await own.call('models')).body.models;   // asked again: the new Claude Code knows a new Opus
@@ -1822,14 +1827,32 @@ test('models come from Claude Code; Claude Code is checked against npm and updat
     assert.equal((await own.call('profiles/other/defaults', { model: 'claude-nonesuch-1' })).status, 400);
     await own.call('profiles/other/defaults', { model: null });
   } finally { own.stop(); fs.rmSync(vfile, { force: true }); sb.ccLatest = null; }
-  // A failed update says why and leaves the version as it was.
+  // With Claude Code's own updates on, a newer one is put in by the check itself; turned off in ~/.claude.json, it is not.
+  const cj = path.join(sb.home, '.claude.json'), cjWas = fs.readFileSync(cj, 'utf8');
+  const auto = await startService(sb), updates = () => readLog(sb).filter(l => l.startsWith('update from')).length;
+  try {
+    const before = updates();
+    fs.writeFileSync(cj, JSON.stringify({ ...JSON.parse(cjWas), autoUpdates: false }));
+    sb.ccLatest = '2.1.400';
+    let c = (await auto.call('claude-code/check', {})).body;
+    assert.deepEqual([c.state, c.auto, c.offBy, updates()], ['ready', false, 'autoUpdates is false in ~/.claude.json', before]);
+    fs.writeFileSync(cj, cjWas);
+    c = (await auto.call('claude-code/check', {})).body;
+    assert.deepEqual([c.state, c.installed, c.byItself, c.auto, c.offBy, updates()], ['updated', '2.1.400', true, true, '', before + 1]);
+    assert.equal((await auto.call('about')).body.claude, '2.1.400');
+  } finally { auto.stop(); fs.writeFileSync(cj, cjWas); fs.rmSync(vfile, { force: true }); sb.ccLatest = null; }
+  // A failed update says why and leaves the version as it was; one Workwood tried by itself is not tried again.
   sb.ccLatest = '2.1.400';
   const bad = await startService(sb, { FAKE_CLAUDE_UPDATE: 'fail' });
   try {
-    await bad.call('claude-code/check', {});
+    let c = (await bad.call('claude-code/check', {})).body;
+    const tried = updates();
+    assert.deepEqual([c.state, c.installed], ['ready', '2.1.322']); assert.match(c.error, /could not write to the install folder/);
+    c = (await bad.call('claude-code/check', {})).body;
+    assert.equal(updates(), tried); assert.match(c.error, /could not write to the install folder/);
     const r = await bad.call('claude-code/update', {});
     assert.equal(r.status, 409); assert.match(r.body.error, /could not write to the install folder/);
-    const c = (await bad.call('claude-code/check', {})).body;
+    c = (await bad.call('claude-code/check', {})).body;
     assert.deepEqual([c.state, c.installed], ['ready', '2.1.322']);
   } finally { bad.stop(); sb.ccLatest = null; }
 });
@@ -3090,26 +3113,39 @@ ui('window: the model menu lists Claude Code\'s models, older ones under More mo
   assert.deepEqual((await page.locator('#mModel .item[data-v] b').allInnerTexts()).slice(-2), ['Fable 5.1', 'Opus 4.8']);
   await page.click('#mModel [data-v="claude-fable-5-1"]');
   assert.match(await page.locator('#pModel').innerText(), /^Fable 5\.1/);
-  // A newer Claude Code: the cog shows a dot even with the sidebar open, and opens Settings on About.
-  const vfile = path.join(sb.home, '.fake-claude-version');
+  // A newer Claude Code with its own updates off: the cog shows a dot even with the sidebar open, and opens Settings on
+  // About, which says where they are off.
+  const vfile = path.join(sb.home, '.fake-claude-version'), cj = path.join(sb.home, '.claude.json'), cjWas = fs.readFileSync(cj, 'utf8');
   sb.ccLatest = '2.1.400';
   try {
+    fs.writeFileSync(cj, JSON.stringify({ ...JSON.parse(cjWas), autoUpdates: false }));
     await svc.call('claude-code/check', {});
+    fs.writeFileSync(cj, cjWas);
     await page.waitForSelector('#bGear.pipcc');
+    await page.waitForSelector('#ccupd[data-k=ready]:has-text("Claude Code 2.1.400 is out")');   // and the sidebar says so
+    assert.match(await page.locator('#ccupd').innerText(), /Its own updates are off \(autoUpdates is false in ~\/\.claude\.json\)/);
     assert.notEqual(await page.locator('#bGear').evaluate(g => getComputedStyle(g, '::after').display), 'none');
     await page.click('#bGear');
     await page.waitForSelector('#sCC:has-text("2.1.400 is out")');
+    assert.match(await page.locator('#sCC').innerText(), /Its own updates are off \(autoUpdates is false in ~\/\.claude\.json\)/);
     assert.match(await page.locator('#sCC .sstate').innerText(), /^2\.1\.322$/);
     assert.match(await page.locator('#sSDK').innerText(), /Agent SDK/);
     await page.click('#sCC [data-set=ccgo]');
-    await page.waitForSelector('#sCC:has-text("Updated.")');
+    await page.waitForSelector('#sCC:has-text("Updated to 2.1.400.")');
     assert.equal(await page.locator('#sCC .sstate').innerText(), '2.1.400');
     await page.waitForSelector('#bGear:not(.pipcc)');
+    await page.waitForSelector('#ccupd', { state: 'hidden' });
     await page.click('#dClose');
+    // With its own updates on, the next check updates it, and the sidebar tells until you close it.
+    fs.rmSync(vfile, { force: true });
+    await svc.call('claude-code/check', {});
+    await page.waitForSelector('#ccupd[data-k=done]:has-text("To 2.1.400")');
+    await page.click('#ccupd [data-c=later]');
+    await page.waitForSelector('#ccupd', { state: 'hidden' });
     await page.click('#pModel');   // asked again after the update: the new Opus is there
     await page.waitForSelector('#mModel .item[data-v="claude-opus-5-6"]:has-text("Opus 5.6")');
     await page.keyboard.press('Escape');
-  } finally { fs.rmSync(vfile, { force: true }); sb.ccLatest = null; await svc.call('claude-code/check', {}); }
+  } finally { fs.writeFileSync(cj, cjWas); fs.rmSync(vfile, { force: true }); sb.ccLatest = null; await svc.call('claude-code/check', {}); }
 });
 
 /* ---------- last: nothing leaked out of the sandbox ---------- */

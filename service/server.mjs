@@ -66,6 +66,10 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   readAuto: kept.readAuto === true,
   // how long a session's prompt cache is taken to last after its last reply (0: no warning); a reply that wrote a shorter one counts that
   cacheMinutes: CACHE_MINUTES.includes(kept.cacheMinutes) ? kept.cacheMinutes : 60,
+  // the 5-hour and 7-day limits under the message box: always, or only one that is near
+  showLimits: kept.showLimits === true,
+  // the projects in the sidebar, top first: a new one joins at the top, and you can drag them
+  projectOrder: Array.isArray(kept.projectOrder) ? kept.projectOrder.filter(x => typeof x === 'string') : [],
   // the phone's notifications while you are at this PC (wait a minute, don't send, send at once), and after how many
   // minutes without input you are away
   pcHold: pc.HOLDS.includes(kept.pcHold) ? kept.pcHold : 'wait', awayMin: pc.AWAY_MINS.includes(kept.awayMin) ? kept.awayMin : 5,
@@ -355,12 +359,27 @@ async function serveNote(cwd) {
     + '`workwood serve <name>` starts one; `workwood serve --status`, `--logs <name> [lines]`, `--restart [name]` and `--stop [name]` do the rest.';
 }
 
+// Projects keep their place in the sidebar. One not seen before goes to the top; the first time, all go in by their last use.
+function placeProjects() {
+  if (!state.ready) return;
+  const known = new Set(prefs.projectOrder), fresh = [];
+  for (const s of [...state.sessions].sort((a, b) => b.mts - a.mts)) { const k = s.root || s.cwd; if (k && !known.has(k)) { known.add(k); fresh.push(k); } }
+  if (fresh.length) { prefs.projectOrder = [...fresh, ...prefs.projectOrder]; keep(); }
+}
+// Who has waited for you longest: each session that starts to wait takes the next number, and loses it when it goes on.
+const waitNo = new Map(); let waits = 0;
+function numberWaits(list) {
+  const now = new Set(list.filter(s => s.status === 'wait').map(s => s.id));
+  for (const id of waitNo.keys()) if (!now.has(id)) waitNo.delete(id);
+  for (const s of list.filter(s => now.has(s.id) && !waitNo.has(s.id)).sort((a, b) => a.mts - b.mts)) waitNo.set(s.id, ++waits);
+  return list.map(s => waitNo.has(s.id) ? { ...s, waitNo: waitNo.get(s.id) } : s);
+}
 const snapshot = () => ({
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: state.sessions.map(decorate), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(state.sessions.map(decorate)), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
-function pushState() { const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } }
+function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } }
 
 // A refresh asked for while one is under way waits for it and then reads again, once for all who asked meanwhile: the one
 // under way may have read the folders before the change its caller just made (a profile renamed, added or removed).
@@ -764,6 +783,11 @@ async function api(req, res, url, who = null) {
     if ('awayMin' in b) prefs.awayMin = pc.AWAY_MINS.includes(+b.awayMin) ? +b.awayMin : 5;
     if ('pcHold' in b || 'awayMin' in b) setTimeout(pcTick, 0);
     if ('cacheMinutes' in b) prefs.cacheMinutes = CACHE_MINUTES.includes(+b.cacheMinutes) ? +b.cacheMinutes : 60;
+    if ('showLimits' in b) prefs.showLimits = b.showLimits === true;
+    if (Array.isArray(b.projectOrder)) {   // those it leaves out keep their place after the ones it names
+      const to = [...new Set(b.projectOrder.filter(x => typeof x === 'string' && prefs.projectOrder.includes(x)))];
+      prefs.projectOrder = [...to, ...prefs.projectOrder.filter(x => !to.includes(x))];
+    }
     if ('speech' in b) { prefs.speech = b.speech === 'turbo' ? 'turbo' : 'small'; voice.choose(prefs.speech); }
     if ('readVoice' in b) prefs.readVoice = speech.VOICES.includes(b.readVoice) ? b.readVoice : speech.VOICES[0];
     if ('readPlace' in b) prefs.readPlace = READ_PLACES.includes(b.readPlace) ? b.readPlace : 'strip';

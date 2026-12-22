@@ -1800,11 +1800,12 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
   const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
-  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  const { projectOrder } = (await state()).prefs;
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));
   assert.deepEqual([kept.defaultProfile, kept.language, typeof kept.done], ['other', 'latvian', 'object']);
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const a = (await svc.call('about')).body;
   assert.deepEqual([a.version, a.claude, typeof a.speech.model], [JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, '2.1.322', 'string']);
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);
@@ -2161,7 +2162,7 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   await page.click('#dClose');
 });
 
-ui('window: shows the inbox by project, the opened conversation, and limits under the message box', async () => {
+ui('window: shows the inbox by project, the opened conversation, and the limits under the message box only when near or when asked for', async () => {
   await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   const groups = await page.locator('.grp b').allInnerTexts();
   assert.ok(groups.includes('alpha') && groups.includes('beta') && new Set(groups).size === groups.length, groups.join());
@@ -2170,7 +2171,19 @@ ui('window: shows the inbox by project, the opened conversation, and limits unde
   assert.match(await page.locator('#where').innerText(), /alpha/);
   assert.match(await page.locator('.tfoot').innerText(), /Worked for 3m 12s/);
   assert.equal(await page.locator('#pProfile').innerText(), 'live');
-  assert.match((await page.locator('#lim').innerText()).replace(/\s+/g, ' '), /5h ?34% ?7d ?41%/);
+  // 34% and 41% are far from a limit: nothing shows, until you ask for them always, in the profile menu or in Settings
+  const lim = async () => (await page.locator('#lim').innerText()).replace(/\s+/g, ' ').trim();
+  assert.equal(await lim(), '');
+  await page.click('#pProfile'); await page.click('#mProfile [data-showlim]');
+  await page.waitForSelector('#mProfile [data-showlim][aria-checked=true]'); await page.keyboard.press('Escape');
+  assert.match(await lim(), /5h ?34% ?7d ?41%/); assert.equal((await state()).prefs.showLimits, true);
+  await page.click('#bGear'); await page.click('#stabs [data-st="5"]'); await page.click('[data-set=limits].on');
+  await page.waitForSelector('[data-set=limits]:not(.on)'); await page.click('#dClose');
+  assert.equal(await lim(), ''); assert.equal((await state()).prefs.showLimits, false);
+  // near one, only that one
+  await page.evaluate(() => { const p = A.profiles.find(x => x.name === 'live'); p.was = p.h5; p.h5 = 86; renderComposer(); });
+  assert.match(await lim(), /^5h ?86%$/);
+  await page.evaluate(() => { const p = A.profiles.find(x => x.name === 'live'); p.h5 = p.was; renderComposer(); });
   // the last reply's size; opening a session does not start Claude Code to count it (that waits for the breakdown)
   await page.waitForFunction(() => document.querySelector('#pCtx').innerText.trim() === '21%');
   assert.match(await page.locator('#pCtx').getAttribute('data-tip'), /42k of 200k/);
@@ -2212,20 +2225,24 @@ ui('window: the message box keeps a draft per session: it never follows you to a
   await page.waitForFunction(() => localStorage.getItem('ww.drafts') === '{}');
 });
 
-ui('window: New beside Home starts a session: Home with the message box focused and lit, what was typed there kept; Ctrl N does the same', async () => {
+ui('window: New session is a plain message box with the projects to pick from, what was typed there kept; Ctrl N does the same', async () => {
   const row = id => page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`);
   await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.click('#newSess');
-  await page.waitForSelector('#newBtn.on');
-  await page.waitForSelector('#box.lit');
+  await page.waitForSelector('#newSess.on'); assert.equal(await page.locator('#newBtn.on').count(), 0);
+  assert.equal(await page.locator('#dash').isHidden(), true); assert.equal(await page.locator('#pProject').isHidden(), true);
+  await page.click('#npick [data-np$="/beta"]'); await page.waitForSelector('#npick .on:has-text("beta")');
+  assert.equal(await page.evaluate(() => V.project), sb.projects.beta);
+  await page.click('#npick [data-npo]'); await page.click('#mProject .item:has-text("alpha")');
+  await page.waitForSelector('#npick .on:has-text("alpha")'); await page.focus('#input');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'input');
   await page.fill('#input', 'Half typed');
-  await page.click('#newSess');   // on Home already: the words stay
+  await page.click('#newSess');   // there already: the words stay
   assert.equal(await page.inputValue('#input'), 'Half typed');
   await row().click(); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.locator('#scroll').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+n');
-  await page.waitForSelector('#newBtn.on');
+  await page.waitForSelector('#newSess.on');
   assert.equal(await page.inputValue('#input'), 'Half typed');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'input');
   await page.fill('#input', '');
@@ -2239,6 +2256,7 @@ ui('window: the line under the message box lets things go as it narrows, and nev
     return { over: sup.scrollWidth - sup.clientWidth, bars: shown('#lim .bar'), eff: shown('#pModel .eff'), d7: [...document.querySelectorAll('#lim .m')].filter(m => m.getClientRects().length).length,
       mode: shown('#pMode .lbl'), pct: shown('#pCtx .pct'), name: shown('#pProfile .nm>span'), initial: getComputedStyle(document.querySelector('#pProfile .nm'), '::before').display !== 'none', text: sup.innerText.replace(/\s+/g, ' ') };
   }, w);
+  await page.evaluate(() => { A.prefs = { ...A.prefs, showLimits: true }; renderComposer(); });   // with everything it can show
   // widths are the composer's; its 24px padding each side leaves the line 48px less
   try {
     let r = await at(760); assert.ok(r.bars && r.eff && r.d7 === 2 && r.mode && r.pct && r.name && !r.initial, JSON.stringify(r));
@@ -2252,7 +2270,7 @@ ui('window: the line under the message box lets things go as it narrows, and nev
     await page.evaluate(() => { document.querySelector('#pProfile .nm>span').textContent = 'erhards'; document.querySelector('#pMode .lbl').textContent = 'Accept edits';
       document.querySelector('#pModel .eff').innerHTML = ' <i>·</i> Medium'; document.querySelector('#pCtx .pct').textContent = '100%'; });
     for (let w = 800; w >= 300; w -= 5) { const r = await at(w); assert.ok(r.over <= 1, `${w}px overflows by ${r.over}px: ${r.text}`); }
-  } finally { await page.evaluate(() => { document.querySelector('.composer').style.width = ''; renderComposer(); }); }
+  } finally { await page.evaluate(() => { document.querySelector('.composer').style.width = ''; A.prefs = { ...A.prefs, showLimits: false }; renderComposer(); }); }
 });
 
 ui('window: steps expand when the activity line is clicked', async () => {
@@ -2389,7 +2407,7 @@ ui('window: servers: Serve starts them, the header chip lists every one, a row o
     await page.click(row); await page.keyboard.press('Control+d');
     await page.waitForSelector(row, { state: 'detached' });
     await page.waitForTimeout(300);
-    assert.equal(await page.locator('#dtoast').isHidden(), true, 'another session uses it');
+    assert.equal(await page.locator('#dtoast [data-dtstop]').count(), 0, 'another session uses it');
     // the last one there marked done: the toast offers to stop what it leaves, and Stop does
     await page.click(row2); await page.keyboard.press('Control+d');
     await page.waitForSelector('#dtoast:visible:has-text("Another look at the site is done. worker runs on, used by no other session.")');
@@ -2519,7 +2537,7 @@ ui('window: the + on a project in the sidebar starts a session there, on the pro
   assert.equal(await page.locator('#pProfile').innerText(), 'live');
   const grp = page.locator('.grp[data-grp$="beta"]');
   await grp.hover(); await grp.locator('[data-gnew]').click();
-  assert.match(await page.locator('#pProject').innerText(), /beta/);
+  assert.match(await page.locator('#npick .on').innerText(), /beta/);
   assert.equal(await page.locator('#pProfile').innerText(), 'other');   // beta's sessions ran on "other"
   assert.equal(await grp.evaluate(e => e.classList.contains('shut')), false);   // the + does not fold the project
 });
@@ -2842,7 +2860,7 @@ ui('window: a session working in the app says what it is doing under its name; n
   assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .l2`).count(), 0);   // working, but in a terminal
   assert.equal(await page.locator('.sess .l2').count(), 1);
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('b');
-  await page.waitForSelector('.app.compact'); assert.equal(await page.locator('.sess.sel .l2').isHidden(), true);
+  await page.waitForSelector('.app.compact'); assert.equal(await page.locator('.sess .l2').count(), 0);
   await page.keyboard.press('b'); await page.waitForSelector('.app:not(.compact)');
   await page.click('#send'); await page.waitForSelector('.sys:has-text("Interrupted")');
   await page.waitForFunction(() => !document.querySelector('.sess .l2'));       // it goes when the session stops
@@ -2997,7 +3015,7 @@ ui('window: done takes a session out of the sidebar; search finds it, and it can
   assert.ok(meta[0] <= meta[1] + 1, `project and branch on one line (${meta[0]}px tall, a line is ${meta[1]}px)`);
   await page.press('#fQ', 'Enter');
   await page.waitForSelector(row + '.isdone.sel');                          // shown while you look at it
-  assert.equal(await page.locator('#bDone').innerText(), 'Back to inbox');
+  assert.equal(await page.locator('#bDone').innerText(), 'Reopen');
   await page.click('#bDone');
   await page.waitForFunction(r => !document.querySelector(r).classList.contains('isdone'), row);
   await page.keyboard.press('Control+d');                                    // the key does the same as the button
@@ -3005,6 +3023,47 @@ ui('window: done takes a session out of the sidebar; search finds it, and it can
   await page.click('#bHist'); await page.fill('#fQ', 'readme tidy'); await page.click(`#fList [data-find="${id}"]`);
   await page.waitForSelector(row + '.isdone'); await page.click('#bDone');
   await page.waitForFunction(r => !document.querySelector(r).classList.contains('isdone'), row);
+});
+
+ui('window: Done can be undone, and History lists only what is done, with Reopen', async () => {
+  const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
+  await page.click(row); await page.waitForFunction(id => V.sel === id && !V.loading, id);
+  await page.keyboard.press('Control+d');
+  await page.waitForSelector('#dtoast.plain:visible'); await page.click('#dtoast [data-dtundo]');
+  await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);     // back, and open again
+  assert.equal(await page.locator('#dtoast').isHidden(), true);
+  await page.keyboard.press('Control+d'); await page.waitForFunction(r => !document.querySelector(r), row);
+  await page.click('#bHist'); assert.deepEqual(await page.locator('#fList .lab').allInnerTexts(), ['Done']);
+  const done = (await state()).sessions.filter(s => s.done).map(s => s.id);
+  assert.ok((await page.locator('#fList [data-find]').evaluateAll(l => l.map(b => b.dataset.find))).every(x => done.includes(x)));
+  await page.hover(`#fList [data-find="${id}"]`); await page.click(`#fList [data-find="${id}"] [data-reop]`);
+  await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);
+});
+
+ui('window: what needs you is on top, the longest waiting first, and goes back to its project once answered; projects stay where you drag them', async () => {
+  const a = await newSession('please ASK first'); await pending(a);
+  const b = await newSession('please ASK second'); await pending(b);
+  const top = () => page.evaluate(() => { const out = []; let el = document.querySelector('#list .grp.needs'); while ((el = el?.nextElementSibling) && !el.classList.contains('grp')) out.push(el.dataset.id); return out; });
+  try {
+    await page.waitForSelector(`.sess.need[data-id="${b}"]`);
+    const l = await top(); assert.ok(l.indexOf(a) >= 0 && l.indexOf(a) < l.indexOf(b), l.join());
+    assert.equal(await page.locator('.grp.needs .nn').innerText(), String(l.length));
+    assert.equal(await page.locator(`.sess[data-id="${a}"]`).count(), 1);                                  // not in its project too
+  } finally { for (const id of [a, b]) { await svc.call(`sessions/${id}/stop`, {}); await idle(id); } }
+  await page.waitForFunction(ids => ids.every(i => document.querySelector(`.sess[data-id="${i}"]:not(.need)`)), [a, b]);
+  const order = () => page.locator('#list .grp[data-grp]').evaluateAll(l => l.map(g => g.dataset.grp));
+  const was = await order(); assert.ok(was.length >= 2, was.join());
+  await page.evaluate(ks => { for (const k of ks) V.shut[k] = true; renderList(); }, was);   // folded, so both headings are in view
+  await page.dragAndDrop(`.grp[data-grp="${was[1]}"]`, `.grp[data-grp="${was[0]}"]`);
+  await page.waitForFunction(k => document.querySelector('#list .grp[data-grp]').dataset.grp === k, was[1]);
+  await until(async () => { const o = (await state()).prefs.projectOrder; return o.indexOf(was[1]) < o.indexOf(was[0]); }, 'the order to be saved');
+  const other = await newSession('work in the other project', 'live', { cwd: was[0] }); await idle(other);   // the newest work moves nothing
+  await until(() => page.evaluate(id => A.sessions.some(s => s.id === id), other), 'the new session in the window'); assert.deepEqual((await order()).slice(0, 2), [was[1], was[0]]);
+  await page.dragAndDrop(`.grp[data-grp="${was[1]}"]`, `.grp[data-grp="${was[0]}"]`);                       // and down again
+  await page.waitForFunction(k => document.querySelector('#list .grp[data-grp]').dataset.grp === k, was[0]);
+  await page.evaluate(() => { V.shut = {}; renderList(); });
+  for (const id of [a, b, other]) await svc.call(`sessions/${id}/delete`, {});
+  await page.waitForFunction(ids => ids.every(i => !document.querySelector(`.sess[data-id="${i}"]`)), [a, b, other]);
 });
 
 ui('window: delete asks first', async () => {
@@ -4133,9 +4192,14 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
   try {
     assert.equal(await compact(), false); assert.equal(await page.locator('#envl').isHidden(), true);   // one place only: no switch
     await page.click('#bSide'); assert.equal(await compact(), true); assert.equal(await width(), 52);
-    assert.equal(await page.locator('.sess .txt').first().isHidden(), true);
-    assert.match(await page.locator('.sess[data-id]').first().getAttribute('data-tip'), / — /);       // the name is in the hover note
-    assert.equal(await page.locator('.sess[data-id]').first().getAttribute('title'), null);
+    // a tile per project with its count; a click lists its sessions beside it, and one of those opens
+    assert.equal(await page.locator('#list .sess').count(), 0);
+    const tile = page.locator('#list [data-fly$="/beta"]'), n = +(await tile.locator('u').innerText());
+    await tile.click(); await page.waitForSelector('#cfly:visible'); assert.equal(await page.locator('#cfly .sess').count(), n);
+    await page.keyboard.press('Escape'); assert.equal(await page.locator('#cfly').isHidden(), true);
+    await tile.click(); await page.click(`#cfly .sess[data-id="${sb.sessions.betaOther}"]`);
+    await page.waitForSelector('.me:has-text("Add a beta changelog")'); assert.equal(await page.locator('#cfly').isHidden(), true);
+    await page.waitForSelector('#list [data-fly$="/beta"].here');
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'compact');                  // remembered for next time
     await page.focus('#input'); await page.keyboard.press('b'); assert.equal(await compact(), true);      // a letter typed in the box is just a letter
     await page.fill('#input', '');

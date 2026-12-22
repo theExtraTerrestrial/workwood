@@ -15,9 +15,9 @@
   [data-theme=light]{
     --chrome:radial-gradient(640px 380px at 0 0,hsl(var(--hue) 72% 78%/.7),transparent 70%),linear-gradient(172deg,hsl(var(--hue) 40% 91%),hsl(calc(var(--hue) + 70) 36% 93%) 46%,#eceef2);
     --bg:#ffffff; --surface:#f2f3f6; --surface2:#e7e9ed; --line:rgba(0,0,0,.085); --line2:rgba(0,0,0,.16);
-    --text:#17191d; --dim:#5a5f69; --faint:#9a9fa9; --pop:#ffffff;
+    --text:#17191d; --dim:#4f545e; --faint:#666b75; --pop:#ffffff;
     --accent:hsl(var(--hue) 70% 34%); --accent-soft:hsl(var(--hue) 70% 40%/.10);
-    --warn:#b97400; --warn-soft:rgba(214,146,30,.09); --warn-line:rgba(183,116,13,.32);
+    --warn:#955f00; --warn-soft:rgba(214,146,30,.09); --warn-line:rgba(183,116,13,.32);
     --go:#0f9d77; --hot:#d2463f; --btn:#17191d; --btn-ink:#ffffff;
     --add:#1f8a55; --add-bg:rgba(31,138,85,.09); --del:#c84444; --del-bg:rgba(200,68,68,.08);
     --term:#15171a; --term-text:#dcdee2; --shadow:0 14px 40px rgba(20,25,40,.16); --stage:#eceef2;
@@ -801,10 +801,7 @@
   .side-head{padding:10px 8px 8px 16px}.side-head .ib{width:28px;height:28px}
   .newb{flex:none;width:auto;height:32px;margin:0 8px 4px;padding:0 9px;border-radius:8px;background:none;color:var(--dim);font-weight:500;font-size:13px;justify-content:flex-start;gap:8px;box-shadow:inset 0 0 0 1px var(--line)}
   .newb:hover{opacity:1;background:var(--hov);color:var(--text)}.newb.on{background:var(--sel);color:var(--text);box-shadow:none}
-  /* Home | New (design/round82.html): two halves of one row; New lights the message box it focuses */
   .newrow{display:flex;gap:6px;margin:0 8px 4px}.newrow .newb{flex:1;min-width:0;margin:0}.newb.nsb{color:var(--text)}
-  .box.lit{animation:boxlit 1.2s ease-out}
-  @keyframes boxlit{0%,35%{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}}
   .list{padding:0 8px 12px}
   .grp{padding:13px 9px 5px;gap:8px;font-size:12.5px;font-weight:600;color:var(--text)}
   .grp b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -862,7 +859,7 @@
   .main{margin-top:0;border-radius:0;box-shadow:none}
   .head{height:58px;gap:4px;padding:0 12px 0 20px}
   .hd{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
-  .head h1{font-size:14.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+  .head h1{font-size:15px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
   .where{margin:0;gap:12px;font-size:12px;flex:none;color:var(--faint);overflow:hidden}
   .where span{display:inline-flex;align-items:center;gap:5px;min-width:0}
   .where svg{margin:0;width:12px;height:12px;color:var(--faint)}
@@ -2264,3 +2261,64 @@ html.ph .rsz{display:none}
 .mfrom>span{overflow:hidden;text-overflow:ellipsis}
 .mfrom button{flex:none;height:16px;padding:0 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:10.5px}
 @media (max-width:640px){.mfrom>span{display:none}}
+
+/* ---------- the sidebar in two parts, and the session view's tidying (design/round93.html) ---------- */
+.side-head .st{display:none}html.ph .side-head .st{display:inline}
+.side-head{padding-left:8px}
+.navb{display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;border-radius:8px;color:var(--dim);font-weight:500;font-size:13px}
+.side-head .navb span{font-weight:500;flex:none}.navb i{display:flex}.navb svg{width:15px;height:15px}
+.navb:hover{background:var(--hov);color:var(--text)}.navb.on{background:var(--sel);color:var(--text)}
+.newrow .newb.nsb span{flex:1;text-align:left}.newb kbd{font:inherit;font-size:11px;color:var(--faint);background:none;border:0;padding:0;box-shadow:none}
+.hist{font-size:13px}
+.grp{font-size:13px}.grp[draggable=true]{cursor:pointer}.grp.dragging{opacity:.4}
+.dropa{box-shadow:0 -2px 0 var(--accent)}.dropb{box-shadow:0 2px 0 var(--accent)!important}
+.grp.needs{color:var(--warn);cursor:default}.grp.needs b{flex:none}
+.nn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--warn) 17%,transparent)}
+.sess{padding-left:37px}.l2{font-size:12px}
+/* who waits for you: the whole name on up to two lines, then what it wants and where */
+.sess.need{padding:7px 9px;gap:8px;align-items:center}
+.sess.need .tile{display:grid;width:20px;height:20px;border-radius:6px;font-size:9px;flex:none}.sess.need .tile u{display:none}
+.sess.need .l1{align-items:flex-start}
+.sess.need .l1 b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;font-weight:500}
+.l3{display:flex;align-items:center;gap:6px;margin-top:1px;font-size:12px;color:var(--faint);white-space:nowrap}
+.l3 span{min-width:0;overflow:hidden;text-overflow:ellipsis}.l3 em{flex:none}
+.l3 .askl{font-style:normal;font-size:12px;padding:0;background:none}
+/* its actions lie over the row's corner, so the name does not wrap anew under the pointer */
+.sess.need .sact{position:absolute;right:6px;top:6px;margin:0;border-radius:7px;background:var(--pop);box-shadow:0 0 0 1px var(--line2)}
+/* compact: the bell, and a tile per project */
+.app.compact .side-head .navb{width:34px;height:32px;padding:0;justify-content:center}.app.compact .navb span,.app.compact .newb kbd,.app.compact .hist span{display:none}
+.app.compact .side-head{flex-direction:column;gap:4px;padding:10px 0 4px}.app.compact #bFind{display:grid}
+.app.compact #bSide{order:-1}
+.app.compact .hist{display:flex;flex:none;width:30px;padding:0;justify-content:center}
+.app.compact .side-foot{flex-direction:column}
+.app.compact .list{padding:8px 0 12px;display:flex;flex-direction:column;align-items:center;gap:13px}
+.ptile{position:relative;width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center}
+.ptile .tile{display:grid;width:34px;height:34px;border-radius:10px;font-size:12px}
+.ptile u{position:absolute;right:-5px;top:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--surface2);color:var(--dim);box-shadow:0 0 0 2px var(--side);font-size:11px;font-weight:650;line-height:17px;text-align:center;text-decoration:none}
+.ptile>.dot,.ptile>.spin{position:absolute;right:-2px;bottom:-2px;box-shadow:0 0 0 2px var(--side)}.ptile>.spin{width:11px;height:11px}
+.ptile.nd{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}.ptile.nd svg{width:16px;height:16px}.ptile.nd u{background:var(--warn);color:var(--bg)}
+.ptile.here{box-shadow:0 0 0 2px var(--line2)}.ptile.open{box-shadow:0 0 0 2px var(--accent)}
+.cfly{position:fixed;background:var(--pop);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);padding:5px;width:280px;max-height:70vh;overflow:auto;scrollbar-width:thin;font-size:13px;z-index:29}
+.cfly[hidden]{display:none}.cfly .grp{padding:5px 9px 6px;cursor:default}.cfly .grp .gnew{display:grid}.cfly .sess:not(.need){padding-left:24px}.cfly .sess>.wdial{left:8px}
+/* done: over the foot of the sidebar, or in the middle when it offers to stop servers */
+.dtoast .mini{color:var(--accent);font-weight:650}
+.dtoast.plain{left:8px;bottom:52px;transform:none;width:calc(var(--sw,268px) - 16px);max-width:none;padding:7px 7px 7px 12px}
+.dtoast.plain .tx{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:has(.app.compact) .dtoast.plain{left:60px;bottom:12px;width:280px}
+html.ph .dtoast.plain{left:12px;right:12px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom))}
+/* History's rows: put one back in the sidebar */
+.reop{display:none;flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--accent);padding:0 6px;border-radius:5px}.reop:hover{background:var(--accent-soft)}
+.frow2:hover .reop,.frow2.on .reop{display:inline}
+/* the conversation and the message box share their left and right edges; the room at the right is for the rail */
+html:not(.ph) .scroll{scrollbar-gutter:stable both-edges}
+html:not(.ph) .main:not(.home):not(.newmode) .scroll{padding-left:clamp(14px,calc(50% - 360px),36px);padding-right:36px}
+/* a new session: your projects over the message box */
+html:not(.ph) .newmode:not(.home) .scroll{flex-direction:column;align-items:center;justify-content:flex-end;padding-left:14px;padding-right:14px}
+.npick{width:100%;max-width:700px}.npick h2{margin:0 0 10px;font-size:15px;font-weight:600}
+.npick>div{display:flex;flex-wrap:wrap;gap:6px}
+.npick button{display:flex;align-items:center;gap:7px;height:32px;max-width:100%;padding:0 11px 0 6px;border-radius:9px;color:var(--dim);font-weight:500}.npick button span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npick button svg{width:15px;height:15px;margin-left:3px}.npick button:hover{background:var(--surface)}.npick button.on{background:var(--surface2);color:var(--text)}
+.box.plain #pProject{width:0;padding:0;margin:0;visibility:hidden;overflow:hidden}
+.where,.tfoot{font-size:12px}
+.plim{display:flex;align-items:center;gap:8px;width:100%;margin-top:4px;padding:8px 10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim);text-align:left}.plim span{flex:1}.plim:hover{color:var(--text)}
+.plim .stog{background:rgba(128,128,128,.35)}.plim .stog::after{right:auto;left:2px;transition:left .12s}.plim .stog.on{background:var(--go)}.plim .stog.on::after{left:15px}

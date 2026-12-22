@@ -4,17 +4,21 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 
 ## What works in this first version
 
-- The sidebar is an inbox, grouped by project: sessions that are working, waiting
-  for you, finished but not yet looked at, or still open. A session leaves it
+- The sidebar has two parts. "Needs you" is on top: sessions with a question, a plan or a
+  command to approve, or that stopped, the longest waiting first. Once answered, a session
+  goes back to its project. Below are the projects, each with its sessions that are working,
+  finished but not yet looked at (a dot), or still open. Projects keep their place; drag a
+  heading to move one, and a new project joins at the top. A session leaves the sidebar
   when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
   itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
   running (a dev server, a background task) keeps it in until you mark it done;
   marked done, it leaves and the servers go on (on the Servers page). When the
   servers it started, or that run in its folder, are used by no other session in
-  the inbox, a toast names them with Stop. New work in a done
+  the inbox, a toast names them with Stop. Marking one done always offers Undo. New work in a done
   session brings it back. Sessions started in a terminal appear only while
-  they are running or waiting. Ctrl+K, or the Done row, finds any session by its
-  name or project.
+  they are running or waiting. Ctrl+K finds any session by its name or project; History, at the
+  foot of the sidebar, lists the ones that are done, each with Reopen. The compact sidebar has a
+  bell for what needs you and a tile per project with its count; a click lists the sessions.
   While a session is working in the app, a faint second line under its name says
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made
@@ -39,8 +43,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   profile card opens that profile's settings. Behind Home runs a slow background (Aurora, Caustics, Orbits or
   Constellation, or none) in the colours of your projects, livelier while an agent works and warm when the
   profile for the next session is near a limit; the button beside the view switch picks it (Settings, Home).
-- Under the message box: the profile the conversation runs on with its 5-hour and
-  7-day limits, then model and effort, and how full the context is. Pressing the
+- Under the message box: the profile the conversation runs on, its 5-hour or 7-day limit once that
+  is 80% used (or both all the time: "Always show limits", in the profile menu and in Settings, Sessions), then model and effort, and how full the context is. Pressing the
   profile continues the conversation on another one from your next message.
 - Limits: the profile menu lists every profile with its 5-hour and 7-day limits
   stacked, each bar marked with how far that window has run, and when it resets.
@@ -74,8 +78,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Live status: sessions working or waiting in this app, and sessions running in
   any terminal (these carry a terminal badge, and are locked while busy).
 - Open a session to read its conversation. Very long ones show the recent part.
-- Start a new session: New beside Home at the top of the sidebar (or Ctrl+N in the window) opens Home with the
-  message box lit and ready; what you had typed there stays. Pick a project and a profile, type, send.
+- Start a new session: New session at the top of the sidebar (or Ctrl+N in the window) opens a plain message box with your
+  projects over it, and the + on a project the same with that project picked; what you had typed there stays. Home has a message box too. Pick a project and a profile, type, send.
 - Send follow-up messages and stop a turn. The model and effort menus show what
   the session last ran on (read from its history, wherever it was run) and the
   next message uses the same unless you pick another; the choice is per session.

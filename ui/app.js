@@ -1,5 +1,7 @@
 // Workwood window. Draws what the service reports and sends back what you do.
 const P={
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
   cold:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   pr:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>',
@@ -374,44 +376,93 @@ const listWarm=s=>{const end=s.done||s.status!=='idle'?null:coldAt(s.reply);retu
 let drawing=false;
 function renderList(){drawing=true;try{drawList()}finally{drawing=false}renderBgs()
   const r=$('renIn');if(r){r.value=V.renameText;r.focus();r.setSelectionRange(V.caret,V.caret)}}
-function drawList(){
-  $('prog').classList.toggle('on',!A.fresh);$('list').classList.toggle('stale',A.ready&&!A.fresh);
-  $('newBtn').classList.toggle('on',V.isNew&&!V.page);
-  const nd=A.sessions.filter(s=>s.done).length;$('bHist').innerHTML=`${svg('done')}<span>Done</span>${nd?`<small>${nd}</small>`:''}<kbd>Ctrl K</kbd>`;
-  if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
-  const groups=new Map();
-  for(const s of A.sessions.filter(shown).sort((a,b)=>b.mts-a.mts)){const k=s.root||s.cwd;if(!groups.has(k))groups.set(k,{name:s.project,list:[]});groups.get(k).list.push(s)}
-  $('list').innerHTML=[...groups].map(([k,g])=>{
-    const shut=!!V.shut[k],n=g.list.filter(needsYou).length;
-    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${n?`<i class="dot"></i>`:''}${g.list.length}</small>`:''}<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':
-      g.list.map(s=>{const sel=!V.isNew&&s.id===V.sel,tip=V.compact||s.line?` data-tip="${esc(s.title+' — '+s.project+(s.line?' · '+s.line:''))}"`:'';
-        return s.id===V.renaming?`<div class="sess ren ${sel?'sel':''}" data-id="${s.id}">${tile(s.project)}</span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`
-        :`<button class="sess ${s.status} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"${tip}>${listWarm(s)}${tile(s.project,s.thread?'stack':'')}${s.status==='work'?'<u class="go"></u>':needsYou(s)?`<u class="${s.status==='wait'?'warn':'new'}"></u>`:''}</span><span class="txt"><span class="l1"><b>${esc(s.title)}</b>${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${s.outside||s.term?`<em class="xb">${svg('term')}</em>`:''}<span class="st">${stateOf(s)}</span><span class="sact"><span data-done data-tip="${s.done?'Back to the inbox':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span><span data-dots>${svg('dots')}</span></span></span>${!sel&&DRAFTS.has(s.id)?`<span class="l2"><em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span></span>`:s.status==='work'&&!s.outside&&!s.term&&s.line?`<span class="l2">${esc(s.line)}</span>`:''}</span></button>`}).join(''));
-  }).join('')||`<div class="none inbox0">Nothing needs you.<br>Older sessions are under Done.</div>`;
+// Two parts: "Needs you" on top, the longest waiting first so a new one joins at the bottom and nothing moves; then each
+// project in its own place (the service keeps the order; drag a heading to change it). Design: design/round93.html.
+const waiting=()=>A.sessions.filter(s=>s.status==='wait').sort((a,b)=>(a.waitNo||0)-(b.waitNo||0));
+const projKey=s=>s.root||s.cwd;
+function projGroups(){
+  const g=new Map(),at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i]));
+  for(const s of A.sessions.filter(s=>shown(s)&&s.status!=='wait').sort((a,b)=>b.mts-a.mts)){const k=projKey(s);if(!g.has(k))g.set(k,{name:s.project,list:[]});g.get(k).list.push(s)}
+  return [...g].sort((a,b)=>(at.get(a[0])??-1)-(at.get(b[0])??-1))}
+function sessRow(s){
+  const sel=!V.isNew&&s.id===V.sel,need=s.status==='wait';
+  if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}">${tile(s.project)}</span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
+  const tip=s.line?` data-tip="${esc(s.title+' — '+s.project+' · '+s.line)}"`:'',dft=!sel&&DRAFTS.has(s.id);
+  const acts=`<span class="sact"><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span><span data-dots>${svg('dots')}</span></span>`;
+  const l1=`<b>${esc(s.title)}</b>${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${s.outside||s.term?`<em class="xb">${svg('term')}</em>`:''}`;
+  return `<button class="sess ${s.status} ${need?'need':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"${tip}>${listWarm(s)}${tile(s.project,s.thread?'stack':'')}</span><span class="txt">`
+    +(need?`<span class="l1">${l1}</span><span class="l3"><em class="askl">${esc(askLabel(s.line))}</em>${dft?'<em class="dft">Draft</em>':''}<span>${esc(s.project)}</span></span>${acts}`
+      :`<span class="l1">${l1}<span class="st">${stateOf(s)}</span>${acts}</span>${dft?`<span class="l2"><em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span></span>`:s.status==='work'&&!s.outside&&!s.term&&s.line?`<span class="l2">${esc(s.line)}</span>`:''}`)+'</span></button>';
 }
-$('list').onclick=e=>{
-  const g=e.target.closest('[data-grp]'),m=e.target.closest('[data-more]'),b=e.target.closest('[data-id]');
-  if(g&&e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();startNew(g.dataset.grp)}
+function drawList(){
+  if(V.dragP)return;                                        // a heading is being dragged: drawing now would take it from under the pointer
+  $('prog').classList.toggle('on',!A.fresh);$('list').classList.toggle('stale',A.ready&&!A.fresh);
+  $('newBtn').classList.toggle('on',isHome()&&!V.page);$('newSess').classList.toggle('on',V.isNew&&!isHome()&&!V.pend&&!V.page);
+  $('bHist').innerHTML=`${svg('history')}<span>History</span>`;$('bHist').dataset.tip=V.compact?'History':'';$('bHist').dataset.tipD='Sessions that are done.';
+  if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
+  const need=waiting(),groups=projGroups();
+  if(V.compact){drawStrip(need,groups);return}
+  $('list').innerHTML=((need.length?`<div class="grp needs"><b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}`:'')+groups.map(([k,g])=>{
+    const shut=!!V.shut[k],n=g.list.filter(needsYou).length;
+    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${n?`<i class="dot"></i>`:''}${g.list.length}</small>`:''}<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':g.list.map(sessRow).join(''));
+  }).join(''))||`<div class="none inbox0">Nothing needs you.<br>Older sessions are under History.</div>`;
+  if(V.fly)flyOff();
+}
+// Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
+function drawStrip(need,groups){
+  const cur=!V.isNew&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}<u>${n}</u></button>`;
+  $('list').innerHTML=(need.length?btn('need','nd',svg('bell'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
+    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,g.list.length,g.name)).join('');
+  drawFly(need,groups);
+}
+function drawFly(need,groups){
+  if(!V.fly)return;
+  const at=[...$('list').querySelectorAll('[data-fly]')].find(b=>b.dataset.fly===V.fly),g=groups.find(x=>x[0]===V.fly)?.[1];if(!at)return flyOff();
+  const f=$('cfly'),top=f.scrollTop,plus=V.fly==='need'?'':`<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span>`;
+  f.innerHTML=`<div class="grp" data-flyhead><b>${V.fly==='need'?'Needs you':esc(g.name)}</b>${plus}</div>`+(V.fly==='need'?need:g.list).map(sessRow).join('');
+  f.hidden=false;const r=at.getBoundingClientRect();f.style.left=r.right+10+'px';f.style.top=Math.max(8,Math.min(r.top-6,innerHeight-f.offsetHeight-8))+'px';f.scrollTop=top}
+function flyOff(){if(!V.fly)return;V.fly=null;$('cfly').hidden=true;$('list').querySelector('.ptile.open')?.classList.remove('open')}
+document.addEventListener('pointerdown',e=>{if(V.fly&&!e.target.closest('#cfly,#smenu,[data-fly]'))flyOff()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')flyOff()});
+const listClick=e=>{
+  const fl=e.target.closest('[data-fly]');if(fl){hideTip();const k=fl.dataset.fly;if(V.fly===k)flyOff();else{V.fly=k;renderList()}return}
+  const g=e.target.closest('[data-grp]'),b=e.target.closest('[data-id]');
+  if(e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();const k=g?g.dataset.grp:V.fly;flyOff();startSession(k)}
   else if(g){V.shut[g.dataset.grp]=!V.shut[g.dataset.grp];localStorage.setItem('ww.shut',JSON.stringify(V.shut));renderList()}
-  else if(m){V.more[m.dataset.more]=true;renderList()}
   else if(b&&!b.classList.contains('ren')){
     const s=A.sessions.find(x=>x.id===b.dataset.id),d=e.target.closest('[data-dots]');
     if(e.target.closest('[data-done]')){e.stopPropagation();closePops();hideTip();setDone(s,!s.done)}
     else if(d){e.stopPropagation();const r=d.getBoundingClientRect();openMenu(s.id,r.left,r.bottom+4)}
-    else openSession(s.id);
+    else{flyOff();openSession(s.id)}
   }
 };
+$('list').onclick=$('cfly').onclick=listClick;
+// Dragging a project's heading moves the project: above the one you drop it on when it goes up, below it when it goes down.
+{const L=$('list'),heads=()=>[...L.querySelectorAll('.grp[data-grp]')];
+  const over=e=>{let el=e.target.closest?.('#list>*');while(el&&!el.dataset.grp)el=el.previousElementSibling;return el};
+  const clear=()=>L.querySelectorAll('.dropa,.dropb').forEach(x=>x.classList.remove('dropa','dropb'));
+  L.addEventListener('dragstart',e=>{const g=e.target.closest?.('.grp[data-grp]');if(!g)return;hideTip();V.dragP=g.dataset.grp;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',g.querySelector('b').textContent);g.classList.add('dragging')});
+  L.addEventListener('dragover',e=>{if(!V.dragP)return;e.preventDefault();e.dataTransfer.dropEffect='move';clear();const to=over(e);if(!to||to.dataset.grp===V.dragP)return;
+    const h=heads(),down=h.findIndex(x=>x.dataset.grp===V.dragP)<h.indexOf(to);
+    if(!down)return to.classList.add('dropa');
+    let end=to;while(end.nextElementSibling&&!end.nextElementSibling.dataset.grp)end=end.nextElementSibling;end.classList.add('dropb')});
+  L.addEventListener('drop',e=>{const from=V.dragP;if(!from)return;e.preventDefault();const to=over(e)?.dataset.grp,h=heads().map(x=>x.dataset.grp);V.dragP=null;
+    if(to&&to!==from){const down=h.indexOf(from)<h.indexOf(to),all=[...new Set([...h.filter(k=>!(A.prefs?.projectOrder||[]).includes(k)),...(A.prefs?.projectOrder||[])])].filter(k=>k!==from);
+      all.splice(all.indexOf(to)+(down?1:0),0,from);A.prefs={...A.prefs,projectOrder:all};
+      api('settings',{projectOrder:all}).then(p=>{A.prefs=p;renderList()}).catch(err=>oops(err.message))}
+    renderList()});
+  L.addEventListener('dragend',()=>{V.dragP=null;renderList()})}
 
 /* ---------- session actions: rename, open elsewhere, archive, delete ---------- */
 function openMenu(id,x,y){
   const s=A.sessions.find(z=>z.id===id);if(!s)return;
   closePops();V.menuFor=id;
   const m=$('smenu');
-  m.innerHTML=`<button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Back to the inbox':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
+  m.innerHTML=`<button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
   m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
   document.querySelector(`.sess[data-id="${id}"]`)?.classList.add('mopen');
 }
-$('list').oncontextmenu=e=>{const b=e.target.closest('.sess[data-id]');if(!b||b.classList.contains('ren'))return;e.preventDefault();openMenu(b.dataset.id,e.clientX,e.clientY)};
+$('list').oncontextmenu=$('cfly').oncontextmenu=e=>{const b=e.target.closest('.sess[data-id]');if(!b||b.classList.contains('ren'))return;e.preventDefault();openMenu(b.dataset.id,e.clientX,e.clientY)};
 $('smenu').onclick=e=>{
   e.stopPropagation();const b=e.target.closest('[data-do]'),s=A.sessions.find(x=>x.id===V.menuFor);
   if(b?.dataset.do==='copyid'&&s)return copyId(b,s);
@@ -423,7 +474,7 @@ $('smenu').onclick=e=>{
 function copyId(b,s){hideTip();Promise.resolve(copyText(s.id)).then(()=>{b.innerHTML=svg('check')+'Copied'+`<span class="k">${s.id.slice(0,8)}</span>`;b.classList.add('ok');setTimeout(closePops,700)}).catch(()=>oops("Couldn't copy the session ID"))}
 function sessAct(d,s){
   const fail=err=>oops(err.message);
-  if(d==='rename'){if(V.compact)setSide('full');V.renaming=s.id;V.renameText=s.title;V.caret=s.title.length;renderList();$('renIn')?.select()}
+  if(d==='rename'){flyOff();if(V.compact)setSide('full');V.renaming=s.id;V.renameText=s.title;V.caret=s.title.length;renderList();$('renIn')?.select()}
   else if(d==='code')api('open-editor',{sessionId:s.id}).catch(fail);
   else if(d==='term')api(`sessions/${s.id}/terminal`,{}).catch(fail);
   else if(d==='done')setDone(s,!s.done);
@@ -431,11 +482,11 @@ function sessAct(d,s){
   else askDelete(s);
 }
 // When the session you are looking at goes away, show the next one that needs you, so you can work down the list.
-function leave(id){if(V.isNew||V.sel!==id)return render();const rest=A.sessions.filter(s=>s.id!==id&&!s.done),n=rest.find(s=>s.status==='wait')||rest.find(s=>s.unread)||rest[0];n?openSession(n.id):newSession()}
+function leave(id){if(V.isNew||V.sel!==id)return render();const rest=A.sessions.filter(s=>s.id!==id&&!s.done),n=waiting().find(s=>s.id!==id)||rest.find(s=>s.unread)||rest[0];n?openSession(n.id):newSession()}
 async function setDone(s,on){
-  if(!s)return;
+  if(!s)return;const here=!V.isNew&&V.sel===s.id;
   try{await api(`sessions/${s.id}/done`,{on})}catch(e){return oops(e.message)}
-  s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneToast(s)
+  s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneToast(s,here);else $('dtoast').hidden=true
 }
 // A session's folder: the top of the checkout or worktree it works in, as the servers are filed.
 const sessTop=s=>s.top||s.cwd||null;
@@ -445,16 +496,20 @@ function doneServers(s){
   const top=sessTop(s),others=A.sessions.filter(x=>x.id!==s.id&&!x.done);
   return srvAll().filter(v=>srvUp(v)&&!v.setup&&v.who!=='you'&&(srvSess(v)?.id===s.id||v.top===top)
     &&!others.some(x=>srvSess(v)?.id===x.id||sessTop(x)===v.top))}
-// Marked done: a toast says so and, when it leaves servers no other session uses, offers to stop them.
+// Marked done: a toast says so, with Undo, over the foot of the sidebar. When it leaves servers no other session uses,
+// it offers to stop them, in the middle of the window.
 let dtT;
-function doneToast(s){
-  const l=doneServers(s),t=$('dtoast');clearTimeout(dtT);if(!l.length){t.hidden=true;return}
+function doneToast(s,here){
+  const l=doneServers(s),t=$('dtoast'),undo='<button class="mini" data-dtundo>Undo</button>';clearTimeout(dtT);
+  t.dataset.sid=s.id;t.dataset.here=here?'1':'';t.classList.toggle('plain',!l.length);
+  if(!l.length){t.dataset.ids='';t.innerHTML=`<span class="tx">Done: <b>${esc(s.title)}</b></span>${undo}`;t.hidden=false;dtT=setTimeout(()=>{t.hidden=true},8000);return}
   const names=l.map(v=>esc(v.name)+(v.ports?.length?' <span class="pt">:'+v.ports[0]+'</span>':''));
-  t.innerHTML=`${svg('check','ck')}<span class="tx"><b>${esc(s.title)}</b> is done. ${names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(', ').replace(/, ([^,]*)$/,' and $1')} ${l.length>1?'run':'runs'} on, used by no other session.</span><button class="mini stop" data-dtstop>${svg('stop')}Stop ${l.length>1?'them':'it'}</button><button class="ib" data-dtx data-tip="Keep ${l.length>1?'them':'it'} running">${svg('x')}</button>`;
+  t.innerHTML=`${svg('check','ck')}<span class="tx"><b>${esc(s.title)}</b> is done. ${names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(', ').replace(/, ([^,]*)$/,' and $1')} ${l.length>1?'run':'runs'} on, used by no other session.</span>${undo}<button class="mini stop" data-dtstop>${svg('stop')}Stop ${l.length>1?'them':'it'}</button><button class="ib" data-dtx data-tip="Keep ${l.length>1?'them':'it'} running">${svg('x')}</button>`;
   t.dataset.ids=l.map(v=>v.top+'\n'+v.id).join('\t');t.hidden=false;hydrate(t);dtT=setTimeout(()=>{t.hidden=true},15000)}
 $('dtoast').onmouseenter=()=>clearTimeout(dtT);
 $('dtoast').onmouseleave=()=>{dtT=setTimeout(()=>{$('dtoast').hidden=true},5000)};
-$('dtoast').onclick=async e=>{const t=$('dtoast'),b=e.target.closest('[data-dtstop],[data-dtx]');if(!b)return;
+$('dtoast').onclick=async e=>{const t=$('dtoast'),b=e.target.closest('[data-dtstop],[data-dtx],[data-dtundo]');if(!b)return;
+  if('dtundo' in b.dataset){const s=A.sessions.find(x=>x.id===t.dataset.sid),here=t.dataset.here;t.hidden=true;clearTimeout(dtT);if(s){await setDone(s,false);if(here&&!s.done)openSession(s.id)}return}
   if('dtx' in b.dataset){t.hidden=true;return}
   b.disabled=true;const l=(t.dataset.ids||'').split('\t').filter(Boolean).map(x=>x.split('\n'));
   const bad=(await Promise.all(l.map(([top,id])=>api('servers/stop',{top,id}).then(()=>null,err=>err.message)))).filter(Boolean);
@@ -479,19 +534,28 @@ $('dim').onclick=async e=>{
   catch(err){$('dim').hidden=true;oops(err.message)}
 };
 $('newBtn').onclick=()=>startNew();   // on the Wall, the message box slides up over it
-// New: Home with the message box focused and lit for a moment; what was typed there stays
-function newFromButton(){startNew();if(PHONE)return;const b=$('box');b.classList.remove('lit');void b.offsetWidth;b.classList.add('lit');$('input').focus()}
-$('newSess').onclick=newFromButton;
-$('box').addEventListener('animationend',e=>{if(e.animationName==='boxlit')$('box').classList.remove('lit')});
+// New session: just the message box and your projects to pick from; what was typed for a new session stays
+// (On the Wall it stays there: the message box slides up over it.)
+function startSession(project){inWall()?startNew(project):newSession(project,true)}
+$('newSess').onclick=()=>startSession();
+// The projects it offers: those of the sidebar, in their order there, and the one picked. "Other…" opens the whole menu.
+function renderPick0(){
+  const el=$('npick'),on=!PHONE&&V.isNew&&!V.pend&&!isHome();el.hidden=!on;$('box').classList.toggle('plain',on);if(!on)return;$('hello').hidden=true;
+  const at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i])),l=A.projects.filter(p=>at.has(p.cwd)).sort((a,b)=>at.get(a.cwd)-at.get(b.cwd)).slice(0,6),cur=A.projects.find(p=>p.cwd===V.project);
+  for(const p of [cur,...A.projects])if(p&&!l.includes(p)&&(p===cur||l.length<3))l.push(p);
+  el.innerHTML=`<h2>New session in</h2><div>${l.map(p=>`<button class="${p===cur?'on':''}" data-np="${esc(p.cwd)}" data-tip-path="${esc(short(p.cwd))}">${tile(p.name,'s')}</span><span>${esc(p.name)}</span></button>`).join('')}<button data-npo>${svg('folder')}<span>Other…</span></button></div>`;
+}
+$('npick').onclick=e=>{const b=e.target.closest('[data-np]');hideTip();
+  if(b){V.project=b.dataset.np;render();loadDefaults();$('input').focus()}else if(e.target.closest('[data-npo]'))$('pProject').click()};
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.repeat||e.key.toLowerCase()!=='n'||e.target.closest?.('#xt,#lgx')||PHONE||!$('fdim').hidden||!$('sdim').hidden)return;
-  e.preventDefault();newFromButton()});
+  e.preventDefault();startSession()});
 
 // The profile last used in a project: the one that ran its most recent session, if that profile is still here.
 const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.profile).sort((a,b)=>b.mts-a.mts)[0]?.profile;return A.profiles.some(x=>x.name===p)?p:null};
-function newSession(project){
+function newSession(project,plain=false){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   keepDraft();const was=V.isNew;
-  resetJump();V.page=null;V.isNew=true;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
@@ -703,7 +767,7 @@ function renderThread(){linkLook();
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
   const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${esc(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw','<div class="w1"><i class="spin"></i><span class="shim">Starting</span></div>']]):[];
-  t.hidden=nw&&!pd;$('hello').hidden=!nw||!!pd||isHome();
+  t.hidden=nw&&!pd;$('hello').hidden=!nw||!!pd||isHome();renderPick0();
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
   if(nw||V.loading){patch(t,pd?pend:[['loading','<div class="loading">Opening…</div>']]);renderRail();return}
   const parts=[],latest=new Map();
@@ -1997,7 +2061,7 @@ function renderSettings(){
   else if(stab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
     <div class="srow"><span>Clear quiet sessions<small>A session nobody has touched for this long leaves the sidebar. Search still finds it.</small></span><select class="sval" id="sDays">${[[1,'After a day'],[3,'After 3 days'],[7,'After 7 days'],[14,'After 14 days'],[30,'After 30 days'],[0,'Never']].map(([v,n])=>`<option value="${v}" ${(pf.doneDays??7)===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="srow"><span>Offer Bypass mode<small>A permission mode that never asks before edits or commands. Only for work you trust completely.</small></span><i class="stog ${pf.bypass?'on':''}" data-set="bypass"></i></div>
-    <div class="lgrp">Limits</div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
+    <div class="lgrp">Limits</div><div class="srow"><span>Always show limits<small>Under the message box. Otherwise one shows only from 80%.</small></span><i class="stog ${pf.showLimits?'on':''}" data-set="limits"></i></div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="lgrp">Handoff</div><div class="srow"><span>Offer a handoff at<small>A strip above the message box offers it from here, or at ¾ of a smaller window.</small></span><select class="sval" id="sHOffer">${[100000,200000,300000,400000,600000].map(v=>`<option value="${v}" ${(pf.handoff?.offer||400000)===v?'selected':''}>${v/1000}k tokens</option>`).join('')}</select></div>
     <div class="srow"><span>Handoff written by<small>Auto picks Haiku, Sonnet or Opus by how much went on.</small></span><select class="sval" id="sHModel">${[['auto','Auto'],['haiku','Haiku'],['sonnet','Sonnet'],['opus','Opus']].map(([v,n])=>`<option value="${v}" ${(pf.handoff?.model||'auto')===v?'selected':''}>${n}</option>`).join('')}</select><select class="sval" id="sHEffort">${['low','medium','high'].map(v=>`<option value="${v}" ${(pf.handoff?.effort||'medium')===v?'selected':''}>${cap(v)}</option>`).join('')}</select></div>`;
@@ -2419,6 +2483,7 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='phone'){try{PH=await api('phone/on',{on:!PH?.on});renderSettings()}catch(err){oops(err.message)}return}
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
   {const pr=e.target.closest('[data-phrev]');if(pr){try{PH=await api('phone/revoke',{id:pr.dataset.phrev});renderSettings()}catch(err){oops(err.message)}return}}
+  if(s?.dataset.set==='limits')return flipLimits();
   if(s?.dataset.set==='auto'){try{A.prefs=await api('settings',{autoContinue:!A.prefs?.autoContinue});renderSettings()}catch(err){oops(err.message)}}
   if(s?.dataset.set==='bypass'){try{A.prefs=await api('settings',{bypass:!A.prefs?.bypass});renderSettings();renderComposer()}catch(err){oops(err.message)}}
   if(s?.dataset.set==='updcheck'){U.err='';U.later=null;localStorage.removeItem('ww.updLater');api('update/check',{}).catch(err=>oops(err.message));setTimeout(renderSettings,50)}
@@ -2482,7 +2547,7 @@ const autoCompact=()=>{if(innerWidth<1000)return true;
   return rest-pwPx(rest)<RZ.panel.conv};     // a side panel must leave the conversation room to read
 function fitSide(){const c=!PHONE&&(sidePref==='compact'||(sidePref==='auto'&&autoCompact()));if(c===V.compact)return;
   V.compact=c;document.querySelector('.app').classList.toggle('compact',c);hideTip();
-  $('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';renderList()}
+  $('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';flyOff();renderList()}
 function setSide(p){sidePref=p;localStorage.setItem('ww.side',p);fitSide()}
 const toggleSide=()=>{const a=autoCompact();setSide(V.compact?(a?'full':'auto'):(a?'auto':'compact'))};
 $('bSide').onclick=toggleSide;
@@ -2774,7 +2839,9 @@ function renderComposer(){
   $('pProfile').dataset.tip=(nw?'The profile this session starts on':'The profile this conversation runs on. Pick another to continue on it.')+(mine>=100?' It has reached a limit.':mine>=80?' It is close to a limit.':'');
   const b=V.limBase&&cur&&V.limBase.name===cur.name&&!working?V.limBase:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='',   // the emptier window, which a tight row lets go
     meter=(k,v,was)=>v==null?'':`<span class="m ${lvl(v)} ${was!=null&&was!==v?'fresh':''} ${cool(k)?'cool':''}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i></span>${was!=null&&was!==v?`<u>${was} →</u> `:''}${v}%</span>`;
-  $('lim').innerHTML=cur?meter('5h',cur.h5,b?.h5)+meter('7d',cur.d7,b?.d7):'';
+  // Shown when one is near its limit, or both always if you choose so (in the profile menu or Settings).
+  const lims=v=>A.prefs?.showLimits||v>=80;
+  $('lim').innerHTML=cur?(lims(cur.h5)?meter('5h',cur.h5,b?.h5):'')+(lims(cur.d7)?meter('7d',cur.d7,b?.d7):''):'';
   if(b&&(cur.h5!==b.h5||cur.d7!==b.d7)&&!limT)limT=setTimeout(()=>{limT=null;V.limBase=null;renderComposer()},60000);   // what the turn cost stays readable for a minute
   // The note speaks for the window that sets its colour: a full 7d one, else a full 5h one, else whichever is higher.
   const h5=cur?.h5||0,d7=cur?.d7||0,full7=d7>=100||(h5<100&&d7>=h5),top=Math.max(h5,d7),rs=cur&&(full7?cur.r7:cur.r5);
@@ -2815,6 +2882,7 @@ function renderProfiles(){
     +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100;
       return `<button class="prow ${p.reading?'reading':''} ${full?'full':''} ${p.name===curProfile()?'cur':''}" data-prof="${esc(p.name)}">${p.name===curProfile()?svg('check','ck'):'<span></span>'}
       <span class="pn"><b>${esc(p.name)}</b><small class="age">${p.reading?'<i class="spin"></i>':why?esc(why)+(p.at?' '+ago(p.at):''):old?ago(p.at)+' ago':''}</small></span>${cell(p,'h5')}${cell(p,'d7')}</button>`}).join('')
+    +`<button class="plim" data-showlim role="switch" aria-checked="${!!A.prefs?.showLimits}"><span>Always show limits</span><i class="stog ${A.prefs?.showLimits?'on':''}"></i></button>`
     +`<div class="pft"><button class="pman" data-manage data-tip="Settings for each profile, and what to do when one has a problem">Manage…</button><span>${V.isNew?'':'Applies from your next message.'}</span><span class="pread">${busy?'Reading…':newest?'Updated '+(ago(newest)==='now'?'just now':ago(newest)+' ago'):''}</span><button class="ib rf ${busy?'busy':''}" data-refresh data-tip="Read every profile's limits again, one after another. Nothing is sent to Claude.">${svg('refresh')}</button></div>`;
 }
 function renderMenus(){
@@ -2884,7 +2952,8 @@ $('mProject').onclick=async e=>{
     try{const p=await api('projects',{path:f});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
   else if('create' in t.dataset){try{const p=await api('projects',{name:$('mkName').value.trim()});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
 };
-$('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);V.limBase=null;renderComposer()}};
+const flipLimits=async()=>{try{A.prefs=await api('settings',{showLimits:!A.prefs?.showLimits})}catch(err){oops(err.message)}renderComposer();renderProfiles();renderSettings()};
+$('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);V.limBase=null;renderComposer()}};
 $('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}
   if(e.target.closest('[data-usedef]'))return useDefault();
   if(e.target.closest('[data-mkdefm]')){const sm=shownModel(),se=shownEffort();return makeDefault({...(sm?{model:defValue(sm)}:{}),...(se?{effort:se}:{})})}
@@ -3339,7 +3408,7 @@ const HCACHE='ww.homeCache';
 try{const c=JSON.parse(localStorage.getItem(HCACHE)||'null');if(c){H.d=c.d||null;H.act=c.act||null}}catch{}
 function saveHome(){try{localStorage.setItem(HCACHE,JSON.stringify({d:H.d,act:H.act}))}catch{}}
 const skl=(w,c='')=>`<span class="sk ${c}" style="width:${w}"></span>`;
-const isHome=()=>V.isNew&&!V.pend&&A.ready&&A.sessions.length>0;
+const isHome=()=>V.isNew&&!V.plain&&!V.pend&&A.ready&&A.sessions.length>0;
 async function loadHome(){
   if(H.busy){H.again=true;return}H.busy=true;
   try{H.d=await api('home');H.fresh=true;saveHome()}catch{}
@@ -3848,7 +3917,7 @@ function renderHead(){
   w.innerHTML=(pl.worktree?`<span class="pl1">${svg('tree')}<b>${esc(pl.worktree)}</b><small>worktree</small></span>${pl.branch&&pl.branch!==pl.worktree?`<span>${svg('branch')}${esc(pl.branch)}</span>`:''}`
     :pl.branch?`<span class="pl1">${svg('branch')}<b>${esc(pl.branch)}</b></span>`:'')+`<span class="${pl.worktree||pl.branch?'plp':'pl1'}">${pl.worktree||pl.branch?'':svg('folder')}${pl.worktree||pl.branch?esc(pl.project||s.project):`<b>${esc(pl.project||s.project)}</b>`}</span>`
     +(V.thread?`<button class="chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${V.thread.n<=4?`<span class="thr">${'<i></i>'.repeat(V.thread.n)}</span>`:''}${V.thread.n} sessions</button>`:'');
-  const d=$('bDone');d.innerHTML=`${svg(s.done?'refresh':'check')}<span>${s.done?'Back to inbox':'Done'}</span>`;d.dataset.tip=s.done?'Bring this session back into the sidebar':'Mark done';d.dataset.tipD=s.done?'':'It leaves the sidebar, and search still finds it.';d.dataset.tipK=s.done?'':'Ctrl D';
+  const d=$('bDone');d.innerHTML=`${svg(s.done?'refresh':'check')}<span>${s.done?'Reopen':'Done'}</span>`;d.dataset.tip=s.done?'Bring this session back into the sidebar':'Mark done';d.dataset.tipD=s.done?'':'It leaves the sidebar, and search still finds it.';d.dataset.tipK=s.done?'':'Ctrl D';
 }
 function render(){
   const nw=V.isNew,s=selSession();
@@ -3862,22 +3931,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 $('bDone').onclick=()=>{const s=selSession();if(s)setDone(s,!s.done)};
 
 /* ---------- find: every session, in the inbox or done, by its name, project or branch ---------- */
-let fSel=0,fHits=[];
+let fSel=0,fHits=[],fHist=false;
 function renderFinder(){
   const q=$('fQ').value.trim().toLowerCase(),hit=A.sessions.filter(s=>!q||(s.title+' '+s.project+' '+(s.branch||'')+' '+(s.line||'')).toLowerCase().includes(q)).sort((a,b)=>b.mts-a.mts);
-  const inb=hit.filter(s=>!s.done).slice(0,30),dn=hit.filter(s=>s.done).slice(0,60);fHits=inb.concat(dn);fSel=Math.min(fSel,Math.max(fHits.length-1,0));
-  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.branch?`<i class="fbr">${svg('branch')}${esc(s.branch)}</i>`:''}${s.line?' · '+esc(s.line):''}</span>${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
-  $('fList').innerHTML=(inb.length?'<div class="lab">In your inbox</div>'+inb.map(row).join(''):'')+(dn.length?'<div class="lab">Done</div>'+dn.map((s,i)=>row(s,i+inb.length)).join(''):'')||`<div class="lab" style="padding:14px 12px">${q?'No session matches.':'No sessions yet.'}</div>`;
+  const inb=fHist?[]:hit.filter(s=>!s.done).slice(0,30),dn=hit.filter(s=>s.done).slice(0,fHist?200:60);fHits=inb.concat(dn);fSel=Math.min(fSel,Math.max(fHits.length-1,0));
+  const row=(s,i)=>`<button class="frow2 ${i===fSel?'on':''}" data-find="${s.id}"><b>${esc(s.title)}</b><span>${esc(s.project)}${s.branch?`<i class="fbr">${svg('branch')}${esc(s.branch)}</i>`:''}${s.line?' · '+esc(s.line):''}</span>${fHist?'<em class="reop" data-reop>Reopen</em>':''}${s.status==='idle'?`<time>${ago(s.mts)}</time>`:stateOf(s)}</button>`;
+  $('fList').innerHTML=(inb.length?'<div class="lab">In the sidebar</div>'+inb.map(row).join(''):'')+(dn.length?'<div class="lab">Done</div>'+dn.map((s,i)=>row(s,i+inb.length)).join(''):'')||`<div class="lab" style="padding:14px 12px">${q?'No session matches.':fHist?'Nothing is done yet.':'No sessions yet.'}</div>`;
   $('fList').querySelector('.on')?.scrollIntoView({block:'nearest'});
 }
-function openFinder(){closePops();hideTip();$('fdim').hidden=false;$('fQ').value='';fSel=0;renderFinder();$('fQ').focus()}
+// History is the same search over the sessions that are done, where Reopen puts one back in the sidebar.
+function openFinder(hist=false){fHist=hist;$('fQ').placeholder=hist?'Find a session that is done':'Find a session';closePops();flyOff();hideTip();$('fdim').hidden=false;$('fQ').value='';fSel=0;renderFinder();$('fQ').focus()}
 const closeFinder=()=>{$('fdim').hidden=true};
 const pickFound=id=>{closeFinder();openSession(id)};
-$('bFind').onclick=$('bHist').onclick=openFinder;
+$('bFind').onclick=()=>openFinder();$('bHist').onclick=()=>openFinder(true);
 $('fQ').oninput=()=>{fSel=0;renderFinder()};
 $('fQ').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(fHits.length){fSel=(fSel+(e.key==='ArrowDown'?1:-1)+fHits.length)%fHits.length;renderFinder()}}
   else if(e.key==='Enter'){e.preventDefault();if(fHits[fSel])pickFound(fHits[fSel].id)}else if(e.key==='Escape'){e.stopPropagation();closeFinder()}};
-$('fList').onclick=e=>{const b=e.target.closest('[data-find]');if(b)pickFound(b.dataset.find)};
+$('fList').onclick=async e=>{const b=e.target.closest('[data-find]');if(!b)return;
+  if(e.target.closest('[data-reop]')){const s=A.sessions.find(x=>x.id===b.dataset.find);if(s)await setDone(s,false)}
+  pickFound(b.dataset.find)};
 $('fdim').addEventListener('pointerdown',e=>{if(e.target===$('fdim'))closeFinder()});
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.target.closest?.('#xt,#lgx'))return;const k=e.key.toLowerCase();
   if(k==='k'){e.preventDefault();$('fdim').hidden?openFinder():closeFinder()}
@@ -3922,7 +3994,7 @@ function hMenuPaint(){
     +row('outline','list','Outline','',V.side==='outline'&&!V.pv)
     +row('view',t?'chat':'term',t?'Back to the chat':'Terminal view')
     +row('code','code','Open in VS Code')+row('oterm','ext','Open in a terminal window')
-    +row('done',s.done?'refresh':'check',s.done?'Back to inbox':'Done',s.done?'':'Ctrl D')
+    +row('done',s.done?'refresh':'check',s.done?'Reopen':'Done',s.done?'':'Ctrl D')
     +`<hr><button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
 }
 $('bMore').onclick=e=>{
@@ -4197,7 +4269,7 @@ function phDrawer(){
     +`<div class="pdl">Model</div>${seg('dm',models,shownModel())}<div class="pdl">Effort</div>${seg('de',effs,shownEffort())}<div class="pdl">Permissions</div>${seg('dmode',modeList().map(([v])=>[v,MODE_SHORT[v]||v]),shownMode())}`
     +(c?`<div class="pdl">Context</div><button class="pctx" data-dctx><i class="ring" style="--p:${Math.min(100,Math.round(c.used/c.window*100))}"></i><b>${kTok(c.used)}</b><span>${Math.min(100,Math.round(c.used/c.window*100))}%</span><span class="gap"></span><em>What fills it</em>${svg('chev-r')}</button>
       <div class="pact"><button class="pri" data-dho ${off?'disabled':''}>${svg('arrow-r')}<span><b>Continue in a new session</b><small>A handoff carries the work over</small></span></button><button data-dcompact ${off?'disabled':''}>${svg('compress')}<span><b>Summarise to make room</b><small>Compact · earlier detail fades</small></span></button></div>`:'')
-    +(!nw&&selSession()?`<div class="pact"><button data-ddone>${svg(selSession().done?'refresh':'check')}<span><b>${selSession().done?'Back to the inbox':'Mark done'}</b><small>${selSession().done?'It shows in Sessions again':'It leaves Sessions; search still finds it'}</small></span></button></div>`:'');
+    +(!nw&&selSession()?`<div class="pact"><button data-ddone>${svg(selSession().done?'refresh':'check')}<span><b>${selSession().done?'Reopen':'Mark done'}</b><small>${selSession().done?'It shows in Sessions again':'It leaves Sessions; search still finds it'}</small></span></button></div>`:'');
 }
 async function phDrawerClick(e){
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;

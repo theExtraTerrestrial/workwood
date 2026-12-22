@@ -200,7 +200,7 @@ function labelOf(head, tail) {   // Claude Code's title for it, else its slug, t
   if (!c) return null;
   let t = c[0].replace(/[\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim();
   if (c[1] === 'slug' && /^[a-z0-9-]+$/.test(t)) t = t.replace(/-/g, ' ');
-  return !t ? null : t.length > 72 ? t.slice(0, 71) + '…' : t;
+  return !t ? null : t.length > 140 ? t.slice(0, 139) + '…' : t;
 }
 /** What a session opened with, as you wrote it: null for one not read yet, or one that opened with a command. */
 export const openingPrompt = file => headCache.get(file)?.prompt || null;

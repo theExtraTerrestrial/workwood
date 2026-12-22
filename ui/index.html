@@ -15,8 +15,8 @@
   <aside class="side">
     <div class="rsz" id="rszS"></div>
     <div class="hbg" id="sbg" hidden></div>
-    <div class="side-head"><span class="st">Sessions</span><button class="envl" id="envl" hidden></button><span class="gap"></span><button class="ib" id="bFind" data-tip="Find a session" data-tip-d="In the inbox or done." data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
-    <div class="newrow"><button class="newb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="newb nsb" id="newSess" data-tip="New session" data-tip-k="Ctrl N"><i data-i="plus"></i><span>New</span></button></div>
+    <div class="side-head"><span class="st">Sessions</span><button class="navb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="envl" id="envl" hidden></button><span class="gap"></span><button class="ib" id="bFind" data-tip="Find a session" data-tip-d="In the sidebar or done." data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
+    <div class="newrow"><button class="newb nsb" id="newSess"><i data-i="plus"></i><span>New session</span><kbd>Ctrl N</kbd></button></div>
     <button class="newb srvb" id="bServers" hidden><i data-i="server"></i><span>Servers</span><small id="srvN"></small></button>
     <div class="prog" id="prog"></div>
     <div class="list" id="list"></div>
@@ -63,6 +63,7 @@
         <div class="scroll" id="scroll">
           <div class="col" id="thread"></div>
           <div class="hello" id="hello" hidden>What should the agent do?</div>
+          <div class="npick" id="npick" hidden></div>
           <div class="dash" id="dash" hidden></div>
         </div>
         <div class="composer">
@@ -94,7 +95,6 @@
           </div>
           <div class="support"><span class="slot" id="sProfile"><button class="pick" id="pProfile"></button><div class="pop" id="mProfile" hidden></div></span><span class="lim" id="lim"></span><span class="gap"></span><span class="limnote" id="limNote" data-tip-full></span><span class="mfrom" id="mFrom" hidden></span><span class="slot"><button class="pick mode" id="pMode"></button><div class="pop sm r" id="mMode" hidden></div></span><span class="slot"><button class="pick" id="pModel" data-tip="Model and effort for your next message"></button><div class="pop sm r" id="mModel" hidden></div></span><span class="slot" id="sCtx"><button class="ctx" id="pCtx"></button><div class="pop sm r" id="mCtx" hidden></div></span></div>
           <div class="oops" id="oops" hidden></div>
-          <div class="dtoast" id="dtoast" role="status" hidden></div>
         </div>
       </section>
       <section class="term" id="term" hidden><div class="xt" id="xt"></div><div class="tnote" id="tnote" hidden></div></section>
@@ -142,6 +142,8 @@
     </div>
   </section>
 </div>
+<div class="dtoast" id="dtoast" role="status" hidden></div>
+<div class="cfly" id="cfly" hidden></div>
 <div class="fmenu emenu" id="emenu" hidden></div>
 <div class="fmenu rwm" id="rwm" hidden></div>
 <div class="fmenu olm" id="olm" hidden></div>

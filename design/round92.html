@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Workwood — round 92: Settings, Profiles</title>
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--win:#28292e;--blk:rgba(255,255,255,.055);--blk2:rgba(255,255,255,.10);--line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.14);
+    --text:#ecedf0;--dim:#c4c7cd;--faint:#9397a0;--acc:hsl(168 62% 62%);--soft:hsl(168 62% 60%/.14);--pop:#313338;--go:#4fd6a4;--warn:#ffb955;--hot:#f0706a;--sh:0 18px 50px rgba(0,0,0,.55)}
+  [data-theme=light]{color-scheme:light;--page:#e6e7ea;--win:#fff;--blk:#f2f3f6;--blk2:#e5e7ec;--line:rgba(0,0,0,.085);--line2:rgba(0,0,0,.16);
+    --text:#17191d;--dim:#5a5f69;--faint:#858a94;--acc:hsl(168 70% 34%);--soft:hsl(168 70% 40%/.10);--pop:#fff;--go:#0f9d77;--warn:#b97400;--hot:#d2463f;--sh:0 18px 50px rgba(20,25,40,.18)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 "Manrope","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding-bottom:70px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+  svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+  .wrap{max-width:1600px;margin:0 auto;padding:0 28px}
+  .top{display:flex;align-items:center;padding:24px 0 2px}.top h1{font-size:17px;margin:0;flex:1}
+  .tb{padding:4px 10px;border-radius:8px;background:var(--blk2);color:var(--dim);font-size:12px}
+  .intro{color:var(--dim);margin:2px 0 0;max-width:760px}
+  .frames{display:flex;flex-wrap:wrap;gap:34px 30px;margin-top:26px;align-items:flex-start}
+  .fr{max-width:100%}.fr h3{font-size:13px;margin:0 0 9px}.fr h3 span{color:var(--faint);font-weight:400;margin-left:6px}
+
+  .dlg{width:760px;height:540px;max-width:100%;background:var(--win);border:1px solid var(--line2);border-radius:16px;box-shadow:var(--sh);display:flex;overflow:hidden;position:relative}
+  .tabs{width:160px;flex:none;border-right:1px solid var(--line);padding:12px 8px}.tabs h4{font-size:13px;margin:2px 8px 10px}
+  .tabs span{display:block;padding:6px 9px;border-radius:8px;color:var(--dim);font-size:12.5px}.tabs .on{background:var(--blk2);color:var(--text)}
+  .tabs i{display:block;height:1px;background:var(--line);margin:8px 9px}
+  .pg{flex:1;min-width:0;padding:10px 14px 12px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
+  .hd{display:flex;align-items:center;gap:4px;height:30px;flex:none;font-size:13px;font-weight:600;margin:0 0 8px;padding:0 4px}
+  .hd .x{margin-left:auto;color:var(--dim)}
+  .back{display:flex;align-items:center;gap:3px;height:26px;padding:0 9px 0 5px;margin-left:-5px;border-radius:8px;color:var(--faint);font-weight:500}.back:hover{background:var(--blk2);color:var(--text)}
+
+  .av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:hsl(var(--h) 45% 46%)}
+  .who{min-width:0;flex:1}.who b{font-weight:600;font-size:13px}.who small{display:block;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .who small.hot{color:var(--hot)}
+  .tag{font-size:10.5px;font-weight:700;color:var(--acc);background:var(--soft);border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+  /* the list */
+  .r{display:flex;align-items:center;gap:12px;width:100%;padding:11px 10px;border-radius:11px}.r:hover{background:var(--blk)}
+  .r>svg{color:var(--faint);width:14px;height:14px}
+  .mm{display:grid;grid-template-columns:16px 64px 32px;align-items:center;gap:2px 7px;font-size:11px;color:var(--faint);flex:none;font-variant-numeric:tabular-nums}
+  .mm em{font-style:normal;text-align:right;color:var(--dim)}
+  .bar{display:block;height:4px;border-radius:3px;background:var(--blk2);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--dim)}
+  .bar.w i{background:var(--warn)}.bar.h i{background:var(--hot)}
+  .add{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:11px;color:var(--dim);font-size:12.5px;width:100%}.add:hover{background:var(--blk);color:var(--text)}
+  .add i{width:32px;height:32px;border-radius:50%;border:1px dashed var(--line2);display:grid;place-items:center}
+
+  /* one profile */
+  .ph{display:flex;align-items:center;gap:12px;padding:0 4px 12px}.ph .av{width:40px;height:40px;font-size:16px}.ph .who b{font-size:15px}
+  .lims{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .lim{background:var(--blk);border-radius:12px;padding:9px 13px 12px;min-width:0}
+  .lim div{display:flex;align-items:baseline;gap:7px;margin-bottom:6px}.lim b{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}.lim span{font-size:11.5px;color:var(--faint);white-space:nowrap}.lim span:last-child{margin-left:auto}
+  .lim.h b{color:var(--hot)}
+  .pb{display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--hot) 11%,transparent);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:var(--dim)}
+  .pb div{flex:1;min-width:0}.pb b{display:block;color:var(--text);font-size:12.5px}
+  .set{margin-top:8px}
+  .s{display:flex;align-items:center;gap:12px;min-height:46px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:12.5px;position:relative}.s:last-child{border:0}
+  .s>span{flex:1;min-width:0}.s small{display:block;font-size:11.5px;color:var(--faint)}
+  .btn{height:28px;display:inline-flex;align-items:center;gap:7px;padding:0 10px;border-radius:8px;background:var(--blk2);font-size:12px;white-space:nowrap}.btn:hover{filter:brightness(1.1)}
+  .btn svg{width:12px;height:12px;color:var(--faint)}.btn em{font-style:normal;color:var(--faint)}
+  .btn.p{background:var(--acc);color:#0d1f1a;font-weight:650}[data-theme=light] .btn.p{color:#fff}.btn.q{background:none;color:var(--dim)}.btn.red{color:var(--hot)}
+  .sw{width:32px;height:19px;border-radius:99px;background:var(--blk2);position:relative;flex:none}.sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .12s}.sw.on{background:var(--go)}.sw.on::after{left:15px}
+  .seg{display:flex;background:var(--blk);border-radius:9px;padding:3px}.seg button{height:24px;padding:0 10px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--faint)}.seg .on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+  .ft{display:flex;gap:4px;margin-top:auto;padding-top:10px}.ft i{flex:1}
+  .g{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:hsl(var(--h) 70% 66%);background:hsl(var(--h) 70% 60%/.17)}[data-theme=light] .g{color:hsl(var(--h) 60% 40%)}
+  .menu{position:absolute;right:4px;top:42px;width:240px;max-height:262px;overflow:auto;scrollbar-width:thin;background:var(--pop);border-radius:12px;padding:5px;box-shadow:var(--sh),0 0 0 1px var(--line2);z-index:5}
+  .menu button{display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;border-radius:8px;font-size:12.5px}.menu button:hover{background:var(--blk2)}
+  .menu small{margin-left:auto;font-size:11px;color:var(--faint)}.menu svg{color:var(--acc);width:13px;height:13px}.menu .on{background:var(--soft)}
+  .menu p{margin:6px 8px 2px;font-size:10.5px;color:var(--faint);font-weight:600}
+
+  /* narrow */
+  .dlg.n{width:360px;height:600px;flex-direction:column}.n .tabs{width:auto;border:0;border-bottom:1px solid var(--line);display:flex;overflow:hidden;padding:8px}.n .tabs h4,.n .tabs i{display:none}.n .tabs span{white-space:nowrap}
+  .n .mm{grid-template-columns:16px 34px 32px}.n .s.e{flex-wrap:wrap}.n .s.e>span{flex:1 1 100%}.n .s.e .seg{width:100%}.n .s.e .seg button{flex:1;padding:0;text-align:center}.n .lim div span:last-child{display:none}
+  details{margin-top:40px;color:var(--dim);max-width:760px}summary{cursor:pointer;font-weight:600;color:var(--text)}
+  .q{color:var(--dim)}ol{padding-left:18px;max-width:760px;color:var(--dim)}h2{font-size:14px;margin:38px 0 4px}
+</style></head><body><div class="wrap">
+<div class="top"><h1>Settings, Profiles</h1><button class="tb" id="th">Light / dark</button></div>
+<p class="intro">One thing at a time: the list, then the profile you open, each with the whole page. Every frame can be clicked.</p>
+<div class="frames" id="F"></div>
+<h2>Open questions</h2>
+<ol><li>Open on the list each time (drawn), or straight on the profile in use? From “Manage…” and Home’s cards it would open that profile either way.</li>
+<li>Model as one button with the picker’s menu (drawn) in place of the four tiles and the version bar. Good?</li></ol>
+<details><summary>Under the hood</summary><p>Only the window changes: the same data, and the same settings saved. The version bar is what ran out of room, as every older version was a button in 249 px; the menu scrolls instead. Plan moves beside the email, and “Let Claude Code choose” becomes the menu’s last row.</p></details>
+</div><script>
+const I={r:'<path d="m9 6 6 6-6 6"/>',l:'<path d="m15 6-6 6 6 6"/>',d:'<path d="m6 9 6 6 6-6"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',c:'<path d="m5 12 5 5 9-10"/>',p:'<path d="M12 5v14M5 12h14"/>'},v=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const P=[{n:'personal',e:'me@example.com',plan:'Max',h:150,a:34,b:41,ra:'28m',rb:'5d',g:1},{n:'work',e:'someone@a-rather-long-company-name.example',plan:'Team',h:22,a:100,b:72,ra:'1h 10m',rb:'3d'},{n:'side',e:'side@example.com',plan:'Pro',h:262,a:12,b:86,ra:'3h',rb:'2d'}];
+const FAM=[['Opus',262,'5.6'],['Sonnet',205,'5.6'],['Fable',28,'5.2'],['Haiku',150,'5.5']],OLD=[['Opus 5.5',262],['Opus 5.1',262],['Opus 4.8',262],['Sonnet 5.5',205],['Fable 5.1',28]];
+const lv=x=>x>=100?'h':x>=80?'w':'',bar=x=>`<span class="bar ${lv(x)}"><i style="width:${x}%"></i></span>`,av=p=>`<span class="av" style="--h:${p.h}">${p.n[0].toUpperCase()}</span>`,gl=(n,h)=>`<span class="g" style="--h:${h}">${n[0]}</span>`;
+function frame(title,sub,s,narrow){
+  const el=document.createElement('div');el.className='fr';el.innerHTML=`<h3>${title}<span>${sub}</span></h3><div class="dlg ${narrow?'n':''}"></div>`;F.append(el);const D=el.lastChild;
+  s={at:null,def:0,model:'Opus',eff:1,menu:false,...s};
+  const draw=()=>{const p=P[s.at],o=OLD.find(x=>x[0]===s.model),f=FAM.find(x=>x[0]===s.model);let h;
+    if(!p)h=`<div class="hd">Profiles<span class="x">${v('x')}</span></div>`+P.map((q,i)=>`<button class="r" data-at="${i}">${av(q)}<span class="who"><b>${q.n}</b>${i===s.def?'<span class="tag">Default</span>':''}<small class="${q.a>=100?'hot':''}">${q.a>=100?'5-hour limit reached, clears in '+q.ra:q.e}</small></span><span class="mm">5h${bar(q.a)}<em>${q.a}%</em>7d${bar(q.b)}<em>${q.b}%</em></span>${v('r')}</button>`).join('')+`<button class="add"><i>${v('p')}</i>Add profile</button>`;
+    else h=`<div class="hd"><button class="back" data-back>${v('l')}Profiles</button><span class="x">${v('x')}</span></div>
+      <div class="ph">${av(p)}<span class="who"><b>${p.n}</b>${p.g?'<span class="tag" style="color:var(--dim);background:var(--blk2)">global</span>':''}<small>${p.plan} · ${p.e}</small></span></div>`
+      +(p.a>=100?`<div class="pb"><div><b>5-hour limit reached</b>Clears in ${p.ra}. ${s.def===s.at?'New sessions start here, so they stop too.':'Its sessions can continue on another profile.'}</div>${s.def===s.at?'<button class="btn p" data-def="2">Start them on side</button>':''}</div>`:'')
+      +`<div class="lims">${[[p.a,'5 hours',p.ra],[p.b,'7 days',p.rb]].map(([x,t,r])=>`<div class="lim ${lv(x)}"><div><b>${x}%</b><span>${t}</span><span>${x>=100?'clears':'resets'} in ${r}</span></div>${bar(x)}</div>`).join('')}</div>
+      <div class="set"><div class="s"><span>Start new sessions here</span><button class="sw ${s.def===s.at?'on':''}" data-def="${s.def===s.at?0:s.at}"></button></div>
+      <div class="s"><span>Model<small>${s.model?(o?'Stays on this version':'Moves to each new version'):'Claude Code picks'}</small></span><button class="btn" data-menu>${s.model?gl(s.model,(o||f)[1]):''}${s.model||'Automatic'}${f?` <em>${f[2]}</em>`:''}${v('d')}</button>
+        ${s.menu?`<div class="menu">${FAM.map(([n,c,x])=>`<button data-m="${n}" class="${n===s.model?'on':''}">${gl(n,c)}${n}<small>${x}</small>${n===s.model?v('c'):''}</button>`).join('')}<p>Stay on a version</p>${OLD.map(([n,c])=>`<button data-m="${n}" class="${n===s.model?'on':''}">${gl(n,c)}${n}${n===s.model?'<small></small>'+v('c'):''}</button>`).join('')}<p></p><button data-m="">Let Claude Code choose</button></div>`:''}</div>
+      <div class="s e"><span>Effort</span><div class="seg">${['Low','Medium','High','Extra','Max'].map((n,i)=>`<button data-e="${i}" class="${i===s.eff?'on':''}">${n}</button>`).join('')}</div></div>
+      <div class="s"><span>Permissions</span><button class="btn">Ask${v('d')}</button></div></div>
+      <div class="ft"><button class="btn q">Sign in again</button><button class="btn q">Rename</button><i></i><button class="btn q red">Remove</button></div>`;
+    const top=D.querySelector('.menu')?.scrollTop||0;
+    D.innerHTML=`<div class="tabs"><h4>Settings</h4>${narrow?'<span class="on">Profiles</span><span>Skills</span><span>About</span><span>General</span><span>Sessions</span>':['General','Sessions','Speech','Notifications','Phone','Look'].map(x=>`<span>${x}</span>`).join('')+'<i></i><span class="on">Profiles</span><span>Skills</span><span>About</span>'}</div><div class="pg">${h}</div>`;
+    if(D.querySelector('.menu'))D.querySelector('.menu').scrollTop=top};
+  D.onclick=e=>{const b=e.target.closest('button'),d=b?.dataset||{};if('back'in d)s.at=null,s.menu=false;else if(d.at)s.at=+d.at;else if(d.def)s.def=+d.def;else if(d.e)s.eff=+d.e;else if('m'in d)s.model=d.m,s.menu=false;else s.menu='menu'in d&&!s.menu;draw()};draw()}
+frame('The list','who has room, at a glance',{});
+frame('A profile','the back arrow returns to the list',{at:0});
+frame('Its model','the same menu as under the message box',{at:0,menu:true});
+frame('When something is wrong','said first, with what to do',{at:1,def:1});
+frame('Narrow','the list',{},1);frame('Narrow','a profile',{at:2,model:'Opus 5.5'},1);
+th.onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'};
+</script></body></html>

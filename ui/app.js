@@ -123,7 +123,7 @@ function loadModels(){
   api('models?profile='+encodeURIComponent(prof)).then(r=>{
     if(!r.models?.length)return;ML.key=key;
     MODELS=[MODELS[0],...r.models.filter(m=>!m.more).map(mrowOf)];MORE=r.models.filter(m=>m.more).map(mrowOf);
-    renderComposer();if(!$('mModel').hidden)renderMenus();renderSettings();
+    freshDef();renderComposer();if(!$('mModel').hidden)renderMenus();renderSettings();
   }).catch(()=>{}).finally(()=>{if(ML.busy===key)ML.busy=null});
 }
 // Permission modes, in the order Shift+Tab goes through them. Bypass only once it is turned on in Settings.
@@ -158,11 +158,19 @@ const shownModel=()=>curModel()||V.def.model||'',shownEffort=()=>curEffort()||V.
 const defName=()=>{const m=V.def.model?modelName(V.def.model):'Claude Code\'s choice',e=EFFORTS.find(x=>x[0]===V.def.effort)?.[1];return m+(e&&V.def.effort&&V.last?.effort&&V.last.effort!==V.def.effort?' · '+e:'')};
 async function loadDefaults(){ // for a session not started yet: depends on the project and the profile
   const key=V.project+'|'+V.profile;V.last=null;
-  try{const d=await api(`defaults?cwd=${encodeURIComponent(V.project||'')}&profile=${encodeURIComponent(V.profile||'')}`);if(V.isNew&&key===V.project+'|'+V.profile){V.def=defOf(d);V.last=d.last||null;renderComposer()}}catch{}
+  try{const d=await api(`defaults?cwd=${encodeURIComponent(V.project||'')}&profile=${encodeURIComponent(V.profile||'')}`);if(V.isNew&&key===V.project+'|'+V.profile){V.def=defOf(d);V.last=d.last||null;freshDef();renderComposer()}}catch{}
 }
 // Claude Code's defaults as the window keeps them: follows names the family an alias default keeps to its newest of;
 // from says the project's settings set the model.
 const defOf=d=>({model:d?.model||'',effort:d?.effort||'',mode:d?.mode||'',follows:d?.follows||'',from:d?.modelFrom||''});
+// A default that follows a family means its newest version. The service may have answered before Claude Code said which
+// that is, so it is put right once the list is here. A last session on an older version of that family ran on what was
+// the newest then: a new session goes on with the default, not with the version it has left behind.
+function freshDef(){
+  const f=V.def.follows,now=ML.key&&f&&MODELS.find(r=>r[3]===f)?.[0];if(!now)return;
+  V.def.model=now;
+  if(V.last?.model&&V.last.model!==now&&famOf(V.last.model).toLowerCase()===f)V.last={...V.last,model:null};
+}
 // "claude-opus-5-5[1m]" reads as "Opus 5.5 (1M)"
 const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===id);if(known)return known[1];const big=/\[1m\]/i.test(id),p=id.replace(/\[1m\]/i,'').replace(/^claude-/,'').replace(/-\d{8}$/,'').split('-');
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
@@ -513,7 +521,7 @@ async function openSession(id,sending){
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults)}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
@@ -1938,7 +1946,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey&&e.shiftKey&&!e.altKey&&!
 /* ---------- settings dialog ---------- */
 const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications'],SORDER=[0,5,6,8,7,4,-1,1,2,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null; // PSel: the profile open on the Profiles page; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
+let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null,PM=false; // PSel: the profile open on the Profiles page (null: the list); PM: its model menu is open; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
  // L: the sign-in terminal on screen {name, term, es, ro}; PE: a profile being renamed or asked about {name, kind}
 function dropLogin(close){if(!L)return;const l=L;L=null;l.es?.close();l.ro?.disconnect();l.term?.dispose();if(close)api(`profiles/${l.name}/login/close`,{}).catch(()=>{})}
 // The better dictation model, offered only where there is an NVIDIA card: Download, and it turns itself on; a switch after that.
@@ -2237,21 +2245,30 @@ async function ccUpdate(){
   try{await api('claude-code/update',{})}catch(e){CC.err=e.message}
   ML.key=null;loadModels();renderSettings();
 }
-// A profile's default model: its family, then the newest (saved as the alias, so it follows new versions) or a version
-// pinned (saved as that version's id).
+// A profile's default model: a family (saved as the alias, so it follows new versions) or a version it stays on (saved as
+// that version's id), as one button with a menu of both. The menu scrolls, so any number of versions fits.
 function pmodel(d){
-  const dis=!d||d.bad,fams=MODELS.slice(1),all=[...fams,...MORE];
-  const row=d?.model&&all.find(r=>r[0]===d.model),fam=d?.follows?fams.find(r=>r[3]===d.follows)?.[4]:row?.[4]||(d?.model?famOf(d.model):'');
-  const F=fams.find(r=>r[4]===fam),olds=MORE.filter(r=>r[4]===fam);
-  const pin=!d?.follows&&d?.model;if(pin&&!olds.some(r=>r[0]===d.model))olds.unshift([d.model,modelName(d.model),'',null,fam,'']);
-  const vname=r=>r[5]||r[1].replace(/^\S+\s*/,'')||r[1];
-  const tiles=`<div class="pfam">${fams.map(r=>`<button class="${r[4]===fam?'on':''}" data-pfam="${esc(r[3])}" ${dis?'disabled':''}>${glyph(r[0])}<span>${esc(r[4])}</span></button>`).join('')}</div>`;
-  const vers=fam&&F?`<div class="pver">${[`<button class="${d.follows?'on':''}" data-pfam="${esc(F[3])}" ${dis?'disabled':''}>Newest · ${esc(F[5]||F[1])}</button>`,...olds.map(r=>`<button class="${pin&&d.model===r[0]?'on':''}" data-pver="${esc(r[0])}" ${dis?'disabled':''} data-tip="Pin to ${esc(r[1])}">${svg('lock')}${esc(vname(r))}</button>`)].join('')}</div>`:'';
-  const note=!d?.model?"Claude Code picks the model.":d.follows&&F?`Follows new versions of ${esc(fam)}. Saved as <code>${esc(d.follows)}</code>.`
-    :`Pinned to ${esc(modelName(d.model))}${F&&F[0]!==d.model?`; ${esc(F[5]||F[1])} is out`:''}. Saved as <code>${esc(d.model)}</code>.`;
-  return `<div class="pmod">${tiles}${vers}<div class="pnote">${note}${d?.model&&!dis?' <button class="lnk" data-pcc>Let Claude Code choose</button>':''}</div></div>`;
+  const dis=!d||!!d.bad,fams=MODELS.slice(1),olds=[...MORE],pin=!d?.follows&&d?.model||'';
+  const F=d?.follows&&fams.find(r=>r[3]===d.follows);
+  if(pin&&!olds.some(r=>r[0]===pin))olds.unshift([pin,modelName(pin),'',null,famOf(pin),'']);
+  const row=(r,on,attr,ver)=>`<button class="item mrw ${ver?'':'old'} ${on?'on':''}" ${attr}>${glyph(r[0],ver?'':'s')}<span class="nm"><b>${esc(ver?r[4]:r[1])}</b></span>${ver?`<span class="mv">${esc(r[5])}</span>`:''}${on?svg('check','ck'):''}</button>`;
+  const menu=PM&&!dis?`<div class="pmm">${fams.map(r=>row(r,r===F,`data-pfam="${esc(r[3])}"`,true)).join('')}`
+    +(olds.length?`<div class="lab">Stay on a version</div>${olds.map(r=>row(r,r[0]===pin,`data-pver="${esc(r[0])}"`)).join('')}`:'')
+    +`<div class="sep"></div><button class="item mrw old" data-pcc><span class="nm"><b>Let Claude Code choose</b></span>${!d.model?svg('check','ck'):''}</button></div>`:'';
+  const name=F?`${glyph(F[0],'s')}${esc(F[4])} <em>${esc(F[5])}</em>`:d?.model?`${glyph(d.model,'s')}${esc(modelName(d.model))}`:d?'Automatic':'…';
+  const newer=pin&&fams.find(r=>r[4]===famOf(pin)&&r[0]!==pin);
+  const note=!d?'':!d.model?'Claude Code picks':F?'Moves to each new version':`Stays on this version${newer?`; ${esc(newer[5]||newer[1])} is out`:''}`;
+  return `<div class="srow pmr"><span data-tip="${POWN}">Model<small class="pnote">${note}</small></span><button class="sval" data-pmenu ${dis?'disabled':''}>${name}${svg('chev-d')}</button>${menu}</div>`;
 }
-// ---------- the Profiles page: the list on the left, the open profile on the right ----------
+const POWN="This profile's own Claude Code setting. A project's settings win over it.";
+// The model menu opens where there is more room, within the page.
+function placePM(){
+  const m=$('spage').querySelector('.pmm');if(!m)return;
+  const pg=$('spage').parentElement.getBoundingClientRect(),b=m.parentElement.querySelector('[data-pmenu]').getBoundingClientRect(),row=m.parentElement.getBoundingClientRect();
+  const below=pg.bottom-b.bottom-14,above=b.top-pg.top-14,up=below<240&&above>below;
+  m.style.maxHeight=Math.min(320,up?above:below)+'px';m.style[up?'bottom':'top']=(up?row.bottom-b.top:b.bottom-row.top)+4+'px';
+}
+// ---------- the Profiles page: the list, or the profile opened from it (design/round92.html) ----------
 const avHue=n=>[...n].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%360;
 const avatar=(n,c='')=>`<span class="pav ${c}" style="--h:${avHue(n)}">${esc((n[0]||'?').toUpperCase())}</span>`;
 const isDefault=p=>startProfile()?.name===p.name;
@@ -2276,43 +2293,42 @@ function problems(p){
 }
 const worst=ps=>ps.find(x=>x.lv==='bad')||ps.find(x=>x.lv==='warn');
 function renderProfilePage(pg){
-  const ed=!A.plain;
-  const cur=A.profiles.some(p=>p.name===PSel)?PSel:startProfile()?.name||A.profiles[0]?.name; // PSel stays: a profile just added may not be listed yet
-  const p=PAdd?null:profile(cur);
-  if(p&&PD?.name!==p.name){PD={name:p.name,d:null};api(`defaults?profile=${encodeURIComponent(p.name)}`).then(d=>{if(PD?.name===p.name){PD.d=d;renderSettings()}}).catch(()=>{})}
-  const list=A.profiles.map(x=>{const w=worst(problems(x));
-    return `<button class="pfr ${!PAdd&&x.name===cur?'on':''}" data-psel="${esc(x.name)}">${avatar(x.name)}<span class="pfn"><b>${esc(x.name)}</b><small class="${w?w.lv:''}">${esc(w?w.t:x.email||cap(x.plan||''))}</small></span>${isDefault(x)?'<span class="pstar" data-tip="New sessions start here">★</span>':''}${w?`<i class="adot ${w.lv==='bad'?'hot':''}"></i>`:''}</button>`}).join('');
-  let detail;
-  if(PAdd)detail=`<div class="pfh">${avatar('+','big')}<div><b>Add a profile</b><small>Another Claude account, in a folder of its own.</small></div></div>
-    <div class="pkv"><span>Name</span><span><input class="sval sin" id="sNew" placeholder="e.g. work" spellcheck="false" autocomplete="off"></span></div>
-    <div class="pacts"><button class="sval pri" data-add>Sign in</button><button class="sval q" data-pcancel>Cancel</button></div>
-    <div class="cap2" style="padding:12px 0 0">Profiles live in ~/.claude-profiles, where Claudius finds them too.</div>`;
-  else if(p){
-    const now=Date.now()/1000,d=PD?.d,ps=problems(p),ren=PE?.name===p.name&&PE.kind==='rename',rm=PE?.name===p.name&&PE.kind==='remove';
-    const meter=k=>{const v=p[k],r=p[WIN[k][1]];return `<span class="pm ${lvl(v??0)}"><span class="pk">${k==='h5'?'5h':'7d'}</span><span class="bar"><i style="width:${Math.min(100,v||0)}%"></i></span><span class="v">${v??'–'}%</span>${r?`<small data-tip="${v>=100?'Clears':'Resets'} ${fullAt(r)}">${v>=100?'clears':'resets'} in ${until(r)}</small>`:''}</span>`};
-    const sel=(id,opts,v,dis)=>{const has=!v||opts.some(o=>o[0]===v);return `<select class="sval" id="${id}" ${dis?'disabled':''}>${has?'':`<option value="${esc(v)}" selected>${esc(v)}</option>`}${opts.map(([k,n])=>`<option value="${esc(k)}" ${(v||'')===k?'selected':''}>${k?esc(n):"Claude Code's choice"}</option>`).join('')}</select>`};
-    const modes=MODES.filter(m=>m[0]!=='bypassPermissions'||A.prefs?.bypass||d?.mode==='bypassPermissions');
-    const act=(x,i)=>x.k==='signin'?`<button class="sval ${x.pri?'pri':''}" data-login="${esc(p.name)}">${x.t}</button>`:`<button class="sval ${x.pri?'pri':''}" data-fix="${x.k}" ${x.id?`data-id="${esc(x.id)}"`:''} ${x.name?`data-name="${esc(x.name)}"`:''}>${esc(x.t)}</button>`;
-    detail=`<div class="pfh">${avatar(p.name,'big')}<div>${ren?`<input class="sval sin pren" id="sRen" value="${esc(p.name)}" spellcheck="false" autocomplete="off" data-tip="Enter saves, Escape cancels">`:`<b>${esc(p.name)}</b>`}${p.global?' <span class="pill" data-tip="The account ~/.claude is signed in to">global</span>':''}<small>${esc([p.email,p.org].filter(Boolean).join(' · ')||'—')}</small></div></div>`
-      +(ps.length?`<div class="pbs">${ps.map(x=>`<div class="pb ${x.lv}"><div class="pbt"><i></i><b>${esc(x.t)}</b></div>${x.d?`<div class="pbd">${esc(x.d)}</div>`:''}${x.a.length?`<div class="pba">${x.a.map(act).join('')}</div>`:''}</div>`).join('')}</div>`:'')
-      +`<div class="pkv">
-        <span>Plan</span><span>${esc(cap(p.plan||'')||'—')}</span>
-        <span>Limits</span><span class="pms">${p.h5==null&&p.d7==null?'<span class="pdim">Not known yet</span>':meter('h5')+meter('d7')}<button class="ib rf ${p.reading?'busy':''}" data-fix="read" data-tip="Read this profile's limits again. Nothing is sent to Claude.">${svg('refresh')}</button></span>
-        <span>New sessions</span><span>${isDefault(p)?`<span class="pdim">Start on this profile</span>${A.prefs?.defaultProfile===p.name&&!p.global?' <button class="sval q" data-fix="undef">Use the global one</button>':''}`:`<button class="sval" data-fix="mkdef" data-name="${esc(p.name)}">Start them here</button>`}</span>
-        <span>Model</span>${pmodel(d)}
-        <span>Effort</span><span>${sel('sEffort',EFFORTS,d?.effort,!d||d.bad)}</span>
-        <span>Permissions</span><span>${sel('sMode',[['',''],...modes],d?.mode,!d||d.bad)}</span>
-      </div><div class="cap2" style="padding:6px 0 0">Model, effort and permissions are this profile's own Claude Code settings. A project's settings win over them.</div>`
-      +(rm?`<div class="pacts sconf"><span>Remove <b>${esc(p.name)}</b>? Its sign-in and settings are deleted. Sessions and their history stay.</span><button class="sval" data-pe="cancel">Cancel</button><button class="sval danger" data-pe="remove">Remove</button></div>`
-        :`<div class="pacts">${ps.some(x=>x.a.some(a=>a.k==='signin'))?'':`<button class="sval" data-login="${esc(p.name)}">Sign in again</button>`}${ed?`<button class="sval q" data-pe="rename">Rename</button><span class="gap"></span><button class="sval q red" data-pe="ask" ${p.global?'disabled data-tip="This is the account ~/.claude is signed in to. Switch to another with Claudius before removing it."':''}>Remove</button>`:''}</div>`);
+  const ed=!A.plain,top=pg.querySelector('.pmm')?.scrollTop||0;
+  const p=PAdd?null:profile(PSel)||(A.plain?A.profiles[0]:null);   // a profile just added may not be listed yet: the list until it is
+  const back=ed?`<button class="pback" data-pback>${svg('chev-l')}Profiles</button>`:'Profiles';
+  if(PAdd)pg.innerHTML=`<div class="pgh">${back}</div><div class="pfh">${avatar('+','big')}<div><b>Add a profile</b><small>Another Claude account, in a folder of its own.</small></div></div>
+    <div class="srow"><span>Name</span><input class="sval sin" id="sNew" placeholder="e.g. work" spellcheck="false" autocomplete="off"></div>
+    <div class="cap2" style="padding:6px 8px 0">Profiles live in ~/.claude-profiles, where Claudius finds them too.</div>
+    <div class="pacts"><button class="sval q" data-pcancel>Cancel</button><span class="gap"></span><button class="sval pri" data-add>Sign in</button></div>`;
+  else if(p)pg.innerHTML=`<div class="pgh">${back}</div>`+profileDetail(p,ed);
+  else{
+    const mini=(x,k)=>`<span>${k==='h5'?'5h':'7d'}</span><span class="bar ${lvl(x[k]??0)}"><i style="width:${Math.min(100,x[k]||0)}%"></i></span><em>${x[k]??'–'}%</em>`;
+    pg.innerHTML=`<div class="pgh">Profiles</div><div class="pfls">${A.profiles.map(x=>{const w=worst(problems(x));
+      return `<button class="pfr" data-psel="${esc(x.name)}">${avatar(x.name)}<span class="pfn"><span><b>${esc(x.name)}</b>${isDefault(x)?'<span class="ptag" data-tip="New sessions start here">Default</span>':''}</span><small class="${w?w.lv:''}">${esc(w?w.t:x.email||cap(x.plan||''))}</small></span><span class="pmini">${mini(x,'h5')}${mini(x,'d7')}</span>${svg('chev-r')}</button>`}).join('')}
+      ${ed?`<button class="pfr padd" data-padd><span class="pav">${svg('plus')}</span><span class="pfn">Add profile</span></button>`:''}</div>`;
   }
-  else detail='<div class="cap2">No profiles.</div>';
-  pg.innerHTML=`<div class="pgh">Profiles</div><div class="pfx"><div class="pfl"><div class="pfls">${list}</div>${ed?`<button class="pfadd ${PAdd?'on':''}" data-padd>+ Add profile</button>`:''}</div><div class="pfd" ${p?`data-p="${esc(p.name)}"`:''}>${detail}</div></div>`
-    +(A.plain?`<div class="cap2" style="padding:8px 0 0">This is the account Claude Code is signed in to on this computer.</div>`:'');
   if(PE?.kind==='rename'&&$('sRen')){const i=$('sRen');i.focus();i.select()}
   if(PAdd&&$('sNew')&&document.activeElement?.id!=='sNew')$('sNew').focus();
+  placePM();const m=pg.querySelector('.pmm');if(m)m.scrollTop=top;
 }
-function openSettings(tab=0,prof){closePops();stab=tab;if(prof){PSel=prof;PAdd=false}about=null;VS=null;$('sdim').hidden=false;renderSettings()}
+function profileDetail(p,ed){
+  if(PD?.name!==p.name){PD={name:p.name,d:null};api(`defaults?profile=${encodeURIComponent(p.name)}`).then(d=>{if(PD?.name===p.name){PD.d=d;renderSettings()}}).catch(()=>{})}
+  const d=PD.d,dis=!d||!!d.bad,ps=problems(p),ren=PE?.name===p.name&&PE.kind==='rename',rm=PE?.name===p.name&&PE.kind==='remove';
+  const act=x=>x.k==='signin'?`<button class="sval ${x.pri?'pri':''}" data-login="${esc(p.name)}">${x.t}</button>`:`<button class="sval ${x.pri?'pri':''}" data-fix="${x.k}" ${x.id?`data-id="${esc(x.id)}"`:''} ${x.name?`data-name="${esc(x.name)}"`:''}>${esc(x.t)}</button>`;
+  const lim=k=>{const v=p[k],r=p[WIN[k][1]];return `<div class="plim ${lvl(v??0)}"><div><b>${v??'–'}%</b><span>${k==='h5'?'5 hours':'7 days'}</span>${r?`<span class="pr" data-tip="${v>=100?'Clears':'Resets'} ${fullAt(r)}">${v>=100?'clears':'resets'} in ${until(r)}</span>`:''}</div><span class="bar ${lvl(v??0)}"><i style="width:${Math.min(100,v||0)}%"></i></span></div>`};
+  const def=isDefault(p),fixed=def&&(p.global||A.prefs?.defaultProfile!==p.name);   // the global one is where they start unless you choose another
+  const modes=MODES.filter(m=>m[0]!=='bypassPermissions'||A.prefs?.bypass||d?.mode==='bypassPermissions');
+  return `<div class="pfd" data-p="${esc(p.name)}"><div class="pfh">${avatar(p.name,'big')}<div>${ren?`<input class="sval sin pren" id="sRen" value="${esc(p.name)}" spellcheck="false" autocomplete="off" data-tip="Enter saves, Escape cancels">`:`<b>${esc(p.name)}</b>`}${p.global?' <span class="pill" data-tip="The account ~/.claude is signed in to">global</span>':''}<small>${esc([cap(p.plan||''),p.email,p.org].filter(Boolean).join(' · ')||'—')}</small></div><button class="ib rf ${p.reading?'busy':''}" data-fix="read" data-tip="Read this profile's limits again. Nothing is sent to Claude.">${svg('refresh')}</button></div>`
+    +ps.map(x=>`<div class="pb ${x.lv}"><div><b>${esc(x.t)}</b>${esc(x.d)}</div>${x.a.length?`<div class="pba">${x.a.map(act).join('')}</div>`:''}</div>`).join('')
+    +`<div class="plims">${lim('h5')}${lim('d7')}</div><div class="pset">`
+    +(A.profiles.length>1?`<div class="srow"><span>Start new sessions here</span><i class="stog ${def?'on':''} ${fixed?'fixed':''}" ${fixed?'data-tip="To start them elsewhere, turn this on in another profile"':`data-fix="${def?'undef':'mkdef'}" data-name="${esc(p.name)}"`}></i></div>`:'')
+    +pmodel(d)
+    +`<div class="srow peff"><span data-tip="${POWN}">Effort${d&&!d.effort?'<small>Claude Code picks</small>':''}</span><div class="eseg">${EFFORTS.filter(x=>x[0]).map(([v,n,t])=>`<button class="${d?.effort===v?'on':''}" data-peff="${d?.effort===v?'':v}" ${dis?'disabled':''} data-tip="${esc(t)}${d?.effort===v?'. Press again to let Claude Code choose.':''}">${n}</button>`).join('')}</div></div>
+    <div class="srow"><span data-tip="${POWN}">Permissions</span><select class="sval" id="sMode" ${dis?'disabled':''}>${[['',"Claude Code's choice"],...modes].map(([k,n])=>`<option value="${esc(k)}" ${(d?.mode||'')===k?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>`
+    +(rm?`<div class="pacts sconf"><span>Remove <b>${esc(p.name)}</b>? Its sign-in and settings are deleted. Sessions and their history stay.</span><button class="sval" data-pe="cancel">Cancel</button><button class="sval danger" data-pe="remove">Remove</button></div>`
+      :`<div class="pacts">${ps.some(x=>x.a.some(a=>a.k==='signin'))?'':`<button class="sval q" data-login="${esc(p.name)}">Sign in again</button>`}${ed?`<button class="sval q" data-pe="rename">Rename</button><span class="gap"></span><button class="sval q red" data-pe="ask" ${p.global?'disabled data-tip="This is the account ~/.claude is signed in to. Switch to another with Claudius before removing it."':''}>Remove</button>`:'<span class="cap2">The account Claude Code is signed in to on this computer.</span>'}</div>`)+'</div>';
+}
+function openSettings(tab=0,prof){closePops();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;$('sdim').hidden=false;renderSettings()}
 function closeSettings(){dropLogin(true);$('sdim').hidden=true}
 // Links in a terminal open in your browser. xterm's own way opens an empty window and then sends it to the link,
 // so the window was handed about:blank to open, and Windows could not.
@@ -2347,7 +2363,7 @@ async function startLogin(name,add){
 }
 $('dClose').onclick=closeSettings;
 $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettings()});
-$('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);PE=null;stab=+b.dataset.st;renderSettings()};
+$('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
 $('spage').onclick=async e=>{
   const s=e.target.closest('[data-set]'),l=e.target.closest('[data-login]');
   const rp=e.target.closest('[data-rplace]'),rs=e.target.closest('[data-rspd]');
@@ -2372,12 +2388,14 @@ $('spage').onclick=async e=>{
   if(e.target.closest('#lgOpen')&&L?.url){openLink(e,L.url);return}
   if(e.target.closest('#lgCopy')&&L?.url){const b=$('lgCopy');try{await copyText(L.url);b.textContent='Copied'}catch{b.textContent='Select it in the terminal'}setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},1500);return}
   if(l){PE=null;startLogin(l.dataset.login);return}
-  const ps=e.target.closest('[data-psel]');if(ps){PSel=ps.dataset.psel;PAdd=false;PE=null;renderSettings();return}
+  const ps=e.target.closest('[data-psel]');if(ps){PSel=ps.dataset.psel;PAdd=PM=false;PE=null;PD=null;renderSettings();return}
+  if(e.target.closest('[data-pback]')){PSel=null;PAdd=PM=false;PE=null;renderSettings();return}
+  if(e.target.closest('[data-pmenu]')){PM=!PM;renderSettings();return}
   if(e.target.closest('[data-padd]')){PAdd=true;PE=null;renderSettings();return}
   if(e.target.closest('[data-pcancel]')){PAdd=false;renderSettings();return}
-  const pm=e.target.closest('[data-pfam],[data-pver],[data-pcc]');
-  if(pm&&PD){const name=PD.name,model=pm.dataset.pfam||pm.dataset.pver||null;
-    try{PD={name,d:await api(`profiles/${encodeURIComponent(name)}/defaults`,{model})};renderSettings();if(V.isNew&&V.profile===name)loadDefaults();else if(curProfile()===name&&V.def.from!=='project')V.def={...V.def,...defOf(PD.d),mode:V.def.mode}}catch(err){oops(err.message)}
+  const pm=e.target.closest('[data-pfam],[data-pver],[data-pcc],[data-peff]');
+  if(pm&&PD){PM=false;const name=PD.name,patch='peff' in pm.dataset?{effort:pm.dataset.peff||null}:{model:pm.dataset.pfam||pm.dataset.pver||null};
+    try{PD={name,d:await api(`profiles/${encodeURIComponent(name)}/defaults`,patch)};renderSettings();if(V.isNew&&V.profile===name)loadDefaults();else if(curProfile()===name&&V.def.from!=='project')V.def={...V.def,...defOf(PD.d),mode:V.def.mode}}catch(err){oops(err.message)}
     renderComposer();return}
   const fx=e.target.closest('[data-fix]');
   if(fx){const k=fx.dataset.fix,name=fx.closest('[data-p]')?.dataset.p;
@@ -2419,7 +2437,7 @@ $('spage').addEventListener('keydown',async e=>{
   try{await api(`profiles/${from}/rename`,{to});PE=null;if(PSel===from)PSel=to;renderSettings()}catch(err){oops(err.message)}
 });
 $('spage').onchange=async e=>{
-  try{const pk={sEffort:'effort',sMode:'mode'}[e.target.id];
+  try{const pk={sMode:'mode'}[e.target.id];
     if(pk&&PD){const name=PD.name;PD={name,d:await api(`profiles/${name}/defaults`,{[pk]:e.target.value})};e.target.blur();renderSettings();if(V.isNew&&V.profile===name)loadDefaults()}
     if(e.target.id==='sDays')A.prefs=await api('settings',{doneDays:+e.target.value});
     if(e.target.id==='sLang')A.prefs=await api('settings',{language:e.target.value});
@@ -2852,7 +2870,10 @@ $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data
 // Menus close when you press anywhere outside them. (Listening for a click instead let a second click event, which some
 // windows deliver for one press, close a menu the moment it opened.)
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe,[data-dots]'))closePops()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops();$('dim').hidden=true;if(!$('sdim').hidden&&!L)closeSettings()}});
+// The model menu on a profile's page: taken away without drawing the page again, so what you pressed still gets its click.
+const closePM=()=>{const m=$('spage').querySelector('.pmm'),was=PM;PM=false;m?.remove();return was&&!!m};
+document.addEventListener('pointerdown',e=>{if(PM&&!e.target.closest('.pmm,[data-pmenu]'))closePM()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(closePM())return;closePops();$('dim').hidden=true;if(!$('sdim').hidden&&!L)closeSettings()}});
 $('mProject').addEventListener('input',e=>{if(e.target.id==='pFind'){V.find=e.target.value;const at=e.target.selectionStart;renderMenus();const i=$('pFind');i.focus();i.setSelectionRange(at,at)}});
 $('mProject').addEventListener('keydown',e=>{if(e.target.id==='mkName'&&e.key==='Enter')$('mProject').querySelector('[data-create]').click()});
 $('mProject').onclick=async e=>{

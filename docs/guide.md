@@ -91,8 +91,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   is saved as its id (`claude-opus-5-5`) and marked "pinned". When what you picked differs from your default, "Make …
   the default" at the bottom of the menu saves the model and effort together. A default of `opus[1m]` is shown as
   plain Opus: a Claude 5 model has the million-token window anyway.
-  Settings, Profiles sets the same default: the family, then "Newest" or a pinned version; "Let Claude Code choose"
-  takes the setting out.
+  On a profile's page in Settings, Model sets the same default: a family, which moves to each new version, or a
+  version to stay on; "Let Claude Code choose" takes the setting out. A new session whose project last ran on an
+  older version of the family your default follows starts on the newest.
 - The permission mode (Ask, Accept edits, Plan, Auto) has its own picker next to
   the model; Shift+Tab in the message box cycles through them, as in Claude Code.
   A change applies at once, even mid-turn; a permission card already waiting stays
@@ -298,7 +299,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   which hides it until the next version), and after Workwood updated Claude Code by itself, says to which version. New messages use the new Claude Code, a session already running
   keeps the one it started with. A newer Agent SDK is only noted: it comes with a
   Workwood update.
-- Managing profiles: Settings, Profiles.
+- Managing profiles: Settings, Profiles lists them with their limits; one opens on a page of its own.
   - "Add a profile" takes a name and runs Claude Code's own sign-in
     (`claude auth login`) for a new folder, in a terminal inside the dialog. The
     profile is listed once the sign-in has landed; if it does not finish,

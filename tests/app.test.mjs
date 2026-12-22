@@ -3141,6 +3141,24 @@ ui('window: a new session in a project starts on its last session\'s model and e
   await page.click('#newBtn');
 });
 
+ui('window: a default that follows a family is its newest version, also when known late or after a last session on an older one', async () => {
+  // the default was read before Claude Code said its models, so it names the Opus before; the last session ran on that
+  const r = await page.evaluate(() => {
+    const was = { def: V.def, last: V.last, key: ML.key, models: MODELS }, out = {};
+    try {
+      MODELS = [MODELS[0], ['claude-opus-5-6', 'Opus 5.6', '', 'opus', 'Opus', '5.6'], ...MODELS.slice(1).filter(m => m[3] !== 'opus')]; ML.key ||= 'x';
+      const run = (def, last) => { V.def = defOf(def); V.last = last; freshDef(); return [V.def.model, V.last?.model ?? null, V.last?.effort ?? null]; };
+      out.follows = run({ model: 'claude-opus-5-5', follows: 'opus' }, { model: 'claude-opus-5-5', effort: 'low' });
+      out.other = run({ model: 'claude-opus-5-5', follows: 'opus' }, { model: 'claude-haiku-5-5', effort: 'low' });
+      out.pinned = run({ model: 'claude-opus-5-5' }, { model: 'claude-opus-4-8', effort: 'low' });
+    } finally { V.def = was.def; V.last = was.last; ML.key = was.key; MODELS = was.models; }
+    return out;
+  });
+  assert.deepEqual(r.follows, ['claude-opus-5-6', null, 'low']);                    // the newest, and the last session's effort
+  assert.deepEqual(r.other, ['claude-opus-5-6', 'claude-haiku-5-5', 'low']);        // another family is still gone on with
+  assert.deepEqual(r.pinned, ['claude-opus-5-5', 'claude-opus-4-8', 'low']);        // a pinned default changes nothing
+});
+
 ui('window: the cog opens Settings itself, once when one press arrives as two clicks', async () => {
   await page.keyboard.press('Escape');
   await page.evaluate(() => { const g = document.getElementById('bGear'); g.click(); g.click(); });
@@ -3850,7 +3868,7 @@ ui('window: home shows where work was left and each profile\'s limits, with two 
   await page.waitForSelector('#dash .pcard.full:has-text("5-hour limit reached")');
   await page.waitForSelector('#dash .hrow:has-text("beta")');
   await page.click('#dash .pcard[data-prof="other"]');                              // a profile card opens that profile's settings
-  await page.waitForSelector('#spage .pfr.on[data-psel="other"]');
+  await page.waitForSelector('#spage .pfd[data-p="other"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
   await page.waitForSelector('#hbg:not([hidden]) .blob');                           // the background, aurora unless you chose another
   await page.click('#hset'); await page.waitForSelector('#spage .hbgt.on[data-bgk="aurora"]');   // the quiet button beside the views: Settings, Look
@@ -4192,6 +4210,8 @@ ui('window: Settings, Profiles: add a profile by signing in, rename it in place,
   await page.click('#bGear'); await page.click('#stabs [data-st="1"]');
   await page.click('#spage .pfr[data-psel="live"]');
   await page.waitForSelector('#spage .pfd[data-p="live"] [data-pe="ask"][disabled]');      // the active one cannot be removed
+  assert.equal(await page.locator('#spage .pfr').count(), 0);                               // one thing at a time
+  await page.click('#spage [data-pback]');
   await page.click('#spage [data-padd]');
   await page.fill('#sNew', 'UI Extra'); await page.press('#sNew', 'Enter');
   await page.waitForSelector('#lgx .xterm');
@@ -4212,6 +4232,7 @@ ui('window: Settings, Profiles: add a profile by signing in, rename it in place,
   await page.click('#spage .sconf [data-pe="cancel"]');
   await page.click('#spage .pfd [data-pe="ask"]');
   await page.click('#spage .sconf [data-pe="remove"]');
+  await page.waitForSelector('#spage .pfr[data-psel="live"]');                             // back on the list
   await page.waitForFunction(() => !document.querySelector('#spage .pfr[data-psel="ui-renamed"]'));
   assert.ok(!fs.existsSync(path.join(sb.home, '.claude-profiles', 'ui-renamed')));
   await page.click('#dClose');
@@ -4221,14 +4242,14 @@ ui('window: Settings, Profiles: a profile\'s problems with what to do, its own d
   await page.click('#bGear'); await page.click('#stabs [data-st="1"]');
   // "full" has used its 5 hours: it says so, and when it is the default, offers to start new sessions elsewhere
   await svc.call('settings', { defaultProfile: 'full' });
-  await page.click('#spage .pfr[data-psel="full"]');
   await page.waitForSelector('#spage .pfr[data-psel="full"] small.bad:has-text("5-hour limit reached")');
+  await page.click('#spage .pfr[data-psel="full"]');
   await page.waitForSelector('#spage .pb.bad:has-text("5-hour limit reached") [data-fix="mkdef"]');
   await page.click('#spage .pb [data-fix="mkdef"]');
   await until(async () => { const d = (await state()).prefs.defaultProfile; return d && d !== 'full'; }, 'another default');
   // a failed turn shows on its profile until dismissed
   await idle(await newSession('BREAK it', 'other'));
-  await page.click('#spage .pfr[data-psel="other"]');
+  await page.click('#spage [data-pback]'); await page.click('#spage .pfr[data-psel="other"]');
   await page.waitForSelector('#spage .pb.warn:has-text("The last turn failed")');
   await page.click('#spage .pb [data-fix="dismiss"]');
   await page.waitForFunction(() => !document.querySelector('#spage .pb.warn'));
@@ -4236,20 +4257,31 @@ ui('window: Settings, Profiles: a profile\'s problems with what to do, its own d
   const file = path.join(sb.home, '.claude-profiles', 'other', 'settings.json'), had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   try {
     const saved = m => until(() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).model === m; } catch { return false; } }, 'the model ' + m + ' to be saved');
-    await page.click('#spage [data-pfam="sonnet"]:not([disabled])');   // a family: its newest, saved as the alias
+    const menu = '#spage [data-pmenu]:not([disabled])';
+    await page.click(menu); await page.keyboard.press('Escape');       // Escape closes the menu, not the dialog
+    assert.equal(await page.locator('#spage .pmm').count(), 0); assert.equal(await page.isVisible('#sdim'), true);
+    await page.click(menu); await page.click('#spage [data-pfam="sonnet"]');   // a family: its newest, saved as the alias
     await saved('sonnet');
-    await page.waitForSelector('#spage .pnote:has-text("Follows new versions of Sonnet")');
-    await page.click('#spage [data-pfam="opus"]'); await saved('opus');
+    await page.waitForSelector('#spage .pmr:has-text("Moves to each new version"):has-text("Sonnet")');
+    await page.click(menu); await page.click('#spage [data-pfam="opus"]'); await saved('opus');
+    await page.click(menu);
+    const box = s => page.locator(s).boundingBox(), m = await box('#spage .pmm'), g = await box('#dlg');
+    assert.ok(m.y >= g.y && m.y + m.height <= g.y + g.height, 'the menu stays inside the dialog');
     await page.click('#spage [data-pver="claude-opus-4-8"]'); await saved('claude-opus-4-8');   // an older version: pinned
-    await page.waitForSelector('#spage .pnote:has-text("Pinned to Opus 4.8; 5.")');   // and the newest Opus is out
-    await page.click('#spage .pnote [data-pcc]'); await saved(undefined);
+    await page.waitForSelector('#spage .pnote:has-text("Stays on this version; 5.")');   // and the newest Opus is out
+    await page.click(menu); await page.click('#spage [data-pcc]'); await saved(undefined);
+    const effort = v => until(() => JSON.parse(fs.readFileSync(file, 'utf8')).effortLevel === v, 'the effort ' + v);
+    await page.click('#spage [data-peff="max"]'); await effort('max');
+    await page.click('#spage .peff .on'); await effort(undefined);      // pressed again: Claude Code chooses
+    assert.ok(await page.evaluate(() => { const g = document.querySelector('.dlg .pg'); return g.scrollWidth <= g.clientWidth; }), 'nothing sticks out sideways');
   } finally { if (had == null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, had); }
   // new sessions start here
-  await page.click('#spage .pfr[data-psel="live"]'); await page.click('#spage [data-fix="mkdef"][data-name="live"]');
+  await page.click('#spage [data-pback]'); await page.click('#spage .pfr[data-psel="live"]'); await page.click('#spage [data-fix="mkdef"][data-name="live"]');
   await until(async () => (await state()).prefs.defaultProfile === 'live', 'the default profile');
-  await page.click('#spage .pfr[data-psel="other"]'); await page.click('#spage [data-fix="mkdef"][data-name="other"]');
+  await page.click('#spage [data-pback]'); await page.click('#spage .pfr[data-psel="other"]'); await page.click('#spage [data-fix="mkdef"][data-name="other"]');
   await until(async () => (await state()).prefs.defaultProfile === 'other', 'the default profile');
-  await page.waitForSelector('#spage .pfr[data-psel="other"] .pstar');
+  await page.click('#stabs [data-st="1"]');                                                // the tab goes back to the list too
+  await page.waitForSelector('#spage .pfr[data-psel="other"] .ptag');
   await page.click('#dClose');
 });
 

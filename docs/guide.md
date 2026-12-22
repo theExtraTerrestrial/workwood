@@ -112,6 +112,11 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   goes on, and has its own Stop. Under Interrupted a line says what still runs,
   with Stop them too; Shift+Esc stops the turn and all of it at once, and the
   tray has Stop all when two or more run. Servers Workwood started run on.
+  When Claude Code does not answer a Stop (it has hung), the working line says so
+  after a few seconds and offers Force stop; Stop and Esc then do the same. It
+  closes Claude Code with everything it started (commands, agents, language
+  servers), killing what will not go. The conversation is kept, and your next
+  message carries on from it.
 - Long conversations: marks along the right edge, one per turn, jump to that
   turn; Outline (in ⋮, or pinned to the header) opens an outline of the turns that you
   can search.

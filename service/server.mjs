@@ -936,7 +936,7 @@ async function api(req, res, url, who = null) {
     if (!a || !run) return send(res, 409, { error: 'Nothing is waiting to continue.' });
     clearTimeout(a.timer); goAuto(parts[1], run); return send(res, 200, { ok: true });
   }
-  if (parts[0] === 'sessions' && parts[2] === 'stop') { await stop(parts[1], { all: !!b.all }); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'sessions' && parts[2] === 'stop') { await stop(parts[1], { all: !!b.all, force: !!b.force }); return send(res, 200, { ok: true }); }
   if (parts[0] === 'sessions' && parts[2] === 'term') {
     const s = state.sessions.find(x => x.id === parts[1]);
     if (!s) return send(res, 404, { error: 'No such session.' });

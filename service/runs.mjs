@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
 import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
 
@@ -15,6 +16,10 @@ let liveSeq = 1_000_000;        // live items are numbered above anything read f
 // When the last background task has ended, how long the session stays open for the turn it may wake the agent for.
 const GRACE = +process.env.WORKWOOD_BG_GRACE || 8000;
 const sleep = ms => new Promise(r => setTimeout(() => r(null), ms));
+// How long a Stop may go unanswered (the turn still running) before Force stop is offered.
+const STUCK_AFTER = +process.env.WORKWOOD_STUCK_AFTER || 8000;
+// A request to Claude Code that it may never answer: given up on after a while, so a stop always returns.
+const within = (p, ms = 3000) => Promise.race([Promise.resolve(p).catch(() => {}), sleep(ms)]);
 
 // Told to every session Workwood runs, after Claude Code's own instructions: how to ask so the window can show what you made.
 export const SHOW_NOTE = 'This session runs in Workwood, a window that shows the pages and pictures you make next to the conversation. '
@@ -37,6 +42,7 @@ export function publicRun(r) {
     pending: r.pending && { id: r.pending.id, kind: r.pending.kind, toolName: r.pending.toolName, input: r.pending.input, choices: r.pending.choices },
     stopped: r.stopped, model: r.builder.model || null, effort: r.effort || null, mode: r.mode || null,
     bg: [...(r.bg?.values() || [])].map(({ file, size, ...t }) => t), lingering: !!r.lingering,
+    stuck: !!(r.stuck && r.interrupted && r.q),
     queued: (r.held || []).map(h => ({ id: h.id, text: h.text, files: (h.attachments || []).map(a => a.name) })),
   };
 }
@@ -192,6 +198,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     }
   }
 
+  // A force stop ends the turn whatever Claude Code is doing, or not doing: the wait for its next word ends with it.
+  const forced = new Promise(r => { run.forceEnd = () => r({ done: true }); });
   const started = new Promise((resolve, reject) => {
     (async () => {
       try {
@@ -208,11 +216,12 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           ...(thread?.mcp ? { mcpServers: { workwood: thread.mcp }, allowedTools: [thread.tool] } : {}),
           settingSources: ['user', 'project', 'local'],
           stderr: d => { if (process.env.WORKWOOD_DEBUG) process.stderr.write(d); },
+          onProcessSpawned: pid => { run.pid = pid; },   // what a force stop ends, with all it started
         } });
         const stream = run.q[Symbol.asyncIterator]();
         let follows = false;   // a result said another turn follows: wait for it, but not for ever
         for (;;) {
-          const next = stream.next(); next.catch(() => {});
+          const next = Promise.race([stream.next(), forced]); next.catch(() => {});
           let got;
           if (follows) got = await Promise.race([next, sleep(60000)]);
           else if (run.lingering) {
@@ -329,7 +338,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
         if (!run.stopped && !run.interrupted) run.stopped = { reason: /auth|login/i.test(e.message) ? 'auth' : 'error', text: String(e.message).split('\n')[0] };
         if (!run.sessionId) reject(new Error(run.stopped?.text || e.message));
       } finally {
-        endTurn(); clearInterval(run.timer); await readNotes().catch(() => {});
+        endTurn(); clearInterval(run.timer); clearTimeout(run.stopWatch); run.stuck = false; await readNotes().catch(() => {});
         // Nothing reads what Claude Code says from here on, so it must not go on working: it is closed, with what it still ran.
         try { run.q?.close(); } catch {}
         run.pending = null; run.q = null; run.endedAt = performance.now(); run.lingering = false; run.bg.clear();
@@ -338,7 +347,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
         run.activity = null;
         sayItems(run.builder.flushWork());
         sayItems(run.builder.endOpen(true));   // what still ran in the background ends with the session
-        if (run.interrupted) sayItems([run.builder.push({ kind: 'note', text: 'Interrupted' })]);
+        if (run.forced) sayItems([run.builder.push({ kind: 'note', text: 'Force stopped' })]);
+        else if (run.interrupted) sayItems([run.builder.push({ kind: 'note', text: 'Interrupted' })]);
         else if (run.stopped) sayItems([run.builder.push({ kind: 'note', stop: run.stopped.reason, profile: run.profile, ts: new Date().toISOString(), ...(run.stopped.redo ? { redo: run.stopped.redo } : {}), ...(run.stopped.reason === 'error' && run.stopped.text ? { text: run.stopped.text } : {}) })]);
         sayState();
         turnOver();
@@ -537,12 +547,53 @@ export const liveOutput = (sessionId, toolUseId) => runs.get(sessionId)?.builder
 
 /** Stops the turn. With `all`, also everything the agent left running in the background (a server Workwood started is not
  *  the agent's, and runs on); with a turn over and only that work left, stops just that. */
-export async function stop(sessionId, { all = false } = {}) {
+export async function stop(sessionId, { all = false, force = false } = {}) {
   const run = runs.get(sessionId);
   if (!run?.q) return;
-  if (all) for (const id of [...run.bg.keys()]) { try { await run.q.stopTask(id); } catch {} }
+  // a Stop it left unanswered: this one ends it for good
+  if (force || run.stuck) return forceStop(run);
+  if (all) for (const id of [...run.bg.keys()]) await within(run.q.stopTask(id));
   if (all && run.lingering) return;
   run.interrupted = true;
   if (run.pending) run.pending.finish({ behavior: 'deny', message: 'The user stopped the turn.', interrupt: true });
-  try { await run.q.interrupt(); } catch {}
+  // Claude Code may not answer at all (it has hung): the turn is then watched, and Force stop offered when it goes on.
+  const q = run.q;
+  if (!run.stopWatch) run.stopWatch = setTimeout(() => {
+    run.stopWatch = null;
+    if (run.q === q && run.interrupted && (run.status === 'working' || run.status === 'waiting')) { run.stuck = true; run.notify?.(); }
+  }, STUCK_AFTER);
+  await within(q.interrupt());
+}
+
+/**
+ * Ends a turn Claude Code no longer answers: its process is closed with everything it started (commands, agents,
+ * language servers), killed outright when it does not go. The conversation is kept; the next message resumes it.
+ */
+async function forceStop(run) {
+  const q = run.q, pid = run.pid;
+  run.forced = true; run.interrupted = true; clearTimeout(run.stopWatch);
+  // Windows ends the tree from its top, so that goes first; elsewhere the tree is read first: once Claude Code is gone,
+  // what it started has no parent left to be found by.
+  const win = process.platform === 'win32';
+  if (win && pid) await new Promise(r => execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => r()));
+  const tree = pid && !win ? await processTree(pid) : [];
+  try { q.close(); } catch {}
+  run.forceEnd?.();
+  if (!pid || win) return;
+  const signal = sig => { for (const p of [pid, ...tree]) { try { process.kill(p, sig); } catch {} } };
+  signal('SIGTERM');
+  await sleep(2000);
+  signal('SIGKILL');   // a process that is gone ignores it; one that would not go goes now
+}
+
+/** Every process under `pid`, its children's children too. */
+function processTree(pid) {
+  return new Promise(resolve => execFile('ps', ['-A', '-o', 'pid=,ppid='], (err, out) => {
+    if (err) return resolve([]);
+    const kids = new Map();
+    for (const line of out.split('\n')) { const [p, pp] = line.trim().split(/\s+/).map(Number); if (p && pp) (kids.get(pp) || kids.set(pp, []).get(pp)).push(p); }
+    const all = [], todo = [pid];
+    while (todo.length) for (const k of kids.get(todo.pop()) || []) if (!all.includes(k)) { all.push(k); todo.push(k); }
+    resolve(all);
+  }));
 }

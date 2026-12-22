@@ -108,6 +108,7 @@ const finish = (result, extra = {}) => {
 };
 let idle = null;
 const stepDone = (id, r = {}) => out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok', ...r }] }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+let hung = false;   // HANG: it answers nothing more
 let stopTask = null, bgAlive = false, waitedOn = null, onInterrupt = null;   // a step that can be moved to the background; a turn that outlives an interrupt
 const sys = (subtype, o = {}) => out({ type: 'system', subtype, ...o, session_id: sessionId, uuid: randomUUID() });
 // a turn Claude Code starts by itself when background work moves on: the note it saves for the agent, then a reply
@@ -528,6 +529,17 @@ async function turn(prompt, said = prompt, uuid) {
     process.on('exit', () => { try { process.kill(-sh.pid); } catch {} });
     return;
   }
+  if (/\bHANG\b/.test(prompt)) {
+    // As a real Claude Code once did: it takes the turn, then answers nothing (not Stop either), stays when its input
+    // closes or it is told to go, and has started something that will not go either (a language server).
+    hung = true;
+    const { spawn } = await import('node:child_process');
+    const kid = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1e6)"], { stdio: 'ignore' });
+    log('hang child ' + kid.pid);
+    process.on('SIGTERM', () => log('ignored SIGTERM'));
+    say([{ type: 'tool_use', id: 'toolu_hang', name: 'Bash', input: { command: 'sleep 600', description: 'Wait for ever' } }]);
+    return;
+  }
   if (/\bSLOW\b/.test(prompt)) {
     say([{ type: 'tool_use', id: 'toolu_slow', name: 'Bash', input: { command: 'sleep 600', description: 'Wait a long time' } }]);
     return; // stays busy until interrupted
@@ -538,8 +550,9 @@ async function turn(prompt, said = prompt, uuid) {
 }
 
 let started = false;
-readline.createInterface({ input: process.stdin }).on('close', () => setTimeout(() => process.exit(0), 50)).on('line', line => {
+readline.createInterface({ input: process.stdin }).on('close', () => { if (!hung) setTimeout(() => process.exit(0), 50); }).on('line', line => {
   let m; try { m = JSON.parse(line); } catch { return; }
+  if (hung) { log('ignored ' + (m.request?.subtype || m.type)); return; }
   if (process.env.FAKE_CLAUDE_TRACE) log('IN ' + line.slice(0, 300));
   if (m.type === 'control_request') {
     const ok = (response = {}) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });

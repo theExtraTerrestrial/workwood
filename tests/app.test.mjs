@@ -442,6 +442,26 @@ test('handoff: refused while the session works; a writer that fails leaves the s
   assert.ok(!st.sessions.some(s => s.thread && s.title === 'HANDOFF_FAILS here'));
 });
 
+test('force stop: a Claude Code that answers no Stop is closed with all it started, and the next message carries on', async () => {
+  const from = readLog(sb).length, gone = pid => { try { process.kill(pid, 0); return false; } catch { return true; } };
+  const id = await newSession('HANG for good');
+  await until(async () => (await session(id)).run?.status === 'working', 'a working turn');
+  const kid = +await until(() => readLog(sb).slice(from).find(l => l.startsWith('hang child '))?.slice(11), 'what it started');
+  const t0 = performance.now();
+  assert.equal((await svc.call(`sessions/${id}/stop`, {})).status, 200);
+  assert.ok(performance.now() - t0 < 5000, 'a Stop it does not answer still returns');
+  await until(async () => (await session(id)).run?.stuck, 'Force stop to be offered');
+  assert.equal((await session(id)).run.status, 'working');
+  assert.equal((await svc.call(`sessions/${id}/stop`, {})).status, 200);   // a second Stop forces it
+  const s = await idle(id);
+  assert.equal(s.run.stuck, false);
+  assert.ok(s.items.some(i => i.kind === 'note' && i.text === 'Force stopped'));
+  await until(() => gone(kid), 'what it started to be gone', 6000);
+  assert.ok(readLog(sb).slice(from).includes('ignored SIGTERM'), 'it was told to go first');
+  assert.equal((await svc.call(`sessions/${id}/send`, { text: 'still there?' })).status, 200);
+  await until(async () => lastText(await idle(id)) === 'Echo: still there?', 'the next message to be answered');
+});
+
 test('rewind: a prompt and all after it leave the history, files they wrote go back, and Undo puts both back until the next message', async () => {
   const id = await newSession('plan the export');
   await idle(id);
@@ -2992,6 +3012,18 @@ ui('window: terminal view: type in it, go back to the chat, come back to the sam
   await page.waitForFunction(r => !document.querySelector(r + ' .xb'), row);
   await page.click('#bMore'); await page.click('#hmenu [data-hpin="view"]'); await page.mouse.click(5, 5);   // back to how it was
   assert.equal(await page.locator('#seg').isVisible(), false);
+});
+
+ui('window: a Stop Claude Code does not answer turns into Force stop, on the line and on the Stop button', async () => {
+  await startNew('HANG in the window'); await page.waitForSelector('.w1:has-text("Wait for ever")');
+  await page.click('#send[data-i="stop"]');
+  await page.waitForSelector('.w1.stuck:has-text("not answering Stop") [data-force]');
+  assert.equal(await page.getAttribute('#send', 'data-tip'), 'Force stop');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.click('.w1.stuck [data-force]');
+  await page.waitForSelector('#thread :text("Force stopped")');
+  await page.waitForFunction(() => !document.querySelector('.w1'));
+  assert.equal(await page.getAttribute('#send', 'data-tip'), 'Send');
 });
 
 ui('window: terminal view waits for a chat turn, and reports a terminal that failed', async () => {

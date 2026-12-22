@@ -548,6 +548,7 @@
   @keyframes shim{to{background-position:-200% 0}}
   .shim{background:linear-gradient(90deg,var(--dim) 30%,var(--text) 50%,var(--dim) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 2s linear infinite}
   .w1{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+  .w1.stuck{color:var(--warn)}.w1.stuck>svg{width:14px;height:14px;flex:none}.w1.stuck .mini{margin-left:4px}
   .w1>.shim{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w1>.el,.w1>.spin{flex:none}.w1>.el{font-variant-numeric:tabular-nums}   /* a long step shortens; the clock stays in view */
   .w1 .ib{width:22px;height:22px;margin-left:-4px}.w1 .ib svg{width:13px;height:13px;transition:transform .15s}
   .w1.open .ib svg{transform:rotate(180deg)}

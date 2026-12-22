@@ -700,7 +700,9 @@ function renderThread(){linkLook();
   if(V.cont&&!V.handing)parts.push(['cont',`<div class="tstub"><span>Handed off · <b>continues in Session ${V.cont.n}</b></span><span class="gap"></span><button data-tgo="${esc(V.cont.id)}">Open</button></div>`]);
   if(V.handing)parts.push(['handing',`<div class="seam writing"><span>Writing the handoff · ${esc(hLabel(V.handing))}…</span></div>`]);
   parts.push(...pend);
-  if(answered())parts.push(['working','<div class="w1"><i class="spin"></i><span class="shim">Working</span></div>']);
+  // a Stop Claude Code did not answer: it may have hung, and only closing it ends the turn
+  if(V.run?.stuck)parts.push(['working',`<div class="w1 stuck">${svg('alert')}<span>Claude Code is not answering Stop</span><button class="mini stop" data-force data-tip="Force stop" data-tip-k="Esc" data-tip-d="Closes Claude Code and everything it started: commands, agents and language servers. The conversation is kept, and your next message carries on from it.">${svg('stop')}Force stop</button></div>`]);
+  else if(answered())parts.push(['working','<div class="w1"><i class="spin"></i><span class="shim">Working</span></div>']);
   else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
   if(!V.items.length&&!V.run&&!pd)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw&&!V.focus){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
@@ -872,8 +874,9 @@ async function look(id,n){
 function backToNow(){V.focus=null;renderThread();renderBack();renderStrip();toBottom(true)}
 function openOutline(){if(V.side!=='outline'||V.pv){V.side='outline';V.pv=null;V.full=false;$('olQ').value='';renderPanel();markTurn()}}
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-tmore],[data-tbrowse],[data-tback],[data-hand],[data-tgo]');if(!el)return;
+  const el=e.target.closest('[data-tmore],[data-tbrowse],[data-tback],[data-hand],[data-tgo],[data-force]');if(!el)return;
   e.stopPropagation();
+  if(el.dataset.force!=null){el.disabled=true;return api(`sessions/${V.sel}/stop`,{force:true}).catch(err=>{el.disabled=false;oops(err.message)})}
   if(el.dataset.tgo)return openSession(el.dataset.tgo);
   if(el.dataset.tmore!=null)showEarlier();
   else if(el.dataset.tbrowse!=null)openOutline();
@@ -2671,7 +2674,7 @@ $('qcard').onclick=async e=>{
 // While the agent works the button stops it, unless you have written something: then it sends that to the agent.
 const isWorking=()=>!V.isNew&&!!V.run&&(V.run.status==='working'||V.run.status==='waiting');
 const hasDraft=()=>!!$('input').value.trim()||V.att.length>0;
-function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send');if(b.dataset.i===(stop?'stop':'up'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
+function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send'),stuck=stop&&!!V.run?.stuck;if(b.dataset.i===(stop?'stop':'up')&&b.dataset.tip===(stuck?'Force stop':stop?'Stop':'Send'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stuck?'Force stop':stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 let limT;

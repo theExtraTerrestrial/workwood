@@ -315,8 +315,11 @@ function isDone(s, status) {
 const askOf = p => {
   const clip = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const q = p.kind === 'question' && p.input.questions.length === 1 ? p.input.questions[0] : null;
+  // `cut`: the card can't show all of what it would allow (a command shortened, an edit's lines, another tool's input), so it is reviewed in the session.
+  const whole = String(p.input?.command || p.input?.url || '').replace(/\s+/g, ' ').trim();
   return { id: p.id, kind: p.kind,
     what: p.kind === 'permission' ? clip(p.input?.command || p.input?.file_path || p.input?.notebook_path || p.input?.url || '', 120) : '',
+    ...(p.kind === 'permission' && (!whole || whole.length > 120) ? { cut: true } : {}),
     ...(q ? { q: q.question, ...(!q.multiSelect && q.options.length <= 4 ? { opts: q.options.map(o => o.label) } : {}) } : {}) };   // whole: the answer is keyed by them
 };
 const waitingLine = p => !p ? 'Waiting for you'

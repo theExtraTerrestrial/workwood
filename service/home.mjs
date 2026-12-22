@@ -167,17 +167,13 @@ function etaOf(rows, ui, rate, reset) {
   const t = last[0] + secs;
   return reset && t >= reset ? null : t;
 }
-const pickEven = (rows, n) => rows.length <= n ? rows : [...new Set(Array.from({ length: n }, (_, i) => rows[Math.round(i * (rows.length - 1) / (n - 1))]))];
 
-/** How one profile's limits are moving, from its log rows [ts, u5, u7, r5, r7]: { rate5, eta5, rate7, eta7, s5: [[ts, %]] in the current 5-hour window, s7: the same for the 7-day one }. */
+/** How one profile's limits are moving, from its log rows [ts, u5, u7, r5, r7]: { rate5, eta5, rate7, eta7 }. */
 export function trendOf(rows, now = Date.now() / 1000) {
   rows = rows.filter(r => now - r[0] < 8 * 86400);
   const r5 = [...rows].reverse().find(r => r[3])?.[3] || null, r7 = [...rows].reverse().find(r => r[4])?.[4] || null;
   const rate5 = rateOf(rows, 1, 3, r5, 45 * 60, 10 * 60), rate7 = rateOf(rows, 2, 4, r7, 12 * 3600, 30 * 60);
-  const in5 = rows.filter(r => r[1] != null && (r5 ? r[3] != null && Math.abs(r[3] - r5) <= 60 : now - r[0] < 5 * 3600));
-  const in7 = rows.filter(r => r[2] != null && (r7 ? r[4] != null && Math.abs(r[4] - r7) <= 60 : now - r[0] < 7 * 86400));
-  return { rate5, eta5: r5 && r5 > now ? etaOf(rows, 1, rate5, r5) : null, rate7, eta7: r7 && r7 > now ? etaOf(rows, 2, rate7, r7) : null,
-    s5: pickEven(in5, 40).map(r => [r[0], r[1]]), s7: pickEven(in7, 40).map(r => [r[0], r[2]]) };
+  return { rate5, eta5: r5 && r5 > now ? etaOf(rows, 1, rate5, r5) : null, rate7, eta7: r7 && r7 > now ? etaOf(rows, 2, rate7, r7) : null };
 }
 /** The same for each profile, read from the log beside its `.usage`. */
 export async function trends(names) {

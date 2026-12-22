@@ -377,7 +377,7 @@ function permissionChoices(suggestions = []) {
   suggestions.forEach((s, i) => {
     if (s.type === 'addRules' && s.behavior === 'allow' && s.rules?.length) {
       const rule = s.rules.map(r => r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName).join(', ');
-      out.push({ id: `session:${i}`, label: 'Allow this session', code: rule });
+      out.push({ id: `session:${i}`, label: 'Allow for this session', code: rule });
       out.push({ id: `project:${i}`, label: 'Always allow in this project', code: rule });
     } else if (s.type === 'setMode' && s.mode === 'acceptEdits') {
       out.push({ id: `session:${i}`, label: 'Allow all edits this session' });

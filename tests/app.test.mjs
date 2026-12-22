@@ -1648,7 +1648,6 @@ test('home: a profile\'s rate and when it would reach the limit, as Claudius rec
   const t = trendOf(log([[n - 1800, 10, 5, n + 12000, n + 90000], [n - 600, 20, 6, n + 12000, n + 90000]]), n);
   assert.equal(t.rate5, 30); assert.equal(t.eta5, n - 600 + 9600);
   assert.equal(t.rate7, null);                                                        // too short a stretch to say for a week
-  assert.deepEqual(t.s5, [[n - 1800, 10], [n - 600, 20]]);
   // the window resets before that: nothing to warn about
   assert.equal(trendOf(log([[n - 1800, 10, 5, n + 3000, n + 90000], [n - 600, 20, 6, n + 3000, n + 90000]]), n).eta5, null);
   // a reading from the window before does not count towards the rate
@@ -2177,6 +2176,7 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   await page.click('#pProfile'); await page.click('#mProfile [data-showlim]');
   await page.waitForSelector('#mProfile [data-showlim][aria-checked=true]'); await page.keyboard.press('Escape');
   assert.match(await lim(), /5h ?34% ?7d ?41%/); assert.equal((await state()).prefs.showLimits, true);
+  await page.waitForTimeout(360);                                                 // the cog takes two presses this close for one, and the test before pressed it
   await page.click('#bGear'); await page.click('#stabs [data-st="5"]'); await page.click('[data-set=limits].on');
   await page.waitForSelector('[data-set=limits]:not(.on)'); await page.click('#dClose');
   assert.equal(await lim(), ''); assert.equal((await state()).prefs.showLimits, false);
@@ -2714,7 +2714,12 @@ ui('window: permission card for a command, and for an edit', async () => {
   await startNew('need PERMISSION here');
   await page.waitForSelector('.cmd:has-text("touch probe.txt")');
   assert.equal(await page.locator('.sess.sel.wait').count(), 1);
-  await page.click('.qbtn:has-text("Allow this session")');
+  assert.deepEqual(await page.locator('#qcard .qrow > .qbtn').allInnerTexts().then(l => l.map(t => t.replace(/\s*(↵|Esc)$/, '').trim())), ['Allow once', 'Deny', 'Allow more']);
+  await page.click('#qcard [data-qmore]'); await page.waitForSelector('#qcard .qpop:not([hidden]) .qrule code');   // the wider choices, and their rule once
+  assert.equal(await page.locator('#qcard .qrule').count(), 1);
+  await page.keyboard.press('Escape'); await page.waitForSelector('#qcard .qpop', { state: 'hidden' });               // Esc closes the menu, and denies nothing
+  assert.equal(await page.locator('#qcard').isVisible(), true);
+  await page.click('#qcard [data-qmore]'); await page.click('#qcard .item:has-text("Allow for this session")');
   await page.waitForSelector('.ai:has-text("RAN")');
   await startNew('an EDIT please');
   await page.waitForSelector('.peek .p:has-text("before_save :tidy")');
@@ -2758,7 +2763,7 @@ ui('window: a long card scrolls inside itself, and Enter and Escape answer it', 
 ui('window: plan card', async () => {
   await startNew('show a PLAN');
   await page.waitForSelector('.planbody:has-text("Split it in two")');
-  await page.click('.qbtn:has-text("Approve and start")');
+  await page.click('.qbtn:has-text("Approve")');
   await page.waitForSelector('.ai:has-text("PLAN APPROVED")');
 });
 
@@ -3923,10 +3928,10 @@ ui('window: home shows where work was left and each profile\'s limits, with two 
   assert.equal(await widths('#dash .hcard'), 1);                                    // a card waiting on you is as wide as the rest
   assert.equal(await page.locator('#title').innerText(), 'Home');
   assert.equal(await page.locator('#hello').isHidden(), true);
-  assert.equal(await page.locator('#dash .pcard').count(), 3);
-  await page.waitForSelector('#dash .pcard.full:has-text("5-hour limit reached")');
+  assert.equal(await page.locator('#dash .hlr').count(), 3);
+  await page.waitForSelector('#dash .hlr .hlw.hot:has-text("clears in")');
   await page.waitForSelector('#dash .hrow:has-text("beta")');
-  await page.click('#dash .pcard[data-prof="other"]');                              // a profile card opens that profile's settings
+  await page.click('#dash .hlr[data-prof="other"]');                               // a profile's row opens that profile's settings
   await page.waitForSelector('#spage .pfd[data-p="other"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
   await page.waitForSelector('#hbg:not([hidden]) .blob');                           // the background, aurora unless you chose another
@@ -3935,6 +3940,7 @@ ui('window: home shows where work was left and each profile\'s limits, with two 
   await page.waitForSelector('#spage [data-tk="constel"] svg.sky .star');            // its preview is the same drawing
   await page.keyboard.press('Escape');
   await page.waitForSelector('#hbg svg.sky .fig .star');                             // a figure per project, a star per recent session
+  assert.equal(await page.locator('#hbg .fig .lab').first().isVisible(), false);     // its names are the Wall's: here cards sit over them
   const sky = await page.evaluate(() => [...document.querySelectorAll('#hbg .fig')].map(f => {
     const st = [...f.querySelectorAll('.st')].map(c => [+c.getAttribute('cx'), +c.getAttribute('cy'), +c.getAttribute('r')]);
     const ends = [...f.querySelectorAll('.ln')].flatMap(l => l.getAttribute('d').slice(1).split('L').map(p => p.split(' ').map(Number)));
@@ -4133,7 +4139,7 @@ ui('window: small things on the cards: skip a question, approve a plan but be as
   assert.match(await page.locator('.ai:has-text("ANSWERS")').innerText(), /"Which direction should I take\?":"Skipped".*"Docs"/);
 
   await startNew('make a PLAN first');
-  await page.click('#qcard [data-choice="plan:ask"]');
+  await page.click('#qcard [data-qmore]'); await page.click('#qcard [data-choice="plan:ask"]');
   await page.waitForSelector('.ai:has-text("PLAN APPROVED")');
   assert.match(await page.locator('.ai:has-text("PLAN APPROVED")').innerText(), /"type":"setMode","mode":"default","destination":"session"/);
 
@@ -4450,6 +4456,25 @@ ui('window: an answered card goes at once, and comes back if the answer could no
   await page.waitForSelector('#thread [data-k="working"]');
   await page.unroute('**/api/sessions/*/answer');
   await page.waitForSelector('#send[data-tip="Send"]');
+});
+
+ui('window: a session that waits is answered on its Home card, or reviewed in the session when the card cannot show all of it', async () => {
+  await page.click('#newBtn'); await page.click('#dseg [data-hv="pick"]'); await page.waitForSelector('#dash .hcard');
+  for (const s of (await state()).sessions.filter(s => s.status === 'wait' && !s.done)) { if (s.ask) { await svc.call(`sessions/${s.id}/stop`, {}); await idle(s.id); } await svc.call(`sessions/${s.id}/done`, { on: true }); }   // a card shows for the three that waited longest
+  const card = id => `#dash .hcard.waits[data-sid="${id}"]`;
+  const perm = await newSession('PERMISSION please'); await pending(perm);
+  await page.waitForSelector(`${card(perm)} code:has-text("touch probe.txt")`);
+  await page.click(`${card(perm)} [data-nact="allow"]`);
+  await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed');
+  await page.waitForSelector(card(perm), { state: 'detached' });
+  const q = await newSession('POINTED pick one'); await pending(q);
+  await page.waitForSelector(`${card(q)} .hq:has-text("Which one?")`); await page.click(`${card(q)} [data-nopt="0"]`);
+  await until(async () => (lastText(await idle(q)) || '').includes('PICKED'), 'the pick to arrive');
+  const edit = await newSession('an EDIT please'); await pending(edit);                    // its lines are not on the card: no Allow there
+  await page.waitForSelector(`${card(edit)} code:has-text("app.rb")`);
+  assert.equal(await page.locator(`${card(edit)} [data-nact="allow"]`).count(), 0);
+  await page.click(`${card(edit)} [data-nopen]`); await page.waitForSelector('#qcard .peek');
+  await page.click('#qcard [data-act="deny"]'); await idle(edit);
 });
 
 ui('window: Home\'s Wall is its background and a dock of what is live, answered from the dock or a star that says what waits', async () => {

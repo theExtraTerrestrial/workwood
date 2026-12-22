@@ -2043,7 +2043,7 @@ function renderLook(pg){
     <div class="lgrp">Calm, for reading</div>${tiles([...BGCALM,'none'])}
     <div class="srow lstack ${still?'off':''}"><span>Motion<small>${still?(k==='none'?'Nothing to move.':'This one is always still.'):b.motion==='working'?`Only while ${who} works, then it comes to rest.`:b.motion==='always'?`Livelier while ${who} works.`:'Holds still, in the same colours.'}</small></span>${seg([['always','Always'],['working','While working'],['never','Never']],b.motion,'bgm')}</div>
     <div class="srow"><span>Warn at limits<small>Warm near ${ed==='session'?'this session’s':'a'} limit, red at it. Even when still or None.</small></span><i class="stog ${b.limits?'on':''}" data-set="bglim"></i></div>`
-    +(ed==='home'&&k==='constel'?`<div class="srow"><span>Project names<small>Each figure’s project, written under it.</small></span><i class="stog ${skyLabels()?'on':''}" data-set="skylab"></i></div>`:'')
+    +(ed==='home'&&k==='constel'?`<div class="srow"><span>Project names<small>Each figure’s project, written under it on the Wall.</small></span><i class="stog ${skyLabels()?'on':''}" data-set="skylab"></i></div>`:'')
     +(ed==='home'?`<div class="srow"><span>Wall<small>A Home view of only this background and what’s running, to watch from. A soft chime plays when a session needs you while it shows.</small></span><i class="stog ${wallOn()?'on':''}" data-set="wall"></i></div>`:'')
     +(ed==='home'&&wallOn()?`<div class="srow"><span>Clock on the Wall<small>${({quiet:'Shown while all is quiet, hidden while something works.',always:'Shown always, above what runs.',never:'Not shown.'})[wallClk()]}</small></span>${seg([['quiet','When quiet'],['always','Always'],['never','Never']],wallClk(),'wclk')}</div>`:'');
   const [h1,h2,h3]=bgHues(ed,selSession());
@@ -2677,6 +2677,14 @@ $('tnote').onclick=e=>{
 /* ---------- cards: questions, permissions, plans, stops ---------- */
 const KEY={enter:'<kbd>↵</kbd>',esc:'<kbd>Esc</kbd>'};
 const typeBox=ph=>`<div class="qtype"><input id="qText" placeholder="${esc(ph)}" autocomplete="off"><button class="ib qmic" data-mic data-tip="${MICTIP}" data-tip-d="${MICD}" data-tip-k="Ctrl Shift Space" data-i="mic"></button></div>`;
+// A card's answers: yes and no always in the same place, anything wider in a menu at the right (no menu when there is none).
+const decide=(yes,no,more,items)=>`<div class="qrow"><button class="qbtn pri" data-act="allow">${yes} ${KEY.enter}</button><button class="qbtn" data-act="deny">${no} ${KEY.esc}</button>${items?`<span class="gap"></span><button class="qbtn qmore" data-qmore aria-haspopup="true">${more}${svg('chev-d')}</button><div class="pop qpop" hidden>${items}</div>`:''}</div>`;
+// What Claude Code offers to allow beyond this once; the rule it would add is written once, under the choices that add it.
+function widerItems(choices){
+  const by=new Map();for(const c of choices||[])by.set(c.code||'',[...(by.get(c.code||'')||[]),c]);
+  const name=selSession()?.project;
+  return [...by].map(([code,l])=>l.map(c=>`<button class="item" data-act="allow" data-choice="${c.id}">${esc(name&&c.id.startsWith('project:')?`Always allow in ${name}`:c.label)}</button>`).join('')+(code?`<div class="qrule">Applies to <code>${esc(code)}</code></div>`:'')).join('<div class="sep"></div>');
+}
 function renderCard(){
   // A card you have just answered, or a stop you have just continued from, goes at once; the service catches up.
   const c=$('qcard'),p=answered()?null:V.run?.pending,st=!V.pend&&V.dismissed!==stopKey()?heldStop():null;
@@ -2699,26 +2707,28 @@ function renderCard(){
       <div class="qfoot"><button class="qbtn" data-act="stop" data-tip="Stop the turn without answering" data-tip-k="Esc">Stop</button><span class="gap"></span>${i>0?'<button class="qbtn" data-act="back">Back</button>':''}${i<qs.length-1?'<button class="qbtn" data-act="skip">Skip</button>':''}<button class="qbtn pri" data-act="${i<qs.length-1?'next':'send'}">${i<qs.length-1?'Next':qs.length>1?'Send answers':'Send answer'} ${KEY.enter}</button></div>`);
     if($('qText').value!==(V.q.typed[i]||''))$('qText').value=V.q.typed[i]||'';qState(set);
   }else if(p.kind==='plan'){
-    put(`<div class="steps2"><span class="qhd">Plan</span></div><div class="qq">Start on this plan?</div>
+    put(`<div class="qq">Start on this plan?</div>
       <div class="qbody"><div class="planbody ai">${md(p.input.plan||'')}</div></div>
-      <div class="qrow"><button class="qbtn pri" data-act="allow">Approve and start ${KEY.enter}</button><button class="qbtn" data-act="allow" data-choice="plan:ask">Approve, but ask before each edit</button><button class="qbtn" data-act="deny">Keep planning ${KEY.esc}</button></div>${typeBox('Or say what to change in the plan…')}`);
+      ${decide('Approve','Keep planning','More','<button class="item" data-act="allow" data-choice="plan:ask">Approve, but ask before each edit</button>')}${typeBox('Or say what to change in the plan…')}`);
   }else if(p.kind==='unknown'){
     put(`<div class="steps2"><span class="qhd">Needs you</span></div><div class="qq">The agent is asking something this app can't show properly yet</div>
       <div class="qbody"><div class="why">Here is what could be read from it:</div><div class="raw">${esc(JSON.stringify(p.input,null,1).slice(0,900))}</div></div>${typeBox('Answer in your own words…')}
       <div class="qfoot"><button class="qbtn" data-act="term" data-tip="Stops this turn" data-tip-d="Ask the agent to put the question again there.">Continue in the terminal</button><span class="gap"></span><button class="qbtn pri" data-act="deny">Send</button></div>`);
   }else{
     const inp=p.input||{},edit=/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(p.toolName);
-    let detail;
-    if(p.toolName==='Bash')detail=`<div class="qq">Run this command?</div><div class="cmd"><i>$</i>${esc(inp.command||'')}</div>${inp.description?`<div class="why">${esc(inp.description)}</div>`:''}`;
+    let head,sub='',detail;
+    if(p.toolName==='Bash'){head='Run this command?';if(inp.description)sub=`<div class="why">${esc(inp.description)}</div>`;detail=`<div class="cmd"><i>$</i><span>${esc(inp.command||'')}</span></div>`}
     else if(edit){
       const del=String(inp.old_string||'').split('\n'),add=String(inp.new_string??inp.content??'').split('\n');
       const full=!!V.q.full,nd=full?1e9:8,na=full?1e9:12;
       const rows=[...(inp.old_string?del.slice(0,nd).map(l=>`<div class="m">- ${esc(l)}</div>`):[]),...add.slice(0,na).map(l=>`<div class="p">+ ${esc(l)}</div>`)];
       const hidden=(inp.old_string?Math.max(0,del.length-nd):0)+Math.max(0,add.length-na);
-      detail=`<div class="qq">${p.toolName==='Write'?'Write this file?':'Make this edit?'}</div><div class="frow">${esc(inp.file_path||inp.notebook_path||'')}<span class="plus">+${add.length}</span>${inp.old_string?`<span class="minus">−${del.length}</span>`:''}${hidden||full?`<button class="lnk" data-act="full">${full?'Show less':'View full change'}</button>`:''}</div><div class="peek ${full?'all':''}">${rows.join('')}${hidden?`<div>  … ${hidden} more lines</div>`:''}</div>`;
-    }else detail=`<div class="qq">Allow ${esc(p.toolName.replace(/^mcp__/,'').replace(/__/g,' · '))}?</div><div class="raw">${esc(JSON.stringify(inp,null,1).slice(0,700))}</div>`;
-    put(`<div class="steps2"><span class="qhd">Permission</span></div><div class="qbody">${detail}</div>
-      <div class="qrow"><button class="qbtn pri" data-act="allow">Allow once ${KEY.enter}</button>${p.choices.map(ch=>`<button class="qbtn" data-act="allow" data-choice="${ch.id}">${esc(ch.label)}${ch.code?` <code>${esc(ch.code.length>46?ch.code.slice(0,45)+'…':ch.code)}</code>`:''}</button>`).join('')}<button class="qbtn" data-act="deny">Deny ${KEY.esc}</button></div>
+      head=p.toolName==='Write'?'Write this file?':'Make this edit?';
+      sub=`<div class="frow">${esc(inp.file_path||inp.notebook_path||'')}<span class="plus">+${add.length}</span>${inp.old_string?`<span class="minus">−${del.length}</span>`:''}${hidden||full?`<button class="lnk" data-act="full">${full?'Show less':'View full change'}</button>`:''}</div>`;
+      detail=`<div class="peek ${full?'all':''}">${rows.join('')}${hidden?`<div>  … ${hidden} more lines</div>`:''}</div>`;
+    }else{head=`Allow ${p.toolName.replace(/^mcp__/,'').replace(/__/g,' · ')}?`;detail=`<div class="raw">${esc(JSON.stringify(inp,null,1).slice(0,700))}</div>`}
+    put(`<div class="qq">${esc(head)}</div>${sub}<div class="qbody">${detail}</div>
+      ${decide('Allow once','Deny','Allow more',widerItems(p.choices))}
       ${typeBox('Or tell the agent what to do instead…')}`);
   }
 }
@@ -2776,6 +2786,7 @@ function cardKey(e){
 }
 document.addEventListener('keydown',cardKey);
 $('qcard').onclick=async e=>{
+  if(e.target.closest('[data-qmore]')){const m=$('qcard').querySelector('.qpop'),was=m.hidden;closePops();m.hidden=!was;return}
   const p=V.run?.pending,o=e.target.closest('[data-opt]'),a=e.target.closest('[data-act]'),go=e.target.closest('[data-go]');
   const si=e.target.closest('[data-signin]');if(si){openSettings(1,si.dataset.signin);startLogin(si.dataset.signin);return}
   if(go){sendText(heldStop()?.redo||'Continue where you left off.',go.dataset.go);return}   // a stopped /compact runs again, at once
@@ -2937,7 +2948,7 @@ $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data
     try{await api('default-mode',{profile:who,mode:m});if(curProfile()===who)V.def.mode=m;renderComposer()}catch(err){oops(err.message)}}};
 // Menus close when you press anywhere outside them. (Listening for a click instead let a second click event, which some
 // windows deliver for one press, close a menu the moment it opened.)
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe,[data-dots]'))closePops()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe,[data-dots]'))closePops()});
 // The model menu on a profile's page: taken away without drawing the page again, so what you pressed still gets its click.
 const closePM=()=>{const m=$('spage').querySelector('.pmm'),was=PM;PM=false;m?.remove();return was&&!!m};
 document.addEventListener('pointerdown',e=>{if(PM&&!e.target.closest('.pmm,[data-pmenu]'))closePM()});
@@ -3428,40 +3439,38 @@ const homeUrl=f=>`${A.preview}/${f.sessionId}/${f.path.split(/[\\/]/).filter(Boo
 const dayStart=(back=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-back);return d.getTime()/1000};
 const dayName=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
 const hsec=(k,title,right,body)=>[k,`<section class="hs hs-${k}"><h4><span>${title}</span><span class="gap"></span>${right||''}</h4>${body}</section>`];
-// Waiting for you first, then the newest.
-const pickups=n=>A.sessions.filter(s=>!s.done).sort((a,b)=>(b.status==='wait')-(a.status==='wait')||b.mts-a.mts).slice(0,n);
-// What you asked for says what the work is; a question it is waiting on comes first.
+// Waiting for you first, the longest waiting on top as in the sidebar, then the newest.
+const pickups=n=>A.sessions.filter(s=>!s.done).sort((a,b)=>(b.status==='wait')-(a.status==='wait')||(a.waitNo||0)-(b.waitNo||0)||b.mts-a.mts).slice(0,n);
+// What you asked for says what the work is. One that waits on you shows what it waits for, and is answered here when the card
+// can show all of it: a command, or one question with a few options. Anything larger is reviewed in the session.
+// The command or file it waits on; a file by its path in the session's folder.
+const askWhat=s=>s.ask.what.startsWith(s.cwd+'/')?s.ask.what.slice(s.cwd.length+1):short(s.ask.what);
 function leftCard(s){
+  const a=s.status==='wait'&&!s.outside&&!s.term?s.ask:null,busy=NOW.busy.has(s.id)?' disabled':'',btn=(t,d,c='')=>`<button class="qbtn ${c}" ${d}${busy}>${esc(t)}</button>`;
+  const acts=a?.kind==='permission'?`${a.what?`<code class="${a.cut?'cut':''}">${esc(askWhat(s))}</code>`:`<p>${esc(s.line)}</p>`}<span class="hca">${a.cut?btn('Review','data-nopen','pri'):btn('Allow once','data-nact="allow"','pri')}${btn('Deny','data-nact="deny"')}</span>`
+    :a?.opts?`<p class="hq">${esc(a.q)}</p><span class="hca">${a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join('')}</span>`:'';
+  if(acts)return `<div class="hcard waits" data-sid="${s.id}"><button class="hct">${tile(s.project,'s')}</span><b>${esc(s.title)}</b></button>${acts}</div>`;
   const w=H.d?.words?.[s.id],say=w?.ask||w?.first||w?.text||(s.status==='work'?s.line:'');
   const chip=s.status==='wait'?`<span class="hchip w">${esc(askLabel(s.line))}</span>`:s.status==='work'?`<span class="hchip"><i class="spin"></i>Working</span>`:s.unread?'<span class="hchip">New</span>':'';
   return `<button class="hcard ${s.status==='wait'?'waits':''}" data-sid="${s.id}"><span class="hct">${tile(s.project,'s')}</span><b>${esc(s.title)}</b></span><p>${say?esc(say):H.d?'<em>No reply yet</em>':skl('94%','ln')+skl('86%','ln')+skl('52%','ln')}</p><span class="hcf">${chip}<span class="hpl">${esc(s.branch||s.project)}</span><time>${ago(s.mts)}</time></span></button>`;
 }
 const leftOff=()=>{const l=pickups(3);return l.length?hsec('left','Left off','',`<div class="hcards">${l.map(leftCard).join('')}</div>`):null};
 
-// Profiles, as the Claudius dashboard draws them: one big number per window, a bar for what is used over a bar for
-// how far the window has run, the rate it is used at, and when that rate would reach the limit.
-const spark=(pts,from,to)=>{if(!pts||pts.length<2||to<=from)return '<svg class="spk" viewBox="0 0 60 18"></svg>';
-  const x=t=>1+Math.min(1,Math.max(0,(t-from)/(to-from)))*58,y=v=>17-Math.min(100,Math.max(0,v))*.16;
-  return `<svg class="spk" viewBox="0 0 60 18" preserveAspectRatio="none"><polyline points="${pts.map(([t,v])=>x(t).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/></svg>`};
-function winBlock(p,k,tr){
-  const v=p[k],[len,rk]=WIN[k],r=p[rk],now=Date.now()/1000,run=r?Math.min(100,Math.max(0,(1-(r-now)/len)*100)):null,h=k==='h5';
-  const rate=tr?.[h?'rate5':'rate7'],eta=tr?.[h?'eta5':'eta7'],pts=tr?.[h?'s5':'s7'];
+// Limits: a slim row per profile with both its windows. How fast one is used, and when that pace would reach the limit, is on hover.
+function winMeter(p,k,tr){
+  const v=p[k],r=p[WIN[k][1]],h=k==='h5',rate=tr?.[h?'rate5':'rate7'],eta=tr?.[h?'eta5':'eta7'],full=v>=100;
   const when=eta?(h?clock(eta*1000):new Date(eta*1000).toLocaleDateString([],{weekday:'short'})+' '+clock(eta*1000)):'';
-  return `<div class="pw ${lvl(v??0)}"><div class="pwt"><span class="pwl">${h?'5<small>h</small>':'7<small>d</small>'}</span><span class="pwv">${v??'–'}<small>%</small></span><span class="pwr" ${r?`data-tip="${v>=100?'Clears':'Resets'} ${fullAt(r)}"`:''}>${r?`<small>resets in</small>${until(r)}`:''}</span></div>
-    <div class="pwb" data-tip="${v??0}% used"><i style="width:${Math.min(100,v||0)}%"></i></div><div class="pwb t" data-tip="${run==null?'':Math.round(run)+'% of the window has run'}"><i style="width:${run??0}%"></i></div>
-    <div class="pwf"><span>${rate!=null?(rate>0?'+':'')+rate.toFixed(1)+'%/h':H.d?'no rate yet':skl('52px','ln')}</span>${spark(pts,r?r-len:now-len,r||now)}<span class="gap"></span>${when?`<span class="eta" data-tip="At this rate the ${h?'5-hour':'7-day'} limit is reached then, before it resets">${svg('flag')}${esc(when)}</span>`:''}</div></div>`;
+  const more=[r?`${full?'Clears':'Resets'} ${fullAt(r)}.`:'',rate!=null?`Used at ${rate.toFixed(1)}% an hour${when&&!full?`, which reaches the limit ${h?'at':'on'} ${when}`:''}.`:''].filter(Boolean).join(' ');
+  return `<span class="hlw ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5h':'7d'}</span><i><u style="width:${Math.min(100,v||0)}%"></u></i><b>${v==null?'–':v+'%'}</b><small>${r?`${full?'clears':'resets'} in ${until(r)}`:''}</small></span>`;
 }
-function profCard(p,tr){
-  const full=Math.max(p.h5||0,p.d7||0)>=100,which=(p.d7||0)>=100?'d7':'h5',rs=p[WIN[which][1]],why=p.failed&&WHY[p.failed];
-  const read=p.reading?'<i class="spin"></i>Reading…':why?esc(why)+(p.at?' '+ago(p.at):''):p.at?(ago(p.at)==='now'?'Read just now':`Read ${ago(p.at)} ago`):'Not read yet';
-  return `<div class="pcard ${full?'full':''}" data-prof="${esc(p.name)}" data-tip="Settings for ${esc(p.name)}">
-    <div class="pch"><b>${esc(p.name)}</b>${p.name===A.next&&!full?'<span class="hchip">Most room</span>':''}</div>
-    <div class="pcs">${esc([p.email,p.org].filter(Boolean).join(' · '))||'&nbsp;'}</div>
-    ${full?`<div class="pblk"><small>${which==='h5'?'5-hour':'7-day'} limit reached</small><b>${rs?until(rs):'–'}</b><span>until it clears${which==='h5'&&p.d7!=null?` · 7d at ${p.d7}%`:''}</span></div>`:`<div class="pws">${winBlock(p,'h5',tr)}${winBlock(p,'d7',tr)}</div>`}
-    <div class="pcf">${read}</div></div>`;
+function profRow(p,tr){
+  const full=Math.max(p.h5||0,p.d7||0)>=100,why=p.failed&&WHY[p.failed];
+  return `<button class="hlr" data-prof="${esc(p.name)}"><span class="hln" data-tip="Settings for ${esc(p.name)}" data-tip-d="${esc([p.email,p.org].filter(Boolean).join(' · '))}"><b>${esc(p.name)}</b>${why?`<em class="w">${esc(why.split(' · ')[0])}</em>`:p.name===A.next&&!full?'<em>Most room</em>':''}</span>${winMeter(p,'h5',tr)}${winMeter(p,'d7',tr)}</button>`;
 }
+// When the limits were last read, for the refresh button's note: the oldest reading speaks for all.
+const limRead=()=>{const at=A.profiles.map(p=>p.at).filter(Boolean);if(A.profiles.some(p=>p.reading))return 'Reading…';if(!at.length)return 'Not read yet';const t=ago(Math.min(...at));return t==='now'?'Read just now':`Read ${t} ago`};
 const limits=()=>{if(!A.profiles.length)return null;const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t])),busy=A.profiles.some(p=>p.reading);
-  return hsec('lim','Limits',`<button class="ib hrf ${busy?'busy':''}" data-limrefresh data-tip="Read every profile's limits again. Nothing is sent to Claude.">${svg('refresh')}</button>`,`<div class="pcards n${Math.min(A.profiles.length,3)}">${A.profiles.map(p=>profCard(p,tr.get(p.name))).join('')}</div>`)};
+  return hsec('lim','Limits',`<button class="ib hrf ${busy?'busy':''}" data-limrefresh data-tip="Read the limits again" data-tip-d="${limRead()}. Nothing is sent to Claude.">${svg('refresh')}</button>`,`<div class="hlims">${A.profiles.map(p=>profRow(p,tr.get(p.name))).join('')}</div>`)};
 
 const where=u=>u.worktree?`${svg('tree')}${esc(u.worktree)}`:u.branch?`${svg('branch')}${esc(u.branch)}`:'';
 const notCommitted=()=>{const l=H.d?.uncommitted||[];
@@ -3561,6 +3570,7 @@ $('dash').onclick=async e=>{
   const tst=t.closest('[data-tstep]');if(tst){TV.back=Math.max(0,Math.min(TMAX[TV.scale],TV.back+ +tst.dataset.tstep));renderHome();return}
   const td=t.closest('[data-tday]');if(td){TV.scale='day';TV.back=+td.dataset.tday;hideTip();renderHome();return}
   if(t.closest('[data-limrefresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderHome();return}
+  const an=t.closest('[data-nact],[data-nopt]');if(an){const x=A.sessions.find(x=>x.id===an.closest('[data-sid]').dataset.sid);if(x)answerHere(x,an);return}
   const pr=t.closest('[data-prof]');if(pr){if(PHONE)return;hideTip();openSettings(STABS.indexOf('Profiles'),pr.dataset.prof);return}
   const m=t.closest('[data-made]');if(m){hideTip();await openSession(m.dataset.sid);if(V.sel===m.dataset.sid&&V.work.some(f=>f.path===m.dataset.made))showWork(m.dataset.made,true);return}
   const c=t.closest('[data-ch]');if(c){hideTip();await openSession(c.dataset.ch);if(V.sel===c.dataset.ch){V.side='changes';V.pv=null;renderPanel();loadChanges()}return}
@@ -3699,7 +3709,7 @@ function paintBg(id,place,s){
   const [h1,h2,h3]=bgHues(place,s);
   el.style.cssText=`--h1:${h1};--h2:${h2};--h3:${h3}`;
   const moves=!BGSTILL.includes(k)&&!document.hidden&&(b.motion==='always'||b.motion==='working'&&working);
-  el.className='hbg '+({home:'',session:'insession',side:'inside'}[place])+(place==='home'&&!skyLabels()?' nolab':'')+(BGCALM.includes(k)?' calm':'')+(k==='paper'?' paperbg':'')
+  el.className='hbg '+({home:'',session:'insession',side:'inside'}[place])+(place==='home'&&!skyLabels()?' nolab':'')+(place==='home'&&!inWall()?' quiet':'')+(BGCALM.includes(k)?' calm':'')+(k==='paper'?' paperbg':'')
     +(BGMOVE.includes(k)?' moving-kind':'')+(b.motion==='always'&&working?' working':'')+(moves?' moving':'')+(warn?' '+warn:'');
   let key=place+'|'+k+'|'+h1+h2+h3,born=null;
   if(k==='constel'){const list=skyList(),ids=list.map(x=>x.id);const dm=skyDims(el,false);key+='|'+dm.W+'x'+dm.H+'|'+ids.join();
@@ -3746,7 +3756,7 @@ const nowList=()=>A.sessions.filter(s=>nowLive(s)||NOW.ended.has(s.id)&&!s.done)
 function nowBody(s){
   if(s.outside||s.term)return `<span class="stp">${esc(s.line||'In a terminal')}</span>`;   // watched here, answered where it runs
   const a=s.ask,w=s.status==='wait',busy=NOW.busy.has(s.id)?' disabled':'';
-  if(w&&a?.kind==='permission')return `<span class="stp">${esc(s.line)}</span>${a.what?`<code>${esc(a.what)}</code>`:''}<span class="acts"><button class="nb go" data-nact="allow"${busy}>Allow</button><button class="nb" data-nact="deny"${busy}>Deny</button></span>`;
+  if(w&&a?.kind==='permission')return `<span class="stp">${esc(s.line)}</span>${a.what?`<code>${esc(askWhat(s))}</code>`:''}<span class="acts">${a.cut?'<button class="nb" data-nopen>Review</button>':`<button class="nb go" data-nact="allow"${busy}>Allow</button>`}<button class="nb" data-nact="deny"${busy}>Deny</button></span>`;
   if(w&&a?.opts)return `<span class="qq">${esc(a.q)}</span><span class="acts">${a.opts.map((o,i)=>`<button class="nb" data-nopt="${i}"${busy}>${esc(o)}</button>`).join('')}</span>`;
   if(w)return `<span class="stp">${esc(s.line)}</span><span class="acts"><button class="nb" data-nopen>Open</button></span>`;
   return `<span class="stp">${esc(s.status==='work'?s.line:'Done')}</span>`;
@@ -3771,11 +3781,16 @@ async function nowClick(e){
   const s=A.sessions.find(x=>x.id===c.dataset.nid);if(!s)return;
   const b=e.target.closest('[data-nact],[data-nopt]');
   if(!b){skyUnpin();openSession(s.id);return}
+  answerHere(s,b);
+}
+// Answers what a session waits on from a card outside it: a permission allowed or denied, or one question's option.
+async function answerHere(s,b){
   const a=s.ask;if(!a||NOW.busy.has(s.id))return;
   const payload=b.dataset.nopt!=null?{action:'answer',answers:{[a.q]:a.opts[+b.dataset.nopt]}}:{action:b.dataset.nact};
-  NOW.busy.add(s.id);renderNow();skyPaint();
+  const paint=()=>{renderHome();skyPaint()};
+  NOW.busy.add(s.id);paint();
   try{await api(`sessions/${s.id}/answer`,{requestId:a.id,...payload});skyUnpin()}catch(err){oops(err.message)}
-  finally{NOW.busy.delete(s.id);renderNow();skyPaint()}
+  finally{NOW.busy.delete(s.id);paint()}
 }
 $('now').onclick=nowClick;
 // A soft two-note chime, made here rather than shipped as a sound.

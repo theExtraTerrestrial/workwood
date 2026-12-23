@@ -519,7 +519,7 @@ function cardPaint(){
   const [a,acts]=askBits(s,true),w=H.d?.words?.[s.id],u=(H.d?.uncommitted||[]).find(u=>u.sessionId===s.id||(treeOf(s)?u.worktree===treeOf(s)&&u.root===s.root:u.cwd===s.top)),t=treeOf(s);
   const say=s.status==='work'?s.line:s.status==='wait'?s.line:w?.text||s.say||'';
   const rows=[t&&['Worktree',svg('tree')+esc(t)],s.branch&&['Branch',svg('branch')+esc(s.branch)],u&&['Changes',plural(u.count,'file')+' not committed'],s.profile&&A.profiles.length>1&&['Profile',esc(s.profile)]].filter(Boolean);
-  $('scard').dataset.sid=s.id;$('scard').innerHTML=`<h3>${esc(s.title)}</h3>${a||(say?`<p>${esc(say)}</p>`:'')}${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${acts}`;
+  $('scard').dataset.sid=s.id;$('scard').innerHTML=`<h3>${esc(s.title)}</h3>${a||(say?`<p>${esc(say)}</p>`:'')}${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${acts}`;askSeen();
 }
 function cardOn(id,el){
   if(PHONE||V.renaming||V.menuFor||V.dragP)return;CARD.id=id;hideTip();if(!(Date.now()-H.at<60000))loadHome();cardPaint();if(!CARD.id)return;
@@ -3062,7 +3062,8 @@ function widerItems(choices){
   const name=selSession()?.project;
   return [...by].map(([code,l])=>l.map(c=>`<button class="item" data-act="allow" data-choice="${c.id}">${esc(name&&c.id.startsWith('project:')?`Always allow in ${name}`:c.label)}</button>`).join('')+(code?`<div class="qrule">Applies to <code>${esc(code)}</code></div>`:'')).join('<div class="sep"></div>');
 }
-function renderCard(){
+function renderCard(){drawCard();askSeen()}
+function drawCard(){
   // A card you have just answered, or a stop you have just continued from, goes at once; the service catches up.
   const c=$('qcard'),p=answered()?null:V.run?.pending,st=!V.pend&&V.dismissed!==stopKey()?heldStop():null;
   const show=!V.isNew&&(p||st);
@@ -3868,6 +3869,9 @@ async function loadActivity(force){
 // It follows what changes while you look at it: a session's state or time, a profile's reading.
 const homeSig=()=>A.sessions.map(s=>s.id+s.mts+s.status+(s.unread?1:0)).join()+A.profiles.map(p=>p.name+p.at+p.h5+p.d7+(p.reading?1:0)).join();
 let homeT=null;
+// A commit made in a terminal changes no session: look when you come back to the window, and now and then while Home shows.
+const homeLook=()=>{if(A.ready&&!PANE&&!document.hidden&&(isHome()||V.isNew&&V.plain))loadHome()};
+addEventListener('focus',homeLook);document.addEventListener('visibilitychange',homeLook);setInterval(homeLook,60000);
 function homeSoon(){if(!isHome()||PANE)return;const g=homeSig();if(g===H.sig&&H.d)return;H.sig=g;clearTimeout(homeT);homeT=setTimeout(()=>{loadHome();loadActivity()},H.fresh?2500:0)}
 const dayStart=(back=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-back);return d.getTime()/1000};
 const dayName=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
@@ -3935,14 +3939,17 @@ function trange(){const b=TV.back;
 }
 const daysBack=t=>Math.round((dayStart(0)-new Date(t*1000).setHours(0,0,0,0)/1000)/86400);
 const tclip=(b,r)=>Math.max(0,Math.min(b[1],r.e)-Math.max(b[0],r.s));
+// Stretches of work laid over each other: those that overlap become one.
+function unite(l){const out=[];for(const [s,e] of [...l].sort((a,b)=>a[0]-b[0])){const o=out[out.length-1];if(o&&s<=o[1])o[1]=Math.max(o[1],e);else out.push([s,e])}return out}
 function timeView(){
   const a=H.act,r=trange(),now=Date.now()/1000,span=r.e-r.s,profs=A.profiles.length>1;
   const by=profs?TV.by:'projects';
   const rows=(a?.[by]||[]).map(p=>({...p,b:p.blocks.filter(b=>tclip(b,r)>0),t:p.turns.filter(t=>t>=r.s&&t<r.e)}))
     .map(p=>({...p,secs:p.b.reduce((n,b)=>n+tclip(b,r),0)})).filter(p=>p.b.length||p.t.length).sort((x,y)=>y.secs-x.secs||y.t.length-x.t.length).slice(0,8);
-  // the numbers
-  const secs=rows.reduce((n,p)=>n+p.secs,0),msgs=rows.reduce((n,p)=>n+p.t.length,0),all=rows.flatMap(p=>p.b);
-  const perDayS=new Map();for(const p of rows)for(const b of p.b){const k=new Date(Math.max(b[0],r.s)*1000);k.setHours(0,0,0,0);const ks=k.getTime()/1000;perDayS.set(ks,(perDayS.get(ks)||0)+tclip(b,r))}
+  // the numbers: time by the clock, so sessions side by side count once, over every project, also those past the rows shown
+  const each=a?.projects||[],all=unite(each.flatMap(p=>p.blocks).filter(b=>tclip(b,r)>0)),secs=all.reduce((n,b)=>n+tclip(b,r),0),msgs=each.reduce((n,p)=>n+p.turns.filter(t=>t>=r.s&&t<r.e).length,0);
+  const perDayS=new Map();for(const b of all)for(let s=Math.max(b[0],r.s),end=Math.min(b[1],r.e);s<end;){   // a stretch past midnight belongs to both days
+    const d=new Date(s*1000);d.setHours(0,0,0,0);const k=d.getTime()/1000;d.setDate(d.getDate()+1);const e=Math.min(end,d.getTime()/1000);perDayS.set(k,(perDayS.get(k)||0)+e-s);s=e}
   const best=[...perDayS].sort((x,y)=>y[1]-x[1])[0];
   const hrs=v=>(v/3600).toFixed(v<36000?1:0);
   const stat=(v,l,c='')=>`<div class="hstat ${c}"><b>${a?esc(String(v)):skl('56px','num')}</b><span>${l}</span></div>`;
@@ -3982,7 +3989,7 @@ function renderHome(){
   if(!on||inWall()||PHONE&&phScreen()!=='home')return;
   $('dseg').innerHTML=PHONE?'':`<button data-hv="wall" data-tip="Wall" data-tip-d="Sessions side by side, over a scene.">${svg('panes')}Wall</button>`;
   const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
-  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));if(CARD.id&&!$('scard').hidden)cardPaint();
+  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
 }
@@ -4171,7 +4178,7 @@ function wallDock(){
   const L=wallRow(),r=Math.max(1,Math.floor((innerWidth-24-128)/206)),f=L.length<=r?L.length:Math.max(1,r-1),rest=L.slice(f),n=rest.filter(s=>s.status==='wait').length;WL.rest=rest;if(!rest.length)WL.all=false;
   const h=`<button class="wlcard new" data-wnew data-tip="New session" data-tip-k="Ctrl N">${svg('plus')}<span>New session</span></button>`+L.slice(0,f).map(wallCard).join('')
     +(rest.length?`<button class="wlcard mor${n?' am':''}" data-wall-all aria-expanded="${WL.all}">${WL.all?'Fewer':'+'+rest.length}${n?`<small>${n} need${n>1?'':'s'} you</small>`:WL.all?'':'<small>more</small>'}</button>`:'');
-  if(h!==WL.shot){WL.shot=h;$('wlDock').innerHTML=h}}
+  if(h!==WL.shot){WL.shot=h;$('wlDock').innerHTML=h}askSeen()}
 /* ---- the top row, the clock and what opens over the scene ---- */
 const wlRing=n=>`<svg class="wlring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${n} 100"/></svg>`;
 function wallTop(){
@@ -4228,6 +4235,30 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   if(WL.look)WL.look=false;else if(WL.book)WL.book=false;else if(Sc?.sc?.playing?.()){Sc.sc.stop();return}else if(WL.game)WL.game=false;else if(WL.all)WL.all=false;else if(WL.over){tellPane(wallPane(WL.over),w=>w.shut());return}else if(WL.big){WL.big=null;wallPanes();return}else return;
   e.preventDefault();e.stopPropagation();wallDock();wallTop();wallOver()},true);
+// A click meant for one request never answers another. When one is answered the next may take its place under the pointer
+// at once: the second click of a double click (or a second Enter) is then for a request nobody has read. So a click is
+// ignored when the request came to where it is after an earlier click in the same spot, a moment ago; and so is any
+// click right after a card moved or took another's place. ASK.at says since when each request is where it is now.
+const ASK={at:new Map(),click:null,DOUBLE:600,MOVED:350};
+const askBox=el=>el.id==='qcard'?['q',V.run?.pending?.id,V.sel]:[el.id==='scard'?'s':el.classList.contains('wlcard')?'w':'h',A.sessions.find(s=>s.id===(el.dataset.sid||el.dataset.id))?.ask?.id];
+function askSeen(){
+  const was=ASK.at,now=performance.now();ASK.at=new Map();
+  if(!was.size&&!V.run?.pending&&!A.sessions.some(s=>s.ask))return;
+  for(const el of document.querySelectorAll('#qcard:not([hidden]),#scard:not([hidden]),#dash .phneed[data-sid],#wlDock .wlcard[data-id]')){
+    const [k,id,sel]=askBox(el);if(!id)continue;
+    const x=k==='h'||k==='w'?el.offsetLeft:0,y=k==='h'||k==='w'?el.offsetTop:0,had=was.get(k+id),same=o=>o.k===k&&o.sel===sel&&Math.abs(o.x-x)<20&&Math.abs(o.y-y)<20;
+    ASK.at.set(k+id,had&&same(had)?had:{k,sel,x,y,at:now,moved:!!had||[...was.values()].some(same)});
+  }
+}
+addEventListener('click',e=>{
+  const now=performance.now(),l=ASK.click,again=l&&now-l.t<ASK.DOUBLE&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<40;
+  ASK.click={x:e.clientX,y:e.clientY,t:now,from:again?l.from:now,id:again?l.id:null};
+  const b=e.target.closest?.('[data-nact],[data-nopt],#qcard [data-act],#qcard [data-opt]'),box=b?.closest('#qcard,#scard,.phneed,.wlcard');if(!box)return;
+  const [k,id]=askBox(box),o=ASK.at.get(k+id);if(!o)return;
+  if(ASK.click.id===id||k==='q'&&$('qText')?.value.trim())return;   // the same one again (its answer did not arrive), or you have typed on it: it is one you know
+  if(again&&o.at>l.from||o.moved&&now-o.at<ASK.MOVED){e.preventDefault();e.stopImmediatePropagation()}
+  else ASK.click.id=id;
+},true);
 // Answers what a session waits on from a card outside it: a permission allowed or denied, or one question's option.
 async function answerHere(s,b){
   const a=s.ask;if(!a||NOW.busy.has(s.id))return;
@@ -4439,6 +4470,7 @@ function connect(){
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
   es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
+  es.addEventListener('home',()=>{if(isHome()||V.isNew&&V.plain||CARD.id)loadHome()});   // what is not committed has changed since Home was told
   es.addEventListener('notify',e=>deskNote(JSON.parse(e.data)));
   es.addEventListener('handoff',take(d=>{if(d.state==='done')draftOn(d.sessionId,d.to);if(d.sessionId!==V.sel)return;
     if(d.state==='writing'){V.handing={model:d.model,effort:d.effort,auto:d.auto};renderThread();renderComposer()}

@@ -487,7 +487,16 @@ async function refreshLive() { state.live = await src.loadLive(); pushState(); }
 
 // Home (see home.mjs): where each piece of work was left, what is not committed, and how each
 // profile's limits are moving. Git is asked at most every 15 seconds; the rest is remembered per transcript.
-let uncommitted = { at: 0, list: null, busy: null };
+// What a request is told is at most that old, or being read again: when the new reading differs, the windows are told to ask.
+const UNC_EVERY = +process.env.WORKWOOD_UNCOMMITTED_MS || 15000;
+let uncommitted = { at: -Infinity, list: null, busy: null, later: null };
+function readAgain() {
+  clearTimeout(uncommitted.later); uncommitted.later = null;
+  return uncommitted.busy ||= readUncommitted().then(l => {
+    const was = uncommitted.list; uncommitted.list = l; uncommitted.at = performance.now(); uncommitted.busy = null;
+    if (was && JSON.stringify(was) !== JSON.stringify(l)) emit('home', {});
+  }, () => { uncommitted.busy = null; });
+}
 async function readUncommitted() {
   const now = nowS(), cands = new Map();
   for (const s of [...state.sessions].sort((a, b) => b.mts - a.mts)) {
@@ -507,8 +516,9 @@ async function readUncommitted() {
   return [...byTop.values()].sort((a, b) => b.mts - a.mts);
 }
 async function homeNow() {
-  if (Date.now() - uncommitted.at > 15000) uncommitted.busy ||= readUncommitted().then(l => { uncommitted = { at: Date.now(), list: l, busy: null }; }, () => { uncommitted.busy = null; });
-  if (!uncommitted.list) await uncommitted.busy;   // the first time, wait for it; afterwards a reading a few seconds old will do
+  const old = performance.now() - uncommitted.at;
+  if (old > UNC_EVERY) readAgain(); else uncommitted.later ||= setTimeout(readAgain, UNC_EVERY - old);   // asked again soon after: something happened, so it is read once more when its time comes
+  if (!uncommitted.list) await uncommitted.busy;   // the first time, wait for it
   const now = nowS(), all = [...state.sessions].sort((a, b) => b.mts - a.mts);
   // What the newest sessions opened with and the last words of them, and of the newest session in each project worked on this month.
   const want = new Map(all.slice(0, 12).map(s => [s.id, s]));

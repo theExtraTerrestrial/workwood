@@ -554,9 +554,30 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     });
     await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`); await at('home');
     // a command is allowed on Home, which stays Home
+    await page.waitForSelector(`.phneed[data-sid="${asked}"] [data-nact=allow]`); await page.waitForTimeout(600);   // a card that just moved takes no tap
     await page.click(`.phneed[data-sid="${asked}"] [data-nact=allow]`);
     await until(async () => (await state()).sessions.find(s => s.id === asked).status !== 'wait', 'the command to be allowed');
     await page.waitForSelector(`.phneed[data-sid="${asked}"]`, { state: 'detached' }); await at('home');
+    // the next one comes up under the finger: the second tap of a double tap does not allow it, a tap of its own does
+    const two = []; for (const n of ['one', 'two']) two.push((await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text: 'PERMISSION for ' + n })).body.sessionId);
+    const cards = () => page.locator('.phneed').evaluateAll(l => l.map(x => x.dataset.sid)), st1 = async id => (await state()).sessions.find(s => s.id === id).status;
+    await until(async () => (await cards()).filter(x => two.includes(x)).length === 2, 'both cards'); await page.waitForTimeout(700);
+    const [first, next] = (await cards()).filter(x => two.includes(x)), spot = await page.locator(`.phneed[data-sid="${first}"] [data-nact=allow]`).boundingBox(), px = spot.x + spot.width / 2, py = spot.y + spot.height / 2;
+    await page.mouse.click(px, py);
+    await page.waitForFunction(([x, y, id]) => document.elementFromPoint(x, y)?.closest('.phneed')?.dataset.sid === id && document.elementFromPoint(x, y).closest('[data-nact=allow]'), [px, py, next], { polling: 10 });
+    await page.mouse.click(px, py); await page.waitForTimeout(800);
+    assert.equal(await st1(next), 'wait', 'nobody has read that one');
+    await page.mouse.click(px, py); await until(async () => await st1(next) !== 'wait', 'a tap of its own');
+    // in a session too, by Enter: the next request there is not allowed by the same press twice
+    const sent = await page.evaluate(async () => {
+      const kept = [V.isNew, V.sel, V.run, window.fetch, V.items], out = [], perm = id => ({ status: 'waiting', pending: { id, kind: 'permission', toolName: 'Bash', input: { command: 'touch ' + id }, choices: [] } }), wait = ms => new Promise(r => setTimeout(r, ms));
+      const press = () => document.querySelector('#qcard [data-act=allow]').click();
+      window.fetch = async (u, o) => { if (!/\/answer/.test(u)) return new Promise(() => {}); out.push(JSON.parse(o.body).requestId); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }); };
+      V.isNew = false; V.sel = A.sessions.find(s => s.status === 'idle').id; V.items = []; V.run = perm('a'); renderCard(); await wait(700); press(); await wait(200);
+      V.ans = null; V.run = perm('b'); renderCard(); press(); await wait(300); const early = [...out]; await wait(700); press(); await wait(300);
+      [V.isNew, V.sel, V.run, window.fetch, V.items] = kept; V.ans = null; render(); return [early, out];
+    });
+    assert.deepEqual(sent, [['a'], ['a', 'b']]); await at('home');
     // a question whose options are all pages shows them on Home; one that names a file outside the project does not
     const ask = async text => (await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text })).body.sessionId;
     const pics = await ask('MOCKUP then ASK'), other = await ask('POINTED pick one');

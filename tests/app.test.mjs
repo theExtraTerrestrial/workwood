@@ -1741,6 +1741,18 @@ test('home: where each session was left, what is not committed, and each profile
   const row = s.sessions.find(x => x.id === sb.sessions.betaOther); assert.equal(row.branch, 'main'); assert.ok(row.say, 'its last reply in a line');   // what its row in the list says
 });
 
+test('home: a file changed outside any session is told to the windows, which asked too soon to hear of it', async () => {
+  const quick = await startService(sb, { WORKWOOD_UNCOMMITTED_MS: '1500' }), extra = path.join(sb.projects.beta, 'made-in-a-terminal.txt'), stop = new AbortController();
+  try {
+    await until(async () => (await quick.call('home')).body.uncommitted?.some(u => u.project === 'beta'), 'the first reading');
+    const n = async () => (await quick.call('home')).body.uncommitted.find(u => u.project === 'beta')?.count, was = await n();
+    const told = fetch(new URL('/api/events?token=test-token', quick.address), { signal: stop.signal }).then(async r => { const rd = r.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { value, done } = await rd.read(); if (done) return false; buf += dec.decode(value, { stream: true }); if (buf.includes('event: home\n')) return true; } }, () => false);
+    await sleep(300); fs.writeFileSync(extra, 'x\n'); await n();   // asked once, and not again
+    assert.equal(await Promise.race([told, sleep(12000).then(() => 'never told')]), true);
+    assert.equal(await n(), was + 1);
+  } finally { stop.abort(); fs.rmSync(extra, { force: true }); quick.stop(); }
+});
+
 test('home: a profile\'s rate and when it would reach the limit, as Claudius reckons them', async () => {
   const { trendOf, parseLog } = await import('../service/home.mjs');
   const n = 2e9, log = r => parseLog(r.map(x => x.join(' ')).join('\n'));
@@ -4185,6 +4197,15 @@ ui('window: Settings, Reports shows when you worked, by day, week or 30 days, pe
   await page.click('#spage [data-tstep="1"]'); assert.equal(await page.locator('#spage .tlbl').innerText(), 'Yesterday');
   assert.equal(await page.locator('#spage .sk').count(), 0);                          // read once, nothing is a skeleton any more
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ww.homeCache')).act.projects.length));   // and it is remembered for next time
+  // sessions side by side count once, those past the eighth row count too, and a stretch past midnight is on both its days
+  const sums = await page.evaluate(() => {
+    const kept = H.act, tv = { ...TV }, d = dayStart(1), ps = [...Array(9)].map((_, i) => ({ root: '/p' + i, name: 'p' + i, turns: [d + 36000], blocks: [[d + 36000, d + 39600, 1]] }));
+    ps[8].blocks = [[d + 39000, d + 43200, 1]]; ps[0].blocks.push([d + 86400 - 3600, d + 86400 + 1800, 0]);
+    const read = (scale, back) => { Object.assign(TV, { scale, back, by: 'projects' }); const t = document.createElement('template'); t.innerHTML = timeView().find(x => x[0] === 'tstats')[1]; return [...t.content.querySelectorAll('.hstat b')].map(b => b.textContent); };
+    try { H.act = { projects: ps, profiles: [] }; return { day: read('day', 1), week: read('week', 0) }; } finally { H.act = kept; Object.assign(TV, tv); }
+  });
+  assert.deepEqual(sums.day.slice(0, 3), ['3.0', '9', '2']);
+  assert.deepEqual(sums.week.slice(0, 3), ['3.5', '9', '2']);
   await page.click('#spage [data-tscale="week"]'); await page.click('#dClose');
 });
 

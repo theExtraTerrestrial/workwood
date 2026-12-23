@@ -2688,6 +2688,9 @@ ui('window: while a turn runs its steps are open: each command in its own block,
   assert.match(await page.locator('.step.s-bad .sth .el').innerText(), /^\d+\.\ds$/);
   assert.equal(await page.locator('.step.s-bad .cbo pre').innerText(), 'line 19\nline 20\nfail 2');
   assert.match(await page.locator('.step.s-run .stl').innerText(), /stops after 10m/);
+  // what it does has the first line to itself; the buttons and the limit are under it
+  assert.equal(await page.locator('.step.s-run .sth :is(.stx,.stl)').count(), 0);
+  assert.ok(await page.evaluate(() => { const r = q => document.querySelector('.step.s-run ' + q).getBoundingClientRect(); return r('.sta').top >= r('.sth').bottom && r('[data-stopstep]').top < r('.cbk').top; }));
   const t1 = await page.locator('.step.s-run .el.live').innerText(); await page.waitForTimeout(450);
   assert.notEqual(await page.locator('.step.s-run .el.live').innerText(), t1, 'the clock counts');
   await page.click('.step.s-bad [data-out]');
@@ -3126,6 +3129,12 @@ ui('window: Point: click something in a page or a picture and it goes with the m
   await page.click('#bPreview'); await page.evaluate(() => showWork(pvList().find(f => f.name === 'light.html').path));
   const h1 = page.frameLocator('#stage iframe').locator('h1'); await h1.waitFor();
   assert.equal(await page.locator('#pvStrip button').count(), 3);
+  // the wheel moves the strip sideways, and not when all of it shows
+  const strip = page.locator('#pvStrip'), left = () => strip.evaluate(e => e.scrollLeft);
+  await strip.hover(); await page.mouse.wheel(0, 60); await page.waitForTimeout(150); assert.equal(await left(), 0);
+  await strip.evaluate(e => { e.style.width = '180px'; }); await strip.hover(); await page.mouse.wheel(0, 60);
+  await page.waitForFunction(() => document.getElementById('pvStrip').scrollLeft === 60); await page.mouse.wheel(0, -200);
+  await page.waitForFunction(() => document.getElementById('pvStrip').scrollLeft === 0); await strip.evaluate(e => { e.style.width = ''; });
   // Escape puts it away again; a click then is the page's own
   await page.click('#bPoint'); await page.waitForSelector('#bPoint.on'); await page.keyboard.press('Escape'); await page.waitForSelector('#bPoint:not(.on)');
   await h1.click(); assert.equal(await page.locator('#atts .ptr').count(), 0);
@@ -4952,6 +4961,47 @@ ui('window: sessions stand side by side on the Wall; a fourth takes the oldest\'
     await page.evaluate(id => openSession(id), ids[4]); await page.waitForFunction(() => document.getElementById('input').value === 'half a thought');
     await page.fill('#input', '');
   } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
+ui('window: a card dragged up opens its session where it is dropped, a pane is moved by its header, and the open ones lead the row in the same order', () => wide(async () => {
+  const ids = []; for (const t of ['a', 'b', 'c', 'd']) { const id = await newSession('order ' + t); await idle(id); ids.push(id); }
+  const [a, b, c, d] = ids, m = page.mouse;
+  const row = () => page.evaluate(() => [...document.querySelectorAll('#wlDock .wlcard[data-id]')].map(e => e.dataset.id));
+  const mid = async (sel, dy) => { const r = await page.locator(sel).boundingBox(); return [r.x + r.width / 2, dy == null ? r.y + r.height / 2 : r.y + dy]; };
+  const card = id => mid(`#wlDock .wlcard[data-id="${id}"]`), head = id => page.evaluate(id => { const r = wallPane(id).el.getBoundingClientRect(); return [r.x + 60, r.y + 8]; }, id);
+  const still = () => page.waitForFunction(() => !document.querySelector('#wlSlot') && document.querySelector('#wall').getAnimations({ subtree: true }).every(x => x.playState !== 'running' || x instanceof CSSAnimation && x.effect.getTiming().iterations === Infinity));
+  const lift = async (from, to) => { await still(); await m.move(...from); await m.down(); await m.move(from[0] + 10, from[1] - 3); await m.move(...to, { steps: 6 }); };
+  const both = async want => { await still(); assert.deepEqual(await open(), want); assert.deepEqual((await row()).slice(0, want.length), want); };
+  await toWall();
+  try {
+    const [first, last] = await page.evaluate(() => { const r = document.getElementById('wlPanes').getBoundingClientRect(); return [[r.x + 80, r.y + 300], [r.right - 80, r.y + 300]]; });
+    const before = await row();
+    await lift(await card(a), first); await page.waitForSelector('#wlSlot:has-text("Opens here")'); await m.up(); await both([a]); await pane(a);
+    await lift(await card(b), first); await m.up(); await both([b, a]); await pane(b);     // before the one that stood there
+    for (const th of ['dark', 'light']) assert.notEqual(await page.evaluate(([id, th]) => { const r = document.documentElement, was = r.dataset.theme; r.dataset.theme = th; const v = getComputedStyle(document.querySelector(`#wlDock .wlcard[data-id="${id}"]`)).boxShadow; r.dataset.theme = was; return v; }, [a, th]), 'none');   // an open one is ringed, in both themes
+    // the frame shows where, the others make room at once; Esc leaves all as it was
+    await lift(await card(c), [720, 300]); await page.waitForSelector('#wlSlot'); assert.deepEqual((await row()).slice(0, 3), [b, c, a]);
+    assert.ok(await page.evaluate(() => { const w = [...document.getElementById('wlPanes').children].map(e => e.getBoundingClientRect().width); return w.length === 3 && Math.max(...w) - Math.min(...w) < 2; }));
+    await page.keyboard.press('Escape'); await m.up(); await both([b, a]);
+    await lift(await card(c), last); await m.up(); await both([b, a, c]); await pane(c);
+    // by its header; the page in it is not loaded again
+    await (await pane(b)).evaluate(() => { window.kept = 1; });
+    await lift(await head(b), last); await page.waitForSelector('#wlSlot:has-text("Moves here")'); await m.up(); await both([a, c, b]);
+    assert.equal(await (await pane(b)).evaluate(() => window.kept), 1);
+    await lift(await head(a), last); await page.keyboard.press('Escape'); await m.up(); await both([a, c, b]);
+    // in the row: the windows follow
+    await lift(await card(b), await card(a)); await m.up(); await both([b, a, c]);
+    // a full Wall: it takes the place of the one it is dropped on, also when another is older
+    await lift(await card(d), last); await page.waitForSelector('#wlSlot.rep:has-text("Takes the place of order c")'); await m.up(); await both([b, a, d]); await pane(d);
+    // dropped outside, nothing changes; closed, a card is back in its own place
+    await lift(await card(b), [700, 4]); await m.up(); await both([b, a, d]);
+    await page.click(`#wlDock .wlcard[data-id="${b}"] .hit`); await both([a, d]);
+    // the second click of a double click is not for the card that came in its place
+    await still(); const [x, y] = await card(c); await m.dblclick(x, y); await both([a, d, c]);
+    // the order is kept
+    await page.evaluate(() => setHome('pick')); await toWall(); await both([a, d, c]);
+    await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await still(); assert.deepEqual(await row(), before);
+  } finally { await m.up(); await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
 ui('window: the Wall\'s scenes: chosen in place, still when asked, constellations found by drawing, and a game in the pond', () => wide(async () => {

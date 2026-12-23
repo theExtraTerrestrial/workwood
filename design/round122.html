@@ -1,0 +1,58 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round 122 · Put a session where you want it on the Wall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
+<style>
+:root{--side:#dfe5ec;--page:#ebeff4;--card:#f7f9fb;--menu:#fdfeff;--well:#e3e8ee;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--ln:28 40 56;--acc:#5449c4;--on:#fff;--need:#744800;--ok:#10623d;--sh2:0 2px 6px rgb(20 28 40/.08),0 16px 48px rgb(20 28 40/.2)}
+[data-theme=dark]{--side:#0d1116;--page:#191e25;--card:#232a33;--menu:#2e3641;--well:#141920;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--ln:200 220 245;--acc:#aaa2ff;--on:#17142f;--need:#f0b45a;--ok:#62cb99;--sh2:0 2px 6px rgb(0 0 0/.3),0 18px 50px rgb(0 0 0/.5)}
+:root{--line:rgb(var(--ln)/.12);--line2:rgb(var(--ln)/.24);--hov:rgb(var(--ln)/.07);--sel:color-mix(in srgb,var(--acc) 14%,transparent)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--side);color:var(--text);font:400 14px/1.45 Geist,"Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}b{font-weight:600}.g{flex:1;min-width:0}.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{font-size:12px;color:var(--faint)}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;background:var(--menu);border-bottom:1px solid var(--line2);font-size:13px;color:var(--dim)}.sg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--well)}.sg button{height:28px;padding:0 10px;border-radius:6px;font-weight:500;white-space:nowrap}.sg .on{background:var(--sel);color:var(--text)}
+.wall{flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(60% 70% at 78% 60%,#5a3f2a55,transparent),radial-gradient(50% 60% at 12% 30%,#1d4a5a55,transparent),var(--side)}
+.area{position:absolute;inset:12px 12px 122px}
+.pane{position:absolute;top:0;bottom:0;border-radius:16px;background:var(--page);box-shadow:0 0 0 1px var(--line),var(--sh2);overflow:hidden;display:flex;flex-direction:column;transition:left .22s cubic-bezier(.2,.8,.2,1),width .22s cubic-bezier(.2,.8,.2,1),opacity .15s}
+.pane header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);cursor:grab;flex:none}.pane header .ib{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--dim)}.ib:hover{background:var(--hov)}
+.th{flex:1;min-height:0;overflow:hidden;padding:20px 24px;display:flex;flex-direction:column;gap:18px}.me{align-self:flex-end;max-width:85%;padding:10px 15px;border-radius:16px 16px 4px 16px;background:var(--card)}.box{margin:0 12px 12px;padding:14px 16px 46px;border-radius:16px;background:var(--menu);box-shadow:0 0 0 1px var(--line2);color:var(--faint)}
+.t{width:18px;height:18px;border-radius:5px;background:oklch(.5 .1 var(--h));color:#fff;font:600 10px/18px Geist;text-align:center;flex:none}
+/* where it will stand */
+.slot{position:absolute;top:0;bottom:0;border-radius:16px;border:2px dashed var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--page));display:grid;justify-items:center;align-content:start;text-align:center;transition:left .22s cubic-bezier(.2,.8,.2,1),width .22s cubic-bezier(.2,.8,.2,1);padding:72px 20px 16px}.slot b{display:block;font-size:16px}.slot .t{display:block;color:#fff;margin:0 auto 10px;width:32px;height:32px;line-height:32px;font-size:15px;border-radius:9px}.slot span{color:var(--dim)}
+.slot.rep{z-index:3;background:color-mix(in srgb,var(--acc) 14%,color-mix(in srgb,var(--page) 86%,transparent))}.dragging .pane{pointer-events:none}.dragging,.dragging *{cursor:grabbing!important}
+.dock{position:absolute;left:12px;right:12px;bottom:12px;height:98px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.c{position:relative;display:flex;flex-direction:column;min-width:0;padding:10px 12px;border-radius:12px;background:var(--card);cursor:grab;touch-action:none}.c:hover{background:var(--menu)}.c.on{box-shadow:0 0 0 2px var(--acc)}.c .a{display:flex;gap:8px;align-items:center}.c .l{margin-top:4px;font-size:12px;color:var(--dim)}.c .f{margin-top:auto;display:flex;justify-content:space-between}.c.src{opacity:.4}.c.gr .l{color:var(--ok)}
+.ghost{position:fixed;z-index:20;width:210px;pointer-events:none;box-shadow:0 0 0 1.5px var(--acc),var(--sh2);transform:rotate(-1.500deg);background:var(--menu);height:auto}
+.none{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+@media(prefers-reduced-motion:reduce){.pane,.slot{transition:none}}
+</style></head><body><div class="bar" id="bar"></div><div class="wall" id="wall"><div class="area" id="area"></div><div class="dock" id="dock"></div></div>
+<script>
+const $=q=>document.querySelector(q),S={a:['Try the checkout','S',300,'storefront','now','Using the browser',1,'Try the checkout as a customer would.','I am on the address page of the shop now.'],b:['Write the getting-started page','D',175,'docs-site','4m','Writing the install steps',1,'Write a page that gets someone started.','The install steps are in. Next is the first login.'],c:['Tax rules for Norway','B',25,'billing-api','2h','Norway now rounds on the total',0,'Add the tax rules for Norway.','Norway now rounds once, on the total.'],d:['Icon set refresh','S',300,'storefront','5h','24 icons redrawn',0,'Redraw the icons in one weight.','All 24 icons are redrawn in one weight.'],e:['Rotate the API keys','B',25,'billing-api','1d','Both keys are new',0,'Rotate the API keys.','Both keys are new, and the old ones are off.']};
+let open=['a','b'],drag=null;const GAP=12,els={};
+const slots=()=>Math.max(1,Math.min(3,Math.floor((innerWidth-12)/402)));
+const lay=n=>{const W=$('#area').clientWidth,w=Math.min(660,(W-GAP*(n-1))/n),x0=(W-(w*n+GAP*(n-1)))/2;return i=>[x0+i*(w+GAP),w]};
+const T=s=>`<span class="t" style="--h:${s[2]}">${s[1]}</span>`,x='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const cardIn=s=>`<span class="a">${T(s)}<b class="el g">${s[0]}</b></span><span class="l el">${s[5]}</span>`;
+// the order as it would be if you let go now: ids, with '*' for the place it gets
+function plan(){const rest=open.filter(i=>i!==drag?.id);if(!drag||drag.at==null)return open;if(drag.rep!=null)return open;const l=[...rest];l.splice(drag.at,0,'*');return l}
+function place(){
+  const P=plan(),at=lay(Math.max(1,P.length)),area=$('#area');
+  for(const id in els)if(!open.includes(id)){els[id].remove();delete els[id]}
+  for(const id of open){let e=els[id];const s=S[id],i=P.indexOf(id),mv=drag?.id===id&&drag.at!=null;
+    if(!e){e=els[id]=document.createElement('section');e.className='pane';e.dataset.pane=id;e.innerHTML=`<header>${T(s)}<b class="el g">${s[0]}</b><button class="ib" data-x="${id}" aria-label="Close">${x}</button></header><div class="th"><div class="me">${s[7]}</div><div>${s[8]}</div></div><div class="box">Reply…</div>`;area.append(e)}
+    e.style.opacity=mv?0:1;if(i>=0){const [l,w]=at(i);e.style.left=l+'px';e.style.width=w+'px'}}
+  let z=$('.slot');if(drag?.at==null&&drag?.rep==null){z?.remove()}else{const s=S[drag.id],i=drag.rep??drag.at,[l,w]=at(i);if(!z){z=document.createElement('div');area.append(z)}
+    z.className='slot'+(drag.rep!=null?' rep':'');z.style.left=l+'px';z.style.width=w+'px';z.innerHTML=`<div>${T(s)}<b>${s[0]}</b><span>${drag.rep!=null?`Takes the place of ${S[open[i]][0]}`:open.includes(drag.id)?'Moves here':'Opens here'}</span></div>`}
+  let n=$('.none');if(!open.length&&!$('.slot')){if(!n){n=document.createElement('div');n.className='none';n.textContent='Drag a card up here';area.append(n)}}else n?.remove()}
+function render(){
+  $('#bar').innerHTML=`<span class="sg">${[1,2,3].map(n=>`<button data-n="${n}" class="${open.length===n?'on':''}">${n} open</button>`).join('')}</span><span class="sg">${['light','dark'].map(t=>`<button data-th="${t}" class="${document.documentElement.dataset.theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</span><span>Drag a card up, or an open session by its header. Esc cancels.</span>`;
+  $('#dock').innerHTML=Object.entries(S).map(([id,s])=>`<div class="c ${open.includes(id)?'on':''} ${s[6]?'gr':''} ${drag?.id===id?'src':''}" data-c="${id}" tabindex="0">${cardIn(s)}<span class="f"><small>${s[3]}</small><small>${s[4]}</small></span></div>`).join('');place()}
+// Which place the pointer is over, in the layout as it will be: so the places do not move away from under it.
+function aim(X,Y){const r=$('#area').getBoundingClientRect();drag.at=drag.rep=null;if(Y>r.bottom+4||Y<r.top-40)return;const rest=open.filter(i=>i!==drag.id),full=rest.length>=slots(),n=full?rest.length:rest.length+1,at=lay(n);let i=0;for(let k=1;k<n;k++)if(X-r.left>=at(k)[0]-GAP/2)i=k;if(full)drag.rep=i;else drag.at=i}
+let down=null;
+addEventListener('pointerdown',e=>{if(e.button||e.target.closest('button'))return;const c=e.target.closest('[data-c]'),h=e.target.closest('.pane header');if(c||h)down={id:c?c.dataset.c:h.parentElement.dataset.pane,x:e.clientX,y:e.clientY,card:!!c}});
+addEventListener('pointermove',e=>{if(!down)return;if(!drag){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<6)return;drag={id:down.id,at:null,rep:null};const g=document.createElement('div');g.className='c ghost';g.innerHTML=cardIn(S[drag.id]);document.body.append(g);document.body.classList.add('dragging');render()}
+  const g=$('.ghost');g.style.left=Math.min(innerWidth-218,e.clientX+10)+'px';g.style.top=Math.min(innerHeight-70,e.clientY+10)+'px';const k=drag.at+'|'+drag.rep;aim(e.clientX,e.clientY);if(k!==drag.at+'|'+drag.rep)place()});
+function end(ok){const d=drag,p=down;down=drag=null;$('.ghost')?.remove();document.body.classList.remove('dragging');
+  if(d&&ok){if(d.rep!=null)open[d.rep]=d.id;else if(d.at!=null){open=open.filter(i=>i!==d.id);open.splice(d.at,0,d.id)}}
+  else if(!d&&ok&&p?.card){const i=p.id;if(open.includes(i))open=open.filter(y=>y!==i);else{if(open.length>=slots())open.shift();open.push(i)}}render()}
+addEventListener('pointerup',()=>{if(down)end(true)});addEventListener('pointercancel',()=>{if(down)end(false)});addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)end(false)});
+addEventListener('click',e=>{const b=e.target.closest('[data-n],[data-th],[data-x]');if(!b)return;if(b.dataset.n)open=Object.keys(S).slice(0,Math.min(slots(),+b.dataset.n));else if(b.dataset.th)document.documentElement.dataset.theme=b.dataset.th;else open=open.filter(i=>i!==b.dataset.x);render()});
+addEventListener('resize',()=>{while(open.length>slots())open.shift();render()});render();
+</script></body></html>

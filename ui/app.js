@@ -765,10 +765,12 @@ function stepHtml(x,live,inner){
     :(run&&!x.wait||bgRun)&&x.start?clockEl(x.start,'go'):'';
   const limit=run&&x.limit?`<span class="stl">stops after ${x.limit%60000?sdur(x.limit):x.limit/60000+'m'}</span>`:'';
   let h=`<div class="step s-${cls} ${can&&!body?'shut':''}" data-step="${esc(x.id||'')}"><div class="sth"${can?` data-code="${esc(x.id)}" data-on="${body?1:''}" data-tip="${body?'Hide':'Show'} the command"`:''}><b>${esc(verb)}</b>${file?`<span class="stf">${esc(file)}</span>`:x.what?`<span class="std">${esc(x.what)}</span>`:'<span class="std"></span>'}`
-    +tags.map(([c,t])=>`<span class="stt ${c}">${t}</span>`).join('')+limit
-    +(run&&x.task&&!x.bg?`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`:'')
-    +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+time+'</div>';
+    +tags.map(([c,t])=>`<span class="stt ${c}">${t}</span>`).join('')+time+'</div>';
   if(inner)return h+'</div>';                     // an agent's own steps: one line each
+  // what you can do with a running command has a line of its own, so what it does can be read
+  const acts=(run&&x.task&&!x.bg?`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`:'')
+    +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+limit;
+  if(acts)h+=`<div class="sta">${acts}</div>`;
   if(x.cmd&&body){const n=x.cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(x.id)&&!FD.open?.code.has(x.id);
     h+=`<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(x.cmd)}</pre><button class="cpy" data-copy="${esc(x.id)}" data-tip="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(x.id)}">Show all ${n} lines</button>`:''}</div>`}
   if(x.out&&body){const open=V.outOpen.has(x.id)||!!FD.open?.out.has(x.id),failed=x.state==='bad'||x.state==='stop';
@@ -1168,6 +1170,9 @@ function renderStrip2(W,f){const el=$('pvStrip');el.hidden=W.length<2;if(el.hidd
   const h=W.map(w=>`<button data-pick="${esc(w.path)}" class="ht k-${w.kind}" data-tip="${esc(w.name)}">${thumb(w)}</button>`).join('');if(el._h!==h){el._h=h;el.innerHTML=h}
   for(const b of el.children){const on=b.dataset.pick===f.path;if(on&&!b.classList.contains('on'))requestAnimationFrame(()=>b.scrollIntoView({block:'nearest',inline:'nearest'}));b.classList.toggle('on',on);b.setAttribute('aria-current',on)}}
 $('pvStrip').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)showWork(b.dataset.pick)};
+// The wheel moves it sideways; a touchpad's own sideways move is left alone.
+$('pvStrip').addEventListener('wheel',e=>{const el=e.currentTarget;if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||el.scrollWidth<=el.clientWidth)return;
+  e.preventDefault();el.scrollLeft+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?el.clientWidth:1)},{passive:false});
 
 /* ---------- long conversations: a rail of turns beside the thread, and an outline in the side panel ---------- */
 function turnsOf(items=V.items,h=items===V.items?V.thread?.handoff:V.older.get(items[0]?.sid)?.handoff){const out=[];let cur=null;const skip=firstAuto(items,h);
@@ -4127,9 +4132,11 @@ const openLook=place=>{V.lookEdit=place;openSettings(STABS.indexOf('Look'))};
    Up to three sessions stand side by side, by the window's width; one more takes the place of the one opened longest ago,
    unless it is pinned. Along the bottom is a card per session, in places that hold. Each pane is this same page in a frame
    of its own, showing only its session (PANE), so all that works in a session works here; it hears the service through
-   this window, which keeps the one connection. A pane that opens a preview, or another panel, is laid over everything. */
+   this window, which keeps the one connection. A pane that opens a preview, or another panel, is laid over everything.
+   The cards of the open sessions come first in the row, in the order they stand; a card, or a pane by its header, is
+   dragged to where it should stand (design/round122.html), and the row and the panes always follow each other. */
 const NOW={was:new Map(),ended:new Map(),busy:new Set(),ac:null},NOW_KEEP=60000;
-const WL={panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,book:false,game:false,on:false,t:0,sayT:0,state:null,shot:''};
+const WL={panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,book:false,game:false,on:false,t:0,sayT:0,state:null,shot:'',drag:null,down:null,sig:'',snap:false,order:''};
 const wallSlots=()=>Math.max(1,Math.min(3,Math.floor((innerWidth-12)/402)));
 const wallPane=id=>WL.panes.find(p=>p.id===id),wallOf=win=>WL.panes.find(p=>p.fr.contentWindow===win);
 const wallKeep=()=>localStorage.setItem('ww.wallOpen',JSON.stringify({ids:WL.panes.map(p=>p.id).filter(x=>x!=='new'),pins:[...WL.pins]}));
@@ -4154,6 +4161,7 @@ function renderWall(){
   const wait=A.sessions.filter(s=>s.status==='wait'&&!s.done).length,tt=document.querySelector('title'),want=wait?`(${wait}) Workwood`:'Workwood';if(tt.textContent!==want)tt.textContent=want;   // the window's title counts what waits
   const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);
   if(!on){if(WL.on)wallLeave();return}
+  if(WL.drag){if(WL.drag.id!=='new'&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
   if(!WL.on){WL.on=true;clearTimeout(bgT);
     try{const o=JSON.parse(localStorage.getItem('ww.wallOpen')||'{}');for(const id of o.pins||[])WL.pins.add(id);for(const id of (o.ids||[]).slice(-wallSlots()))if(A.sessions.some(s=>s.id===id&&!s.done))wallPut(id)}catch{}
     scenes().then(()=>{if(!inWall())return;sceneFeed();const b=bgOf('wall');Scenes.opt({quiet:!!WL.panes.length,moving:b.motion!=='never',sound:localStorage.getItem('ww.wallsound')==='on'});Scenes.start(b.kind);renderWall()},e=>wallSay(e.message));
@@ -4161,7 +4169,8 @@ function renderWall(){
   if(window.Scenes)sceneFeed();
   wallDock();wallPanes();wallTop();wallClock();if(WL.all||WL.look)wallOver()}
 function wallLeave(){
-  WL.on=false;clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
+  if(WL.drag){WL.drag=null;wallUnheld()}
+  WL.on=false;WL.order=WL.sig='';clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
   WL.big=WL.over=WL.foc=null;WL.all=WL.look=WL.book=WL.game=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
 /* ---- panes ---- */
 function wallPut(id,at){
@@ -4169,56 +4178,117 @@ function wallPut(id,at){
   const p={id,el,fr:el.firstChild,ready:false,age:++WL.tick};WL.panes.splice(at??WL.panes.length,0,p);
   p.fr.src=`/?token=${encodeURIComponent(TOKEN)}&pane=${encodeURIComponent(id)}`;$('wlPanes').append(el);return p}
 // A session on the Wall: where it already stands, on a free place, or in place of the one opened longest ago. The others stay.
-function wallShow(id){
+// Dropped there, it stands between the others (at) or takes the place of the one it was dropped on (rep).
+function wallShow(id,{at,rep}={}){
   if(!inWall())setHome('wall');
   WL.all=WL.look=WL.book=WL.game=false;if(window.Scenes?.sc?.playing?.()){Scenes.sc.stop();WL.game=false}
   if(WL.over&&WL.over!==id)WL.over=null;if(WL.big&&WL.big!==id)WL.big=null;
   let p=wallPane(id);
   if(!p){
-    if(WL.panes.length>=wallSlots()){const free=WL.panes.filter(x=>!WL.pins.has(x.id)),o=(free.length?free:[...WL.panes]).sort((a,b)=>a.age-b.age)[0];
+    if(WL.panes.length>=wallSlots()){const free=WL.panes.filter(x=>!WL.pins.has(x.id)),o=WL.panes[rep]||(free.length?free:[...WL.panes]).sort((a,b)=>a.age-b.age)[0];
       WL.pins.delete(o.id);p=o;p.id=id;p.age=++WL.tick;if(p.ready)tellPane(p,w=>w.go(id));else p.fr.src=`/?token=${encodeURIComponent(TOKEN)}&pane=${encodeURIComponent(id)}`}
-    else p=wallPut(id)}
+    else p=wallPut(id,at)}
   p.age=++WL.tick;WL.foc=id;wallKeep();wallOver();renderWall();
   if(p.ready){p.fr.focus();tellPane(p,w=>w.type())}
   pcReport()}
 function wallDrop(id){
   const p=wallPane(id);if(!p)return;tellPane(p,w=>w.bye());p.el.remove();WL.panes=WL.panes.filter(x=>x!==p);WL.pins.delete(id);
   if(WL.big===id)WL.big=null;if(WL.over===id)WL.over=null;if(WL.foc===id)WL.foc=WL.panes.at(-1)?.id??null;wallKeep();renderWall();pcReport()}
+// A sliding change of places: each element starts from where it was seen and goes to where it now stands.
+const wallGlide=(was,els,key)=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(const e of els){const x=was.get(key(e));if(x==null)continue;e.glide?.cancel();const d=x-e.getBoundingClientRect().left;if(Math.abs(d)>1)e.glide=e.animate([{transform:`translateX(${d}px)`},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}};
+// The order the open sessions stand in, or would if what is dragged were let go now.
+const wallPlan=()=>{const D=WL.drag,l=WL.panes.map(p=>p.id);if(D?.at==null)return l;const o=l.filter(id=>id!==D.id);o.splice(D.at,0,D.id);return o};
 function wallPanes(){
   const n=wallSlots();while(WL.panes.length>n){const o=WL.panes.find(p=>!WL.pins.has(p.id)&&p.id!==WL.foc)||WL.panes[0];wallDrop(o.id);return}
   for(const id of [...WL.pins])if(!wallPane(id)||n===1)WL.pins.delete(id);
-  const many=WL.panes.length>1,w=$('wall');w.classList.toggle('open',!!WL.panes.length);w.classList.toggle('over',!!WL.over);$('wlPanes').classList.toggle('full',!!WL.big);
-  WL.panes.forEach((p,i)=>{p.el.style.order=i;p.el.classList.toggle('big',WL.big===p.id);p.el.classList.toggle('over',WL.over===p.id);p.el.classList.toggle('foc',many&&!WL.big&&!WL.over&&WL.foc===p.id);
+  const many=WL.panes.length>1,w=$('wall');w.classList.toggle('over',!!WL.over);$('wlPanes').classList.toggle('full',!!WL.big);
+  const D=WL.drag,plan=wallPlan(),sig=plan.join()+'|'+D?.at+'|'+D?.rep,els=()=>$('wlPanes').children,was=sig!==WL.sig&&!WL.snap?new Map([...els()].map(e=>[e,e.getBoundingClientRect().left])):null;WL.sig=sig;WL.snap=false;
+  w.classList.toggle('open',!!WL.panes.length||D?.at!=null);wallSlot();
+  WL.panes.forEach(p=>{p.el.style.order=plan.indexOf(p.id);p.el.classList.toggle('lift',D?.at!=null&&D.id===p.id);p.el.classList.toggle('big',WL.big===p.id);p.el.classList.toggle('over',WL.over===p.id);p.el.classList.toggle('foc',many&&!WL.big&&!WL.over&&WL.foc===p.id);
     const o={pin:WL.pins.has(p.id),canPin:n>1&&(WL.pins.has(p.id)||WL.pins.size<n-1),big:WL.big===p.id,canBig:n>1,over:WL.over===p.id},k=JSON.stringify(o);if(p.ready&&p.told!==k){p.told=k;tellPane(p,x=>x.chrome(o))}});
+  if(was)wallGlide(was,els(),e=>e);
   window.Scenes?.opt({quiet:!!WL.panes.length})}
+/* ---- dragging: a card of the row, or a pane by its header ---- */
+// The dashed frame where it will stand.
+function wallSlot(){
+  const D=WL.drag;let z=$('wlSlot');if(!D||D.at==null&&D.rep==null){z?.remove();return}
+  if(!z){z=document.createElement('div');z.id='wlSlot';$('wlPanes').append(z)}
+  const s=A.sessions.find(x=>x.id===D.id),o=D.rep!=null&&WL.panes[D.rep],os=o&&A.sessions.find(x=>x.id===o.id);
+  z.className='wlslot'+(o?' rep':'');z.style.order=D.at??'';z.style.left=o?o.el.offsetLeft+'px':'';z.style.width=o?o.el.offsetWidth+'px':'';
+  const h=`${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b><span>${o?`Takes the place of ${esc(os?.title||'the new session')}`:wallPane(D.id)?'Moves here':'Opens here'}</span>`;if(z.dataset.h!==h){z.dataset.h=h;z.innerHTML=h}}
+// Which place the pointer is over, counted in the layout as it will be, so that places do not move away from under it.
+function wallAim(){
+  const D=WL.drag,r=$('wlPanes').getBoundingClientRect(),rest=WL.panes.filter(p=>p.id!==D.id),mine=rest.length<WL.panes.length,full=rest.length>=wallSlots(),put=i=>{if(full)D.rep=i;else D.at=i};
+  D.at=D.rep=null;
+  if(D.y>=r.top-40&&D.y<=r.bottom+4){
+    const n=rest.length+(full?0:1),w=Math.min(660,(r.width-12*(n-1))/n),x0=r.left+(r.width-w*n-12*(n-1))/2;
+    return put(Math.max(0,Math.min(n-1,Math.floor((D.x-x0+6)/(w+12)))))}
+  // over the row: among the cards of the open sessions, which come first
+  const c=D.y>r.bottom&&D.id!=='new'&&$('wlDock').querySelector('.wlcard[data-id]');if(!c)return;
+  const k=Math.floor((D.x-$('wlDock').getBoundingClientRect().left-c.offsetLeft+$('wlDock').offsetLeft+4)/(c.offsetWidth+8)),L=rest.filter(p=>p.id!=='new'),i=mine?Math.max(0,Math.min(L.length,k)):k;
+  if(i>=0&&i<L.length)put(rest.indexOf(L[i]));else if(mine)put(L.length?rest.indexOf(L.at(-1))+1:0)}
+function wallLift(id,x,y){
+  if(WL.over||WL.drag)return false;hideTip();
+  const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=WL.book=false;wallOver();wallPanes();
+  if(p){p.el.style.setProperty('--l',p.el.offsetLeft+'px');p.el.style.setProperty('--w',p.el.offsetWidth+'px')}   // out of the way it keeps its size, and its place: its header still has the pointer
+  const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
+  document.body.classList.add('wldrag');wallCarry(x,y,true);return true}
+function wallCarry(x,y,first){
+  const D=WL.drag,g=$('wlGhost');if(!D)return;const k=D.at+'|'+D.rep;D.x=x;D.y=y;
+  g.style.left=Math.min(innerWidth-218,x+10)+'px';g.style.top=Math.min(innerHeight-70,y+10)+'px';wallAim();if(first||k!==D.at+'|'+D.rep){wallDock();wallPanes()}}
+const wallUnheld=()=>{WL.down=null;$('wlGhost')?.remove();document.body.classList.remove('wldrag','wlhold')};
+function wallLand(ok){
+  const D=WL.drag;wallUnheld();if(!D)return;if(ok)wallAim();WL.drag=null;
+  if(!ok||D.at==null&&D.rep==null){WL.big=D.big&&wallPane(D.big)?D.big:null;return renderWall()}
+  WL.snap=true;const p=wallPane(D.id);if(!p)return wallShow(D.id,D);
+  WL.panes=WL.panes.filter(x=>x!==p);WL.panes.splice(D.at,0,p);wallKeep();renderWall()}
+$('wall').addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.wlcard[data-id]');if(e.button||!e.isPrimary||!c||e.target.closest('.wlb')||e.pointerType==='touch'&&c.closest('.wlall'))return;   // a finger scrolls the list of the rest
+  WL.down={id:c.dataset.id,x:e.clientX,y:e.clientY};document.body.classList.add('wlhold')});
+addEventListener('pointermove',e=>{
+  const d=WL.down;if(!d)return;if(!e.buttons)return wallLand(false);
+  if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;if(!wallLift(d.id,e.clientX,e.clientY))return wallUnheld();d.on=true;try{$('wlDock').setPointerCapture(e.pointerId)}catch{}}   // the row itself: its cards are drawn anew as they move
+  else wallCarry(e.clientX,e.clientY)});
+addEventListener('pointerup',e=>{const d=WL.down;if(!d)return;if(d.on)wallCarry(e.clientX,e.clientY);wallLand(true)});
+addEventListener('pointercancel',()=>{if(WL.down)wallLand(false)});
+addEventListener('keydown',e=>{if(WL.drag&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();wallLand(false)}},true);
 const wallFocus=id=>{if(WL.foc===id)return;WL.foc=id;for(const p of WL.panes)p.el.classList.toggle('foc',WL.panes.length>1&&!WL.big&&!WL.over&&p.id===id);pcReport()};
 // What a pane asks of this window.
 const PANEUP={
   ready(win){const p=wallOf(win);if(!p)return;p.ready=true;p.told='';p.el.classList.add('up');if(WL.state)tellPane(p,w=>w.feed('state',WL.state));wallPanes();if(WL.foc===p.id){p.fr.focus();tellPane(p,w=>w.type())}},
-  is(win,id){const p=wallOf(win);if(!p||p.id===id)return;const dup=wallPane(id);if(dup)wallDrop(dup.id);if(WL.pins.delete(p.id))WL.pins.add(id);for(const k of ['big','over','foc'])if(WL[k]===p.id)WL[k]=id;p.id=id;wallKeep();renderWall();pcReport()},
+  is(win,id){const p=wallOf(win);if(!p||p.id===id)return;const dup=wallPane(id);if(dup)wallDrop(dup.id);if(WL.pins.delete(p.id))WL.pins.add(id);for(const k of ['big','over','foc'])if(WL[k]===p.id)WL[k]=id;if(WL.drag?.id===p.id)WL.drag.id=id;p.id=id;wallKeep();renderWall();pcReport()},
   close(win){const p=wallOf(win);if(p)wallDrop(p.id)},
   over(win,on){const p=wallOf(win);if(!p||(WL.over===p.id)===on)return;WL.over=on?p.id:WL.over===p.id?null:WL.over;wallPanes()},
   big(win){const p=wallOf(win);if(p){WL.big=WL.big===p.id?null:p.id;wallPanes()}},
   pin(win){const p=wallOf(win);if(p){WL.pins.has(p.id)?WL.pins.delete(p.id):WL.pins.add(p.id);wallKeep();wallPanes()}},
   focus(win){const p=wallOf(win);if(p){wallFocus(p.id);if(WL.all||WL.look){WL.all=WL.look=false;wallOver();wallDock();wallTop()}}},
   done(id,on){const s=A.sessions.find(x=>x.id===id);if(s)setDone(s,on)},
+  // Dragged by its header: the pane has the pointer, and says where it is.
+  lift(win,x,y){const p=wallOf(win),r=p?.fr.getBoundingClientRect();return !!p&&!WL.big&&WL.panes.length>1&&wallLift(p.id,r.left+x,r.top+y)},
+  carry(win,x,y){const p=wallOf(win),r=p?.fr.getBoundingClientRect();if(p&&WL.drag?.id===p.id)wallCarry(r.left+x,r.top+y)},
+  land(win,ok){const p=wallOf(win);if(p&&WL.drag?.id===p.id)wallLand(ok)},dragging:()=>!!WL.drag,
   find:()=>openFinder(),neu:()=>wallShow('new'),settings:(tab,prof)=>openSettings(tab,prof),input:()=>pcInput()};
 /* ---- the cards along the bottom ---- */
 const wallBr=s=>s.branch&&!/^(main|master)$/.test(s.branch)?`<span class="wlbr">${svg('branch')}<i>${esc(s.branch)}</i></span>`:`<span class="wlpn">${esc(s.project)}</span>`;
 function wallCard(s){
   const st=wallSt(s),on=!!wallPane(s.id),away=s.outside||s.term,a=st==='wait'&&!on&&!away?s.ask:null,perm=a?.kind==='permission'&&!a.cut,busy=NOW.busy.has(s.id)?' disabled':'';
   const cmd=perm&&a.what?askWhat(s):'',line=away&&st!=='wait'?'In a terminal':cmd||(a?.q&&a.opts?a.q:st==='wait'||st==='work'?s.line:s.say||H.d?.words?.[s.id]?.text||(st==='done'?'Finished':'Quiet'));
-  return `<div class="wlcard ${st}${on?' on':''}" data-id="${esc(s.id)}"><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
+  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}"><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
     +`<span class="f">${a?perm?`<button class="wlb p" data-nact="allow"${busy}>Allow once</button><button class="wlb" data-nact="deny"${busy}>Deny</button>`:`<button class="wlb" data-wc="${esc(s.id)}">${a.opts||a.kind!=='permission'?'Answer':'Review'}</button>`:wallBr(s)}<time>${ago(s.mts)}</time></span></div>`}
 function wallRow(){
   const l=A.sessions.filter(s=>!s.done),ids=new Set(l.map(s=>s.id)),rank=s=>({wait:0,work:1,done:2,idle:3})[wallSt(s)];
   WL.row=WL.row.filter(id=>ids.has(id));const nw=l.filter(s=>!WL.row.includes(s.id)).sort((a,b)=>rank(a)-rank(b)||b.mts-a.mts).map(s=>s.id);
-  WL.row=WL.row.length?[...nw,...WL.row]:nw;return WL.row.map(id=>A.sessions.find(s=>s.id===id))}
+  WL.row=WL.row.length?[...nw,...WL.row]:nw;
+  const f=wallPlan().filter(id=>ids.has(id));return [...f,...WL.row.filter(id=>!f.includes(id))].map(id=>A.sessions.find(s=>s.id===id))}   // the open ones first; closed, one goes back to its place
 function wallDock(){
   const L=wallRow(),r=Math.max(1,Math.floor((innerWidth-24-128)/206)),f=L.length<=r?L.length:Math.max(1,r-1),rest=L.slice(f),n=rest.filter(s=>s.status==='wait').length;WL.rest=rest;if(!rest.length)WL.all=false;
   const h=`<button class="wlcard new" data-wnew data-tip="New session" data-tip-k="Ctrl N">${svg('plus')}<span>New session</span></button>`+L.slice(0,f).map(wallCard).join('')
     +(rest.length?`<button class="wlcard mor${n?' am':''}" data-wall-all aria-expanded="${WL.all}">${WL.all?'Fewer':'+'+rest.length}${n?`<small>${n} need${n>1?'':'s'} you</small>`:WL.all?'':'<small>more</small>'}</button>`:'');
-  if(h!==WL.shot){WL.shot=h;$('wlDock').innerHTML=h}askSeen()}
+  if(h!==WL.shot){
+    const o=L.slice(0,f).map(s=>s.id).join(),cards=()=>$('wlDock').querySelectorAll('.wlcard[data-id]'),was=WL.order&&o!==WL.order?new Map([...cards()].map(e=>[e.dataset.id,e.getBoundingClientRect().left])):null;
+    WL.shot=h;WL.order=o;$('wlDock').innerHTML=h;if(was)wallGlide(was,cards(),e=>e.dataset.id)}
+  askSeen()}
 /* ---- the top row, the clock and what opens over the scene ---- */
 const wlRing=n=>`<svg class="wlring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${n} 100"/></svg>`;
 function wallTop(){
@@ -4251,6 +4321,7 @@ $('wall').addEventListener('click',e=>{
   const q=s=>e.target.closest(s),Sc=window.Scenes;let b;hideTip();
   const c=q('.wlcard[data-id]'),an=q('[data-nact]');
   if(c&&an){const s=A.sessions.find(x=>x.id===c.dataset.id);if(s)answerHere(s,an);return}
+  if(q('[data-wc]')&&e.detail&&ASK.click?.from<ASK.click?.t)return;   // the second click of a double click: the card it was for may have moved to the front
   if(b=q('[data-wc]')){const id=b.dataset.wc;wallPane(id)&&!WL.all?wallDrop(id):wallShow(id);return}
   if(q('[data-wnew]'))return wallShow('new');
   if(q('[data-whome]'))return setHome('pick');
@@ -4329,7 +4400,14 @@ if(PANE){
   bar();addEventListener('pagehide',()=>window.WW.bye());
   for(const t of ['pointerdown','focusin'])addEventListener(t,()=>UP.focus(me),true);
   for(const t of ['pointerdown','pointermove','keydown','wheel'])addEventListener(t,()=>UP.input(),{passive:true,capture:true});
+  // Held by its header it is dragged to another place on the Wall.
+  const hd=document.querySelector('.head');let held=null;
+  hd.addEventListener('pointerdown',e=>{if(!e.button&&e.isPrimary&&!e.target.closest('button,a,input,.pop,.menu')){held={x:e.clientX,y:e.clientY};hd.setPointerCapture(e.pointerId)}});
+  hd.addEventListener('pointermove',e=>{if(!held)return;if(held.on)return UP.carry(me,e.clientX,e.clientY);if(Math.hypot(e.clientX-held.x,e.clientY-held.y)<6)return;hideTip();if(UP.lift(me,e.clientX,e.clientY))held.on=true;else held=null});
+  hd.addEventListener('pointerup',e=>{if(held?.on){UP.carry(me,e.clientX,e.clientY);UP.land(me,true)}held=null});
+  hd.addEventListener('lostpointercapture',()=>{if(held?.on)UP.land(me,false);held=null});
   addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&held?.on&&UP.dragging()){e.preventDefault();e.stopImmediatePropagation();UP.land(me,false);return}
     if(e.target.closest?.('#xt,#lgx'))return;const k=e.key.toLowerCase(),mod=(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey,take=()=>{e.preventDefault();e.stopImmediatePropagation()};
     if(mod&&k==='k'){take();UP.find()}else if(mod&&k==='n'){take();if(!e.repeat)UP.neu()}
     else if(k==='b'&&!mod&&!e.altKey&&!e.ctrlKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!e.target.isContentEditable)take();

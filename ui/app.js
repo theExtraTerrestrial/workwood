@@ -4426,9 +4426,12 @@ function renderNotifyPage(pg){
 let first=true;
 function connect(){
   const es=PANE?{addEventListener:(t,f)=>{FEED[t]=f}}:new EventSource('/api/events?token='+TOKEN);
+  window.WW.live=es;
   if(!PHONE&&!PANE)for(const t of ['state','cost','run','item','handoff'])es.addEventListener(t,e=>{if(t==='state')WL.state=e.data;for(const p of WL.panes)tellPane(p,w=>w.feed(t,e.data))});
   es.addEventListener('state',e=>{
+    const mine=V.isNew&&V.project&&A.projects?.find(p=>p.cwd===V.project);
     Object.assign(A,JSON.parse(e.data));renderPc();deskCalm();
+    if(mine&&!A.projects.some(p=>p.cwd===mine.cwd))A.projects.push(mine);   // a folder just picked: a list that was already on its way does not know it yet
     if(PHONE&&A.preview)A.preview=location.origin+'/preview'+new URL(A.preview).pathname;   // the phone reaches previews through the app's own address
     if(first&&A.ready){first=false;if(PANE){if(PANE==='new')newSession(null,true);else if(A.sessions.some(x=>x.id===PANE))openSession(PANE);else UP.close(window);return}const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else

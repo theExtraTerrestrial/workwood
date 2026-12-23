@@ -4420,6 +4420,9 @@ ui('window: a project can be given by typing its folder', async () => {
   await page.waitForSelector('text=There is no folder at');
   await page.fill('#pFind', '~/somewhere/theta'); await page.click('#mProject [data-path]');
   await page.waitForSelector('#pProject:has-text("theta")');
+  // a list that was on its way when the folder was picked does not take it away
+  const late = await page.evaluate(() => { const old = JSON.stringify({ ...A, projects: A.projects.filter(p => p.cwd !== V.project) }), live = WW.live; live.dispatchEvent(new MessageEvent('state', { data: old })); return document.getElementById('pProject').textContent; });
+  assert.match(late, /theta/);
   await send('hello from theta'); await page.waitForSelector('.ai:has-text("Echo: hello from theta")');
   assert.equal(await page.locator('#hTile').getAttribute('data-tip'), 'theta');
 });

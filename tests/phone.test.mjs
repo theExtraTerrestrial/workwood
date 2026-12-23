@@ -122,6 +122,7 @@ test('a phone may look and answer, not change Workwood or open a terminal; its k
   assert.equal((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: true, bypass: true })).status, 403);
   assert.deepEqual((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: true })).body.pinned, [sb.sessions.alphaLive]);
   assert.deepEqual((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: false })).body.pinned, []);
+  assert.equal((await api(key, `sessions/${sb.sessions.alphaLive}/color`, { color: 'teal' })).status, 200);   // and its colour, as its name
   assert.equal((await api('test-token', 'sessions/' + sb.sessions.alphaLive)).status, 401, 'the desktop token is not a phone key');
   const local = await fetch(new URL('/api/sessions/' + sb.sessions.alphaLive, svc.address), { headers: { 'x-workwood-token': key } });
   assert.equal(local.status, 403);
@@ -587,6 +588,13 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     await page.click(`.phneed[data-sid="${pics}"] [data-phpick="1"]`); await at('session'); await page.waitForSelector('#qcard .qopt.pic.on:has-text("Dark")');
     assert.equal((await state()).sessions.find(s => s.id === pics).status, 'wait');
     await page.click('#phBack'); await at('home');
+    // a new session with little room (the keyboard is up): the projects scroll, the question above them stays
+    { const size = page.viewportSize(); await page.click('#ptabs [data-pt=new]'); await at('new'); await page.setViewportSize({ width: size.width, height: 400 }); await page.waitForSelector('#phPick .ntl button');
+      const r = await page.evaluate(() => { const l = document.querySelector('#phPick .ntl'), h = document.querySelector('#phPick h1'), was = h.getBoundingClientRect().top; l.append(...[...Array(12)].map(() => l.firstElementChild.cloneNode(true)));
+        const top = h.getBoundingClientRect().top; l.scrollTop = 1e6; document.getElementById('phPick').scrollTop = 1e6; return { list: l.scrollTop, pick: document.getElementById('phPick').scrollTop, moved: h.getBoundingClientRect().top - top, seen: top >= 0 && was >= 0, tall: l.clientHeight }; });
+      if (process.env.SHOT2) await page.screenshot({ path: process.env.SHOT2 });
+      assert.ok(r.list > 0 && r.tall > 80, JSON.stringify(r)); assert.deepEqual([r.pick, r.moved, r.seen], [0, 0, true]);
+      await page.evaluate(() => { document.getElementById('phPick')._h = null; }); await page.setViewportSize(size); await page.click('#phBack'); }
     // a short swipe shows Pin and Done, which stay through a redraw; at the PC the pin is there too
     await page.click('#ptabs [data-pt=sessions]');
     const row = page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`), half = async () => { await row.waitFor(); await row.evaluate(el => el.scrollIntoView({ block: 'center' })); const b = await row.boundingBox(); await sweep(b.x + b.width - 20, b.y + 20, b.x + b.width - 140); };
@@ -599,6 +607,11 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     await page.fill('#phQ', 'no such thing'); await page.waitForSelector('#list .none'); await page.fill('#phQ', '');
     // Back: the sheet, then the session, then the screen it was opened from
     await row.click(); await at('session'); await page.waitForFunction(() => !V.loading && V.items.length);
+    // the name and the colour, in one sheet: a colour shows at once, what was typed stays
+    await page.click('#phMore'); await page.click('#phDr [data-act2=rename]'); await page.fill('#phNew', 'half typed'); await page.click('#phDr [data-setcol="orchid"]');
+    await page.waitForSelector('#main[data-col="orchid"]'); assert.equal(await page.inputValue('#phNew'), 'half typed'); assert.equal(await page.locator('#phDr .cols .on').getAttribute('data-setcol'), 'orchid');
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.goBack(); await page.waitForSelector('#phDim[hidden]', { state: 'attached' }); await at('session');
     await page.click('#phLine'); await page.waitForSelector('#phDim:not([hidden])');
     await page.goBack(); await page.waitForSelector('#phDim[hidden]', { state: 'attached' }); await at('session');
     // a page pointed at: the box comes under it, and sending goes back to the conversation, not past it

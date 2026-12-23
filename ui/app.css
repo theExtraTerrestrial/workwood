@@ -1589,7 +1589,7 @@ html:not(.ph) .newmode:not(.home) .scroll{flex-direction:column;align-items:cent
 .navb,.srvb,.newb{display:flex;align-items:center;gap:10px;min-width:0;padding:0 10px;border-radius:var(--r1);font-weight:500;text-align:left;flex:none}
 .navb i,.srvb i[data-i],.newb i{display:flex;flex:none}.side :is(.navb,.srvb,.newb) svg{width:18px;height:18px}
 .navb span,.newb span,.srvb span{flex:1;min-width:0;white-space:nowrap}
-.navb{flex:1;height:32px;color:var(--dim)}.newb.srvb{height:32px;margin:6px 0 0;color:var(--dim)}
+.navb{flex:1;height:32px;color:var(--dim)}.side-head .navb{gap:8px;padding:0 8px 0 10px}.newb.srvb{height:32px;margin:6px 0 0;color:var(--dim)}
 .navb:hover,.newb.srvb:hover{background:var(--hov);color:var(--text)}.navb.on,.newb.srvb.on{background:var(--sel);color:var(--text)}.navb.on svg,.srvb.on svg{color:var(--acc)}
 .srvb small{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:400;color:var(--faint)}.srvb.on small{color:var(--dim)}.srvb small .dot{background:var(--bad)}
 .newrow{flex:none;margin-top:6px}.newb.nsb{width:100%;height:36px;background:var(--card);box-shadow:var(--sh1)}.newb.nsb svg{color:var(--acc)}.newb.nsb:hover{background:var(--menu)}.newb.nsb.on{background:var(--sel);box-shadow:none}
@@ -1639,17 +1639,20 @@ section.nd{margin:0 1px;padding:2px 0 4px;border-radius:var(--r2);overflow:hidde
 section.nd .sess{padding-left:9px;padding-right:9px;border-radius:0}section.nd :is(time,.l2){color:var(--dim)}section.nd .sact{background:var(--card)}section.nd .sess.sel{background:color-mix(in srgb,var(--acc) 18%,transparent)}
 /* the foot: this profile's 5 hours, the phone's mark and Settings */
 .side-foot{position:relative;flex:none;display:flex;align-items:center;gap:2px;margin:0 2px;padding-top:8px;border-top:1px solid var(--line)}
+/* every button of the foot is as tall as the profile's */
+.app:not(.compact) .side-foot>:is(.pcb,.ib){height:44px;border-radius:var(--r1)}.app:not(.compact) .side-foot>.ib{width:40px}.app:not(.compact) .side-foot>.pcb{min-width:40px;justify-content:center}.side-foot>.pcb svg{width:18px;height:18px}.side-foot>.ib svg{width:18px;height:18px}
+.side.bgside .side-foot{padding:6px 0;border:0}
 .flim{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 10px;border-radius:var(--r1);text-align:left;line-height:1.3}.flim:hover{background:var(--hov)}
 .flim>span{min-width:0;display:flex;flex-direction:column}.flim b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flim small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rg2{width:24px;height:24px;flex:none;fill:none;stroke-width:3;transform:rotate(-90deg)}.rg2 circle{stroke:rgb(var(--ln)/.14)}.rg2 circle+circle{stroke:var(--dim);stroke-linecap:round}
 .flim.mid small,.flim.mid .rg2 circle+circle{color:var(--need);stroke:var(--need)}.flim.hot small,.flim.hot .rg2 circle+circle{color:var(--bad);stroke:var(--bad)}
 /* small: a tile per project and the bell; a click lists the sessions beside it */
 .app.compact .side{width:56px;padding:12px 0 8px;align-items:center}
-.app.compact .side-head{flex-direction:column;gap:4px}.app.compact #bSide{order:-2}.app.compact #newBtn{order:-1}
+.app.compact .side-head{flex-direction:column;gap:4px}.app.compact #bSide{order:-2}.app.compact :is(#newBtn,#wallBtn){order:-1}
 .app.compact :is(.navb,.newb) span,.app.compact .newb kbd,.app.compact .flim,.app.compact .smore{display:none}
 .app.compact :is(.navb,.newb,.side .ib){flex:none;width:36px;height:36px;padding:0;justify-content:center;gap:0}.app.compact .newrow{margin-top:4px}.app.compact .newb.srvb{margin-top:4px;position:relative}
 .app.compact .srvb small{position:absolute;right:5px;top:5px;font-size:0;gap:0}
-.app.compact .side-head{display:contents}.app.compact :is(#bSide,#newBtn){flex:none}.app.compact .newrow{order:0}.app.compact #bSide{margin-bottom:4px}.app.compact .srvb{order:1}.app.compact #bFind{order:2;margin-top:4px}.app.compact :is(.prog,.list){order:3}.app.compact :is(.upd,.side-foot){order:4}
+.app.compact .side-head{display:contents}.app.compact :is(#bSide,#newBtn,#wallBtn){flex:none}.app.compact #wallBtn{margin-top:4px}.app.compact .newrow{order:0}.app.compact #bSide{margin-bottom:4px}.app.compact .srvb{order:1}.app.compact #bFind{order:2;margin-top:4px}.app.compact :is(.prog,.list){order:3}.app.compact :is(.upd,.side-foot){order:4}
 .app.compact .list{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;margin-top:8px;padding:8px 0;border-top:1px solid var(--line);scrollbar-width:none}
 .app.compact .side-foot{flex-direction:column;padding-top:4px;border:0}
 .ptile{position:relative;flex:none;width:36px;height:36px;border-radius:var(--r1);display:grid;place-items:center;color:var(--dim)}.ptile:hover{background:var(--hov)}.ptile.here,.ptile.open{background:var(--sel)}
@@ -1694,10 +1697,13 @@ html:not(.ph) .main.home .scroll{container:home/inline-size}
 /* ---------- New session: the message box in the middle, whatever is below it ---------- */
 html:not(.ph) .newmode:not(.home) .conv{overflow:auto;scrollbar-width:thin}
 html:not(.ph) .newmode:not(.home) .scroll{flex:0 0 max(88px,calc(50% - 77px));display:flex;flex-direction:row;align-items:flex-end;justify-content:center;overflow:hidden;padding:0 32px 24px;scrollbar-gutter:auto}
+@media (max-height:640px){html:not(.ph) .newmode:not(.home) .scroll{flex-basis:80px}.npick{padding-top:16px;padding-bottom:12px}}
 html:not(.ph) .newmode:not(.home) .hello{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.015em;color:var(--text)}
 html:not(.ph) .newmode:not(.home) .composer{flex:none;padding:0 32px}
 html:not(.ph) .newmode:not(.home) .composer>*{max-width:720px}
-.npick{flex:none;width:100%;max-width:784px;margin:0 auto;padding:28px 32px 32px;font-size:14px;line-height:1.45}
+.npick{flex:0 1 auto;width:100%;max-width:784px;margin:0 auto;padding:28px 32px 32px;font-size:14px;line-height:1.45}
+/* the projects scroll by themselves, under the question and the message box; the whole view only when it has no room for a row of them */
+.npick:not([hidden]){display:flex;flex-direction:column;min-height:158px}.npick header{flex:none}.npick .ntl{flex:0 1 auto;min-height:0;margin:6px -2px -2px;padding:2px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .npick header{display:flex;align-items:center;height:32px}.npick h2{flex:1;margin:0;font-size:13px;font-weight:600;color:var(--dim)}
 .npick label{display:flex;align-items:center;gap:8px;width:180px;height:32px;padding:0 10px;border-radius:var(--r1);color:var(--faint)}.npick label:hover{background:var(--hov)}.npick label:focus-within{background:var(--menu);box-shadow:inset 0 0 0 1.5px var(--acc)}.npick label svg{width:14px;height:14px}.npick label input{flex:1;min-width:0;font-size:13px;color:var(--text);outline:0}
 .ntl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:8px}
@@ -2033,7 +2039,7 @@ html.ph:not([data-pt=home]):not([data-pt=sessions]) .ptabs{display:none}
 .ptabs button.on{color:var(--acc)}.ptabs svg{width:22px;height:22px}
 .ptabs [data-pt=new]{width:48px;height:48px;border-radius:50%;background:var(--acc);color:var(--on)}.ptabs [data-pt=new] span{display:none}
 .ptabs u{position:absolute;top:2px;left:58px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--need);color:var(--page);font-size:11px;font-weight:600;line-height:17px;text-align:center;text-decoration:none}.ptabs u:empty{display:none}
-html.ph .tip2,html.ph kbd,html.ph .rsz,html.ph .side-foot,html.ph .side-head .ib,html.ph .newrow,html.ph #newSess,html.ph #bServers,html.ph #bSide,html.ph #newBtn,html.ph .hbg,html.ph #hset,html.ph #dseg,html.ph .where,html.ph .htile,html.ph .support,html.ph #bSkills,html.ph .composer::before,html.ph .gnew svg+svg{display:none!important}
+html.ph .tip2,html.ph kbd,html.ph .rsz,html.ph .side-foot,html.ph .side-head .ib,html.ph .newrow,html.ph #newSess,html.ph #bServers,html.ph #bSide,html.ph #newBtn,html.ph #wallBtn,html.ph .hbg,html.ph #hset,html.ph #dseg,html.ph .where,html.ph .htile,html.ph .support,html.ph #bSkills,html.ph .composer::before,html.ph .gnew svg+svg{display:none!important}
 /* lists: rows on a card */
 .phlst,.plst{position:relative;overflow:hidden;background:var(--card);border-radius:var(--r3);box-shadow:var(--sh1)}
 .phr{color:var(--text);display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px;text-align:left;font-size:15px;line-height:1.35}.phr+.phr{border-top:1px solid var(--line)}
@@ -2115,9 +2121,10 @@ html.ph .qcard .qbtn{min-height:44px;font-size:15px;justify-content:center;text-
 html.ph .qcard .qtype,html.ph .qcard .typebox{min-height:46px}html.ph .qcard :is(input,textarea){font-size:16px}html.ph .qfoot .qbtn{padding:0 16px}html.ph .qopt{min-height:52px;font-size:15px}html.ph .qopt .d{font-size:13px}
 html.ph .qcard .qgrid.pics{grid-template-columns:1fr 1fr;gap:10px}html.ph .qcard .qopt.pic{flex-direction:column;align-items:stretch}html.ph .qcard .qopt.pic .th{width:100%;border-right:0;border-bottom:1px solid var(--line)}html.ph .qcard .qopt.pic .big{position:absolute;right:6px;top:6px;margin:0;opacity:1}
 /* a new session: its projects over the box, with the keyboard up */
-html.ph[data-pt=new] #dash,html.ph[data-pt=new] #hello,html.ph[data-pt=new] .scroll:not(:has(#thread>*)){display:none!important}
-html.ph[data-pt=new] .phpick:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;padding:8px 12px 16px;scrollbar-width:none}.phpick::before{content:"";flex:1}.phpick h1{margin:0;padding:0 4px 16px;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-.015em}
-html.ph .phpick .ntl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}html.ph .phpick .ntl button{min-height:52px;height:52px;padding:8px 10px;gap:10px;font-size:14px;border-radius:var(--r2)}html.ph .phpick .ntl small{display:none}html.ph .phpick .ntl .tile{width:20px;height:20px;font-size:11px;border-radius:5px}html.ph .phpick .ntl .oth{grid-column:1/-1;min-height:44px;height:44px}
+html.ph[data-pt=new] #dash,html.ph[data-pt=new] #hello,html.ph[data-pt=new] .scroll:not(:has(#thread:not([hidden])>*)){display:none!important}
+html.ph[data-pt=new] .phpick:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:8px 12px 16px}.phpick::before{content:"";flex:1}.phpick h1{flex:none;margin:0;padding:0 4px 16px;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-.015em}
+@media (max-height:480px){html.ph .phpick h1{padding-bottom:10px;font-size:20px}}
+html.ph .phpick .ntl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-2px;padding:2px;flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}html.ph .phpick .ntl button{min-height:52px;height:52px;padding:8px 10px;gap:10px;font-size:14px;border-radius:var(--r2)}html.ph .phpick .ntl small{display:none}html.ph .phpick .ntl .tile{width:20px;height:20px;font-size:11px;border-radius:5px}html.ph .phpick .ntl .oth{grid-column:1/-1;min-height:44px;height:44px}
 html.ph[data-pt=new] .box{border-radius:20px}html.ph[data-pt=new] .box textarea{order:0;flex-basis:100%;min-height:72px;padding:12px 14px 0}html.ph[data-pt=new] .box .row>.gap{display:block;order:3;flex:1}html.ph[data-pt=new] .box #sProject{order:2;align-self:center;display:block}html.ph[data-pt=new] .box.rec #sProject{display:none}html.ph .box #sProject{display:none}
 html.ph .box .pick{height:36px;font-size:14px}
 html.ph .pop:not([hidden]):not(.qpop):not(.sv-pop){position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:70vh;padding:12px 12px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:24px 24px 0 0;box-shadow:0 0 0 100vh rgb(0 0 0/.45);z-index:50;font-size:15px}html.ph .pop .item{min-height:52px}html.ph .pop input{font-size:16px}
@@ -2182,3 +2189,23 @@ html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){backgrou
 .rdlg pre{margin:0 0 12px;max-height:210px;overflow:auto;background:var(--card);border-radius:var(--r2);padding:12px 14px;font:12px/1.6 var(--mono,ui-monospace,monospace);color:var(--dim)}
 .rperr{margin:0 0 12px;font-size:12px;color:var(--hot)}.rdlg footer{display:flex;align-items:center;gap:12px}.rdlg footer p{flex:1;margin:0;font-size:12px;color:var(--faint)}
 .rpok{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r2);padding:14px;margin-bottom:12px}.rpok svg{width:20px;height:20px;color:var(--go);flex:none}.rpok b{font-weight:600;overflow-wrap:anywhere}
+
+/* ================= session colours (design/round119.html) =================
+   A session has its project's colour, quieter, or one of six you gave it: none of them amber, red, green or Iris, which mean
+   something. In full on the bar at the top of a session and of its card on the Wall, paler on your messages; in the sidebar
+   a small square, only on those you coloured. */
+:root{--hl:.385;--hk:.95;--bl:.315;--bk:.5;--ml:.74;--mk:1.5;--tl2:.8;--ti:#14181d}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--tl2:.47;--ti:#fff}
+[data-col=rose]{--hu:5;--ch:.085}[data-col=orchid]{--hu:325;--ch:.085}[data-col=blue]{--hu:260;--ch:.085}[data-col=sky]{--hu:218;--ch:.08}[data-col=teal]{--hu:175;--ch:.075}[data-col=olive]{--hu:118;--ch:.085}
+[data-col=project]{--hu:var(--h);--ch:.06}
+[data-col]{--sbar:oklch(var(--hl) calc(var(--ch)*var(--hk)) var(--hu));--smsg:oklch(var(--bl) calc(var(--ch)*var(--bk)) var(--hu));--smk:oklch(var(--ml) calc(var(--ch)*var(--mk)) var(--hu))}
+.tile[data-col]{background:oklch(var(--tl2) calc(var(--ch)*1.3) var(--hu));color:var(--ti)}
+.main[data-col] .head{background:var(--sbar)!important;border-bottom-color:transparent;--dim:var(--text);--faint:var(--text)}.main[data-col] .me{background:var(--smsg)}
+.htile{padding:0;border-radius:5px}.htile:hover,.htile:focus-visible{box-shadow:0 0 0 3px rgb(var(--ln)/.25);outline:none}
+.wlcard[data-col] .a{height:32px;margin:-10px -12px 0;padding:0 12px;border-radius:var(--r2) var(--r2) 0 0;background:var(--sbar)}.wlcard[data-col] .l{margin-top:3px}.wlcard[data-col] .f{height:26px;margin-bottom:-2px}.wlcard[data-col] .f .wlb{height:26px}
+.sess .cm{flex:none;align-self:center;width:8px;height:8px;border-radius:2.5px;background:var(--smk)}
+.ncol{position:fixed;z-index:40;box-sizing:border-box;width:270px;padding:12px;border-radius:var(--r3);background:var(--menu);box-shadow:0 0 0 1px var(--line),var(--sh2)}.ncol[hidden]{display:none}
+.ncol input{box-sizing:border-box;width:100%;height:36px;margin-bottom:12px;padding:0 10px;border:0;border-radius:var(--r1);background:var(--well);color:var(--text);font:500 14px var(--f);outline:none}.ncol input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cols{display:flex;justify-content:space-between}.cols button,#smenu .cols button{flex:none;width:28px;height:28px;padding:0;border-radius:9px;background:var(--smk)}.cols button>.tile{width:100%;height:100%;border-radius:inherit;font-size:12px}
+.cols button.on{outline:2px solid var(--text);outline-offset:2px}.cols button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#smenu .cols{gap:6px;padding:6px 8px}#smenu .cols button{width:22px;height:22px;border-radius:7px}
+.phdr .cols{margin:16px 2px 18px}.phdr .cols button{width:44px;height:44px;border-radius:13px}

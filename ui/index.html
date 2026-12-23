@@ -15,7 +15,7 @@
   <aside class="side">
     <div class="rsz" id="rszS"></div>
     <div class="hbg" id="sbg" hidden></div>
-    <div class="side-head"><span class="st">Sessions</span><button class="navb" id="newBtn"><i data-i="home"></i><span>Home</span></button><span class="gap"></span><button class="ib" id="bFind" data-tip="Find a session" data-tip-d="In the sidebar or done." data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
+    <div class="side-head"><span class="st">Sessions</span><button class="navb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="navb" id="wallBtn"><i data-i="panes"></i><span>Wall</span></button><span class="gap"></span><button class="ib" id="bFind" data-tip="Find a session" data-tip-d="In the sidebar or done." data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
     <div class="newrow"><button class="newb nsb" id="newSess"><i data-i="plus"></i><span>New session</span><kbd>Ctrl N</kbd></button></div>
     <button class="newb srvb" id="bServers" hidden><i data-i="server"></i><span>Servers</span><small id="srvN"></small></button>
     <div class="prog" id="prog"></div>
@@ -28,7 +28,7 @@
   <section class="main" id="main">
     <div class="hbg" id="hbg" hidden></div>
     <header class="head">
-      <div class="hd"><span class="htile" id="hTile" hidden></span><h1 id="title"></h1><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div>
+      <div class="hd"><button class="htile" id="hTile" aria-label="Name and colour" hidden></button><h1 id="title"></h1><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div>
       <button class="ib hset" id="hset" data-tip="Look" data-tip-d="The theme, and the backgrounds for Home, sessions and the sidebar." data-i="sliders" hidden></button>
       <div class="dseg" id="dseg" hidden></div>
       <div id="tools" style="display:flex;align-items:center;gap:4px">
@@ -151,6 +151,7 @@
 <div class="fmenu rwm" id="rwm" hidden></div>
 <div class="fmenu olm" id="olm" hidden></div>
 <div class="fmenu" id="smenu" hidden></div>
+<div class="ncol" id="ncol" role="dialog" aria-label="Name and colour" hidden></div>
 <div class="fmenu hmenu" id="hmenu" hidden></div>
 <div class="pop sv-pop" id="srvpop" role="dialog" aria-label="Servers" hidden></div>
 <div class="pop sv-ask" id="srvm" role="alertdialog" aria-label="Stop?" hidden></div>

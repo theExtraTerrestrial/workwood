@@ -89,7 +89,10 @@ const modeOf = m => !m ? null : src.MODES.includes(m) && (m !== 'bypassPermissio
 const ITEMS = 2000;   // how much of a conversation the window is given: all of it, but for a rare giant
 // Threads: a session handed off goes on in a new one. Each new session points at the one it continues.
 const prevOf = new Map(Object.entries(kept.chains || {}));
-const keep = () => src.writeKept({ done: Object.fromEntries(done), own: [...(own || [])], unread: [...unread], chains: Object.fromEntries(prevOf), ...prefs });
+// The colours you gave sessions (design/round119.html). One without has its project's.
+const COLORS = ['blue', 'rose', 'teal', 'orchid', 'olive', 'sky'];
+const colors = new Map(Object.entries(kept.colors || {}).filter(([, c]) => COLORS.includes(c)));
+const keep = () => src.writeKept({ colors: Object.fromEntries(colors), done: Object.fromEntries(done), own: [...(own || [])], unread: [...unread], chains: Object.fromEntries(prevOf), ...prefs });
 /** Whether a newer session of a thread goes on from this one (the thread's newest then counts what it left running). */
 const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.has(c)) return true; return false; };
 /** The sessions of a thread, oldest first, ending with `id`. */
@@ -317,7 +320,7 @@ function decorate(s) {
     status = 'wait'; line = { auth: 'Paused · sign-in needed', limit: autos.has(s.id) ? `Limit reached · continuing on ${autos.get(s.id).to} soon` : 'Stopped · limit reached' }[run.stopped.reason] || 'Stopped · something went wrong';
   } else if (outside) elsewhere('In a terminal');
   if (handing.has(s.id)) { status = 'work'; line = 'Writing the handoff'; }
-  return { id: s.id, title: s.title, project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
+  return { id: s.id, title: s.title, color: colors.get(s.id) || '', project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
     root: s.root || s.cwd, top: s.top || s.cwd, ...(rows.get(s.id)?.v || {}), profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
     unread: status === 'idle' && unread.has(s.id), done: isDone(s, status), ...workOf(s.id),
     auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length } : {}),
@@ -582,7 +585,8 @@ async function settled(file) {
 }
 // The thread goes on in the new session: it is linked to the old one, takes its name, and the old one leaves the inbox.
 async function wentOn(s, id, h, at, profile) {
-  prevOf.set(id, s.id); await ho.saveHandoff(id, h);
+  prevOf.set(id, s.id); if (colors.has(s.id)) colors.set(id, colors.get(s.id));   // the thread keeps its colour
+  await ho.saveHandoff(id, h);
   titleLater.set(id, s.title);
   await listNew(id, at, s.title, profile);
   if (runs.get(id)?.status === 'idle') nameLater(id);   // its first turn ended before it was listed
@@ -1148,7 +1152,7 @@ async function api(req, res, url, who = null) {
     return send(res, 200, { ok: true });
   }
   if (parts[0] === 'sessions' && parts[2] === 'seen') { if (unread.delete(parts[1])) { await keep(); pushState(); } return send(res, 200, { ok: true }); }
-  if (parts[0] === 'sessions' && ['rename', 'done', 'delete', 'terminal'].includes(parts[2])) {
+  if (parts[0] === 'sessions' && ['rename', 'color', 'done', 'delete', 'terminal'].includes(parts[2])) {
     const s = state.sessions.find(x => x.id === parts[1]);
     if (!s) return send(res, 404, { error: 'No such session.' });
     const run = runs.get(s.id), busy = run && (run.status === 'working' || run.status === 'waiting'), live = state.live.get(s.id);
@@ -1163,6 +1167,10 @@ async function api(req, res, url, who = null) {
       try { await src.renameSession(s.file, s.id, title); } catch { return send(res, 409, { error: 'This session has no saved history yet. Try again in a moment.' }); }
       s.title = title; if (run) run.title = title; renamed.set(s.id, [++order, title]);
       if (done.has(s.id)) { done.set(s.id, nowS() + 5); await keep(); }   // a new name is not new work
+    } else if (parts[2] === 'color') {
+      if (b.color !== '' && !COLORS.includes(b.color)) return send(res, 400, { error: 'No such colour.' });
+      if (b.color) colors.set(s.id, b.color); else colors.delete(s.id);   // '': its project's again
+      await keep();
     } else if (parts[2] === 'terminal') {
       if (busy) return send(res, 409, { error: 'This session is working here. Stop it or let it finish, then open it in a terminal.' });
       if (terms.has(s.id)) return send(res, 409, { error: 'This session is already open in the terminal view.' });
@@ -1181,7 +1189,7 @@ async function api(req, res, url, who = null) {
       for (const [c, p] of prevOf) if (p === s.id) { if (prevOf.has(s.id)) prevOf.set(c, prevOf.get(s.id)); else prevOf.delete(c); }   // the thread closes over the gap
       prevOf.delete(s.id); rw.forget(s.id);
       deleted.add(s.id); runs.delete(s.id); dropAuto(s.id); workPaths.delete(s.id); dirsBySession.delete(s.id);
-      done.delete(s.id); own?.delete(s.id); unread.delete(s.id); await keep();
+      done.delete(s.id); own?.delete(s.id); unread.delete(s.id); colors.delete(s.id); await keep();
       state.sessions = state.sessions.filter(x => x.id !== s.id); givenProjects.delete(s.cwd);
       state.projects = await readProjects();
       src.writeCache({ profiles: state.profiles, sessions: state.sessions, projects: state.projects, next: state.next });

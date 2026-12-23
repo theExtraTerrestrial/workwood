@@ -450,6 +450,22 @@ test('handoff: a separate model writes it from the history, a new session goes o
   assert.deepEqual(s3.prs, ['https://github.com/acme/shop/pull/31']);   // the pull requests an earlier session of the thread named stay in its header
 });
 
+test('colours: a session has its project\'s until you give it one, you may take that away again, and a thread keeps its own', async () => {
+  const ids = [], col = async id => (await listed(id)).color;
+  try {
+    for (const t of ['one', 'two']) { const id = await newSession('colour ' + t); await idle(id); ids.push(id); assert.equal(await col(id), ''); }
+    assert.equal((await svc.call(`sessions/${ids[0]}/color`, { color: 'red' })).status, 400);
+    assert.equal((await svc.call(`sessions/${ids[0]}/color`, { color: 'olive' })).status, 200); assert.equal(await col(ids[0]), 'olive');
+    await svc.call(`sessions/${ids[1]}/color`, { color: 'rose' }); assert.equal((await svc.call(`sessions/${ids[1]}/color`, { color: '' })).status, 200); assert.equal(await col(ids[1]), '');
+    for (const [id, c] of [[ids[0], 'olive'], [ids[1], '']]) {
+      const had = new Set((await state()).sessions.map(s => s.id));
+      assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low', text: 'go on' })).status, 200);
+      const next = (await until(async () => (await state()).sessions.find(s => s.thread === 2 && !had.has(s.id)), 'the next session')).id;
+      ids.push(next); await idle(next); assert.equal(await col(next), c);
+    }
+  } finally { for (const id of ids) { await svc.call(`sessions/${id}/stop`, {}); await svc.call(`sessions/${id}/delete`, {}); } }
+});
+
 test('handoff: refused while the session works; a writer that fails leaves the session as it was', async () => {
   const id = await newSession('this one is SLOW');
   await until(async () => (await session(id)).run?.status === 'working', 'the turn to start');
@@ -3266,7 +3282,7 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.click(row, { button: 'right' });
-  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Pin', 'Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Reportaproblem…', 'Markdone', 'Delete']);
+  assert.deepEqual((await page.locator('#smenu > button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Pin', 'Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Reportaproblem…', 'Markdone', 'Delete']);
   await page.click('#smenu [data-do=rename]');
   assert.equal(await page.inputValue('#renIn'), 'Tidy the alpha readme');
   await page.keyboard.press('Escape');                                   // Escape leaves the name alone
@@ -5085,6 +5101,63 @@ ui('window: news about no session is on Home with its buttons, and marks Home on
     await page.waitForSelector('#wlDock .mor.am:has-text("need")'); assert.equal(await pip(), null);
     await svc.call(`sessions/${id}/answer`, { requestId: ask.id, action: 'deny' }); await idle(id); await svc.call(`sessions/${id}/delete`, {});
   } finally { await page.evaluate(() => { [updView, ccView, window.workwood, updAct] = window.was; ENV.list = []; ENV.st = {}; closeSettings(); localStorage.removeItem('ww.homeSeen'); render(); }); await page.setViewportSize({ width: 1440, height: 900 }); await toWall(); await offWall(); }
+}));
+
+ui('window: the sidebar has Home and the Wall side by side, and a foot whose buttons are as tall as each other', async () => {
+  await page.click('#newSess'); const box = q => page.locator(q).boundingBox(), h = await box('#newBtn'), w = await box('#wallBtn');
+  assert.ok(h.y === w.y && Math.abs(h.width - w.width) < 1 && w.x >= h.x + h.width);
+  assert.ok(await page.evaluate(() => ['newBtn', 'wallBtn'].every(i => { const x = document.querySelector('#' + i + ' span'); return x.scrollWidth <= x.clientWidth; })), 'both names fit');
+  await page.evaluate(() => { document.getElementById('pcb').hidden = false; });
+  const mid = [], tall = []; for (const q of ['#fLim', '#pcb', '#bGear']) { const b = await box(q); mid.push(b.y + b.height / 2); tall.push(b.height); }
+  assert.deepEqual(tall, [44, 44, 44]); assert.equal(new Set(mid).size, 1);
+  const foot = await box('.side-foot'), end = page.viewportSize().height; assert.ok(Math.abs((foot.y + end) / 2 - mid[0]) <= 1, 'in the middle, between the line and the window\'s edge');
+  await page.click('#wallBtn'); await page.waitForSelector('#wall:not([hidden])'); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
+  await page.click('#bServers'); await page.waitForSelector('#srvpg:not([hidden])'); await page.click('#wallBtn'); await page.waitForSelector('#wall:not([hidden])');   // from the Servers page too
+  await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' }); assert.equal(await page.locator('#srvpg').isVisible(), false);
+});
+
+ui('window: a new session in a short window: the projects scroll under the question and the message box, which stay', async () => {
+  const size = page.viewportSize(), dirs = [...Array(12)].map((_, i) => path.join(path.dirname(sb.projects.alpha), 'many-' + i)), known = n => page.waitForFunction(n => A.projects.filter(p => p.name.startsWith('many-')).length === n, n, { timeout: 15000 });
+  for (const d of dirs) fs.mkdirSync(d);
+  await page.setViewportSize({ width: 900, height: 480 });
+  try {
+    await page.click('#newSess'); await page.waitForSelector('#npT button');
+    await known(12); await page.fill('#npQ', 'many'); await page.waitForFunction(() => document.querySelectorAll('#npT button').length > 8);
+    const at = () => page.evaluate(() => ['hello', 'box', 'npQ'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().top))), was = await at();
+    await page.hover('#npT button >> nth=0'); await page.mouse.wheel(0, 2000); await page.waitForFunction(() => document.getElementById('npT').scrollTop > 0);
+    await page.mouse.wheel(0, 2000); await sleep(200);
+    assert.deepEqual(await at(), was); assert.ok(was[0] > 0); assert.equal(await page.evaluate(() => document.getElementById('conv').scrollTop), 0);
+    const last = await page.locator('#npT button').last().boundingBox(); assert.ok(last.y + last.height <= 480, 'the last one can be reached');
+  } finally { for (const d of dirs) fs.rmdirSync(d); await known(0); await page.setViewportSize(size); await page.click('#newBtn'); }
+});
+
+ui('window: a session\'s colour shows in the sidebar, its header, your messages and on the Wall; the tile changes it and the name', () => wide(async () => {
+  const ids = []; for (const t of ['one', 'two']) { const id = await newSession('colour ' + t); await idle(id); ids.push(id); }
+  const [id, two] = ids, col = async id => (await state()).sessions.find(s => s.id === id).color, bg = (f, sel) => f.locator(sel).first().evaluate(e => getComputedStyle(e).backgroundColor);
+  try {
+    await page.click(`.sess[data-id="${id}"]`); await page.waitForSelector('.me:has-text("colour one")');
+    await page.waitForSelector('#main[data-col="project"]'); const plain = await bg(page, '.me'); assert.equal(await page.locator(`.sess[data-id="${id}"] .cm`).count(), 0);   // its project's, with no mark of its own
+    // the sidebar's menu
+    await page.click(`.sess[data-id="${id}"]`, { button: 'right' }); await page.click('#smenu [data-setcol="teal"]');
+    await page.waitForSelector(`.sess[data-id="${id}"] .cm[data-col="teal"]`); await page.waitForSelector('#main[data-col="teal"] #hTile .tile[data-col="teal"]');
+    await until(async () => await col(id) === 'teal', 'the colour to be saved');
+    assert.notEqual(await bg(page, '.me'), plain);
+    // the tile in the header: a colour shows at once and the box stays; Enter keeps the name, Escape does not
+    await page.click('#hTile'); await page.click('#ncol [data-setcol="rose"]'); await page.waitForSelector('#main[data-col="rose"]');
+    assert.equal(await page.locator('#ncol [data-setcol].on').getAttribute('data-setcol'), 'rose');
+    await page.fill('#ncIn', 'Rosy session'); await page.press('#ncIn', 'Enter'); await page.waitForSelector('#ncol', { state: 'hidden' });
+    await until(async () => (await listed(id)).title === 'Rosy session', 'the name'); assert.equal(await page.locator('#title').innerText(), 'Rosy session');
+    await page.click('#hTile'); await page.fill('#ncIn', 'never mind'); await page.keyboard.press('Escape'); await page.waitForSelector('#ncol', { state: 'hidden' });
+    assert.equal(await page.locator('#title').innerText(), 'Rosy session');
+    // the Wall: the card and the pane together, and a right click on a card
+    await toWall(); await page.evaluate(ids => ids.forEach(i => wallShow(i)), ids); const f = await pane(id); await f.waitForSelector('#main[data-col="rose"]');
+    const card = `.wlcard[data-id="${id}"]`; assert.equal(await bg(page, card + ' .a'), await bg(f, '.head'));
+    await page.click(card, { button: 'right' }); await page.click('#ncol [data-setcol="sky"]'); await page.waitForSelector(card + '[data-col="sky"]'); await f.waitForSelector('#main[data-col="sky"]');
+    await page.keyboard.press('Escape');
+    await f.click('#hTile'); await f.click('#ncol [data-setcol=""]'); await page.waitForSelector(card + '[data-col="project"]'); await f.waitForSelector('#main[data-col="project"]'); assert.equal(await bg(page, card + ' .a'), await bg(f, '.head')); await until(async () => await col(id) === '', 'none');
+    // nothing of it on Home
+    await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); assert.equal(await page.locator('#main[data-col]').count(), 0);
+  } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
 ui('window: the Wall\'s scenes: chosen in place, still when asked, constellations found by drawing, and a game in the pond', () => wide(async () => {

@@ -199,7 +199,13 @@ const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
 const hueOf=name=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%360};
 const monogram=name=>(String(name).match(/[\p{L}\p{N}]/u)?.[0]||'?').toUpperCase();
-const tile=(name,c='')=>`<span class="tile ${c}" style="--h:${hueOf(name)}">${esc(monogram(name))}`;
+const tile=(name,c='',col='')=>`<span class="tile ${c}"${col?` data-col="${esc(col)}"`:''} style="--h:${hueOf(name)}">${esc(monogram(name))}`;
+// A session's colour (design/round119.html): its project's, unless you gave it one of its own. Its tile has the project's letter.
+const stile=s=>tile(s.project,'',s.color);
+const COLS=[['rose','Rose'],['orchid','Orchid'],['blue','Blue'],['sky','Sky'],['teal','Teal'],['olive','Olive']];
+const colOf=s=>s.color?`data-col="${s.color}"`:`data-col="project" style="--h:${hueOf(s.project)}"`;
+const swatches=s=>`<div class="cols" role="group" aria-label="Colour">${[...COLS,['',"The project's colour"]].map(([k,n])=>`<button data-setcol="${k}"${k?` data-col="${k}"`:''} class="${(s.color||'')===k?'on':''}" aria-label="${n}" aria-pressed="${(s.color||'')===k}" data-tip="${n}">${k?'':tile(s.project)+'</span>'}</button>`).join('')}</div>`;
+function setCol(s,c){if((s.color||'')===c)return;const was=s.color;s.color=c;render();if(inWall())renderWall();api(`sessions/${s.id}/color`,{color:c}).catch(e=>{s.color=was;render();if(inWall())renderWall();oops(e.message)})}
 const ago=mts=>{const s=Math.max(0,Date.now()/1000-mts);return s<90?'now':s<3600?Math.round(s/60)+'m':s<86400?Math.round(s/3600)+'h':Math.round(s/86400)+'d'};
 const until=ts=>{const s=Math.max(0,ts-Date.now()/1000);return s<3600?Math.max(1,Math.round(s/60))+'m':s<86400?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':Math.round(s/86400)+'d'};
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
@@ -461,8 +467,8 @@ function sessRow(s){
   const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`<em class="askl">${esc(askLabel(s.line))}</em>`
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
-  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
-    +`<span class="l1"><b>${esc(s.title)}</b>${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
+  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?stile(s)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
+    +`<span class="l1"><b>${esc(s.title)}</b>${s.color&&!need?`<i class="cm" data-col="${s.color}"></i>`:''}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
     +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
 }
 // Of a project's quiet sessions the three newest show; what works, is unread, pinned or open always does.
@@ -577,17 +583,36 @@ function openMenu(id,x,y){
   const s=A.sessions.find(z=>z.id===id);if(!s)return;
   closePops();V.menuFor=id;
   const m=$('smenu');
-  cardOff();m.innerHTML=`<button data-do="pin">${svg('pin')}${pinned(s)?'Unpin':'Pin'}</button><button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-do="report">${svg('flag')}Report a problem…</button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
+  cardOff();m.innerHTML=`<button data-do="pin">${svg('pin')}${pinned(s)?'Unpin':'Pin'}</button><button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-do="report">${svg('flag')}Report a problem…</button><hr>${swatches(s)}<hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
   m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
   document.querySelector(`.sess[data-id="${id}"]`)?.classList.add('mopen');
 }
 $('list').oncontextmenu=$('cfly').oncontextmenu=e=>{const b=e.target.closest('.sess[data-id]');if(!b||b.classList.contains('ren'))return;e.preventDefault();openMenu(b.dataset.id,e.clientX,e.clientY)};
 $('smenu').onclick=e=>{
   e.stopPropagation();const b=e.target.closest('[data-do]'),s=A.sessions.find(x=>x.id===V.menuFor);
+  const c=e.target.closest('[data-setcol]');if(c&&s){hideTip();closePops();return setCol(s,c.dataset.setcol)}
   if(b?.dataset.do==='copyid'&&s)return copyId(b,s);
   closePops();if(!b||!s)return;
   sessAct(b.dataset.do,s);
 };
+// The name and the colour in one small box: from the tile in a session's header, and a right click on a card of the Wall.
+// A colour shows at once; the name is kept on Enter or a click elsewhere, not on Escape.
+let NC=null;
+function nameBox(s,at){
+  closePops();hideTip();NC=s.id;const m=$('ncol');
+  m.innerHTML=`<input id="ncIn" maxlength="120" value="${esc(s.title)}" autocomplete="off" spellcheck="false" aria-label="Session name">${swatches(s)}`;m.hidden=false;
+  const r=at.getBoundingClientRect(),h=m.offsetHeight;m.style.left=Math.max(8,Math.min(r.left-4,innerWidth-m.offsetWidth-8))+'px';m.style.top=(r.bottom+10+h>innerHeight-8?Math.max(8,r.top-h-8):r.bottom+10)+'px';
+  $('ncIn').focus();$('ncIn').select()}
+function nameBoxOff(save){
+  if(!NC)return;const s=A.sessions.find(x=>x.id===NC),n=$('ncIn').value.replace(/\s+/g,' ').trim();NC=null;$('ncol').hidden=true;
+  if(save&&s&&n&&n!==s.title){s.title=n;render();if(inWall())renderWall();api(`sessions/${s.id}/rename`,{title:n}).catch(e=>oops(e.message))}}
+$('ncol').onclick=e=>{e.stopPropagation();const c=e.target.closest('[data-setcol]'),s=A.sessions.find(x=>x.id===NC);if(!c||!s)return;
+  hideTip();setCol(s,c.dataset.setcol);for(const b of $('ncol').querySelectorAll('[data-setcol]')){const on=b===c;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}};
+$('ncol').onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter'&&e.target.id==='ncIn'){e.preventDefault();e.stopPropagation();nameBoxOff(e.key==='Enter');if(!V.isNew&&!inWall())$('input').focus()}};
+document.addEventListener('pointerdown',e=>{if(NC&&!e.target.closest('#ncol,#hTile'))nameBoxOff(true)},true);
+addEventListener('blur',()=>setTimeout(()=>{if(NC&&document.activeElement?.tagName==='IFRAME')nameBoxOff(true)},0));   // a click into a pane of the Wall
+$('hTile').onclick=e=>{e.stopPropagation();const s=selSession();if(!s||V.isNew)return;NC?nameBoxOff(true):nameBox(s,$('hTile'))};
+$('wall').addEventListener('contextmenu',e=>{const c=e.target.closest('.wlcard[data-id]'),s=c&&A.sessions.find(x=>x.id===c.dataset.id);if(s){e.preventDefault();nameBox(s,c)}});
 // The session's ID, to name it to an agent: Claude Code keeps it as ~/.claude/projects/<folder>/<id>.jsonl. The row says
 // Copied for a moment, then the menu closes.
 function copyId(b,s){hideTip();Promise.resolve(copyText(s.id)).then(()=>{b.innerHTML=svg('check')+'Copied'+`<span class="k">${s.id.slice(0,8)}</span>`;b.classList.add('ok');setTimeout(closePops,700)}).catch(()=>oops("Couldn't copy the session ID"))}
@@ -654,6 +679,7 @@ $('dim').onclick=async e=>{
   try{await api(`sessions/${id}/delete`,{});A.sessions=A.sessions.filter(s=>s.id!==id);$('dim').hidden=true;leave(id)}
   catch(err){$('dim').hidden=true;oops(err.message)}
 };
+$('wallBtn').onclick=()=>{if(V.page)srvPageOff();setHome('wall')};
 $('newBtn').onclick=()=>{H.view='pick';localStorage.setItem('ww.home','pick');newSession()};
 // New session: just the message box and your projects to pick from; what was typed for a new session stays
 // (On the Wall it is a pane like any other.)
@@ -3028,7 +3054,7 @@ const autoCompact=()=>{if(innerWidth<1000)return true;
   return rest-pwPx(rest)<RZ.panel.conv};     // a side panel must leave the conversation room to read
 function fitSide(){const c=!PHONE&&(sidePref==='compact'||(sidePref==='auto'&&autoCompact()));if(c===V.compact)return;
   V.compact=c;document.querySelector('.app').classList.toggle('compact',c);hideTip();
-  $('bSide').innerHTML=svg(c?'panel-open':'panel');$('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';flyOff();renderList()}
+  $('bSide').innerHTML=svg(c?'panel-open':'panel');$('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('wallBtn').dataset.tip=c?'Wall':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';flyOff();renderList()}
 function setSide(p){sidePref=p;localStorage.setItem('ww.side',p);fitSide()}
 const toggleSide=()=>{const a=autoCompact();setSide(V.compact?(a?'full':'auto'):(a?'auto':'compact'))};
 $('bSide').onclick=toggleSide;
@@ -3433,7 +3459,7 @@ function placePop(m){
   m.classList.remove('down');m.style.maxHeight='';if(PHONE||!m.closest('.composer'))return;
   const b=m.parentElement.getBoundingClientRect(),pg=$('main').getBoundingClientRect(),up=b.top-pg.top-16,below=pg.bottom-b.bottom-16;
   m.classList.toggle('down',m.offsetHeight>up&&below>up);m.style.maxHeight=Math.min(innerHeight*.6,Math.max(m.classList.contains('down')?below:up,160))+'px'}
-function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('srvs').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
+function closePops(){nameBoxOff(true);document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('srvs').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
@@ -3444,7 +3470,7 @@ $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data
     try{await api('default-mode',{profile:who,mode:m});if(curProfile()===who)V.def.mode=m;renderComposer()}catch(err){oops(err.message)}}};
 // Menus close when you press anywhere outside them. (Listening for a click instead let a second click event, which some
 // windows deliver for one press, close a menu the moment it opened.)
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#srvs'))closePops()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#srvs,#ncol,#hTile'))closePops()});
 // The model menu on a profile's page: taken away without drawing the page again, so what you pressed still gets its click.
 const closePM=()=>{const m=$('spage').querySelector('.pmm'),was=PM;PM=false;m?.remove();return was&&!!m};
 document.addEventListener('pointerdown',e=>{if(PM&&!e.target.closest('.pmm,[data-pmenu]'))closePM()});
@@ -4023,7 +4049,7 @@ function todayCard(){
 function sinceCard(){
   const t0=dayStart(),rank=s=>s.status==='wait'?0:s.unread?1:s.status==='work'?2:3;
   const l=A.sessions.filter(s=>!s.done&&(rank(s)<3||s.mts>t0)).sort((a,b)=>rank(a)-rank(b)||(rank(a)?b.mts-a.mts:(a.waitNo||0)-(b.waitNo||0))).filter((s,i)=>i<3||rank(s)).slice(0,6);
-  return hcard('since','Since you looked',l.length?l.map(s=>`<button class="hr" data-sid="${s.id}">${tile(s.project)}</span><span class="gx"><b>${esc(s.title)}</b><small class="${s.status==='wait'?'w':''}">${esc(s.status!=='idle'?s.line:s.say||'Finished')}</small></span><time>${ago(s.mts)}</time></button>`).join(''):'<p>Nothing new.</p>');
+  return hcard('since','Since you looked',l.length?l.map(s=>`<button class="hr" data-sid="${s.id}">${stile(s)}</span><span class="gx"><b>${esc(s.title)}</b><small class="${s.status==='wait'?'w':''}">${esc(s.status!=='idle'?s.line:s.say||'Finished')}</small></span><time>${ago(s.mts)}</time></button>`).join(''):'<p>Nothing new.</p>');
 }
 function limitCards(){
   const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t]));
@@ -4362,7 +4388,7 @@ const wallBr=s=>s.branch&&!/^(main|master)$/.test(s.branch)?`<span class="wlbr">
 function wallCard(s){
   const st=wallSt(s),on=!!wallPane(s.id),away=s.outside||s.term,a=st==='wait'&&!on&&!away?s.ask:null,perm=a?.kind==='permission'&&!a.cut,busy=NOW.busy.has(s.id)?' disabled':'';
   const cmd=perm&&a.what?askWhat(s):'',line=away&&st!=='wait'?'In a terminal':cmd||(a?.q&&a.opts?a.q:st==='wait'||st==='work'?s.line:s.say||H.d?.words?.[s.id]?.text||(st==='done'?'Finished':'Quiet'));
-  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}"><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
+  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${stile(s)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
     +`<span class="f">${a?perm?`<button class="wlb p" data-nact="allow"${busy}>Allow once</button><button class="wlb" data-nact="deny"${busy}>Deny</button>`:`<button class="wlb" data-wc="${esc(s.id)}">${a.opts||a.kind!=='permission'?'Answer':'Review'}</button>`:wallBr(s)}<time>${ago(s.mts)}</time></span></div>`}
 function wallRow(){
   const l=A.sessions.filter(s=>!s.done),ids=new Set(l.map(s=>s.id)),rank=s=>({wait:0,work:1,done:2,idle:3})[wallSt(s)];
@@ -4513,11 +4539,12 @@ function renderHead(){
   const nw=V.isNew,s=selSession(),w=$('where');
   $('title').textContent=nw?(isHome()?'Home':'New session'):s?.title||'';
   renderPrs();linkLook();
-  $('hTile').hidden=nw||!s;if(nw||!s){w.innerHTML='';return}
+  $('hTile').hidden=nw||!s;{const m=$('main');if(nw||!s)delete m.dataset.col;else{m.dataset.col=s.color||'project';m.style.setProperty('--h',hueOf(V.place?.project||s.project))}}
+  if(nw||!s){w.innerHTML='';return}
   const pl=V.place||{project:s.project,worktree:null,branch:s.branch,cwd:s.cwd};
   // its project's tile, then where it works when that is not the project's main branch: the worktree, else the branch
   const pn=pl.project||s.project,wt=pl.worktree,br=pl.branch&&pl.branch!==wt&&(wt||!/^(main|master)$/.test(pl.branch))?pl.branch:null;
-  $('hTile').innerHTML=tile(pn);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd);
+  $('hTile').innerHTML=tile(pn,'',s.color);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd)+(PHONE?'':' · Click for the name and colour');
   fill(w,(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
     +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:'')
     +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:''));
@@ -4603,6 +4630,7 @@ $('hmenu').onclick=e=>{
   else if(k==='code')$('bCode').click();
   else if(k==='oterm')$('bOTerm').click();
   else if(k==='done')$('bDone').click();
+  else if(k==='rename')nameBox(s,$('hTile'));
   else sessAct(k,s);
 };
 applyPins();
@@ -4938,8 +4966,8 @@ function phDrawer(){
     return}
   if(phDr==='lims'){dr.innerHTML=head('Limits')+`<div class="plst">${roomOrder(A.profiles).map(p=>phProf(p).replace('<button','<div').replace('</button>','</div>')).join('')}</div><button class="pwide" data-act2="readlims" ${A.profiles.some(p=>p.reading)?'disabled':''}>${svg('refresh')}${A.profiles.some(p=>p.reading)?'Reading…':'Read again'}</button><div class="cap2">${limRead()}. Nothing is sent to Claude.</div>`;return}
   if(phDr==='pv'){dr.innerHTML=head(esc($('pName').textContent))+`<div class="plst">${item('fit','zoomout',V.pvFit?'Show at the phone’s width':'Fit the whole page','',$('stage').querySelector('iframe')?'':'disabled')}${$('stage').querySelector('iframe[data-find]')?item('pfind','search','Find in page'):''}${$('bRead').hidden?'':item('pread','spk','Read page aloud')}${item('prel','refresh','Refresh')}</div>`;return}
-  if(phDr==='name'&&s){dr.innerHTML=head('Rename')+`<label class="phfld"><input id="phNew" maxlength="120" value="${esc(s.title)}" autocomplete="off" aria-label="Session name"></label><button class="pwide pri" data-act2="save">Save</button>`;return}
-  if(phDr==='more'&&s){dr.innerHTML=head(esc(s.title))+`<div class="plst">${item('search','search','Search this thread')}${V.thread?item('recap','history','Recap'):''}${item('hand','arrow-r','Hand off to a new session','',`data-dho ${off?'disabled':''}`)}${item('rename','pencil','Rename')}${item('pin','pin',pinned(s)?'Unpin':'Pin')}${item('done',s.done?'refresh':'check',s.done?'Reopen':'Mark done','','data-ddone')}</div>`;return}
+  if(phDr==='name'&&s){dr.innerHTML=head('Name and colour')+`<label class="phfld"><input id="phNew" maxlength="120" value="${esc(s.title)}" autocomplete="off" aria-label="Session name"></label>${swatches(s)}<button class="pwide pri" data-act2="save">Save</button>`;return}
+  if(phDr==='more'&&s){dr.innerHTML=head(esc(s.title))+`<div class="plst">${item('search','search','Search this thread')}${V.thread?item('recap','history','Recap'):''}${item('hand','arrow-r','Hand off to a new session','',`data-dho ${off?'disabled':''}`)}${item('rename','pencil','Name and colour')}${item('pin','pin',pinned(s)?'Unpin':'Pin')}${item('done',s.done?'refresh':'check',s.done?'Reopen':'Mark done','','data-ddone')}</div>`;return}
   const seg=(k,list,cur)=>`<div class="pseg">${list.map(([v,n])=>`<button class="${v===cur?'on':''}" data-${k}="${esc(v)}" aria-pressed="${v===cur}">${esc(n)}</button>`).join('')}</div>`;
   const dm=V.def.model,de=V.def.effort,cur=curProfile();
   const models=MODELS.filter(x=>x[0]||!dm).map(([v,n])=>[v,n.split(' ')[0]]),effs=EFFORTS.filter(x=>x[0]||!de).map(([v,n])=>[v,n==='Medium'?'Med':n]);
@@ -4951,6 +4979,7 @@ function phDrawer(){
 async function phDrawerClick(e){
   const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
   if('dback' in d){phDr='main';return phDrawer()}
+  if('setcol' in d){const s=selSession(),n=$('phNew').value;if(s){setCol(s,d.setcol);phDrawer();$('phNew').value=n}return}
   if(d.act2){const s=selSession(),k=d.act2;
     if(k==='readlims'){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);return phDrawer()}
     if(k==='rename')return phOpen('name');
@@ -4980,10 +5009,10 @@ function phNeed(s){
   const body=a?.kind==='permission'&&a.what?`<p>${esc(s.line)}</p><pre>${esc(askWhat(s))}</pre><div class="phtwo">${a.cut?btn('Review','','p'):btn('Allow once','data-nact="allow"','p')}${btn('Deny','data-nact="deny"')}</div>`
     :a?.opts?`<p>${esc(a.q)}</p>`+(pics?`<div class="phtwo">${pics.join('')}</div>`:`<div class="phtwo">${a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join('')}</div>`)
     :`<p>${esc(s.line)}</p><div class="phtwo one">${btn(a?.q||a?.kind==='question'?'Answer':'Review','','p')}</div>`;
-  return `<div class="phneed" data-sid="${esc(s.id)}"><button class="hd1">${tile(s.project)}</span><b>${esc(s.title)}</b><time>${ago(s.mts)}</time></button>${body}</div>`}
+  return `<div class="phneed" data-sid="${esc(s.id)}"><button class="hd1">${stile(s)}</span><b>${esc(s.title)}</b><time>${ago(s.mts)}</time></button>${body}</div>`}
 function phHome(){
   const t0=dayStart(),l=A.sessions.filter(s=>!s.done),need=waiting().filter(s=>!s.done),work=l.filter(s=>s.status==='work').sort((a,b)=>b.mts-a.mts),fresh=l.filter(s=>s.status==='idle'&&(s.unread||s.mts>t0)).sort((a,b)=>b.unread-a.unread||b.mts-a.mts).slice(0,5);
-  const row=(s,sub,end)=>`<button class="phr" data-sid="${esc(s.id)}">${tile(s.project)}</span><span class="x"><b>${esc(s.title)}</b><small>${esc(sub)}</small></span>${end}</button>`,sec=(k,t,h)=>[k,`<section class="phs s-${k}"><h2>${t}</h2><div class="phlst">${h}</div></section>`];
+  const row=(s,sub,end)=>`<button class="phr" data-sid="${esc(s.id)}">${stile(s)}</span><span class="x"><b>${esc(s.title)}</b><small>${esc(sub)}</small></span>${end}</button>`,sec=(k,t,h)=>[k,`<section class="phs s-${k}"><h2>${t}</h2><div class="phlst">${h}</div></section>`];
   const P=[['say',`<div class="phsay"><h1>${phOff.on?'Can’t reach your PC':homeSays()}</h1><button class="ib" data-phg="settings" aria-label="Settings">${svg('cog')}</button></div>`]];
   if(phOff.on)return [...P,['off',`<section class="phs s-off"><div class="phlst"><div class="phr"><span class="x"><b>It may be asleep, or this phone is not on your home Wi-Fi.</b><small>This page comes back by itself once the PC answers.</small></span></div></div></section>`],
     ...(l.length?[sec('was','As it was at '+clock(phOff.at),[...need,...work,...fresh].slice(0,8).map(s=>row(s,s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||'',`<time>${ago(s.mts)}</time>`).replace('data-sid','data-was')).join('')||'<div class="phr">Nothing was going on.</div>')]:[])];

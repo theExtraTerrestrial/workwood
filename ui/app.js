@@ -199,9 +199,10 @@ const modelName=id=>{const known=MODELS.find(m=>m[0]===id)||MORE.find(m=>m[0]===
   const nums=p.filter(x=>/^\d+$/.test(x)),words=p.filter(x=>!/^\d+$/.test(x));return (words.map(w=>w[0].toUpperCase()+w.slice(1)).join(' ')+(nums.length?' '+nums.join('.'):'')+(big?' (1M)':'')).trim()||id};
 const hueOf=name=>{let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%360};
 const monogram=name=>(String(name).match(/[\p{L}\p{N}]/u)?.[0]||'?').toUpperCase();
-const tile=(name,c='',col='')=>`<span class="tile ${c}"${col?` data-col="${esc(col)}"`:''} style="--h:${hueOf(name)}">${esc(monogram(name))}`;
-// A session's colour (design/round119.html): its project's, unless you gave it one of its own. Its tile has the project's letter.
-const stile=s=>tile(s.project,'',s.color);
+const tile=(name,c='')=>`<span class="tile ${c}" style="--h:${hueOf(name)}">${esc(monogram(name))}`;
+// A session's colour (design/round119.html, round126.html): its project's, unless you gave it one of its own. A tile is always the project's;
+// in a list a small square has the colour you gave.
+const cmOf=s=>s.color?`<i class="cm" data-col="${s.color}"></i>`:'';
 const COLS=[['rose','Rose'],['orchid','Orchid'],['blue','Blue'],['sky','Sky'],['teal','Teal'],['olive','Olive']];
 const colOf=s=>s.color?`data-col="${s.color}"`:`data-col="project" style="--h:${hueOf(s.project)}"`;
 const swatches=s=>`<div class="cols" role="group" aria-label="Colour">${[...COLS,['',"The project's colour"]].map(([k,n])=>`<button data-setcol="${k}"${k?` data-col="${k}"`:''} class="${(s.color||'')===k?'on':''}" aria-label="${n}" aria-pressed="${(s.color||'')===k}" data-tip="${n}">${k?'':tile(s.project)+'</span>'}</button>`).join('')}</div>`;
@@ -467,8 +468,8 @@ function sessRow(s){
   const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`<em class="askl">${esc(askLabel(s.line))}</em>`
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
-  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?stile(s)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
-    +`<span class="l1"><b>${esc(s.title)}</b>${s.color&&!need?`<i class="cm" data-col="${s.color}"></i>`:''}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
+  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
+    +`<span class="l1"><b>${esc(s.title)}</b>${cmOf(s)}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
     +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
 }
 // Of a project's quiet sessions the three newest show; what works, is unread, pinned or open always does.
@@ -4049,7 +4050,7 @@ function todayCard(){
 function sinceCard(){
   const t0=dayStart(),rank=s=>s.status==='wait'?0:s.unread?1:s.status==='work'?2:3;
   const l=A.sessions.filter(s=>!s.done&&(rank(s)<3||s.mts>t0)).sort((a,b)=>rank(a)-rank(b)||(rank(a)?b.mts-a.mts:(a.waitNo||0)-(b.waitNo||0))).filter((s,i)=>i<3||rank(s)).slice(0,6);
-  return hcard('since','Since you looked',l.length?l.map(s=>`<button class="hr" data-sid="${s.id}">${stile(s)}</span><span class="gx"><b>${esc(s.title)}</b><small class="${s.status==='wait'?'w':''}">${esc(s.status!=='idle'?s.line:s.say||'Finished')}</small></span><time>${ago(s.mts)}</time></button>`).join(''):'<p>Nothing new.</p>');
+  return hcard('since','Since you looked',l.length?l.map(s=>`<button class="hr" data-sid="${s.id}">${tile(s.project)}</span><span class="gx"><b>${esc(s.title)}</b><small class="${s.status==='wait'?'w':''}">${esc(s.status!=='idle'?s.line:s.say||'Finished')}</small></span>${cmOf(s)}<time>${ago(s.mts)}</time></button>`).join(''):'<p>Nothing new.</p>');
 }
 function limitCards(){
   const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t]));
@@ -4388,7 +4389,7 @@ const wallBr=s=>s.branch&&!/^(main|master)$/.test(s.branch)?`<span class="wlbr">
 function wallCard(s){
   const st=wallSt(s),on=!!wallPane(s.id),away=s.outside||s.term,a=st==='wait'&&!on&&!away?s.ask:null,perm=a?.kind==='permission'&&!a.cut,busy=NOW.busy.has(s.id)?' disabled':'';
   const cmd=perm&&a.what?askWhat(s):'',line=away&&st!=='wait'?'In a terminal':cmd||(a?.q&&a.opts?a.q:st==='wait'||st==='work'?s.line:s.say||H.d?.words?.[s.id]?.text||(st==='done'?'Finished':'Quiet'));
-  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${stile(s)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
+  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
     +`<span class="f">${a?perm?`<button class="wlb p" data-nact="allow"${busy}>Allow once</button><button class="wlb" data-nact="deny"${busy}>Deny</button>`:`<button class="wlb" data-wc="${esc(s.id)}">${a.opts||a.kind!=='permission'?'Answer':'Review'}</button>`:wallBr(s)}<time>${ago(s.mts)}</time></span></div>`}
 function wallRow(){
   const l=A.sessions.filter(s=>!s.done),ids=new Set(l.map(s=>s.id)),rank=s=>({wait:0,work:1,done:2,idle:3})[wallSt(s)];
@@ -4544,7 +4545,7 @@ function renderHead(){
   const pl=V.place||{project:s.project,worktree:null,branch:s.branch,cwd:s.cwd};
   // its project's tile, then where it works when that is not the project's main branch: the worktree, else the branch
   const pn=pl.project||s.project,wt=pl.worktree,br=pl.branch&&pl.branch!==wt&&(wt||!/^(main|master)$/.test(pl.branch))?pl.branch:null;
-  $('hTile').innerHTML=tile(pn,'',s.color);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd)+(PHONE?'':' · Click for the name and colour');
+  $('hTile').innerHTML=tile(pn);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd)+(PHONE?'':' · Click for the name and colour');
   fill(w,(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
     +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:'')
     +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:''));
@@ -5009,10 +5010,10 @@ function phNeed(s){
   const body=a?.kind==='permission'&&a.what?`<p>${esc(s.line)}</p><pre>${esc(askWhat(s))}</pre><div class="phtwo">${a.cut?btn('Review','','p'):btn('Allow once','data-nact="allow"','p')}${btn('Deny','data-nact="deny"')}</div>`
     :a?.opts?`<p>${esc(a.q)}</p>`+(pics?`<div class="phtwo">${pics.join('')}</div>`:`<div class="phtwo">${a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join('')}</div>`)
     :`<p>${esc(s.line)}</p><div class="phtwo one">${btn(a?.q||a?.kind==='question'?'Answer':'Review','','p')}</div>`;
-  return `<div class="phneed" data-sid="${esc(s.id)}"><button class="hd1">${stile(s)}</span><b>${esc(s.title)}</b><time>${ago(s.mts)}</time></button>${body}</div>`}
+  return `<div class="phneed" data-sid="${esc(s.id)}"><button class="hd1">${tile(s.project)}</span><b>${esc(s.title)}</b>${cmOf(s)}<time>${ago(s.mts)}</time></button>${body}</div>`}
 function phHome(){
   const t0=dayStart(),l=A.sessions.filter(s=>!s.done),need=waiting().filter(s=>!s.done),work=l.filter(s=>s.status==='work').sort((a,b)=>b.mts-a.mts),fresh=l.filter(s=>s.status==='idle'&&(s.unread||s.mts>t0)).sort((a,b)=>b.unread-a.unread||b.mts-a.mts).slice(0,5);
-  const row=(s,sub,end)=>`<button class="phr" data-sid="${esc(s.id)}">${stile(s)}</span><span class="x"><b>${esc(s.title)}</b><small>${esc(sub)}</small></span>${end}</button>`,sec=(k,t,h)=>[k,`<section class="phs s-${k}"><h2>${t}</h2><div class="phlst">${h}</div></section>`];
+  const row=(s,sub,end)=>`<button class="phr" data-sid="${esc(s.id)}">${tile(s.project)}</span><span class="x"><b>${esc(s.title)}</b><small>${esc(sub)}</small></span>${cmOf(s)}${end}</button>`,sec=(k,t,h)=>[k,`<section class="phs s-${k}"><h2>${t}</h2><div class="phlst">${h}</div></section>`];
   const P=[['say',`<div class="phsay"><h1>${phOff.on?'Can’t reach your PC':homeSays()}</h1><button class="ib" data-phg="settings" aria-label="Settings">${svg('cog')}</button></div>`]];
   if(phOff.on)return [...P,['off',`<section class="phs s-off"><div class="phlst"><div class="phr"><span class="x"><b>It may be asleep, or this phone is not on your home Wi-Fi.</b><small>This page comes back by itself once the PC answers.</small></span></div></div></section>`],
     ...(l.length?[sec('was','As it was at '+clock(phOff.at),[...need,...work,...fresh].slice(0,8).map(s=>row(s,s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||'',`<time>${ago(s.mts)}</time>`).replace('data-sid','data-was')).join('')||'<div class="phr">Nothing was going on.</div>')]:[])];

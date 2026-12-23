@@ -2190,19 +2190,21 @@ html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){backgrou
 .rperr{margin:0 0 12px;font-size:12px;color:var(--hot)}.rdlg footer{display:flex;align-items:center;gap:12px}.rdlg footer p{flex:1;margin:0;font-size:12px;color:var(--faint)}
 .rpok{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r2);padding:14px;margin-bottom:12px}.rpok svg{width:20px;height:20px;color:var(--go);flex:none}.rpok b{font-weight:600;overflow-wrap:anywhere}
 
-/* ================= session colours (design/round119.html) =================
-   A session has its project's colour, quieter, or one of six you gave it: none of them amber, red, green or Iris, which mean
-   something. In full on the bar at the top of a session and of its card on the Wall, paler on your messages; in the sidebar
-   a small square, only on those you coloured. */
-:root{--hl:.385;--hk:.95;--bl:.315;--bk:.5;--ml:.74;--mk:1.5;--tl2:.8;--ti:#14181d}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--tl2:.47;--ti:#fff}
+/* ================= session colours (design/round119.html, round126.html) =================
+   A line is the project's colour, a fill is one you picked: six, none of them amber, red, green or Iris, which mean something.
+   The project's: a line under the header, an outline on your messages and on the card on the Wall. Yours: the header and your
+   messages filled, a band down the card's left side, and a small square in lists. The letter's tile is always the project's. */
+:root{--hl:.385;--hk:.95;--bl:.315;--bk:.5;--ml:.74;--mk:1.5;--pl:.58;--pc:.09}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--pl:.6;--pc:.1}
 [data-col=rose]{--hu:5;--ch:.085}[data-col=orchid]{--hu:325;--ch:.085}[data-col=blue]{--hu:260;--ch:.085}[data-col=sky]{--hu:218;--ch:.08}[data-col=teal]{--hu:175;--ch:.075}[data-col=olive]{--hu:118;--ch:.085}
-[data-col=project]{--hu:var(--h);--ch:.06}
-[data-col]{--sbar:oklch(var(--hl) calc(var(--ch)*var(--hk)) var(--hu));--smsg:oklch(var(--bl) calc(var(--ch)*var(--bk)) var(--hu));--smk:oklch(var(--ml) calc(var(--ch)*var(--mk)) var(--hu))}
-.tile[data-col]{background:oklch(var(--tl2) calc(var(--ch)*1.3) var(--hu));color:var(--ti)}
-.main[data-col] .head{background:var(--sbar)!important;border-bottom-color:transparent;--dim:var(--text);--faint:var(--text)}.main[data-col] .me{background:var(--smsg)}
+[data-col=project]{--pj:oklch(var(--pl) var(--pc) var(--h));--pj2:color-mix(in srgb,var(--pj) 65%,transparent)}
+[data-col]:not([data-col=project]){--sbar:oklch(var(--hl) calc(var(--ch)*var(--hk)) var(--hu));--smsg:oklch(var(--bl) calc(var(--ch)*var(--bk)) var(--hu));--smk:oklch(var(--ml) calc(var(--ch)*var(--mk)) var(--hu))}
+.main[data-col=project] .head{border-bottom:2px solid var(--pj)}.main[data-col] .me{border:1px solid var(--pj2,transparent)}
+.main[data-col]:not([data-col=project]) .head{background:var(--sbar)!important;border-bottom-color:transparent;--dim:var(--text);--faint:var(--text)}.main[data-col]:not([data-col=project]) .me{background:var(--smsg)}
 .htile{padding:0;border-radius:5px}.htile:hover,.htile:focus-visible{box-shadow:0 0 0 3px rgb(var(--ln)/.25);outline:none}
-.wlcard[data-col] .a{height:32px;margin:-10px -12px 0;padding:0 12px;border-radius:var(--r2) var(--r2) 0 0;background:var(--sbar)}.wlcard[data-col] .l{margin-top:3px}.wlcard[data-col] .f{height:26px;margin-bottom:-2px}.wlcard[data-col] .f .wlb{height:26px}
-.sess .cm{flex:none;align-self:center;width:8px;height:8px;border-radius:2.5px;background:var(--smk)}
+/* on a filled header the tile has a rim of the page's grey, so the two colours never touch */
+.main[data-col]:not([data-col=project]) .htile{box-shadow:0 0 0 3px var(--page)}.main[data-col]:not([data-col=project]) .htile:is(:hover,:focus-visible){box-shadow:0 0 0 3px var(--page),0 0 0 5px rgb(var(--ln)/.45)}
+.wlcard[data-col=project]::after{content:"";position:absolute;inset:0;border:1px solid var(--pj2);border-radius:inherit;pointer-events:none}.wlcard[data-col]:not([data-col=project]){padding-left:20px;background-image:linear-gradient(90deg,var(--smk) 8px,transparent 8px)}
+.cm{flex:none;align-self:center;width:8px;height:8px;border-radius:2.5px;background:var(--smk)}
 .ncol{position:fixed;z-index:40;box-sizing:border-box;width:270px;padding:12px;border-radius:var(--r3);background:var(--menu);box-shadow:0 0 0 1px var(--line),var(--sh2)}.ncol[hidden]{display:none}
 .ncol input{box-sizing:border-box;width:100%;height:36px;margin-bottom:12px;padding:0 10px;border:0;border-radius:var(--r1);background:var(--well);color:var(--text);font:500 14px var(--f);outline:none}.ncol input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .cols{display:flex;justify-content:space-between}.cols button,#smenu .cols button{flex:none;width:28px;height:28px;padding:0;border-radius:9px;background:var(--smk)}.cols button>.tile{width:100%;height:100%;border-radius:inherit;font-size:12px}

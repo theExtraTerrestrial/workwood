@@ -5136,12 +5136,13 @@ ui('window: a session\'s colour shows in the sidebar, its header, your messages 
   const [id, two] = ids, col = async id => (await state()).sessions.find(s => s.id === id).color, bg = (f, sel) => f.locator(sel).first().evaluate(e => getComputedStyle(e).backgroundColor);
   try {
     await page.click(`.sess[data-id="${id}"]`); await page.waitForSelector('.me:has-text("colour one")');
-    await page.waitForSelector('#main[data-col="project"]'); const plain = await bg(page, '.me'); assert.equal(await page.locator(`.sess[data-id="${id}"] .cm`).count(), 0);   // its project's, with no mark of its own
+    await page.waitForSelector('#main[data-col="project"]'); const plain = await bg(page, '.me'), head = await bg(page, '.head'), letter = await bg(page, '#hTile .tile'), line = (f, sel, k, at) => f.locator(sel).first().evaluate((e, [k, at]) => getComputedStyle(e, at)[k], [k, at]);
+    assert.equal(await line(page, '.head', 'borderBottomWidth'), '2px'); assert.notEqual(await line(page, '.me', 'borderTopColor'), 'rgba(0, 0, 0, 0)');   // lines, no fill assert.equal(await page.locator(`.sess[data-id="${id}"] .cm`).count(), 0);   // its project's, with no mark of its own
     // the sidebar's menu
     await page.click(`.sess[data-id="${id}"]`, { button: 'right' }); await page.click('#smenu [data-setcol="teal"]');
-    await page.waitForSelector(`.sess[data-id="${id}"] .cm[data-col="teal"]`); await page.waitForSelector('#main[data-col="teal"] #hTile .tile[data-col="teal"]');
+    await page.waitForSelector(`.sess[data-id="${id}"] .cm[data-col="teal"]`); await page.waitForSelector('#main[data-col="teal"]'); assert.equal(await bg(page, '#hTile .tile'), letter);   // the letter keeps its project's
     await until(async () => await col(id) === 'teal', 'the colour to be saved');
-    assert.notEqual(await bg(page, '.me'), plain);
+    assert.notEqual(await bg(page, '.me'), plain); assert.notEqual(await bg(page, '.head'), head);
     // the tile in the header: a colour shows at once and the box stays; Enter keeps the name, Escape does not
     await page.click('#hTile'); await page.click('#ncol [data-setcol="rose"]'); await page.waitForSelector('#main[data-col="rose"]');
     assert.equal(await page.locator('#ncol [data-setcol].on').getAttribute('data-setcol'), 'rose');
@@ -5151,10 +5152,11 @@ ui('window: a session\'s colour shows in the sidebar, its header, your messages 
     assert.equal(await page.locator('#title').innerText(), 'Rosy session');
     // the Wall: the card and the pane together, and a right click on a card
     await toWall(); await page.evaluate(ids => ids.forEach(i => wallShow(i)), ids); const f = await pane(id); await f.waitForSelector('#main[data-col="rose"]');
-    const card = `.wlcard[data-id="${id}"]`; assert.equal(await bg(page, card + ' .a'), await bg(f, '.head'));
+    const card = `.wlcard[data-id="${id}"]`; assert.match(await line(page, card, 'backgroundImage'), /8px/); assert.equal(await bg(page, card + ' .tile'), letter);   // a band, and the letter as it was
     await page.click(card, { button: 'right' }); await page.click('#ncol [data-setcol="sky"]'); await page.waitForSelector(card + '[data-col="sky"]'); await f.waitForSelector('#main[data-col="sky"]');
     await page.keyboard.press('Escape');
-    await f.click('#hTile'); await f.click('#ncol [data-setcol=""]'); await page.waitForSelector(card + '[data-col="project"]'); await f.waitForSelector('#main[data-col="project"]'); assert.equal(await bg(page, card + ' .a'), await bg(f, '.head')); await until(async () => await col(id) === '', 'none');
+    await f.click('#hTile'); await f.click('#ncol [data-setcol=""]'); await page.waitForSelector(card + '[data-col="project"]'); await f.waitForSelector('#main[data-col="project"]'); assert.equal(await line(page, card, 'backgroundImage'), 'none'); assert.equal(await line(page, card, 'borderTopWidth', '::after'), '1px'); assert.equal(await bg(f, '.head'), head); await until(async () => await col(id) === '', 'none');
+    if (process.env.SHOT) { await f.click('#ncol [data-setcol="rose"]'); await f.click('#hTile'); await page.waitForSelector(card + '[data-col="rose"]'); await page.mouse.move(5, 5); for (const t of ['light', 'dark']) { for (const x of page.frames()) await x.evaluate(t => { document.documentElement.dataset.theme = t; }, t); await sleep(300); await page.screenshot({ path: process.env.SHOT + t + '.png' }); } }
     // nothing of it on Home
     await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); assert.equal(await page.locator('#main[data-col]').count(), 0);
   } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }

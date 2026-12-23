@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Workwood — round 95: Home and the Wall, wireframe</title>
+<style>
+  :root{color-scheme:dark;--page:#0e0f11;--bg:#1b1c1f;--side:#17181a;--blk:#26282b;--line:#3d4045;--text:#e8e9ec;--dim:#b6b9c0;--faint:#8b8f98;--warn:#ffb955;--go:#4fd6a4;--btn:#e8e9ec;--ink:#17181a;--sky:#121316;--star:#4a4e56}
+  [data-theme=light]{color-scheme:light;--page:#e4e5e8;--bg:#fff;--side:#f4f5f7;--blk:#f1f2f5;--line:#c4c7cd;--text:#17191d;--dim:#4f545e;--faint:#646973;--warn:#8f5a00;--go:#0f7d5f;--btn:#17191d;--ink:#fff;--sky:#f7f7f9;--star:#b9bcc4}
+  *{box-sizing:border-box}[hidden]{display:none!important}
+  body{margin:0;background:var(--page);color:var(--text);font:13px/1.45 system-ui,"Segoe UI",sans-serif;padding-bottom:60px}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+  .top{display:flex;align-items:center;gap:8px;padding:22px 0 0}.top h1{font-size:15px;margin:0;flex:1}
+  h2{font-size:15px;margin:32px 0 2px}h2+p{margin:0 0 12px;color:var(--dim)}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;color:var(--faint)}
+  .tb{border:1px solid var(--line);border-radius:7px;padding:4px 11px;color:var(--dim)}.tb.on{background:var(--btn);color:var(--ink);border-color:var(--btn)}
+  .g{flex:1}.el{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app{height:700px;display:flex;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+  .side{width:190px;flex:none;background:var(--side);border-right:1.5px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:9px}
+  .side i{display:block;height:9px;border-radius:3px;background:var(--line)}.side span{color:var(--faint);font-size:12px}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+  .hd{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1.5px solid var(--line)}
+  .body{flex:1;overflow:auto;padding:16px 24px}.col{max-width:800px;margin:0 auto}
+  .h{display:flex;gap:8px;margin:18px 0 7px;font-size:12px;font-weight:600;color:var(--faint)}.h:first-child{margin-top:0}.h.w{color:var(--warn)}
+  .r{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--blk);margin-bottom:6px;min-width:0}
+  .r.thin{border:0;background:none;padding:4px 12px;margin:0;color:var(--dim)}
+  .t{width:20px;height:20px;border:1.5px solid var(--faint);border-radius:5px;flex:none;display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--faint)}
+  .r .x{flex:1;min-width:0}.r .x b,.r .x small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r .x b{font-weight:600}.r .x small{font-size:12px;color:var(--dim)}
+  code{font:12px ui-monospace,Consolas,monospace}
+  .b{border:1px solid var(--line);border-radius:7px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}.b.p{background:var(--btn);color:var(--ink);border-color:var(--btn)}
+  .th{width:46px;height:30px;border:1px solid var(--line);border-radius:4px;flex:none;background:repeating-linear-gradient(45deg,transparent 0 5px,var(--line) 5px 6px)}
+  .d{width:7px;height:7px;border-radius:50%;background:var(--go);flex:none}.d.w{background:var(--warn)}.d.o{background:none;box-shadow:inset 0 0 0 1.5px var(--go)}
+  .msg{flex:none;max-width:800px;width:calc(100% - 48px);margin:0 auto;border:1.5px solid var(--line);border-radius:11px;padding:11px 14px;color:var(--faint);background:var(--blk);display:flex}
+  .lim{max-width:800px;width:calc(100% - 48px);margin:7px auto 12px;display:flex;gap:16px;font-size:12px;color:var(--faint);flex:none}.lim u{text-decoration:none;color:var(--dim)}
+  /* the Wall */
+  .wall{background:var(--sky);display:block}
+  .star{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--star)}
+  .wt{position:absolute;left:18px;right:18px;top:14px;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--faint);z-index:1}
+  .clk{position:absolute;left:0;right:0;top:26%;text-align:center;font-size:64px;font-weight:200;color:var(--dim)}.clk small{display:block;font-size:12px;font-weight:400;color:var(--faint)}
+  .dock{position:absolute;left:18px;right:18px;bottom:16px}
+  .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .c{border:1.5px solid var(--line);border-radius:11px;background:var(--bg);padding:11px 12px;height:128px;display:flex;flex-direction:column;gap:5px;min-width:0;cursor:pointer}
+  .c.w{border-color:var(--warn)}.c.on{outline:2px solid var(--text);outline-offset:2px}.c.did{opacity:.5}
+  .c .a{display:flex;align-items:center;gap:7px;font-weight:600;min-width:0}.c p{margin:0;font-size:12px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.c .f{margin-top:auto;display:flex;gap:6px}
+  .run{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:12px;color:var(--dim)}.run span{display:flex;gap:7px;align-items:center}
+  .sheet{position:absolute;background:var(--bg);border:1.5px solid var(--line);border-radius:13px;display:flex;flex-direction:column;z-index:2;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.35)}
+  .sheet.side-r{right:18px;top:46px;width:460px;bottom:210px}.sheet.mid{left:50%;transform:translateX(-50%);top:46px;width:760px;max-width:calc(100% - 36px);bottom:210px}
+  .sheet .sh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600}
+  .sheet .sb{flex:1;overflow:auto;padding:14px}.sheet .sb p{margin:0 0 12px}.sheet pre{margin:0 0 12px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--dim)}
+  .made{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.made .th{width:120px;height:74px;margin-bottom:4px}
+  .sheet .sf{display:flex;gap:7px;padding:10px 14px;border-top:1px solid var(--line);align-items:center}.rep{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:5px 11px;color:var(--faint);font-size:12px}
+  @media(max-width:900px){.wrap{padding:0 12px}.side{display:none}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.c{height:112px}.sheet.side-r,.sheet.mid{left:12px;right:12px;top:42px;width:auto;max-width:none;transform:none;bottom:312px}.app{height:760px}.clk{top:14%}.r .th{display:none}}
+</style></head><body><div class="wrap">
+<div class="top"><h1>Round 95 · Home and the Wall, wireframe</h1><button class="tb" id="th">Light</button></div>
+
+<h2>Home</h2><p>Where you start and finish: what needs you, what came back, what is left over.</p>
+<div class="bar"><button class="tb on" data-h="busy">Busy</button><button class="tb" data-h="quiet">Quiet</button></div>
+<div class="app"><div class="side"><b>Home</b><span>+ New session</span><i style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i><i style="width:78%"></i></div>
+<div class="main"><div class="hd"><b>Home</b><span class="g"></span><button class="b" data-go>Open the Wall</button></div>
+<div class="body"><div class="col" id="home"></div></div>
+<div class="msg">Describe the task…<span class="g"></span>↑</div>
+<div class="lim"><span>work <u>34%</u></span><span>personal <u>12%, most room</u></span><span class="g"></span><span>Time</span></div></div></div>
+
+<h2 id="wallh">The Wall</h2><p>Focus mode: the sidebar goes, and you answer, review and reply without leaving. Click a card.</p>
+<div class="bar"><span>Review opens</span><button class="tb on" data-p="side-r">At the side</button><button class="tb" data-p="mid">In the middle</button><span class="g"></span><button class="tb" data-reset>Start over</button></div>
+<div class="app wall" id="wall"></div>
+</div>
+<script>
+const $=q=>document.querySelector(q),T=n=>`<span class="t">${n}</span>`;
+const S0=()=>[
+ {id:1,p:'ST',n:'Clear the image cache',k:'ask',c:'rails cache:clear',o:['Allow once','Deny']},
+ {id:2,p:'DS',n:'Pick a landing page',k:'ask',q:'Which direction should I take?',o:['Calm','Loud']},
+ {id:3,p:'BA',n:'Round the invoice totals',k:'done',q:'Totals now round per line. All 42 tests pass.',m:['invoice.html','3 files changed']},
+ {id:4,p:'MA',n:'Pull to refresh orders',k:'done',q:'It works on both lists. Should it also refresh the badge?',m:['orders.png','5 files changed']}];
+let S=S0(),open=null,place='side-r',home='busy';
+const running=[['ST','Speed up the product grid','Running tests','4m'],['DS','Write the getting-started page','Editing start.md','1m']];
+function drawHome(){
+ $('#home').innerHTML=home==='quiet'?`<div class="h">Loose ends</div>${loose()}`:
+ `<div class="h w">Needs you</div>
+ <div class="r">${T('ST')}<span class="x"><b>Clear the image cache</b><small><code>rails cache:clear</code></small></span><span class="b p">Allow once</span><span class="b">Deny</span></div>
+ <div class="r">${T('DS')}<span class="x"><b>Pick a landing page</b><small>Which direction should I take?</small></span><span class="b">Calm</span><span class="b">Loud</span></div>
+ <div class="h">Finished</div>
+ <div class="r">${T('BA')}<span class="x"><b>Round the invoice totals</b><small>Totals now round per line. All 42 tests pass.</small></span><span class="th"></span><span class="b">Reply</span><span class="b">Done</span></div>
+ <div class="r">${T('MA')}<span class="x"><b>Pull to refresh orders</b><small>It works on both lists. Should it also refresh the badge?</small></span><span class="th"></span><span class="b">Reply</span><span class="b">Done</span></div>
+ <div class="h">Running</div>${running.map(r=>`<div class="r thin"><span class="d"></span><span class="el">${r[1]}</span><span class="g"></span><span class="el">${r[2]}</span><span>${r[3]}</span></div>`).join('')}
+ <div class="h">Loose ends</div>${loose()}`;
+}
+const loose=()=>`<div class="r thin">${T('BA')}<span class="el">main</span><span class="g"></span><span>4 files not committed</span></div><div class="r thin">${T('ST')}<span class="el">new-checkout</span><span class="g"></span><span>3 commits not merged</span></div>`;
+const stars=[...Array(46)].map((_,i)=>`<i class="star" style="left:${(i*37.7)%98+1}%;top:${(i*23.3)%68+4}%"></i>`).join('');
+function drawWall(){
+ const s=S.find(x=>x.id===open),left=S.filter(x=>!x.did);
+ $('#wall').innerHTML=stars+`<div class="wt"><span>work 34%</span><span>personal 12%</span><span class="g"></span><button class="b" data-home>Back to Home</button></div>`
+ +(s?'':`<div class="clk">14:52<small>${left.length?left.length+' for you':'All quiet. Two are working.'}</small></div>`)
+ +(s?`<div class="sheet ${place}"><div class="sh">${T(s.p)}<span class="el">${s.n}</span><span class="g"></span><button class="b" data-x>Close · Esc</button></div>
+  <div class="sb">${s.c?`<p>Wants to run a command</p><pre>${s.c}</pre>`:`<p>${s.q}</p>`}${s.m?`<div class="made"><div><div class="th"></div>${s.m[0]}</div><div><div class="th"></div>${s.m[1]}</div></div>`:''}</div>
+  <div class="sf">${s.o?s.o.map((o,i)=>`<button class="b ${s.c&&!i?'p':''}" data-do="${o}">${o}</button>`).join('')+'<span class="rep">Or write…</span>':'<span class="rep">Reply…</span><button class="b" data-do="Done">Done</button>'}<button class="b" data-next>Next</button></div></div>`:'')
+ +`<div class="dock"><div class="cards">${S.map(x=>`<div class="c ${x.k==='ask'&&!x.did?'w':''} ${x.did?'did':''} ${x.id===open?'on':''}" data-c="${x.id}" tabindex="0" role="button"><span class="a"><i class="d ${x.k==='ask'?'w':'o'}"></i><span class="el">${x.n}</span></span><p>${x.did?x.did:x.c?`<code>${x.c}</code>`:x.q}</p><span class="f">${x.did?'':x.o?x.o.map((o,i)=>`<button class="b ${x.c&&!i?'p':''}" data-do="${o}">${o}</button>`).join(''):'<span class="b">Review</span>'}</span></div>`).join('')}</div>
+ <div class="run">${running.map(r=>`<span><i class="d"></i>${r[1]} · ${r[2]}</span>`).join('')}<span class="g"></span><b>+ New</b></div></div>`;
+}
+const next=()=>{const i=S.findIndex(x=>x.id===open),l=[...S.slice(i+1),...S.slice(0,i)].filter(x=>!x.did);open=l[0]?.id??null};
+document.onclick=e=>{const q=s=>e.target.closest(s);let b;
+ if(q('#th')){const l=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=l?'light':'dark';$('#th').textContent=l?'Dark':'Light';return}
+ if(b=q('[data-h]')){home=b.dataset.h;document.querySelectorAll('[data-h]').forEach(x=>x.classList.toggle('on',x===b));drawHome();return}
+ if(b=q('[data-p]')){place=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));open??=S.find(x=>!x.did)?.id??null;drawWall();return}
+ if(q('[data-reset]')){S=S0();open=null;drawWall();return}
+ if(q('[data-go]')){$('#wallh').scrollIntoView({behavior:'smooth'});return}if(q('[data-home]')){scrollTo({top:0,behavior:'smooth'});return}
+ if(q('[data-x]')){open=null;drawWall();return}if(q('[data-next]')){next();drawWall();return}
+ if(b=q('[data-do]')){const c=q('[data-c]'),x=S.find(x=>x.id===(c?+c.dataset.c:open));x.did=b.dataset.do==='Allow once'?'Allowed':b.dataset.do==='Deny'?'Denied':b.dataset.do;if(!c||x.id===open)next();drawWall();return}
+ if(b=q('[data-c]')){const x=S.find(x=>x.id===+b.dataset.c);if(!x.did){open=x.id;drawWall()}}};
+document.onkeydown=e=>{if(e.key==='Escape'){open=null;drawWall()}else if(e.key==='Enter'&&e.target.dataset?.c)e.target.click()};
+drawHome();drawWall();
+</script></body></html>

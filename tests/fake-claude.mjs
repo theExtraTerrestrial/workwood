@@ -492,8 +492,12 @@ async function turn(prompt, said = prompt, uuid) {
       return { type: 'tool_use', id: 'toolu_w' + i, name: 'Write', input: { file_path: path.join(dir, name), content: typeof body === 'string' ? body : '' } };
     })]);
     record({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: files.map((f, i) => ({ type: 'tool_result', tool_use_id: 'toolu_w' + i, content: 'ok' })) } });
+    if (/\bOUTSIDE\b/.test(prompt)) {   // outside the project only what the agent shows gets a picture
+      say(['light.html', 'dark.html', 'shot.png'].map((name, i) => ({ type: 'tool_use', id: 'toolu_s' + i, name: 'mcp__workwood__show', input: { file: path.join(dir, name) } })));
+      record({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: [0, 1, 2].map(i => ({ type: 'tool_result', tool_use_id: 'toolu_s' + i, content: 'Shown.' })) } });
+    }
     if (/\bASK\b/.test(prompt)) {
-      const r = await ask('AskUserQuestion', { questions: [{ question: 'Which mockup?', header: 'Pick', multiSelect: false, options: [{ label: 'Light', description: '' }, { label: 'Dark', description: '' }] }] });
+      const r = await ask('AskUserQuestion', { questions: [{ question: 'Which mockup?', header: 'Pick', multiSelect: false, options: [{ label: 'Light', description: '', preview: path.join(dir, 'light.html') }, { label: 'Dark', description: '', preview: path.join(dir, 'dark.html') }] }] });
       text('PICKED ' + JSON.stringify(r.updatedInput?.answers || r.message));
     } else text('Both directions are ready.');
     return finish('ok');

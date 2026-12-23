@@ -36,6 +36,8 @@ const P={
   file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   cog:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  cline:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+  ctable:'<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>',
   'chev-d':'<path d="m6 9 6 6 6-6"/>',
   'chev-u':'<path d="m18 15-6-6-6 6"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
@@ -110,7 +112,7 @@ const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     
   att:[],                                                                          // files waiting to go with the next message
   ch:null,side:null,sk:{key:null,list:null,err:null},chFile:null,chDiff:null,                                    // changed files in the project; the changes panel
   views:{},                                                                        // session -> 'chat' or 'term'
-  place:null,ans:null,skOpen:false,limBase:null,menuFor:null,renaming:null,renameText:'',caret:0,
+  place:null,ans:null,skOpen:false,costs:{},filesOpen:new Set(),menuFor:null,renaming:null,renameText:'',caret:0,
   // a thread: the sessions this one continues, those of them loaded, how many show above it, one looked at on its own, open handoffs
   thread:null,handing:null,older:new Map(),shown:0,focus:null,hopen:new Set(),olOpen:new Set(),hpick:{}};
 // Find in the conversation (Ctrl F): the matches in order, the one you're on, and the steps it opened to show one.
@@ -322,7 +324,7 @@ document.addEventListener('click',e=>{
 
 // Just enough Markdown for agent replies. Everything is escaped first.
 function md(src){
-  const blocks=[];let s=String(src).replace(/```[^\n]*\n([\s\S]*?)```/g,(_,c)=>{blocks.push(`<div class="cdb"><pre><code>${esc(c.replace(/\n$/,''))}</code></pre><button class="cpy" data-cpcode data-tip="Copy">${svg('copy')}</button></div>`);return `\u0000${blocks.length-1}\u0000`});
+  const blocks=[];let s=String(src).replace(/```([^\n]*)\n([\s\S]*?)```/g,(_,lang,c)=>{const ch=lang.trim()==='chart'&&readChart(c);blocks.push(ch?chartHtml(ch):`<div class="cdb"><pre><code>${esc(c.replace(/\n$/,''))}</code></pre><button class="cpy" data-cpcode data-tip="Copy">${svg('copy')}</button></div>`);return `\u0000${blocks.length-1}\u0000`});
   // A code span opens with a run of backticks and closes on a run of the same length, so `` a`b `` holds a backtick;
   // one space either side is padding. Its text is set aside first so bold and links never reach inside it.
   // Links are set aside the same way, before escaping, so an address keeps its & and a quote after it ends it.
@@ -345,15 +347,15 @@ function md(src){
     }
     while(stack.length)h+=`</li></${stack.pop().t}>`;return h};
   const flush=()=>{if(para.length){out.push('<p>'+para.map(inline).join('<br>')+'</p>');para=[]}if(list){out.push(listHtml(list.i));list=null}
-    if(table){out.push('<div class="tw"><table>'+table.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${inline(c)}</td>`:`<th>${inline(c)}</th>`).join('')+'</tr>').join('')+'</table></div>');table=null}};
+    if(table){const rows=table.slice(1),numCol=k=>k>0&&(table.al?.[k]==='r'||table.al?.[k]!=='l'&&rows.some(r=>r[k])&&rows.every(r=>!r[k]||/^[-–+~<>≈$€£]?\s?[\d.,\s]*\d\s?(%|[a-zA-Zµ]{1,3}|×)?$|^[-–—]$/.test(r[k].replace(/\*\*|`/g,''))));out.push('<div class="tw"><table>'+table.map((r,i)=>'<tr>'+r.map((c,k)=>{const n=numCol(k)?' class="n"':'';return i?`<td${n}>${inline(c)}</td>`:`<th${n}>${inline(c)}</th>`}).join('')+'</tr>').join('')+'</table></div>');table=null}};
   for(const line of s.split('\n')){
     let m;
-    if((m=line.match(/^\u0000(\d+)\u0000$/))){flush();out.push(blocks[+m[1]])}
+    if((m=line.match(/^\s*\u0000(\d+)\u0000$/))){flush();out.push(blocks[+m[1]])}
     else if(!line.trim())flush();
     else if((m=line.match(/^#{1,6}\s+(.*)/))){flush();out.push('<h4>'+inline(m[1])+'</h4>')}
     else if((m=line.match(/^([ \t]*)(?:[-*•]|(\d+)[.)])\s+(.*)/))){const t=m[2]?'ol':'ul',d=m[1].replace(/\t/g,'    ').length;
       if(para.length||table||(list&&d===0&&list.t!==t))flush();if(!list)list={t,i:[]};list.i.push({d,t,x:m[3]})}
-    else if(/^\s*\|.*\|\s*$/.test(line)){if(para.length||list)flush();if(!/^\s*\|[\s:|-]+\|\s*$/.test(line))(table=table||[]).push(line.trim().slice(1,-1).split('|').map(c=>c.trim()))}
+    else if(/^\s*\|.*\|\s*$/.test(line)){if(para.length||list)flush();const cs=line.trim().slice(1,-1).split('|').map(c=>c.trim());if(!/^\s*\|[\s:|-]+\|\s*$/.test(line))(table=table||[]).push(cs);else if(table)table.al=cs.map(c=>/^:-/.test(c)&&!/:$/.test(c)?'l':/[^:]:$/.test(c)&&!/^:/.test(c)?'r':'')}
     else if(list&&/^\s+\S/.test(line))list.i[list.i.length-1].x+=' '+line.trim();
     else{if(list||table)flush();para.push(line)}
   }
@@ -664,11 +666,11 @@ async function openSession(id,sending){
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;
-  V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
@@ -870,6 +872,9 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
 const shownAt=n=>{const t=$('thread'),el=t.querySelector(`:scope>[data-k="i${n}"]`);if(el)return el;for(const g of WK.values())if(g.items.has(n))return t.querySelector(`:scope>[data-k="i${g.n}"]`);return null};
 // Opens what holds an item that is folded away (a thing said on the way, a step), so it can be gone to.
 function unfold(n){for(const g of WK.values())if(g.items.has(n)){V.openTools.add(g.n);const c=g.chapters.find(c=>c.ns.includes(n));if(c)V.openTools.add(c.key);renderThread();return true}return false}
+// What the turn that ends at (or holds) this place took of the 5 hours, or null: kept by the message that began it.
+function turnCost(ix,items=V.items){for(let k=ix;k>=0;k--){const it=items[k];if(it.kind==='user'&&V.costs[it.uid])return V.costs[it.uid];if(it.kind==='done'&&k<ix)return null}return null}
+const costTxt=it=>{const k=V.items.indexOf(it),c=k>=0?turnCost(k):null;return c?.h5>0?` · <span data-tip="This turn took ${c.h5}% of your 5-hour limit"${c.shared?' data-tip-d="Other work on this profile ran at the same time and counts in it too."':''}>${c.h5}% of your 5 hours</span>`:''};
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
     let h='';
@@ -880,7 +885,7 @@ function itemPart(it,ix,since,latest){
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
     else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
-    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot"><span>${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time> · `:''}${dur(it.ms)}</span>${raBtn(it)}${cpTurn(it)}</div>`;
+    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot"><span>${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time> · `:''}${dur(it.ms)}${costTxt(it)}</span>${raBtn(it)}${cpTurn(it)}</div>`;
     else if(it.kind==='work'&&A.preview)h=workCards(it,latest);
     return h;
 }
@@ -901,13 +906,17 @@ function thumb(f,url=fileUrl(f)){
     :f.kind==='video'?`<video src="${u}#t=0.5" preload="metadata" muted></video><span class="play">${svg('play')}</span>`
     :svg('file');
 }
-// A file gets its card under the latest turn that touched it; earlier turns keep only a quiet line.
+// Under a turn: pictures of what is meant for you (what the agent showed, first, and pages and pictures it wrote into the
+// project), and one quiet line for the rest it made. A file gets its picture under the latest turn that touched it;
+// earlier turns keep only a line that names it.
 function workCards(it,latest){
-  // the ones that get a picture: a video or page before the stills that went into it
-  const cards=it.files.filter(f=>latest.get(f.path)===it.n).sort((a,b)=>(RANK[a.kind]??9)-(RANK[b.kind]??9)),old=it.files.filter(f=>latest.get(f.path)!==it.n);
-  const show=PHONE?cards:cards.slice(0,4),rest=cards.length-show.length,FI={page:'globe',image:'image',video:'film',pdf:'file'};
-  return `<div class="wmade">${show.length?`<div class="hero n${show.length}">${show.map((f,i)=>`<button class="hc ${i?'':'lead'}" data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}"><span class="ht k-${f.kind}">${thumb(f)}</span><span class="cap">${svg(FI[f.kind]||'file')}<b>${esc(f.name)}</b><span>${KIND[f.kind]}${folderOf(f)?' · '+esc(folderOf(f)):''}</span></span></button>`).join('')}</div>`:''}${rest>0?`<button class="morework" data-open="${esc(cards[show.length].path)}">and ${rest} more</button>`:''}${old.length?`<div class="sknote wk">${svg('file')}<span>Worked on ${old.map(f=>`<button data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}">${esc(f.name)}</button>`).join(', ')}</span></div>`:''}</div>`;
-}
+  const now=it.files.filter(f=>latest.get(f.path)===it.n),old=it.files.filter(f=>f.pic&&latest.get(f.path)!==it.n),pics=now.filter(f=>f.pic);
+  if(!pics.some(f=>f.spots))pics.sort((a,b)=>(RANK[a.kind]??9)-(RANK[b.kind]??9));
+  const show=PHONE?pics:pics.slice(0,4),rest=now.filter(f=>!show.includes(f)),FI={page:'globe',image:'image',video:'film',pdf:'file'};
+  const card=(f,i)=>`<button class="hc ${i?'':'lead'}" data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}"><span class="ht k-${f.kind}">${thumb(f)}</span><span class="cap">${svg(FI[f.kind]||'file')}<b>${esc(f.name)}</b><span>${KIND[f.kind]}${folderOf(f)?' · '+esc(folderOf(f)):''}</span></span></button>`;
+  const more=rest.length?`<button class="morework" data-files="${it.n}">${svg('file')}${show.length?`${plural(rest.length,'more file')}`:plural(rest.length,'file')}${svg(V.filesOpen.has(it.n)?'chev-u':'chev-d')}</button>${V.filesOpen.has(it.n)?`<div class="mfl">${rest.map(f=>`<button data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}">${svg(FI[f.kind]||'file')}<b>${esc(f.name)}</b><span>${esc(folderOf(f))}</span></button>`).join('')}</div>`:''}`:'';
+  if(!show.length&&!more&&!old.length)return '';
+  return `<div class="wmade">${show.length?`<div class="hero n${show.length}">${show.map(card).join('')}</div>`:''}${more}${old.length?`<div class="sknote wk">${svg('file')}<span>Worked on ${old.map(f=>`<button data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}">${esc(f.name)}</button>`).join(', ')}</span></div>`:''}</div>`}
 function fitThumbs(){document.querySelectorAll('.ht iframe').forEach(f=>{const w=f.parentNode.clientWidth,h=f.parentNode.clientHeight;if(!w)return;const k=w/1280;f.style.transform=`scale(${k})`;f.style.height=Math.ceil(h/k)+'px'})}
 new ResizeObserver(fitThumbs).observe($('thread'));
 function renderThread(){linkLook();WK.clear();
@@ -1588,7 +1597,7 @@ addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='find'||e.source!==p
    them. Matches are lit with the browser's highlight API, so nothing is written into the thread and a render keeps them. */
 const cfSteps=()=>localStorage.getItem('ww.findSteps')==='1';
 const cfCan=()=>!PHONE&&!!V.sel&&!V.isNew&&view()==='chat';
-const plainMd=t=>String(t||'').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|__|`/g,'').replace(/^#{1,6}\s+/gm,'');
+const plainMd=t=>String(t||'').replace(/```chart\n([\s\S]*?)```/g,(_,c)=>readChart(c)?.title||'').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|__|`/g,'').replace(/^#{1,6}\s+/gm,'');
 // lower case that keeps every character's length, so a place in the lowered text is the same place in the text
 const lower=t=>{const l=t.toLowerCase();return l.length===t.length?l:[...t].map(c=>{const x=c.toLowerCase();return x.length===c.length?x:c}).join('')};
 const cfCount=(s,q)=>{if(!q||!s)return 0;s=lower(s);let n=0,k=0;while((k=s.indexOf(q,k))>=0){n++;k+=q.length}return n};
@@ -1735,48 +1744,76 @@ function readRows(pf){if(!A.tts)return readGet();const v=pf.readVoice||'af_bella
       ${card('strip','Strip','Above the message box',`${base}<i class="sst hi"></i><i class="bx"></i>`)}${card('answer','Under the answer','In its foot line',`${base}<i class="ft hi"></i><i class="bx"></i>`)}${card('mini','Mini player','A card you can drag',`<i class="fl hi"></i>${ln(55)}<i class="bm"></i>${ln(85)}<i class="bx"></i>`)}</div></div>
     <div class="srow"><span>Read answers when a turn ends<small>Only in the session you're looking at.</small></span><i class="stog ${pf.readAuto?'on':''}" data-set="readauto"></i></div>`}
 
+/* ---------- charts and tables in an answer ----------
+   The agent writes a fenced block with the language `chart`, holding JSON (service/runs.mjs tells it the form):
+   {type:'line'|'bar'|'share', title, unit, x:[…], series:[{name,values:[…]}], mark:{x,label}}. One that does not hold
+   together stays what it is: a block of code. */
+function readChart(src){
+  let c;try{c=JSON.parse(src)}catch{return null}
+  if(!c||!['line','bar','share'].includes(c.type)||!Array.isArray(c.x)||!Array.isArray(c.series))return null;
+  const n=c.x.length;if(!n||n>400||!c.series.length||c.series.length>8)return null;
+  const series=c.series.map(s=>({name:String(s?.name??''),values:Array.isArray(s?.values)?s.values:[]}));
+  if(series.some(s=>s.values.length!==n||s.values.some(v=>v!==null&&!Number.isFinite(v)))||!series.some(s=>s.values.some(v=>v!==null)))return null;
+  const mk=c.mark&&c.x.findIndex(x=>String(x)===String(c.mark.x));
+  return {type:c.type,title:String(c.title||''),unit:String(c.unit||''),x:c.x.map(String),series,mark:mk>=0?{i:mk,label:String(c.mark.label||'')}:null}}
+const num=v=>v==null?'–':v.toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)>=100?0:Math.abs(v)>=1?2:4});
+const numAxis=v=>Math.abs(v)>=1e4?v.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1}):num(v);
+const PCT=new Set(['%','percent']);
+const withUnit=(v,u)=>v==null?'–':num(v)+(PCT.has(u)?'%':'');
+// even steps for an axis that holds these values; it starts at zero unless they all lie far above it
+function axisOf(lo,hi){
+  if(lo>=0&&lo<hi*.4)lo=0;if(lo===hi){hi+=Math.abs(hi)||1;if(lo>0)lo=0}
+  const raw=(hi-lo)/4,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw-1e-12),a=Math.floor(lo/st+1e-9)*st,out=[];
+  for(let v=a;out.length<12;v+=st){out.push(+v.toPrecision(12));if(v>=hi-1e-9)break}
+  return out}
+const chNums=c=>`<div class="tw"><table><tr><th></th>${c.series.map(s=>`<th class="n">${esc(s.name)}</th>`).join('')}</tr>${c.x.map((x,i)=>`<tr><td>${esc(x)}</td>${c.series.map(s=>`<td class="n">${withUnit(s.values[i],c.unit)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function lineSvg(c){
+  const W=PHONE?380:640,H=PHONE?190:214,vals=c.series.flatMap(s=>s.values).filter(v=>v!==null),ax=axisOf(Math.min(...vals),Math.max(...vals)),a0=ax[0],a1=ax[ax.length-1];
+  const wd=t=>t.length*6.6,n=c.x.length,direct=c.series.length<=4,ends=c.series.map(s=>{let i=n-1;while(i>=0&&s.values[i]===null)i--;return i});
+  const name=s=>c.series.length>1&&!PHONE?(s.name.length>16?s.name.slice(0,15)+'…':s.name):'';
+  const L=Math.max(24,...ax.map(v=>wd(numAxis(v))))+10,R=W-(direct?Math.max(...c.series.map((s,k)=>ends[k]<0?0:wd(numAxis(s.values[ends[k]]))+(name(s)?wd(name(s))+6:0)))+18:8),T=c.mark?.label?24:10,B=H-30;
+  const X=i=>n===1?(L+R)/2:L+6+i*(R-L-12)/(n-1),Y=v=>B-(v-a0)/(a1-a0)*(B-T),f=v=>+v.toFixed(1);
+  const every=Math.max(1,Math.ceil(n*(Math.max(...c.x.map(wd))+14)/(R-L)));
+  let h=ax.map(v=>`<line class="xgd" x1="${f(L)}" x2="${f(R)}" y1="${f(Y(v))}" y2="${f(Y(v))}"/><text x="${f(L-10)}" y="${f(Y(v)+4)}" text-anchor="end">${numAxis(v)}</text>`).join('');
+  h+=c.x.map((x,i)=>i%every?'':`<text x="${f(X(i))}" y="${H-8}" text-anchor="${n>1&&i===0?'start':'middle'}">${esc(x)}</text>`).join('');
+  if(c.mark){const x=X(c.mark.i),right=x-L<wd(c.mark.label)+12;h+=`<line class="xrf" x1="${f(x)}" x2="${f(x)}" y1="${T-14}" y2="${B}"/><text x="${f(x+(right?8:-8))}" y="${T-6}" text-anchor="${right?'start':'end'}">${esc(c.mark.label)}</text>`}
+  h+=`<line class="xhr" y1="${T}" y2="${B}"/>`;
+  c.series.forEach((s,k)=>{let run=[];const cl=`xc${k%4+1}${k>3?' xdash':''}`,draw=()=>{if(run.length>1)h+=`<polyline class="xln ${cl}" points="${run.map(i=>f(X(i))+','+f(Y(s.values[i]))).join(' ')}"/>`;else if(run.length)h+=`<circle class="xpt1 ${cl}" cx="${f(X(run[0]))}" cy="${f(Y(s.values[run[0]]))}" r="3"/>`;run=[]};
+    s.values.forEach((v,i)=>{if(v===null)draw();else run.push(i)});draw()});
+  if(direct){   // each line's last value and name at its end, kept apart where lines end close together
+    const at=c.series.map((s,k)=>({k,i:ends[k]})).filter(e=>e.i>=0).map(e=>({...e,y0:Y(c.series[e.k].values[e.i])})).sort((a,b)=>a.y0-b.y0);
+    at.forEach((e,i)=>{e.y=i?Math.max(e.y0,at[i-1].y+16):e.y0});for(let i=at.length-1,m=B+4;i>=0;i--){at[i].y=Math.min(at[i].y,m);m=at[i].y-16}
+    for(const e of at){const s=c.series[e.k];h+=`<circle class="xend xc${e.k+1}" cx="${f(X(e.i))}" cy="${f(e.y0)}" r="5"/><text class="xv" x="${f(X(n-1)+12)}" y="${f(e.y+4)}">${numAxis(s.values[e.i])}${name(s)?`<tspan dx="5" class="xnm">${esc(name(s))}</tspan>`:''}</text>`}}
+  return `<div class="xpt" data-x="${esc(JSON.stringify(c.x.map((x,i)=>+f(X(i)))))}" data-w="${W}" tabindex="0" role="img" aria-label="${esc(c.series.map(s=>{const v=s.values.filter(x=>x!==null);return `${s.name}: from ${num(v[0])} to ${num(v[v.length-1])}`}).join('. '))}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}</svg><div class="ctip" hidden></div></div>`}
+// Bars are rows: what it is, how long, how much. Two of a kind compare a muted one with the one in colour (before, now).
+function barRows(c){
+  const all=c.series.flatMap(s=>s.values).filter(v=>v!==null),lo=Math.min(0,...all),hi=Math.max(0,...all),span=hi-lo||1,one=c.series.length===1,total=all.reduce((a,v)=>a+v,0),sh=c.type==='share'&&one&&lo>=0&&total>0;
+  const cl=k=>one?'xc1':c.series.length===2?(k?'xc1':'xc0'):`xc${k%4+1}`;
+  return {cl,html:`<div class="tw"><table class="brs">${one&&!sh?'':`<tr><th></th><th></th>${c.series.map(s=>`<th class="n">${esc(s.name)}</th>`).join('')}${sh?'<th class="n">Share</th>':''}</tr>`}${c.x.map((x,i)=>`<tr><td>${esc(x)}</td><td class="br2"><span>${c.series.map((s,k)=>{const v=s.values[i];return `<i class="${cl(k)}" style="${v===null?'width:0':`width:${+(Math.abs(v)/span*100).toFixed(2)}%;margin-left:${+((Math.min(v,0)-lo)/span*100).toFixed(2)}%`}"></i>`}).join('')}</span></td>${c.series.map((s,k)=>`<td class="n">${k===c.series.length-1?`<b>${withUnit(s.values[i],c.unit)}</b>`:withUnit(s.values[i],c.unit)}</td>`).join('')}${sh?`<td class="n">${s100(c.series[0].values[i],total)}</td>`:''}</tr>`).join('')}</table></div>`}}
+const s100=(v,t)=>{const p=(v||0)/t*100;return p>0&&p<1?'<1%':Math.round(p)+'%'};
+function chartHtml(c){
+  const ln=c.type==='line'&&c.x.length>1,b=ln?null:barRows(c),sub=PCT.has(c.unit)?'':c.unit;
+  const keys=c.series.length>1?`<div class="lg2 ${ln?'':'sq'}">${c.series.map((s,k)=>`<span><i class="${ln?`xc${k%4+1}`:b.cl(k)}"></i>${esc(s.name)}</span>`).join('')}</div>`:'';
+  return `<figure class="fg">${c.title||ln?`<header><div><b>${esc(c.title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>${ln?`<button class="ib on" data-chv="0" aria-label="Chart" data-tip="Chart">${svg('cline')}</button><button class="ib" data-chv="1" aria-label="Numbers" data-tip="Numbers">${svg('ctable')}</button>`:''}</header>`:''}${ln?`<div class="cv0">${keys}${lineSvg(c)}</div><div class="cv1" hidden>${chNums(c)}</div>`:keys+b.html}</figure>`}
+// The values under the pointer, or at the place the arrow keys have moved to.
+function chHover(pt,i){
+  const tip=pt.querySelector('.ctip'),hr=pt.querySelector('.xhr'),X=pt._x||=JSON.parse(pt.dataset.x);if(i==null){tip.hidden=true;hr.style.opacity=0;pt._i=null;return}
+  if(pt._i===i)return;pt._i=i;hr.setAttribute('x1',X[i]);hr.setAttribute('x2',X[i]);hr.style.opacity=1;
+  const rows=[...pt.closest('.fg').querySelectorAll('.cv1 tr')],heads=[...rows[0].children].slice(1),row=[...rows[i+1].children];
+  tip.innerHTML=`<div>${row[0].innerHTML}</div>${heads.map((h,k)=>`<div><i class="xc${k%4+1}"></i><b>${row[k+1].innerHTML}</b>${h.innerHTML}</div>`).join('')}`;tip.hidden=false;
+  const x=X[i]*pt.clientWidth/pt.dataset.w;tip.style.left=(x+tip.offsetWidth+16>pt.clientWidth?Math.max(0,x-tip.offsetWidth-12):x+12)+'px'}
+$('thread').addEventListener('pointermove',e=>{const pt=e.target.closest('.fg .xpt');if(!pt)return;const r=pt.getBoundingClientRect(),X=pt._x||=JSON.parse(pt.dataset.x),at=(e.clientX-r.left)/r.width*pt.dataset.w;
+  let i=0;for(let k=1;k<X.length;k++)if(Math.abs(X[k]-at)<Math.abs(X[i]-at))i=k;chHover(pt,i)});
+$('thread').addEventListener('pointerout',e=>{const pt=e.target.closest('.fg .xpt');if(pt&&!pt.contains(e.relatedTarget))chHover(pt,null)});
+$('thread').addEventListener('focusout',e=>{if(e.target.matches?.('.fg .xpt'))chHover(e.target,null)});
+$('thread').addEventListener('keydown',e=>{if(!e.target.matches?.('.fg .xpt')||!/^Arrow(Left|Right)$/.test(e.key))return;e.preventDefault();e.stopPropagation();
+  const n=JSON.parse(e.target.dataset.x).length,d=e.key==='ArrowRight'?1:-1;chHover(e.target,Math.max(0,Math.min(n-1,(e.target._i??(d>0?-1:n))+d)))});
+$('thread').addEventListener('click',e=>{const b=e.target.closest('[data-chv]');if(!b)return;const f=b.closest('.fg'),v=b.dataset.chv;
+  for(const x of f.querySelectorAll('[data-chv]'))x.classList.toggle('on',x===b);f.querySelector('.cv0').hidden=v==='1';f.querySelector('.cv1').hidden=v==='0'});
+
 /* ---------- compare: a question about things the agent just made, with those things next to it ---------- */
-// Each option is shown with the file its preview names, the text the agent attached to it, or the file from this turn that
-// matchFiles finds for it. When nothing can be told apart that way, this turn's files are offered under their own names instead.
-const STOP=new Set('the a an and or of to in on with for by at as is it its this that one two all no not but from into than then only more less your you we our page file mockup mockups option version variant design html htm png svg jpg jpeg webp pdf'.split(' '));
-// The words of a name: "headerCompact-v2" is header, compact, v2 and 2.
-const nameWords=s=>String(s||'').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).flatMap(w=>{const m=/^([a-z]+)(\d+)$/.exec(w)||/^(\d+)([a-z]+)$/.exec(w);return m?[w,m[1],m[2]]:[w]});
-const textWords=s=>nameWords(s).filter(w=>!STOP.has(w)&&(w.length>1||/\d/.test(w)));
-const sameWord=(a,b)=>a===b||a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a));
-// Which of this turn's files each option is about, or null. In order of trust:
-//  1. the words that tell the files apart (not the ones every file shares, like "header" or "index"), in the file's path
-//     below the folder they share and in its title, against the option's label and then its description;
-//  2. a letter or number in the name (a, b, c; 1, 2, 3; v1, v2) that is the option's place in the list;
-//  3. what is left in the order it was written, when as many pages (or pictures) are left as options, and the files
-//     look like versions of one thing or the question is about choosing between such things.
-function matchFiles(options,files,ask=''){
-  const out=options.map(()=>null);if(!files.length||!options.length)return out;
-  const dirs=files.map(f=>f.path.split(/[\\/]/).slice(0,-1));let common=dirs[0].length;
-  for(const d of dirs){let i=0;while(i<common&&d[i]===dirs[0][i])i++;common=i}
-  const raw=files.map((f,i)=>dirs[i].slice(common).join(' ')+' '+f.name.replace(/\.[^.]+$/,''));
-  const own=files.map((f,i)=>({path:new Set(textWords(raw[i])),title:new Set(textWords(f.title))}));
-  const shared=new Set();
-  if(files.length>1)for(const k of ['path','title']){const n=new Map();own.forEach(o=>o[k].forEach(w=>n.set(w,(n.get(w)||0)+1)));
-    own.forEach(o=>{for(const w of o[k])if(n.get(w)===files.length){o[k].delete(w);shared.add(w)}})}
-  const ords=raw.map(r=>{const ws=nameWords(r).filter(w=>/^([a-h]|[1-9])$/.test(w));return ws.length===1?(/\d/.test(ws[0])?+ws[0]-1:ws[0].charCodeAt(0)-97):null});
-  const numbered=ords.filter(x=>x!==null),ordOk=numbered.length>1&&new Set(numbered).size===numbered.length;
-  const hits=(ws,set)=>ws.filter(w=>[...set].some(x=>sameWord(w,x))).length;
-  const score=(k,i)=>{const l=textWords(options[k].label),d=textWords(options[k].description);
-    return 4*hits(l,own[i].path)+3*hits(l,own[i].title)+hits(d,own[i].path)+hits(d,own[i].title)+(ordOk&&ords[i]===k?2:0)};
-  const pairs=[];options.forEach((o,k)=>files.forEach((f,i)=>{const s=score(k,i);if(s>0)pairs.push({k,i,s})}));
-  pairs.sort((x,y)=>y.s-x.s);
-  const usedF=new Set(),stuck=new Set();   // stuck: options and files with a tie at their best, which are left to no one
-  for(const p of pairs){if(out[p.k]||usedF.has(p.i)||stuck.has('k'+p.k)||stuck.has('i'+p.i))continue;
-    if(pairs.some(q=>q!==p&&q.s===p.s&&(q.k===p.k&&!usedF.has(q.i)||q.i===p.i&&!out[q.k]))){stuck.add('k'+p.k);stuck.add('i'+p.i);continue}
-    out[p.k]=files[p.i];usedF.add(p.i)}
-  const left=options.map((o,k)=>k).filter(k=>!out[k]);
-  const askWords=textWords(ask),about=usedF.size>0||askWords.some(w=>[...shared].some(x=>sameWord(w,x)))||/\b(mockups?|designs?|versions?|variants?|directions?|layouts?|looks?|styles?|drafts?|concepts?|options?|themes?)\b/i.test(ask);
-  if(left.length&&about&&(left.length>1||usedF.size))for(const kind of ['page','image']){
-    const rest=files.filter((f,i)=>!usedF.has(i)&&f.kind===kind);
-    if(rest.length===left.length){left.forEach((k,j)=>out[k]=rest[j]);break}
-  }
-  return out;
-}
+// An option is shown with the file it names, in its preview or in its own words, or with the text the agent attached to it.
+// One that names none is plain text: which file it could be about is not guessed.
 const pathOf=p=>String(p||'').trim().replace(/^`+|`+$/g,'').replace(/^file:\/\//,'').replace(/^\.\//,'');
 function compareSet(){
   const p=V.run?.pending;if(V.isNew||p?.kind!=='question')return null;
@@ -1789,11 +1826,9 @@ function compareSet(){
     return files.find(f=>f.path===t||f.path.replace(/\\/g,'/').endsWith(ends))||null};
   // (a path to a file it cannot show is not shown as text either)
   const isPath=o=>{const t=pathOf(o.preview);return !!t&&!/\s/.test(t.replace(/ /g,''))&&/\.(html?|svg|png|jpe?g|gif|webp|avif|mp4|webm|mov|m4v|pdf)$/i.test(t)};
-  const used=new Set(),of=q.options.map(o=>{const f=byPath(o);if(f){used.add(f.path);return {file:f}}return typeof o.preview==='string'&&o.preview.trim()&&!isPath(o)?{text:o.preview}:null});
-  const open=q.options.map((o,k)=>k).filter(k=>!of[k]),found=matchFiles(open.map(k=>q.options[k]),files.filter(f=>!used.has(f.path)),q.header+' '+q.question);
-  open.forEach((k,j)=>{if(found[j])of[k]={file:found[j]}});
-  let tabs=of.map((x,k)=>x&&{...x,opt:k,label:q.options[k].label}).filter(Boolean);
-  if(!tabs.length&&files.length>1&&files.length<=4)tabs=files.map(f=>({file:f,opt:null,label:f.name}));
+  const byName=o=>{const hit=files.filter(f=>new RegExp('(^|[^\\w.-])'+f.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w-]|\\.\\w)','i').test(`${o.label} ${o.description||''}`));return hit.length===1?hit[0]:null};
+  const of=q.options.map(o=>{const f=byPath(o)||byName(o);if(f)return {file:f};return typeof o.preview==='string'&&o.preview.trim()&&!isPath(o)?{text:o.preview}:null});
+  const tabs=of.map((x,k)=>x&&{...x,opt:k,label:q.options[k].label}).filter(Boolean);
   return tabs.length>1?{q,tabs}:null;
 }
 // The options of a question. When 2 to 4 of them match something the agent made, those are pictures you pick
@@ -1804,8 +1839,7 @@ function optionsHtml(q,set){
   const row=(o,k)=>`<button class="qopt" data-opt="${k}">${mark}${words(o)}${tabOf(k)>=0?`<span class="eye" data-big="${tabOf(k)}" data-tip="Open it beside the question">view</span>`:''}</button>`;
   const all=q.options.map((o,k)=>k),withPic=all.filter(k=>tabOf(k)>=0);
   if(withPic.length<2||withPic.length>4){
-    const loose=set&&set.tabs[0].opt===null;   // files nothing could be matched to by name: offered under their own names
-    return `<div class="qgrid ${q.options.length>4||set&&!loose?'one':''}">${all.map(k=>row(q.options[k],k)).join('')}</div>${loose?`<button class="qlook" data-big="0">${svg('monitor')}Look at the ${set.tabs.length} files it made</button>`:''}`;
+    return `<div class="qgrid ${q.options.length>4||set?'one':''}">${all.map(k=>row(q.options[k],k)).join('')}</div>`;
   }
   const pic=k=>{const t=set.tabs[tabOf(k)];
     return `<button class="qopt pic" data-opt="${k}"><span class="th ${t.file?(t.file.kind==='page'?'pg':''):'txt mono'}"${t.file?` data-tip="${esc(t.file.path)}"`:''}>${t.file?thumb(t.file):esc(t.text)}</span><span class="cap">${mark}${words(q.options[k])}</span><span class="big" data-big="${tabOf(k)}" data-tip="Open it large, beside the question">${svg('max')}</span></button>`};
@@ -1867,6 +1901,7 @@ $('thread').onclick=e=>{const st=e.target.closest('[data-astep]');if(st){const c
     c.querySelectorAll('[data-astep]').forEach(b=>b.classList.toggle('off',+b.dataset.astep!==k));c.querySelectorAll('.apage').forEach((p,j)=>p.hidden=j!==k);
     const cnt=c.querySelector('.cnt');if(cnt)cnt.textContent=`${k+1} of ${c.querySelectorAll('.apage').length} · Answered`;return}
   const pc=e.target.closest('.mpic');if(pc){const all=[...pc.parentNode.querySelectorAll('.mpic')];lbx={list:all.map(b=>b.querySelector('img').src),i:all.indexOf(pc)};hideTip();showPic();return}
+  const mf=e.target.closest('[data-files]');if(mf){const n=+mf.dataset.files;V.filesOpen.has(n)?V.filesOpen.delete(n):V.filesOpen.add(n);renderThread();return}
   const o=e.target.closest('[data-open]');if(o){showWork(o.dataset.open,!V.run?.pending);return}
   const ep=e.target.closest('[data-epath].ok');if(ep){if(getSelection().toString())return;e.preventDefault();hideTip();api('open-editor',{sessionId:V.sel,path:ep.dataset.epath}).catch(err=>oops(err.message));return}
   const fp=e.target.closest('[data-fpath]');if(fp){if(getSelection().toString())return;e.preventDefault();hideTip();const sid=V.sel;
@@ -2999,11 +3034,11 @@ const hasDraft=()=>!!$('input').value.trim()||V.att.length>0;
 function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send'),stuck=stop&&!!V.run?.stuck;if(b.dataset.i===(stop?'stop':'up')&&b.dataset.tip===(stuck?'Force stop':stop?'Stop':'Send'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stuck?'Force stop':stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
-let limT;
 // The line under the box in the width it has: all of it, or without the least of it (f1 to f8 in app.css), until it fits.
 let shelfT=0;
 function fitShelf(){const s=document.querySelector('.support');if(!s?.clientWidth)return;
-  for(let k=0;k<=8;k++){for(let i=1;i<=8;i++)s.classList.toggle('f'+i,i<=k);if(s.scrollWidth<=s.clientWidth)break}}
+  for(let k=0;k<=8;k++){for(let i=1;i<=8;i++)s.classList.toggle('f'+i,i<=k);
+    const last=[...s.children].filter(e=>e.getClientRects().length).pop();if(!last||s.scrollWidth<=s.clientWidth&&last.getBoundingClientRect().right<=s.getBoundingClientRect().right-parseFloat(getComputedStyle(s).paddingRight)+.5)break}}
 const fitSoon=()=>{cancelAnimationFrame(shelfT);shelfT=requestAnimationFrame(fitShelf)};
 new ResizeObserver(fitShelf).observe($('box'));
 function renderComposer(){
@@ -3022,10 +3057,10 @@ function renderComposer(){
   const mine=cur?Math.max(cur.h5||0,cur.d7||0):0;   // the dot is about this profile only; the others show their state in the menu
   $('pProfile').innerHTML=`${svg('user')}${mine>=80?`<i class="adot ${lvl(mine)}"></i>`:''}<span class="nm" data-i="${esc((cur?.name||'P').slice(0,1))}"><span>${esc(cur?.name||'Profile')}</span></span>${svg('chev-d','cv')}`;
   $('pProfile').dataset.tip=(nw?'The profile this session starts on':'The profile this conversation runs on. Pick another to continue on it.')+(mine>=100?' It has reached a limit.':mine>=80?' It is close to a limit.':'');
-  const b=V.limBase&&cur&&V.limBase.name===cur.name&&!working?V.limBase:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='';   // the emptier window, which a tight row lets go
+  const tc=!nw&&!working&&turnCost(V.items.length-1),b=tc&&cur&&tc.profile===cur.name&&cur.r5&&Math.abs(tc.r5-cur.r5)<600?tc:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='';   // the emptier window, which a tight row lets go
   // What the last turn took of the 5 hours: the tip of the bar, and the number beside the bars. A whole percent, as Claude tells it.
-  const took=b&&cur.h5>b.h5?cur.h5-b.h5:0;
-  const meter=(k,v,tip)=>v==null?'':`<span class="m ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="tk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
+  const took=b?.h5||0;
+  const meter=(k,v,tip)=>v==null?'':`<span class="m ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="mtk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
   // Both limits always, unless you turned that off (in the profile menu or Settings): then only one that is near.
   const lims=v=>A.prefs?.showLimits||v>=80;
   $('lim').innerHTML=cur?(lims(cur.h5)?meter('5h',cur.h5,took):'')+(lims(cur.d7)?meter('7d',cur.d7):''):'';
@@ -3145,7 +3180,7 @@ $('mProject').onclick=async e=>{
   else if('create' in t.dataset){try{const p=await api('projects',{name:$('mkName').value.trim()});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
 };
 const flipLimits=async()=>{try{A.prefs=await api('settings',{showLimits:!A.prefs?.showLimits})}catch(err){oops(err.message)}renderComposer();renderProfiles();renderSettings()};
-$('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);V.limBase=null;renderComposer()}};
+$('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
 $('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}
   if(e.target.closest('[data-usedef]'))return useDefault();
   if(e.target.closest('[data-mkdefm]')){const sm=shownModel(),se=shownEffort();return makeDefault({...(sm?{model:defValue(sm)}:{}),...(se?{effort:se}:{})})}
@@ -3159,7 +3194,6 @@ const grow=()=>{input.style.height='auto';input.style.height=Math.min(220,input.
 input.addEventListener('input',grow);
 input.addEventListener('input',()=>{slSel=0;renderSlash()});
 input.addEventListener('input',fitSend);
-input.addEventListener('input',()=>{if(V.limBase){V.limBase=null;clearTimeout(limT);limT=null;renderComposer()}});
 input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))return;if(escEsc(e))return;
   if(e.key==='Tab'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();const l=modeList().map(x=>x[0]).filter(v=>v!=='bypassPermissions'),i=l.indexOf(shownMode());pickMode(l[(i+1)%l.length]);return}   // as in Claude Code
   if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&queued().length&&input.selectionStart===0&&input.selectionEnd===0){e.preventDefault();takeBack();return}
@@ -3551,7 +3585,6 @@ async function sendText(text,asProfile,attachments){
   if(V.handing&&!V.isNew){oops('The handoff is being written; the conversation goes on in the new session.');return false}
   if(V.focus)V.focus=null;
   if(V.busy)return false;V.busy=true;oops('');
-  {const p=profile(asProfile||curProfile());clearTimeout(limT);limT=null;V.limBase=p&&p.h5!=null?{name:p.name,h5:p.h5,d7:p.d7}:null}
   const later=isWorking()&&V.run?.status==='working';   // the agent is busy: it waits in the queue, where it can still be changed
   const tmp=later?{id:'tmp'+(++qSeq),text,files:(attachments||[]).map(a=>a.name),tmp:true}:null;
   if(later){V.qLocal.push(tmp);renderQueue()}
@@ -4294,6 +4327,7 @@ function connect(){
     if(V.isNew){if(!V.profile)V.profile=startProfile()?.name;if(!V.project)V.project=A.projects[0]?.cwd||null}
     loadModels();render();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
   });
+  es.addEventListener('cost',take(d=>{if(d.sessionId!==V.sel)return;V.costs[d.uid]=d.cost;renderThread();renderComposer()}));
   es.addEventListener('run',take(d=>{if(d.sessionId!==V.sel)return;const end=!awayNow();const was=V.run?.status;V.run=d.run;if(V.ans&&d.run?.pending?.id!==V.ans)V.ans=null;
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
@@ -4327,7 +4361,7 @@ function phInit(){
   const pill=document.createElement('button');pill.className='phpill';pill.id='phPill';pill.onclick=e=>{e.stopPropagation();phOpen('main')};$('bAttach').after(pill);
   const use=document.createElement('button');use.className='phuse';use.id='phUse';use.hidden=true;pill.after(use);
   const ring=document.createElement('button');ring.className='ctx phctx';ring.id='phCtx';ring.hidden=true;use.after(ring);ring.onclick=e=>{e.stopPropagation();phOpen('ctx')};
-  use.onclick=e=>{e.stopPropagation();const n=use.dataset.to;if(!n)return;if(V.isNew){V.profile=n;loadDefaults()}else choose('profile',n);V.limBase=null;render()};
+  use.onclick=e=>{e.stopPropagation();const n=use.dataset.to;if(!n)return;if(V.isNew){V.profile=n;loadDefaults()}else choose('profile',n);render()};
   const sum=document.createElement('button');sum.className='phsum';sum.id='phSum';sum.onclick=()=>phOpen('main');$('box').after(sum);
   const d=document.createElement('div');d.id='phDim';d.className='phdim';d.hidden=true;d.innerHTML='<div class="phdr" id="phDr"></div>';document.body.appendChild(d);
   d.addEventListener('pointerdown',e=>{if(e.target===d)phClose()});$('phDr').onclick=phDrawerClick;
@@ -4486,7 +4520,7 @@ async function phDrawerClick(e){
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if('dback' in d){phDr='main';return phDrawer()}
   if(d.dproj){V.project=d.dproj;render();await loadDefaults()}
-  else if(d.dprof){if(V.isNew){V.profile=d.dprof;await loadDefaults()}else{choose('profile',d.dprof);V.limBase=null}render()}
+  else if(d.dprof){if(V.isNew){V.profile=d.dprof;await loadDefaults()}else{choose('profile',d.dprof)}render()}
   else if('dm' in d){choose('model',d.dm);renderComposer()}
   else if('de' in d){choose('effort',d.de);renderComposer()}
   else if(d.dmode){await pickMode(d.dmode)}

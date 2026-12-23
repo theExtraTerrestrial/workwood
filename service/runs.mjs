@@ -9,6 +9,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
+import { toolsFor } from './tools.mjs';
 
 export const runs = new Map(); // sessionId -> run
 let liveSeq = 1_000_000;        // live items are numbered above anything read from a file
@@ -22,9 +23,16 @@ const STUCK_AFTER = +process.env.WORKWOOD_STUCK_AFTER || 8000;
 const within = (p, ms = 3000) => Promise.race([Promise.resolve(p).catch(() => {}), sleep(ms)]);
 
 // Told to every session Workwood runs, after Claude Code's own instructions: how to ask so the window can show what you made.
-export const SHOW_NOTE = 'This session runs in Workwood, a window that shows the pages and pictures you make next to the conversation. '
+export const SHOW_NOTE = 'This session runs in Workwood, a window that shows your answers with pictures of what you made. '
+  + 'Call the `show` tool for each page, picture, video or PDF you made or updated for the user to look at; other files you make are only listed. '
   + 'When you ask the user to choose between files you made (mockups, pages, images), set each option\'s `preview` to the path of its file '
-  + 'and nothing else, so each option shows as that file to pick from.';
+  + 'and nothing else, so each option shows as that file to pick from; without it an option is plain text.\n\n'
+  + 'Workwood draws charts inside your answer. When the shape of numbers is the point (a trend, a ranking, a split of five or more values), put a fenced code block '
+  + 'with the language `chart` where it belongs in the text, holding only JSON:\n'
+  + '{"type":"line","title":"Response time","unit":"ms","x":["Jan","Feb"],"series":[{"name":"Median","values":[120,null]}]}\n'
+  + 'type is line (over time), bar (compare) or share (parts of a whole). At most four series, each with one value per x, null where one is missing. One unit per chart; use a '
+  + 'second chart for another unit. "mark":{"x":"Feb","label":"New server"} notes when something changed. Say the finding in words as well. For a few numbers just say them, and for '
+  + 'facts to look up use a Markdown table. Do not make a picture or a page of a chart unless asked.';
 // A question option whose preview is the path of a file that can be shown: that file, absolute.
 export function previewPath(preview, cwd) {
   let p = typeof preview === 'string' ? preview.trim().replace(/^`+|`+$/g, '').replace(/^file:\/\//, '') : '';
@@ -79,7 +87,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     run.lingering = false; run.status = 'working'; run.startedAt = Date.now(); run.activity = activity; run.turnOver = false;
     await readNotes(); sayState();
   };
-  run.resume = more => { wakeUp('Reading your message'); run.add(more); };
+  run.resume = more => { wakeUp('Reading your message'); run.add(more, true); };
 
   /* ---- background work: what still runs after its step returned ---- */
   const kindOf = (t, st) => st?.group === 'monitor' ? 'monitor' : /agent/.test(t.task_type || '') || st?.group === 'agent' ? 'agent' : 'shell';
@@ -182,14 +190,15 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   // finishes the step it is on; then Claude Code gets it, and reads it before its next step (or right after the turn).
   run.held = held.length ? held : existing?.held || [];   // left over from a turn you stopped: they still go
   const handOver = () => { const h = run.held.splice(0); for (const m of h) run.add(m.content); return h.length; };
-  run.add = more => {
+  run.add = (more, fresh = false) => {
     const uuid = randomUUID(); run.sent.add(uuid);
     inbox.push({ type: 'user', message: { role: 'user', content: more }, parent_tool_use_id: null, uuid, priority: 'next' });
     wake?.();
+    if (fresh) run.turnUid = uuid;   // a turn of its own; words added to a turn at work count with it
     sayItems(run.builder.user(more, new Date().toISOString(), uuid)); sayState();
   };
   // The prompt's id is chosen here, and Claude Code saves the message under it: a rewind names it.
-  const uid = randomUUID();
+  const uid = run.turnUid = randomUUID();
   async function* prompt() {
     yield { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, uuid: uid };
     while (!ended) {
@@ -213,7 +222,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           pathToClaudeCodeExecutable: claude,
           // a session that continues others (a thread): its handoff, and the tool that searches the earlier sessions
           systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
-          ...(thread?.mcp ? { mcpServers: { workwood: thread.mcp }, allowedTools: [thread.tool] } : {}),
+          ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null),
           settingSources: ['user', 'project', 'local'],
           stderr: d => { if (process.env.WORKWOOD_DEBUG) process.stderr.write(d); },
           onProcessSpawned: pid => { run.pid = pid; },   // what a force stop ends, with all it started

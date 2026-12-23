@@ -408,7 +408,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   const log = readLog(sb).slice(before);
   assert.ok(log.some(l => /model=haiku effort=low .*persist=no/.test(l)), log.join('|'));   // the writer: the model picked, saved nowhere
   assert.ok(log.includes('writer saw ["first we split the parser","no, keep the old API"]'), log.join('|'));
-  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__recall'), log.join('|'));    // the new session has the recall tool, allowed without asking
+  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall'), log.join('|'));    // the new session has the recall tool, allowed without asking
   const all = log.join('\n'), note = all.slice(all.indexOf('<handoff>'), all.indexOf('</handoff>'));
   assert.match(note, /## Decided\n- Keep the old API\./); assert.match(note, /## Your messages, word for word\n.*first we split the parser\n.*no, keep the old API/);
   assert.match(all, /This session continues an earlier session of the same work[^\n]*mcp__workwood__recall/);
@@ -421,7 +421,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   // every later turn of the new session starts with the handoff and the tool too
   before = readLog(sb).length;
   await svc.call(`sessions/${next}/send`, { text: 'and now? https://github.com/acme/shop/pull/31' }); await idle(next);
-  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__recall'), readLog(sb).slice(before).join('|'));
+  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall'), readLog(sb).slice(before).join('|'));
   assert.ok(readLog(sb).slice(before).includes('<handoff>'));
   // handed off again: the writer reads the handoff the session began from; the thread holds three
   before = readLog(sb).length;
@@ -1120,6 +1120,66 @@ test('previews: a picture a script made under a path no command names is offered
     assert.deepEqual((await readTranscript(write('s.jsonl', lines), 400, dir)).work.map(f => f.path), [shot]);
     assert.deepEqual((await readTranscript(write('long.jsonl', [...lines, ...padding]), 400, dir)).work.map(f => f.path), [shot]);   // early in a long session too
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('show: a file in the project is shown with its spot; words that are there twice are asked about, and what is outside is refused', async () => {
+  const { show, spotsOn } = await import('../service/tools.mjs');
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ww-show-'))), proj = path.join(dir, 'proj'), away = path.join(dir, 'away');
+  fs.mkdirSync(proj); fs.mkdirSync(away);
+  fs.writeFileSync(path.join(proj, 'cafe.html'), '<head><title>Book a table</title></head><nav>Menu</nav><a class="btn">Book a table</a><p>Sat 9:00 to 16:00 &amp; <b>more</b>over</p><h2>Book a table</h2><script>"hidden words"</script>');
+  fs.writeFileSync(path.join(proj, 'plain.html'), '<p>One line</p>'); fs.writeFileSync(path.join(proj, 'a.png'), 'x'); fs.writeFileSync(path.join(proj, 'a.txt'), 'x'); fs.writeFileSync(path.join(away, 'x.html'), 'x');
+  fs.symlinkSync(path.join(away, 'x.html'), path.join(proj, 'link.html'));
+  const own = new Set(), at = { bases: () => [proj], from: () => [proj], made: f => own.has(f) }, s = a => show(a, at);
+  try {
+    assert.deepEqual(s({ file: 'cafe.html' }), { text: 'Shown.' });
+    assert.deepEqual(s({ file: path.join(proj, 'cafe.html'), spot: 'sat 9:00  to 16:00 & moreover' }), { text: 'Shown, with the spot marked.' });   // entities, spaces and tags do not matter
+    const two = s({ file: 'cafe.html', spot: 'Book a table' });
+    assert.equal(two.error, true); assert.match(two.text, /2 times.*`nth`[^]*1\. Menu Book a table Sat[^]*2\. /);   // the title in <head> is not on the page
+    assert.equal(s({ file: 'cafe.html', spot: 'Book a table', nth: 2 }).error, undefined);
+    assert.match(s({ file: 'cafe.html', spot: 'Book a table', nth: 3 }).text, /no number 3/);
+    assert.match(s({ file: 'cafe.html', spot: 'hidden words' }).text, /not in the page's source/);              // a page with a script may still write it
+    assert.equal(s({ file: 'plain.html', spot: 'Two lines' }).error, true);
+    for (const f of ['gone.html', 'a.txt', '', path.join(away, 'x.html'), 'link.html']) assert.equal(s({ file: f }).error, true, f);
+    assert.equal(s({ file: 'a.png', spot: 'x' }).error, true);
+    own.add(path.join(away, 'x.html')); assert.equal(s({ file: path.join(away, 'x.html') }).error, undefined);   // the session made it
+    assert.equal(spotsOn('', 'x').length, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('previews: a picture is for what the agent showed or wrote into the project; the rest is only listed, and a refused one is neither', async () => {
+  const { Builder } = await import('../service/transcript.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-pics-')), proj = path.join(dir, 'proj'), tmp = path.join(dir, 'scratch'); fs.mkdirSync(proj); fs.mkdirSync(tmp);
+  const f = (d, n) => { const p = path.join(d, n); fs.writeFileSync(p, 'x'); return p; };
+  const wrote = f(proj, 'page.html'), scratch = f(tmp, 'try.html'), shown = f(tmp, 'final.html'), other = f(tmp, 'other.html'), shot = f(proj, 'shot.png');
+  const use = (id, name, input) => ({ type: 'tool_use', id, name, input }), done = (id, bad) => ({ type: 'tool_result', tool_use_id: id, content: 'x', ...(bad ? { is_error: true } : {}) });
+  try {
+    const b = new Builder(0, proj); b.user('make it', new Date().toISOString());
+    b.assistant({ content: [use('w1', 'Write', { file_path: wrote, content: '' }), use('w2', 'Write', { file_path: scratch, content: '' }), use('c1', 'Bash', { command: 'node shoot.mjs shot.png' }),
+      use('s1', 'mcp__workwood__show', { file: shown, spot: 'Hello', nth: 2, note: 'New' }), use('s2', 'mcp__workwood__show', { file: other })] }, new Date().toISOString());
+    b.results([done('w1'), done('w2'), done('c1'), done('s1'), done('s2', true)], new Date().toISOString()); b.toolsDone(new Date().toISOString());
+    const items = b.done(1000, new Date().toISOString()), files = items.find(i => i.kind === 'work').files;
+    assert.deepEqual(files.map(x => [x.name, !!x.pic]), [['final.html', true], ['page.html', true], ['try.html', false], ['shot.png', false]]);
+    assert.deepEqual(files[0].spots, [{ text: 'Hello', nth: 2, note: 'New' }]);
+    assert.deepEqual(b.items.filter(i => i.kind === 'tools').flatMap(i => i.tools).length, 3);   // showing is not a step
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('what a turn took of the 5 hours: the reading before it against the one after, unless the window began anew', async () => {
+  const { costOf } = await import('../service/costs.mjs'), r = 1_800_000_000;
+  assert.deepEqual(costOf({ h5: 31, r5: r, at: 1 }, { h5: 34, r5: r + 30, at: 2 }), { h5: 3, r5: r + 30 });
+  assert.deepEqual(costOf({ h5: 31, r5: r, at: 1 }, { h5: 31, r5: r, at: 2 }, true), { h5: 0, r5: r, shared: true });
+  assert.equal(costOf({ h5: 90, r5: r, at: 1 }, { h5: 2, r5: r + 18000, at: 2 }), null);
+  assert.equal(costOf({ h5: 31, r5: r, at: 1 }, { h5: 34, r5: r, at: 1 }), null);      // no newer reading
+  assert.equal(costOf(null, { h5: 34, r5: r, at: 2 }), null);
+  // a whole turn: the message that began it keeps its cost, over a restart too
+  await sleep(1700); await until(async () => (await state()).profiles.every(p => !p.reading), 'the readings before');   // the turn before this test is read 1.5 s after it ended
+  sb.usage.live = [37, 41];
+  try {
+    const id = await newSession('what does this cost'); await idle(id);
+    const s = await until(async () => { const x = await session(id); return Object.keys(x.costs || {}).length && x; }, 'the cost of the turn', 9000);
+    assert.equal(s.costs[s.items.find(i => i.kind === 'user').uid].h5, 3);
+    await until(() => /"h5":3/.test(fs.readFileSync(path.join(sb.home, '.cache', 'workwood', 'costs.json'), 'utf8')), 'the cost on disk');
+  } finally { sb.usage.live = [34, 41]; await svc.call('limits/refresh', { profile: 'live' }); await until(async () => (await state()).profiles.find(p => p.name === 'live').h5 === 34, 'the old reading back'); }
 });
 
 test('previews: files the agent wrote are listed, and served with their neighbours but nothing else', async () => {
@@ -2294,6 +2354,33 @@ ui('window: the line under the message box lets things go as it narrows, and nev
   } finally { await page.evaluate(() => { document.querySelector('.composer').style.width = ''; renderComposer(); }); }
 });
 
+ui('window: a chart in an answer is drawn, tells its values on hover and with the arrow keys, and as numbers; one that does not hold together stays code', async () => {
+  const draw = src => page.evaluate(s => { V.items = V.items.filter(i => i.n !== 9e6).concat({ kind: 'assistant', n: 9e6, text: s }); renderThread(); document.querySelector('[data-k=i9000000]').scrollIntoView(); }, src);
+  const c = o => '```chart\n' + JSON.stringify(o) + '\n```', T = '#thread>[data-k=i9000000] ';
+  const line = { type: 'line', title: 'Time <b>', unit: 'ms', x: ['Jan', 'Feb', 'Mar', 'Apr'], series: [{ name: 'Median', values: [120, null, 90, 80] }, { name: '95th', values: [400, 420, 300, 310] }], mark: { x: 'Mar', label: 'New server' } };
+  try {
+    await draw('Before.\n\n' + c(line) + '\n\nAfter.');
+    assert.equal(await page.locator(T + '.fg header b').innerText(), 'Time <b>');                          // text, never markup
+    assert.equal(await page.locator(T + 'polyline').count(), 2);                                             // the gap breaks the first line: a dot, then a line
+    assert.equal(await page.locator(T + 'circle.xpt1').count(), 1);
+    assert.match(await page.locator(T + '.xpt svg').textContent(), /New server/);
+    const b = await page.locator(T + '.xpt').boundingBox(); await page.mouse.move(b.x + 60, b.y + 60);
+    await page.waitForFunction(() => document.querySelector('[data-k=i9000000] .ctip:not([hidden])')?.textContent === 'Jan120Median40095th');
+    await page.mouse.move(5, 5); await page.waitForSelector(T + '.ctip', { state: 'hidden' });
+    await page.focus(T + '.xpt'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator(T + '.ctip').textContent(), 'Feb–Median42095th');
+    await page.click(T + '[data-chv="1"]'); assert.equal(await page.locator(T + '.xpt').isHidden(), true);
+    assert.deepEqual(await page.locator(T + '.cv1 tr:nth-child(3) td').allInnerTexts(), ['Feb', '–', '420']);
+    await draw(c({ type: 'share', title: 'Disk', unit: 'GB', x: ['videos', 'logs'], series: [{ name: 'Size', values: [300, 100] }] }) + '\n\n' + c({ type: 'bar', x: ['up', 'down'], series: [{ name: 'Change', values: [10, -10] }] }));
+    assert.deepEqual(await page.locator(T + '.fg >> nth=0 >> tr:nth-child(2) td.n').allInnerTexts(), ['300', '75%']);
+    assert.deepEqual(await page.locator(T + '.fg >> nth=1 >> .br2 i').evaluateAll(l => l.map(i => [i.style.marginLeft, i.style.width])), [['50%', '50%'], ['0%', '50%']]);
+    for (const bad of [{ ...line, series: [{ name: 'x', values: [1] }] }, { ...line, type: 'pie' }, { ...line, series: [{ name: 'x', values: [1, 2, 3, '4'] }] }]) { await draw(c(bad)); assert.equal(await page.locator(T + '.fg').count(), 0); assert.equal(await page.locator(T + 'pre').count(), 1); }
+    // a table: numbers to the right, words not
+    await draw('| Server | Cost | Note |\n|---|---|---|\n| Old | €20 | slow |\n| New | 1,240 | fast |');
+    assert.deepEqual(await page.locator(T + 'th').evaluateAll(l => l.map(t => t.className)), ['', 'n', '']);
+  } finally { await page.evaluate(() => { V.items = V.items.filter(i => i.n !== 9e6); renderThread(); }); }
+});
+
 ui('window: steps expand when the activity line is clicked', async () => {
   await page.click('.act');
   assert.match((await page.locator('.steps').innerText()).replace(/\s+/g, ' '), /Read README\.md/);
@@ -2870,13 +2957,10 @@ ui('window: a question whose options carry their own text shows that text in the
   await page.waitForSelector('.ai:has-text("ANSWERS")');
 });
 
-ui('window: mockups are matched to options by their folder and title, not only by a name the label contains', async () => {
-  await startNew('make header VARIANTS');
-  await page.waitForSelector('#qcard .qgrid.pics .qopt.pic');
-  assert.deepEqual(await page.locator('#qcard .qopt.pic b').allInnerTexts(), ['Compact', 'Tall']);
-  assert.equal(await page.frameLocator('#qcard .qopt.pic >> nth=0 >> iframe').locator('h1').innerText(), 'Compact one');   // v1/index.html, written second
-  assert.equal(await page.frameLocator('#qcard .qopt.pic >> nth=1 >> iframe').locator('h1').innerText(), 'Tall one');
-  await page.click('#qcard .qopt.pic:has-text("Tall") .cap'); await page.click('#qcard [data-act="send"]');
+ui('window: options that name no file are plain text, however well they would fit what the turn made', async () => {
+  await startNew('make header VARIANTS'); await page.waitForSelector('#qcard .qopt:has-text("Tall")');
+  assert.equal(await page.locator('#qcard .qopt.pic, #qcard .eye').count(), 0);
+  await page.click('#qcard .qopt:has-text("Tall")'); await page.click('#qcard [data-act="send"]');
   await page.waitForSelector('.ai:has-text("PICKED")');
 });
 

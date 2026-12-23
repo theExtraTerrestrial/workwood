@@ -28,6 +28,7 @@ import * as phone from './phone.mjs';
 import * as pc from './presence.mjs';
 import * as sv from './servers.mjs';
 import * as links from './links.mjs';
+import { costOf, setCost, costsFor } from './costs.mjs';
 import { createRequire } from 'node:module';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
@@ -116,7 +117,7 @@ function threadFor(id, h = ho.readHandoff(id), upTo = prevOf.get(id)) {
   if (!upTo) return null;
   const earlier = chainOf(upTo);
   const sessionsOf = async () => earlier.map((sid, i) => ({ file: state.sessions.find(x => x.id === sid)?.file || null, label: 'Session ' + (i + 1) })).reverse();
-  return { note: h ? ho.noteFor(h, earlier.length + 1) : null, mcp: ho.recallServer(sessionsOf), tool: ho.RECALL };
+  return { note: h ? ho.noteFor(h, earlier.length + 1) : null, earlier: sessionsOf };
 }
 // When a session was last worked on: its last reply. Not the file's time: Claude Code adds bookkeeping lines to it
 // whenever the session is only opened and closed (Workwood counting its context, its process ending after a handoff),
@@ -141,11 +142,41 @@ const emit = (type, data) => {
   if (type === 'turn-end') { unread.add(data.sessionId); keep(); }   // until a window says it was seen
   if (type === 'bg-failed') { unread.add(data.sessionId); keep(); pushState(); }   // something left running failed after the turn
   if (type === 'turn-end') setTimeout(() => { refreshAll(); refreshLive(); }, 800); // titles, owners and usage may have changed
-  if (type === 'turn-end') { const p = state.profiles.find(x => x.name === runs.get(data.sessionId)?.profile); if (p) setTimeout(() => readings.add([p]), 1500); }   // what the turn cost
+  if (type === 'turn-end') { const p = state.profiles.find(x => x.name === runs.get(data.sessionId)?.profile); if (p) setTimeout(() => readings.add([p]), 1500); }
+  if (type === 'turn-end') costEnd(data.sessionId);
+  if (type === 'run' && data.run?.status === 'working') costStart(data.sessionId);
   if (type === 'turn-end') { noteStop(runs.get(data.sessionId)); planAuto(runs.get(data.sessionId)); nameLater(data.sessionId); }
   if (type === 'run' && data.run?.status !== 'stopped') dropAuto(data.sessionId);   // a new turn, however it began, answers the wait
   if (type === 'run' || type === 'turn-end') phoneNews(type, data);
 };
+
+// What a turn took of the 5 hours: the reading its profile had as it began, against the first one after it ended. Other work
+// on the profile in between counts in the difference, and the cost says so.
+const lastBusy = new Map(), costing = [];   // profile -> when each of its sessions last worked, by session; turns waiting for the reading after them
+const h5Now = name => { const p = state.profiles.find(x => x.name === name), r = readout.get(name); return r && r.h5 != null ? { h5: r.h5, r5: r.r5, at: r.at } : p?.h5 != null ? { h5: p.h5, r5: p.r5, at: p.at || 0 } : null; };
+function costStart(id) {
+  const run = runs.get(id); if (!run?.profile) return;
+  if (!lastBusy.has(run.profile)) lastBusy.set(run.profile, new Map());
+  lastBusy.get(run.profile).set(id, Infinity);
+  if (run.costUid !== run.turnUid) { run.costUid = run.turnUid; run.costFrom = h5Now(run.profile); run.costBegan = performance.now(); }
+}
+function costEnd(id) {
+  const run = runs.get(id), now = performance.now(); if (!run?.profile || !run.turnUid || !run.costFrom) return;
+  lastBusy.get(run.profile)?.set(id, now);
+  const shared = [...(lastBusy.get(run.profile) || [])].some(([sid, t]) => sid !== id && t > run.costBegan);
+  const c = { id, uid: run.turnUid, profile: run.profile, from: run.costFrom, shared, ended: now };
+  const had = costing.findIndex(x => x.uid === c.uid); if (had >= 0) costing.splice(had, 1);
+  costing.push(c);
+}
+function costRead(name) {
+  const now = h5Now(name);
+  for (let i = costing.length - 1; i >= 0; i--) {
+    const c = costing[i]; if (c.profile !== name || performance.now() - c.ended < 1000) continue;   // a reading that was already on its way as the turn ended says nothing of it
+    costing.splice(i, 1);
+    const cost = costOf(c.from, now, c.shared); if (!cost) continue;
+    setCost(c.uid, { ...cost, profile: name }); emit('cost', { sessionId: c.id, uid: c.uid, cost: { ...cost, profile: name } });
+  }
+}
 
 // Limits, read by Workwood itself (see usage.mjs). A reading newer than the one in the profile list wins; a
 // window whose reset time has passed counts as empty. `reading`: names in the queue. `failed`: why the last
@@ -205,7 +236,7 @@ async function nameLater(id) {
 const readings = usage.makeQueue((name, ev) => {
   if (ev.queued || ev.reading) reading.add(name); else reading.delete(name);
   if (ev.error) failed.set(name, ev.error);
-  else if (ev.at) { failed.delete(name); readout.set(name, { h5: ev.h5, d7: ev.d7, r5: ev.r5, r7: ev.r7, at: ev.at }); state.profiles = state.profiles.map(withReadout); }
+  else if (ev.at) { failed.delete(name); readout.set(name, { h5: ev.h5, d7: ev.d7, r5: ev.r5, r7: ev.r7, at: ev.at }); state.profiles = state.profiles.map(withReadout); costRead(name); }
   pushState(); watchLimits();
 });
 // Profiles being added: their folder exists, but they are not listed until the sign-in has landed in it.
@@ -733,7 +764,7 @@ async function api(req, res, url, who = null) {
     // come back as idle beside items from before it ended (the next read, or the event stream, brings the rest).
     const now = { context: run?.context || t.context, model: run?.builder.model || t.model, effort: run?.effort || t.effort, mode: run?.mode || t.mode || null, run: publicRun(run) };
     const next = [...prevOf].find(([, p]) => p === s.id)?.[0], cont = next && state.sessions.find(x => x.id === next);   // handed off: where the thread goes on
-    return send(res, 200, { ...t, seq, place, ...now, thread: await threadInfo(s.id), handing: handing.get(s.id) || null, rewound: rewoundOf(s.id), continued: cont ? { id: cont.id, n: chainOf(cont.id).length } : null, defaults: await src.defaultsFor(s.cwd, run?.profile || s.profile, state.profiles) });
+    return send(res, 200, { ...t, seq, place, ...now, costs: costsFor(t.items.filter(i => i.uid).map(i => i.uid)), thread: await threadInfo(s.id), handing: handing.get(s.id) || null, rewound: rewoundOf(s.id), continued: cont ? { id: cont.id, n: chainOf(cont.id).length } : null, defaults: await src.defaultsFor(s.cwd, run?.profile || s.profile, state.profiles) });
   }
   if (req.method === 'GET' && parts[0] === 'speak') {   // one sentence, read aloud: a WAV clip
     if (!speech.available()) return send(res, 404, { error: 'Read aloud is not set up yet: get Kokoro in Settings, Speech.' });

@@ -178,7 +178,7 @@ function keepPicture(part) {
 
 export class Builder {
   constructor(seq = 0, cwd = null, { keepOutput = false } = {}) {
-    this.items = []; this.context = null; this.lastTool = null; this.seq = seq; this.fresh = new Map(); this.groups = []; this.cwd = cwd; this.named = [];
+    this.items = []; this.context = null; this.lastTool = null; this.seq = seq; this.fresh = new Map(); this.direct = new Set(); this.shows = new Map(); this.groups = []; this.cwd = cwd; this.named = [];
     this.cmdFrom = null;                        // when the turn's first command started
     this.steps = new Map();                     // tool_use id -> the step and the item it is drawn in
     this.asks = new Map();                      // tool_use id -> the questions of a card, until it is answered
@@ -194,6 +194,7 @@ export class Builder {
     const changed = new Set(), at = ts ? Date.parse(ts) : Date.now();
     for (const r of content) {
       if (r?.type !== 'tool_result') continue;
+      if (r.is_error && this.shows.delete(r.tool_use_id)) continue;
       if (this.asks.has(r.tool_use_id)) {   // the card answered: what you picked or wrote stays in the thread, as yours
         const qs = this.asks.get(r.tool_use_id); this.asks.delete(r.tool_use_id);
         const it = answersOf(qs, r, meta.result);
@@ -346,12 +347,19 @@ export class Builder {
         if (last && last.kind === 'assistant' && last.open) { last.text += '\n\n' + b.text; last.ts = at; out.push(last); }
         else out.push(this.push({ kind: 'assistant', text: b.text, open: true, ts: at }));
       } else if (b.type === 'tool_use') {
+        // Shown to you: not a step, but a picture under this turn, unless Workwood refuses it (its result says so).
+        if (b.name === 'mcp__workwood__show') {
+          const i = b.input || {}, file = typeof i.file === 'string' ? i.file.trim().replace(/^`+|`+$/g, '').replace(/^file:\/\//, '').replace(/^~(?=\/)/, os.homedir()) : '';
+          if (file) this.shows.set(b.id || file, { file, dirs: [this.shellDir, this.cwd].filter(Boolean), ts: this.lastTs || new Date().toISOString(),
+            ...(typeof i.spot === 'string' && i.spot.trim() ? { spot: { text: i.spot.trim().slice(0, 300), ...(i.nth > 1 ? { nth: i.nth } : {}), ...(typeof i.note === 'string' && i.note.trim() ? { note: i.note.trim().slice(0, 120) } : {}) } } : {}) });
+          continue;
+        }
         const d = describeTool(b.name, b.input);
         this.lastTool = d;
         const file = d.group === 'edit' && b.input?.file_path;
         // the files each prompt's turn edited: what rewinding to before it would undo
         if (file && this.turn && !(this.turn.edits ||= []).includes(file)) { this.turn.edits.push(file); out.push(this.turn); }
-        if (file && path.isAbsolute(file) && previewKind(file)) this.fresh.set(file, this.lastTs || new Date().toISOString());
+        if (file && path.isAbsolute(file) && previewKind(file)) { this.fresh.set(file, this.lastTs || new Date().toISOString()); this.direct.add(file); }
         // A picture or page the agent opens to look at, that a command of this turn wrote: made by a script that built
         // its path (a screenshot), so no command named it.
         if (b.name === 'Read' && path.isAbsolute(b.input?.file_path || '') && previewKind(b.input.file_path) && this.cmdFrom != null)
@@ -404,13 +412,31 @@ export class Builder {
   }
   /** A file the agent points at without having written it this turn (a question's option names it): offered with the rest. */
   offer(file) { if (path.isAbsolute(file) && previewKind(file) && !this.fresh.has(file)) this.fresh.set(file, this.lastTs || new Date().toISOString()); }
-  /** Previewable files written since the last call become one item, shown as cards. Files that are gone are left out. */
+  /** Whether this session wrote the file, as far as its messages tell. */
+  made(file) { return this.fresh.has(file) || this.groups.some(g => g.some(f => f.path === file)); }
+  /**
+   * Previewable files written since the last call become one item. The ones meant for you have `pic` and are shown as
+   * pictures: what the agent showed, and pages and pictures it wrote itself into the project. The rest is only listed.
+   * Files that are gone are left out.
+   */
   flushWork() {
-    const files = [];
-    for (const [file, ts] of this.fresh) {
-      try { const st = fs.statSync(file); if (st.isFile()) files.push(fileEntry(file, st, ts)); } catch {}
+    const files = [], shown = new Map();
+    for (const { file, dirs, ts, spot } of this.shows.values()) {
+      for (const d of path.isAbsolute(file) ? ['/'] : dirs) {
+        const p = path.resolve(d, file); if (!previewKind(p)) continue;
+        try { const st = fs.statSync(p); if (!st.isFile()) continue;
+          const had = shown.get(p) || { ...fileEntry(p, st, ts), pic: true };
+          if (spot) (had.spots ||= []).push(spot);
+          shown.set(p, had); break; } catch {}
+      }
     }
-    this.fresh.clear();
+    files.push(...shown.values());
+    const inside = f => { const r = this.cwd ? path.relative(this.cwd, f) : '..'; return !r.startsWith('..') && !path.isAbsolute(r); };
+    for (const [file, ts] of this.fresh) {
+      if (shown.has(file)) continue;
+      try { const st = fs.statSync(file); if (st.isFile()) files.push({ ...fileEntry(file, st, ts), ...(this.direct.has(file) && inside(file) ? { pic: true } : {}) }); } catch {}
+    }
+    this.fresh.clear(); this.direct.clear(); this.shows.clear();
     // What commands made: a named file counts when it was last written while its command ran.
     for (const n of this.named) for (const file of n.files) {
       if (files.some(f => f.path === file)) continue;
@@ -459,6 +485,7 @@ function earlyWork(file, upto, cwd) {
         if (!line.includes('"isSidechain":true') && line.includes('"tool_result"')) {
           const ts = /"timestamp":"([^"]+)"/.exec(line)?.[1];
           b.toolsDone(ts);
+          if (b.shows.size && line.includes('"is_error":true')) { let m; try { m = JSON.parse(line); } catch { m = null; } for (const r of [].concat(m?.message?.content || [])) if (r?.is_error) b.shows.delete(r.tool_use_id); }
           if (line.includes('"bashEditDiff"') && SHOWABLE.test(line)) { let m; try { m = JSON.parse(line); } catch { m = null; } b.changed(m?.toolUseResult?.bashEditDiff?.changedFiles, ts); }
         }
       } else if (line.includes('"turn_duration"')) b.flushWork();

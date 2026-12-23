@@ -9,7 +9,7 @@ import os from 'node:os';
 import readline from 'node:readline';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { query, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { query, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { midTurn } from './transcript.mjs';
 
@@ -318,11 +318,9 @@ export async function search(sessions, q, { max = 5, chars = 6000 } = {}) {
 }
 
 /** The recall tool for a session that continues others. `earlier()` gives the sessions to search, newest first. */
-export const recallServer = earlier => createSdkMcpServer({ name: 'workwood', version: '1.0.0', alwaysLoad: true, tools: [
-  tool('recall', 'Search the earlier sessions of this thread word for word: what the user wrote, what the agent said, the commands it ran and how they failed. '
+export const recallTool = earlier => tool('recall', 'Search the earlier sessions of this thread word for word: what the user wrote, what the agent said, the commands it ran and how they failed. '
     + 'This session continues them; your instructions hold the handoff that summarises them. Use it before retrying something that may already have been tried, '
     + 'when you are not sure what was decided or why, or when the user refers to something from before. Returns a few short quoted excerpts with who said them and when.',
   { query: z.string().describe('Words to look for: names, error text, file names, the subject of a decision.') },
   async ({ query: q }) => ({ content: [{ type: 'text', text: (await search(await earlier(), q)).text }] }),
-  { annotations: { readOnlyHint: true } }),
-] });
+  { annotations: { readOnlyHint: true } });

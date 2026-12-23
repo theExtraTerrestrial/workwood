@@ -104,6 +104,8 @@
           <button class="ib" id="pPrev" data-tip="Previous" data-tip-k="←" data-i="chev-l"></button><button class="ib" id="pNext" data-tip="Next" data-tip-k="→" data-i="chev-r"></button>
           <button class="ptitle" id="moreBtn" data-tip="All work from this session"><span id="pName"></span><i data-i="chev-d"></i></button><span class="pcnt" id="pCnt"></span>
           <span class="gap"></span>
+          <span class="seg2 pvsz" id="pvSize" role="group" aria-label="Width of the page"><button data-sz="phone" data-tip="Phone" aria-label="Phone" data-i="phone"></button><button data-sz="tablet" data-tip="Tablet" aria-label="Tablet" data-i="tablet"></button><button data-sz="fit" data-tip="As wide as here" aria-label="As wide as here" data-i="monitor"></button></span>
+          <button class="hbt sm" id="bPoint" data-tip="Point" data-tip-d="Click something in the preview and say what to change" aria-pressed="false"><i data-i="point"></i><span>Point</span></button>
           <span class="phra" id="pRa" hidden></span>
           <button class="ib" id="bRead" data-tip="Read page aloud" data-tip-d="Open questions first" data-i="spk" hidden></button>
           <button class="ib" id="bPFind" data-tip="Find in page" data-tip-k="Ctrl F" data-i="search"></button>
@@ -115,6 +117,7 @@
           <div class="pfind" id="pfBar" hidden><i data-i="search"></i><input id="pfQ" placeholder="Find in page" autocomplete="off" spellcheck="false"><span class="pfn" id="pfN"></span><button class="ib" id="pfUp" data-tip="Previous match" data-tip-k="Shift Enter" data-i="chev-u"></button><button class="ib" id="pfDn" data-tip="Next match" data-tip-k="Enter" data-i="chev-d"></button><button class="ib" id="pfX" data-tip="Close" data-tip-k="Esc" data-i="x"></button></div>
         </div>
         <div class="stage" id="stage"></div>
+        <div class="pvstrip" id="pvStrip" hidden></div>
         </div>
         <div class="pwrap" id="olw" hidden>
           <div class="phead"><span class="ctitle" id="olT">Conversation</span><span class="gap"></span><button class="ib" id="olClose" data-tip="Close" data-i="x"></button></div>
@@ -131,6 +134,7 @@
           <div class="tkinfo" id="tkInfo"></div>
           <div class="tkact" id="tkAct" hidden></div>
           <pre class="tkout mono" id="tkOut"></pre>
+          <div class="tks" id="tkS" hidden></div>
         </div>
         <div class="pwrap" id="chw" hidden>
           <div class="phead"><span class="ctitle" id="chT"></span><span class="cstat mono" id="chS"></span><span class="gap"></span><button class="ib" id="chRefresh" data-tip="Refresh" data-i="refresh"></button><button class="ib" id="chClose" data-tip="Close" data-i="x"></button></div>

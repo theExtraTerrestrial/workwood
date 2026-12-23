@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as src from './sources.mjs';
-import { readTranscript, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
+import { readTranscript, readHelper, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
 import { runs, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
 import { terms, openTerm, attach, typeInto, resize, closeTerm, closeAll } from './terminals.mjs';
 import { changesFor, changeOf } from './changes.mjs';
@@ -753,6 +753,12 @@ async function api(req, res, url, who = null) {
     attach(parts[1], res);
     return;
   }
+  if (req.method === 'GET' && parts[0] === 'sessions' && parts[2] === 'helper') {   // all a helper did, for its drawer
+    const s = state.sessions.find(x => x.id === parts[1]);
+    if (!s) return send(res, 404, { error: 'No such session.' });
+    const d = await readHelper(s.file, { agent: url.searchParams.get('agent'), tool: url.searchParams.get('tool') });
+    return d ? send(res, 200, d) : send(res, 404, { error: 'Its own history is not there.' });
+  }
   if (req.method === 'GET' && parts[0] === 'sessions' && parts[2] === 'task-output') {
     // what a background command or monitor has printed so far, for the side panel
     const out = await taskOutput(parts[1], url.searchParams.get('task') || '');
@@ -1251,9 +1257,11 @@ async function servePreview(req, res, pathname, sandboxed) {
     if (!st.isFile()) return deny(404);
     const head = { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes' };
     if (sandboxed) head['content-security-policy'] = SANDBOX_CSP;
+    // the window itself may read a picture's points, to send the part of it you pointed at; no other site may
+    const from = req.headers.origin; if (from && [`http://127.0.0.1:${server.address()?.port}`, `http://localhost:${server.address()?.port}`].includes(from)) { head['access-control-allow-origin'] = from; head.vary = 'origin'; }
     // A page shown in the window's preview gets helpers added at its end, as it is sent: find (Ctrl+F) and, with read
     // aloud on, read aloud. The file is untouched.
-    const qs = new URL(req.url, 'http://localhost').searchParams, add = [qs.has('find') && 'preview-find.js', qs.has('ra') && 'preview-read.js'].filter(Boolean);
+    const qs = new URL(req.url, 'http://localhost').searchParams, add = [qs.has('find') && 'preview-find.js', qs.has('pt') && 'preview-point.js', qs.has('ra') && 'preview-read.js'].filter(Boolean);
     if (/\.html?$/i.test(file) && add.length) {
       const body = Buffer.concat([await fs.readFile(file), ...await Promise.all(add.map(async n => Buffer.from(`\n<script>${await helper(n)}</script>\n`)))]);
       delete head['accept-ranges']; head['content-length'] = body.length; res.writeHead(200, head);

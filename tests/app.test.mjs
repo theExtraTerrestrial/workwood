@@ -2562,32 +2562,61 @@ ui('window: background work: a tray over the message box that opens to a row per
   const id = await newSession('start BACKGROUND work'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('#tray .tl:has-text("2 running")');
-  assert.equal(await page.locator('#tray .tk').count(), 0, 'the tray starts closed');
-  assert.deepEqual(await page.locator('#tray .tkk').allInnerTexts(), ['Start the dev server', 'Watch the tests']);
+  assert.equal(await page.locator('#tray .bt1').count(), 0, 'the tray starts closed');
+  assert.equal(await page.locator('#tray .tnm').innerText(), 'Start the dev server · Watch the tests');
   assert.equal(await page.locator('#tkN').innerText(), '2');
   await page.waitForSelector(`${row}:has(.bgc) .l2:has-text("2 still running")`);
-  // the agent's step holds its own steps, its size and a few lines of its report
-  await page.click('.acts .act');
-  assert.match((await page.locator('.agb .agt').innerText()).replace(/\s+/g, ' '), /1 step · 22k tokens/);
-  assert.match(await page.locator('.agb .steps').innerText(), /Read\s+README\.md/);
-  assert.match(await page.locator('.agr').innerText(), /^Report\. Found it in README\.md\./);
-  await page.click('#tray .tl');   // opens in place: a row per task, servers not among them
-  await page.waitForSelector('#tray.open .tk:has-text("Start the dev server") .tk2:has-text("ready on http://localhost:4310")');
-  assert.equal(await page.locator('#tray .tk').count(), 2);
-  assert.equal(await page.locator('#bTasks.on').count(), 0, 'the side panel stays shut');
-  await page.click('#tray .tk:has-text("Start the dev server") [data-bgout]');
-  await page.waitForFunction(() => /Error: port in use|ready on/.test(document.querySelector('#tkOut')?.textContent || ''));
+  // the helper it waited for is a row in the work of its turn; a click opens all it did
+  await page.click('.acts .act'); await page.waitForSelector('.hpc header:has-text("1 helper"):has-text("done")');
+  assert.match(await page.locator('.hprow').innerText(), /Map the code\s+Found it in README\.md\./);
+  await page.click('.hprow'); await page.waitForSelector('#tkS .hfind, #tkS .hrep:has-text("Found it in README.md.")');
+  assert.match((await page.locator('#tkS .mt2').innerText()).replace(/\s+/g, ' '), /Done .* 22k tokens/);
+  assert.match(await page.locator('#tkS .htl').innerText(), /Read README\.md/); assert.match(await page.locator('#tkS .askd').innerText(), /Find the readme\./);
+  assert.equal(await page.locator('#bTasks.on').count(), 0); await page.click('#tkS [data-tkx]'); await page.waitForSelector('#tkw', { state: 'hidden' });
+  await page.click('#tray [data-tray]');   // opens in place: a row per task, servers not among them
+  await page.waitForSelector('#tray.open .bt1:has-text("Start the dev server"):has-text("ready on http://localhost:4310")');
+  assert.equal(await page.locator('#tray .bt1').count(), 2);
+  await page.click('#tray [data-tk="toolu_dev"]');
+  await page.waitForFunction(() => /Error: port in use|ready on/.test(document.querySelector('#tkS [data-tkout]')?.textContent || ''));
   assert.equal(await page.locator('#bTasks.on').count(), 1);
   // the monitor's event shows in the conversation, before the reply it woke
   await page.waitForSelector('.bgn.monitor:has-text("FAIL parser test")');
-  await page.waitForSelector('.bgn.bad:has-text("failed with exit code 1")');
+  await page.waitForSelector('.evt.bad:has-text("Start the dev server failed with exit code 1")');
   await page.waitForSelector('#tray .tl:has-text("1 running")');
-  assert.equal(await page.locator('#tray .tk').count(), 1);
-  await page.click('#tray .tk:has-text("Watch the tests") [data-bgstop]');
+  assert.equal(await page.locator('#tray .bt1').count(), 1);
+  // the drawer stays on the one that ended, with what it printed
+  await page.waitForSelector('#tkS .mt2:has-text("Failed")'); assert.match(await page.locator('#tkS [data-tkout]').innerText(), /ready on/);
+  await page.click('#tray .bt1:has-text("Watch the tests") [data-bgstop]');
   await page.waitForSelector('#tray', { state: 'hidden' });
   await page.waitForSelector('#bTasks.mute');   // stays, muted: nothing moves
   await page.waitForFunction(r => !document.querySelector(r + ' .bgc'), row);
-  assert.equal(await page.locator('#tkw').isHidden(), true);
+  await page.click('#tkS [data-tkx]'); assert.equal(await page.locator('#tkw').isHidden(), true);
+});
+
+ui('window: helpers: a card in the turn with a sign and a bar each, a drawer with all one did, and a permission that says which helper asks', async () => {
+  const id = await newSession('HELPERS find out why'), row = `.sess[data-id="${id}"]`;
+  await page.waitForSelector(row); await page.click(row);
+  await page.waitForSelector('.hpc header:has-text("3 helpers")'); assert.equal(await page.locator('.hprow').count(), 3);
+  assert.equal(new Set(await page.locator('.hprow .sgn').evaluateAll(l => l.map(e => e.innerHTML))).size, 3);   // no two signs alike
+  await page.waitForSelector('#qcard .by:has-text("Measure on a slow phone")'); await page.waitForSelector('.hprow.wait:has-text("Wants to run a speed check")');
+  assert.match(await page.locator('.hpc header').innerText(), /1 working · 1 waiting for you · 1 done/);
+  // a helper that is done says what it found; the drawer has the rest, and steps to the next one
+  await page.click('.hprow:has-text("Check the photo sizes")'); await page.waitForSelector('#tkS .hfind:has-text("212 photos are four times larger than shown.")');
+  await page.waitForSelector('#tkS .hrep b:has-text("410 MB")'); await page.waitForSelector('#tkS .mt2:has-text("Haiku 5.5")'); assert.equal(await page.locator('#tkS .htl li').count(), 2);
+  await page.click('#tkS [data-tkn="1"]'); await page.waitForSelector('#tkS .htl li.wait:has-text("Wants to run a speed check")');
+  await page.click('#qcard [data-act="allow"]');
+  // then what it left running: how far the script is, and the test runs as bars
+  await page.waitForSelector('#tray .tl:has-text("2 running")'); await page.waitForSelector('.act:has-text("3 helpers · 2 steps")');
+  await page.waitForSelector('.bgn.monitor:has-text("212 passed")'); assert.equal(await page.locator('.bgn.monitor').count(), 1, 'events in a row are one line');
+  await page.click('#tray [data-tray]'); await page.waitForSelector('#tray .bt1:has-text("53 of 212 photos") .pgbar');
+  assert.deepEqual(await page.locator('#tray .tbars i').evaluateAll(l => l.map(i => i.className)), ['n', '', '']);
+  await page.click('#tray [data-tk="toolu_shr"]'); await page.waitForSelector('#tkS .hbig:has-text("53 of 212 photos")');
+  await page.focus('#tkS [data-tkx]'); await page.keyboard.press('Escape'); await page.waitForSelector('#tkw', { state: 'hidden' });
+  // read again from the history, a helper still has its steps, its model and its report
+  const d = (await svc.call(`sessions/${id}/helper?tool=toolu_h2`)).body;
+  assert.deepEqual([d.model, d.report, d.steps.map(s => s.what)], ['claude-opus-5-6', 'Every filter change draws all 240 cards again.', ['ProductGrid', 'Grid.tsx', 'Filters.tsx']]);
+  assert.equal((await svc.call(`sessions/${id}/helper?tool=toolu_h9&agent=../../x`)).status, 404);
+  await svc.call(`sessions/${id}/stop`, { all: true }); await page.waitForSelector('#tray', { state: 'hidden' });
 });
 
 ui('window: while a turn runs its steps are open: each command in its own block, with its time; a failure shows its end; one command stops on its own', async () => {
@@ -3027,6 +3056,46 @@ ui('window: stop button', async () => {
   await page.click('#send');
   await page.waitForSelector('.sys:has-text("Interrupted")');
   assert.equal(await page.locator('#send').getAttribute('data-tip'), 'Send');
+});
+
+ui('window: Point: click something in a page or a picture and it goes with the message, with the number of its pin; it is kept with a draft, and opens again from the message', async () => {
+  // a point is a line anyone can read, and is read back from it whatever the words are
+  const back = await page.evaluate(() => [{ n: 1, words: 'Say “hi” (at once)', more: false, file: '/a b/x (1).html', sel: 'main > h1:nth-of-type(2)', x: .12, y: .4 }, { n: 2, words: '', more: false, file: '/a/p.png', sel: '', x: 0, y: 1 }]
+    .map(p => { const { text, pts } = ptSplit('Calmer.\n\n' + ptLine(p)); return [text, JSON.stringify(pts[0]) === JSON.stringify({ n: p.n, words: p.words, more: p.more, file: p.file, sel: p.sel, x: p.x, y: p.y }), pts.length]; }));
+  assert.deepEqual(back, [['Calmer.', true, 1], ['Calmer.', true, 1]]);
+  assert.equal(await page.evaluate(() => ptSplit('Point 1: look here').pts.length), 0);
+
+  const id = await newSession('please build a MOCKUP'), row = `.sess[data-id="${id}"]`, dir = path.join(sb.projects.alpha, 'mockups');
+  await page.waitForSelector(row); await page.click(row); await page.waitForSelector('.hero.n3');
+  await page.click('#bPreview'); await page.evaluate(() => showWork(pvList().find(f => f.name === 'light.html').path));
+  const h1 = page.frameLocator('#stage iframe').locator('h1'); await h1.waitFor();
+  assert.equal(await page.locator('#pvStrip button').count(), 3);
+  // Escape puts it away again; a click then is the page's own
+  await page.click('#bPoint'); await page.waitForSelector('#bPoint.on'); await page.keyboard.press('Escape'); await page.waitForSelector('#bPoint:not(.on)');
+  await h1.click(); assert.equal(await page.locator('#atts .ptr').count(), 0);
+  await page.click('#bPoint'); await h1.click(); await page.waitForSelector('#atts .ptr:has-text("Light direction")');
+  assert.equal(await page.locator('#bPoint.on').count(), 0); assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+  await page.waitForFunction(() => V.att[0]?.data?.length > 1000);                          // the picture of the spot
+  // on a picture: where it was clicked, with the number that follows
+  await page.click('#pvStrip [data-tip="shot.png"]'); await page.waitForSelector('.pvpic img'); await page.click('#bPoint'); await page.locator('.pvpic img').click();
+  await page.waitForSelector('#atts .ptr:has-text("A spot in shot.png")'); await page.waitForSelector('.pvpic .ptn:has-text("2")'); await page.waitForFunction(() => V.att[1]?.data);
+  // kept with the draft
+  await page.fill('#input', 'Make these calmer.'); await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('.ai:has-text("The readme is tidied.")');
+  assert.equal(await page.locator('#atts .ptr').count(), 0);
+  await page.click(row); await page.waitForFunction(() => document.querySelectorAll('#atts .ptr').length === 2);
+  await page.press('#input', 'Enter'); await page.waitForSelector('.ai:has-text("Echo: Make these calmer.")');
+  assert.deepEqual(await page.locator('.me .mpts button').evaluateAll(l => l.map(b => b.innerText.replace(/\s+/g, ' '))), ['1 “Light direction” in light.html', '2 A spot in shot.png']);
+  const said = await page.locator('.ai').last().innerText(); assert.ok(said.includes(`Point 1: “Light direction” in ${path.join(dir, 'light.html')} (at h1, `), said);   // the agent was told which, where and in what file
+  // a point in the message opens its file at the spot
+  await page.click('.me .mpts button:has-text("shot.png")'); await page.waitForSelector('#panel .pvpic .ptn:has-text("2")'); assert.equal(await page.locator('#pName').innerText(), 'shot.png');
+  await page.click('.me .mpts button:has-text("light.html")'); await h1.waitFor(); assert.equal(await page.locator('#pName').innerText(), 'light.html');
+  // a page at a phone's width
+  try { await page.click('#pvSize [data-sz="phone"]'); assert.equal(await h1.evaluate(() => innerWidth), 390); } finally { await page.click('#pvSize [data-sz="fit"]'); }
+  assert.notEqual(await h1.evaluate(() => innerWidth), 390);
+  // the window may read a picture's points, another site may not
+  const src = await page.evaluate(() => fileUrl(pvList().find(f => f.name === 'shot.png'))), url = new URL(src, svc.address).href, own = await fetch(url, { headers: { origin: new URL(svc.address).origin } }), other = await fetch(url, { headers: { origin: 'https://example.com' } });
+  assert.equal(own.headers.get('access-control-allow-origin'), new URL(svc.address).origin); assert.equal(other.headers.get('access-control-allow-origin'), null);
+  await page.click('#bClose');
 });
 
 ui('window: preview cards open at full width, the header button beside the conversation; step, pick from the list, close', async () => {
@@ -3658,7 +3727,7 @@ ui('window: Background on a running step: it goes to the tray and the agent carr
   await page.waitForSelector('.w1:has-text("Build slowly")');
   const step = page.locator('.step:has-text("Build slowly")');
   await step.locator('[data-bgstep]').click();
-  await page.waitForSelector('#tray .tl:has-text("Build slowly")');                 // the strip of what runs in the background
+  await page.waitForSelector('#tray:has-text("Build slowly")');                 // the strip of what runs in the background
   await step.locator('.stt.bg').waitFor();
   assert.equal(await step.locator('[data-bgstep]').count(), 0);
   await page.waitForSelector('.ai:has-text("Carried on while it builds.")');

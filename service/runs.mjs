@@ -43,11 +43,13 @@ export function previewPath(preview, cwd) {
 }
 
 
+// Asked by a helper, not by the agent itself: which one. Looked up when told, as the question can arrive before the step it is about.
+function askedBy(r) { const by = r.builder.steps.get(r.pending.tool)?.by, x = by && r.builder.steps.get(by)?.step; return x ? { id: x.id, name: x.what } : null; }
 export function publicRun(r) {
   if (!r) return null;
   return {
     status: r.status, activity: r.activity, startedAt: r.startedAt, profile: r.profile, context: r.context,
-    pending: r.pending && { id: r.pending.id, kind: r.pending.kind, toolName: r.pending.toolName, input: r.pending.input, choices: r.pending.choices },
+    pending: r.pending && { id: r.pending.id, kind: r.pending.kind, toolName: r.pending.toolName, input: r.pending.input, choices: r.pending.choices, helper: askedBy(r) },
     stopped: r.stopped, model: r.builder.model || null, effort: r.effort || null, mode: r.mode || null,
     bg: [...(r.bg?.values() || [])].map(({ file, size, ...t }) => t), lingering: !!r.lingering,
     stuck: !!(r.stuck && r.interrupted && r.q),
@@ -87,6 +89,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     run.lingering = false; run.status = 'working'; run.startedAt = Date.now(); run.activity = activity; run.turnOver = false;
     await readNotes(); sayState();
   };
+  // While the agent waits for its helpers, that is what it is doing.
+  const helpersWord = () => { let n = 0; for (const { step: x } of run.builder.steps.values()) if (x.group === 'agent' && !x.state && !x.bg && run.builder.steps.get(x.id)?.by == null) n++; return n ? n === 1 ? 'A helper is working' : `${n} helpers working` : null; };
   run.resume = more => { wakeUp('Reading your message'); run.add(more, true); };
 
   /* ---- background work: what still runs after its step returned ---- */
@@ -167,7 +171,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
       sayState(); resolve(result);
     };
     const id = randomUUID();
-    run.pending = { id, kind, toolName, input, choices, suggestions: suggestions || [], finish };
+    run.pending = { id, kind, toolName, input, choices, suggestions: suggestions || [], finish, tool: toolUseID || null };
     run.status = 'waiting'; run.activity = describeTool(toolName, input).verb;
     // files its options point at are offered with what it made, even ones it did not write this turn
     // (only from the project or the folders it may read: a page is served with its neighbours)
@@ -257,11 +261,12 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
             if (run.builder.context) run.context = run.builder.context;
             const blocks = m.message.content || [];
             const tool = [...blocks].reverse().find(b => b.type === 'tool_use');
-            if (tool) { const d = describeTool(tool.name, tool.input); run.activity = d.what ? `${d.verb} ${d.what}` : d.verb; }
+            if (tool) { const d = describeTool(tool.name, tool.input); run.activity = (d.group === 'agent' && helpersWord()) || (d.what ? `${d.verb} ${d.what}` : d.verb); }
             else if (blocks.some(b => b.type === 'text')) run.activity = 'Writing';
             if (run.status === 'working') sayState();
           } else if (m.type === 'assistant') {
             sayItems(run.builder.sub(m.message, m.parent_tool_use_id));            // an agent's own steps, inside its step
+            if (run.pending?.tool && (m.message.content || []).some(b => b.id === run.pending.tool)) { sayItems(run.builder.touchStep(run.pending.tool, st => { st.wait = true; })); sayState(); }
           } else if (m.type === 'user' && m.parent_tool_use_id) {
             sayItems(run.builder.results(m.message?.content, null, { result: m.tool_use_result }));
           } else if (m.type === 'system' && m.subtype === 'task_started') {
@@ -306,7 +311,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
             run.builder.closeText(); run.builder.toolsDone();
             sayItems(run.builder.results(m.message?.content, null, { result: m.tool_use_result }));
             if (!run.interrupted) handOver();   // a stopped step's end is no step to hand a message to: the turn's end decides
-            if (run.status === 'working') { run.activity = 'Thinking'; sayState(); }
+            if (run.status === 'working') { run.activity = helpersWord() || 'Thinking'; sayState(); }
           } else if (m.type === 'result') {
             // Resuming a session with work left over from a closed Claude Code, it reports that work first, with a result
             // of its own that ran no turn. Your message has not been answered yet: that result does not end the turn.
@@ -542,9 +547,10 @@ export async function backgroundStep(sessionId, toolUseId) {
 /** The end of what a background task has printed so far (its output file), up to `max` bytes. */
 export async function taskOutput(sessionId, id, max = 64 * 1024) {
   const run = runs.get(sessionId), e = run?.bg && ([...run.bg.values()].find(t => t.id === id || t.tool === id));
-  if (!e || !run.bgFile(e)) return null;
+  const file = e ? run.bgFile(e) : run?.builder.steps.get(id)?.step.file;   // one that has ended still has its file
+  if (!file) return null;
   try {
-    const st = await fsp.stat(e.file), n = Math.min(st.size, max), buf = Buffer.alloc(n), fh = await fsp.open(e.file, 'r');
+    const st = await fsp.stat(file), n = Math.min(st.size, max), buf = Buffer.alloc(n), fh = await fsp.open(file, 'r');
     try { await fh.read(buf, 0, n, st.size - n); } finally { await fh.close(); }
     let text = buf.toString('utf8'); if (n < st.size) text = text.slice(text.indexOf('\n') + 1);
     return { text, size: st.size, cut: n < st.size };

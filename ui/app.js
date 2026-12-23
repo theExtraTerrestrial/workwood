@@ -16,6 +16,9 @@ const P={
   term:'<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
   diff:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M9 10h6"/><path d="M12 13V7"/><path d="M9 17h6"/>',
   code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  point:'<path d="m12.6 12.6 1.8 8.1a.5.5 0 0 0 .9.1l1.6-3a1 1 0 0 1 .5-.4l3-1.6a.5.5 0 0 0-.1-.9l-8.1-1.8a.4.4 0 0 0-.5.5Z" transform="translate(-1 -1)"/><path d="M5 3v3M2 5h3M8.5 5H8M4.5 9.5 6 8M9.5 4.5 8 6"/>',
+  phone:'<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+  tablet:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/>',
   clip:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',   // drawn edge to edge, so shrunk to sit at the size of the composer's other marks
   up:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>','arrow-down':'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   max:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
@@ -104,7 +107,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -667,7 +670,7 @@ async function openSession(id,sending){
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;
-  V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  if(id!==V.sel)V.trayOpen=false;V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
@@ -724,21 +727,55 @@ function stepHtml(x,live,inner){
     const label=open?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
     if(label)h+=`<div class="stm"><button data-out="${esc(x.id)}">${label}</button></div>`}
   if(x.events?.length)h+=`<div class="evs">${x.events.slice(-3).map(e=>`<time>${new Date(e.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time><span>${esc(e.x)}</span>`).join('')}</div>`;
-  if(x.group==='agent'&&(x.sub||x.report||x.tokens||x.doing))h+=agentHtml(x,run||bgRun);
   if(x.group==='recall'&&x.report)h+=`<div class="rcl ${V.repAll.has(x.id)?'all':''}">${esc(x.report)}</div>${x.report.split('\n').length>7?`<button class="agm" data-repall="${esc(x.id)}">${V.repAll.has(x.id)?'Show less':'Show all it found'}</button>`:''}`;
   return h+'</div>';
 }
-// An agent's step holds its own: what it is doing, its newest steps, its size, and when it is done a few lines of its report.
-function agentHtml(x,going){
-  const all=V.subAll.has(x.id),kept=x.sub||[],shown=all?kept:kept.slice(-3),n=x.count??x.subN??0,earlier=(x.subN||kept.length)-shown.length;
-  const nums=[n&&plural(n,'step'),x.tokens&&Math.round(x.tokens/1000)+'k tokens'].filter(Boolean).join(' · ');
-  let h=`<div class="agb"><div class="agt">${going&&x.doing?`<span class="shim">${esc(x.doing)}</span>`:'<span></span>'}<span class="nums">${nums}</span></div>`;
-  if(earlier>0&&!all)h+=`<button class="agm" data-suball="${esc(x.id)}">› ${plural(earlier,'earlier step')}</button>`;
-  if(shown.length)h+=`<div class="steps">${shown.map(s=>stepHtml(s,going,true)).join('')}</div>`;
-  if(x.report){const long=x.report.length>320||x.report.split('\n').length>4,open=V.repAll.has(x.id);
-    h+=`<div class="agr ${open?'all':''}"><b>Report.</b> ${esc(x.report)}</div>${long?`<button class="agm" data-repall="${esc(x.id)}">${open?'Show less':'Show whole report'}</button>`:''}`}
-  return h+'</div>';
-}
+/* ---------- helpers: the agents this one starts (design/round116.html) ----------
+   Each has a woven sign and a colour of its own, a bar of its steps over time, and a drawer with all it did. Those the
+   agent waits for are a card in its turn; what runs by itself is also in the tray above the message box. */
+const HHUE=[285,345,205,250,315,185],HSIGN=['00 02 11 13 04 22','00 01 02 03 13 04 33','00 11 12 22 23 04 14','02 12 22 04 24 44','00 01 12 03 13 33 34','00 11 22 04 14 33 44','01 11 03 13 23 04','00 02 12 13 24 33 04','01 02 22 13 23 14 44'].map(x=>x.split(' ').map(c=>[+c[0],+c[1]]));
+// Which one it is, in the order the session started them: neighbours never look alike, and a sign stays the same everywhere.
+const HNTH=new Map();
+function helperNth(id){
+  if(!HNTH.has(id)){let n=[...HNTH.keys()].filter(k=>HNTH.get(k).sel===V.sel).length;
+    for(const L of [...[...V.older.values()].map(o=>o.items),V.items])for(const it of L)if(it.kind==='tools')for(const x of it.tools)if(x.group==='agent'&&!HNTH.has(x.id))HNTH.set(x.id,{sel:V.sel,n:n++});
+    if(!HNTH.has(id))return 0}
+  return HNTH.get(id).n}
+const helperHue=id=>HHUE[helperNth(id)%HHUE.length];
+const helperSteps=x=>x.count??x.subN??V.hd.get(x.id)?.steps?.length??0;
+const helperOn=x=>!x.end&&(x.state==='bg'?bgList().some(t=>t.tool===x.id):!x.state);
+const helperWaits=x=>helperOn(x)&&(V.run?.pending?.helper?.id===x.id);
+// Mirrored both ways and across, like a woven sign. Stitches fill from the middle with every step, the last when it is done.
+function sign(x,c=''){
+  const C=HSIGN[helperNth(x.id)%HSIGN.length],k=Math.ceil(C.length*(helperOn(x)?1-1/(1+(1+helperSteps(x))*.7):1));
+  return `<svg class="sgn ${c}" viewBox="0 0 11 11" style="--h:${helperHue(x.id)}" aria-hidden="true">${C.map(([i,j],q)=>[...new Set([[i,j],[j,i]].flatMap(([a,b])=>[[a,b],[-a,b],[a,-b],[-a,-b]]).map(([a,b])=>(a+5)+','+(b+5)))].map(p=>{const [px,py]=p.split(',');return `<rect x="${+px+.06}" y="${+py+.06}" width=".88" height=".88"${q<k?'':' class="f0"'}/>`}).join('')).join('')}</svg>`}
+const stepWords=(s,on)=>{const v=s.state==='no'?"Didn't run":on?s.verb:s.past||s.verb;return (s.what||s.cmd?.split('\n')[0]?v+' '+(s.what||s.cmd.split('\n')[0]):v)};
+const WANT={Running:'run',Reading:'read',Editing:'edit',Writing:'write','Looking up':'look up',Searching:'search'};
+const wantsWords=s=>`Wants to ${WANT[s.verb]||'use'} ${s.what||s.cmd?.split('\n')[0]||'a tool'}`;
+const firstLine=t=>{const l=plainMd(t||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||'';return l.length>160?l.slice(0,159)+'…':l};
+const helperSays=x=>{if(helperWaits(x)){const s=x.sub?.at(-1);return s&&!s.end?wantsWords(s):'Waits for you'}
+  if(helperOn(x)){const s=x.sub?.at(-1);return s&&!s.end?stepWords(s,true):x.doing||(s?stepWords(s,true):'Starting')}
+  return x.state==='no'?'Not allowed':x.state==='stop'?'Stopped':x.state==='bad'?(firstLine(x.report)||'Failed'):firstLine(x.report)||(x.state==='bg'?'Ran in the background':'Done')};
+const laneEl=(id,c='')=>`<span class="hlane ${c}" data-ln="${esc(id)}" style="--h:${helperHue(id)}"></span>`;
+const helperTime=x=>helperOn(x)?clockEl(x.start):x.end&&x.start?`<span class="el">${sdur(x.end-x.start)}</span>`:'<span class="el"></span>';
+const helperRow=x=>`<button class="hprow ${helperWaits(x)?'wait':helperOn(x)?'go':x.state==='bad'?'bad':''} ${tkKey()===x.id?'on':''}" data-tk="${esc(x.id)}">${sign(x)}<span class="x"><b>${esc(x.what||'Helper')}</b><small>${esc(helperSays(x))}</small></span>${laneEl(x.id)}${helperTime(x)}${svg('chev-r')}</button>`;
+function helpersHtml(L){
+  const go=L.filter(helperOn),w=go.filter(helperWaits).length,done=L.filter(x=>!helperOn(x)),key=L[0].id,all=V.subAll.has(key),fold=L.length>5&&done.length>1&&go.length>0;
+  const said=[go.length-w&&`${go.length-w} working`,w&&`${w} waiting for you`,done.length&&(go.length?`${done.length} done`:L.length>1?'all done':'done')].filter(Boolean).join(' · ');
+  return `<div class="hpc" data-hpc><header><b>${plural(L.length,'helper')}</b><span>${said}</span></header>${(fold&&!all?go:L).map(helperRow).join('')}${fold?`<button class="hprow more" data-suball="${esc(key)}"><span class="stk">${done.slice(0,5).map(x=>sign(x)).join('')}</span><span class="x">${all?'Hide the finished ones':`${done.length} finished`}</span>${svg(all?'chev-u':'chev-d')}</button>`:''}</div>`}
+// The bars, drawn after the thread is and once a second: where each step began and how long it took, on one scale for all the
+// helpers of a card. Steps too short to see join the one before.
+function laneOf(x,from,span){
+  const on=helperOn(x),end=on?Date.now():x.end||x.start,st=(V.hd.get(x.id)?.steps?.length>(x.sub?.length||0)?V.hd.get(x.id).steps:x.sub||[]).filter(s=>s.start>=x.start-2000&&s.start<=end+2000),at=[x.start,...st.slice(1).map(s=>s.start)],cut=[];
+  for(const t of at)if(!cut.length||(t-cut[cut.length-1])/span>=.025)cut.push(t);
+  const w=helperWaits(x);return cut.map((t,i)=>{const to=cut[i+1]??end;return [(t-from)/span*100,(to-t)/span*100,i===cut.length-1&&on?(w?'w':'c'):'']})}
+function drawLanes(){
+  for(const el of document.querySelectorAll('[data-ln]')){const x=stepById(el.dataset.ln);if(!x?.start)continue;
+    const mates=[...(el.closest('[data-hpc]')?.querySelectorAll('[data-ln]')||[el])].map(e=>stepById(e.dataset.ln)).filter(m=>m?.start),now=Date.now();
+    const from=Math.min(...mates.map(m=>m.start)),span=Math.max(20000,...mates.map(m=>(helperOn(m)?now:m.end||m.start)-from)),L=laneOf(x,from,span);
+    while(el.children.length>L.length)el.lastElementChild.remove();while(el.children.length<L.length)el.append(document.createElement('i'));
+    L.forEach(([l,w,c],i)=>{const e=el.children[i];e.className=c;e.style.left=i?`calc(${l.toFixed(2)}% + 2px)`:l.toFixed(2)+'%';e.style.width=i?`calc(${w.toFixed(2)}% - 2px)`:w.toFixed(2)+'%'})}}
+setInterval(()=>{if(!document.hidden&&document.querySelector('[data-ln] .c,[data-ln] .w'))drawLanes()},1000);
 // a step of this session, or of an earlier one of its thread shown above it (its output is read from that session)
 const stepById=id=>{for(const list of [V.items,...[...V.older.values()].map(o=>o.items)])for(const it of list)if(it.kind==='tools')for(const x of it.tools)if(x.id===id)return Object.assign(x,{owner:it.sid||null})};
 async function toggleOutput(id){
@@ -751,7 +788,7 @@ async function fullOut(x){const id=x.id;
     try{const d=await api(`sessions/${x.owner||sel}/output?tool=${encodeURIComponent(id)}`);if(V.sel===sel){V.outFull.set(id,d.text);renderThread()}}
     catch(e){if(V.sel===sel){V.outFull.set(id,x.out+'\n\n('+e.message+')');renderThread()}}}
 }
-const GROUPS={recall:['looked back','time','times'],read:['read','file','files'],edit:['edited','file','files'],run:['ran','command','commands'],search:['searched','time','times'],web:['looked up','thing','things'],agent:['ran','agent','agents']};
+const GROUPS={recall:['looked back','time','times'],read:['read','file','files'],edit:['edited','file','files'],run:['ran','command','commands'],search:['searched','time','times'],web:['looked up','thing','things'],agent:['asked','helper','helpers']};
 function toolSummary(tools){
   const n={};for(const t of tools)n[t.group]=(n[t.group]||0)+1;
   const parts=Object.entries(n).map(([g,c])=>GROUPS[g]?`${GROUPS[g][0]} ${c} ${GROUPS[g][c>1?2:1]}`:null).filter(Boolean);
@@ -816,17 +853,22 @@ const chapLook=()=>A.prefs?.workLook==='chapters';
 // Said in passing: one short, plain paragraph. A longer one, a list, a table, code or a question is meant to be read, and stays in the open.
 const passing=t=>!!t&&t.length<=320&&!/\n\s*\n/.test(t.trim())&&!/(^|\n)\s*(#{1,6}\s|\||```|[-*]\s|\d+[.)]\s)/.test(t)&&!/\?\s*$/.test(t);
 const chapOpen=(g,c)=>V.openTools.has(c.key)||FD.open?.n===g.n;
-const stepsHtml=(tools,live)=>`<div class="steps">${tools.map(x=>stepHtml(x,live)).join('')}</div>`;
+// The helpers a stretch of work started are one card, where the first of them was started; the steps around it are lines.
+function stepsHtml(tools,live){
+  const hp=tools.filter(x=>x.group==='agent'),out=[];let run=[];const flush=()=>{if(run.length)out.push(`<div class="steps">${run.map(x=>stepHtml(x,live)).join('')}</div>`);run=[]};
+  for(const x of tools){if(x.group!=='agent')run.push(x);else if(x===hp[0]){flush();out.push(helpersHtml(hp,live))}}
+  flush();return out.join('')}
 function chapHtml(g,c,live){
   const on=chapOpen(g,c),n=c.tools.length;
-  return `<div class="ch ${on?'open':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${plural(n,'step')}</small></button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live):''}</div>`}
+  return `<div class="ch ${on?'open':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${stepCount(c.tools).slice(3)}</small></button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live):''}</div>`}
 // `way`: 'line' (finished), 'chapters' (finished, a line each), 'past' (chapters of the turn in progress it is done with), 'now' (its newest)
 function groupHtml(g,way,ms){
   const live=way==='past'||way==='now';
   if(way==='past'||way==='chapters')return `<div class="acts chaps ${FD.open?.n===g.n?'open':''}">${g.chapters.map(c=>chapHtml(g,c,live)).join('')}</div>`;
   if(way==='now')return `<div class="acts open cur">${stepsHtml(g.tools,true)}</div>`;
   const open=V.openTools.has(g.n)||FD.open?.n===g.n,n=g.tools.length,t=ms?dur(ms):stepsTime(g.tools,false).replace(/<[^>]*>/g,''),one=g.chapters.length===1;
-  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''} · ${plural(n,'step')}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
+  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''}${stepCount(g.tools)}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
+const stepCount=T=>{const h=T.filter(x=>x.group==='agent').length,n=T.length-h;return (h?' · '+plural(h,'helper'):'')+(n?' · '+plural(n,'step'):'')};
 function makeGroup(chapters){
   const g={n:(chapters[0].say||chapters[0].first).n,chapters,tools:chapters.flatMap(c=>c.tools),says:chapters.map(c=>c.say).filter(Boolean),items:new Set(chapters.flatMap(c=>c.ns))};
   WK.set(g.n,g);return g}
@@ -877,11 +919,17 @@ function unfold(n){for(const g of WK.values())if(g.items.has(n)){V.openTools.add
 // What the turn that ends at (or holds) this place took of the 5 hours, or null: kept by the message that began it.
 function turnCost(ix,items=V.items){for(let k=ix;k>=0;k--){const it=items[k];if(it.kind==='user'&&V.costs[it.uid])return V.costs[it.uid];if(it.kind==='done'&&k<ix)return null}return null}
 const costTxt=it=>{const k=V.items.indexOf(it),c=k>=0?turnCost(k):null;return c?.h5>0?` · <span data-tip="This turn took ${c.h5}% of your 5-hour limit"${c.shared?' data-tip-d="Other work on this profile ran at the same time and counts in it too."':''}>${c.h5}% of your 5 hours</span>`:''};
+const sameWatch=(a,b)=>b?.kind==='bg'&&!!b.event&&b.name===a.name&&b.task===a.task;
+// Work left running has ended: a line across, which opens what it did.
+function endedHtml(it){const x=it.tool&&stepById(it.tool),n=it.name||x?.what,st=it.bad?`failed${x?.code!=null?' with exit code '+x.code:''}`:/killed|stopped/.test(it.status||'')?'was stopped':'finished',t=x?.end&&x.start?' · '+sdur(x.end-x.start):'';
+  return `<div class="evt ${it.bad?'bad':''}">${x?`<button data-tk="${esc(it.tool)}">`:'<span>'}${svg(it.bad?'alert':st==='finished'?'check':'stop')}<span>${n?`${esc(n)} ${st}${t}`:esc(it.text||'')}</span>${x?'</button>':'</span>'}</div>`}
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
     let h='';
-    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${esc(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
+    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${ptText(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
     else if(it.kind==='assistant')h=`<div class="ai" data-n="${it.n}" data-sid="${esc(it.sid||'')}">${md(it.text)}${ix>since||!lastWord(it,ix)?'':raIs(it)&&raPlace()==='answer'?`<div class="tfoot afoot ply">${raHtml('answer')}</div>`:`<div class="tfoot afoot">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${raBtn(it)}${cpTurn(it)}</div>`}</div>`;
+    else if(it.kind==='bg'&&!it.event)h=endedHtml(it);
+    else if(it.kind==='bg'&&sameWatch(it,itemsOf(it.sid)[ix+1]))h='';   // a watcher's events in a row: the newest stands for them, the drawer has all
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
@@ -925,7 +973,7 @@ function renderThread(){linkLook();WK.clear();
   const nw=V.isNew,t=$('thread');
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
-  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${esc(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw','<div class="w1"><i class="spin"></i><span class="shim">Starting</span></div>']]):[];
+  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw','<div class="w1"><i class="spin"></i><span class="shim">Starting</span></div>']]):[];
   t.hidden=nw&&!pd;$('hello').hidden=!nw||!!pd||isHome();renderPick0();
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
   if(nw||V.loading){patch(t,pd?pend:[['loading','<div class="loading">Opening…</div>']]);renderRail();return}
@@ -951,10 +999,10 @@ function renderThread(){linkLook();WK.clear();
   // a Stop Claude Code did not answer: it may have hung, and only closing it ends the turn
   if(V.run?.stuck)parts.push(['working',`<div class="w1 stuck">${svg('alert')}<span>Claude Code is not answering Stop</span><button class="mini stop" data-force data-tip="Force stop" data-tip-k="Esc" data-tip-d="Closes Claude Code and everything it started: commands, agents and language servers. The conversation is kept, and your next message carries on from it.">${svg('stop')}Force stop</button></div>`]);
   else if(answered())parts.push(['working','<div class="w1"><i class="spin"></i><span class="shim">Working</span></div>']);
-  else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
+  else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(/^(A|\d+) helpers? (is )?working$/.test(V.run.activity||'')?(V.run.activity[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
   if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
-  patch(t,parts);fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
+  patch(t,parts);drawLanes();fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
 const markCards=()=>{document.querySelectorAll('#thread [data-open]').forEach(c=>c.classList.toggle('on',c.dataset.open===V.pv));
   document.querySelectorAll('#thread [data-fpath]').forEach(c=>{const f=FP.get(V.sel+'|'+c.dataset.fpath);c.classList.toggle('miss',f===null);c.classList.toggle('on',!!f&&f.path===V.pv)});markEditPaths()};
@@ -984,26 +1032,90 @@ function pvList(){const out=[...V.work],has=new Set(out.map(f=>f.path));
 function renderPanel(){
   const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null;
   const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=`Preview${W.length?` <small>${W.length}</small>`:''}`;pb.classList.toggle('on',open);
-  const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length+srvRows().length)>0;$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
+  const tk=!open&&!V.isNew&&V.side==='tasks'&&((bgList().length+srvRows().length)>0||!!tkStep());$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();
   pwKind=open?'pv':'side';pwCanFull=!!(open||cm);applyPw();
-  $('split').classList.toggle('full',!!(open||cm)&&V.full);markCards();fitSide();
-  if(!open){if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
+  $('split').classList.toggle('full',!!(open||cm)&&V.full);$('panel').classList.toggle('sheet',tk&&!$('tkS').hidden);markCards();fitSide();
+  if(!open){ptOff();if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
   $('pName').textContent=f.name;$('pCnt').textContent=W.length>1?`${i+1} of ${W.length}`:'';
   $('pPrev').disabled=$('pNext').disabled=W.length<2;
   $('menu').innerHTML=W.map(w=>`<button data-pick="${esc(w.path)}" class="${w.path===V.pv?'cur':''}" data-tip-path="${esc(w.path)}"><b>${esc(w.name)}</b><span>${w.ts?ago(Date.parse(w.ts)/1000)==='now'?'just now':ago(Date.parse(w.ts)/1000)+' ago':''}</span></button>`).join('');
   $('bFull').dataset.i=V.full?'min':'max';$('bFull').dataset.tip=V.full?'Show conversation':'Full width';$('bFull').classList.toggle('on',V.full);hydrate($('bFull').parentNode);
   const key=f.path+'|'+f.v+'|'+(f.sid||'');
   if(key!==staged){staged=key;$('stage').innerHTML=stageOf(f);pvGone()}
-  raHead();pfStage();
+  raHead();pfStage();ptHead(f);renderStrip2(W,f);
   fitThumbs();if(PHONE)phFit();
 }
 const stageOf=f=>{const u=esc(fileUrl(f));
-  return f.kind==='page'?`<iframe class="pvf" data-find src="${u}&amp;find${A.tts?'&amp;ra':''}" sandbox="${SANDBOX}" title="${esc(f.name)}"></iframe>`
-    :f.kind==='image'?`<div class="pvbox"><img src="${u}" alt="${esc(f.name)}"></div>`
+  return f.kind==='page'?`<iframe class="pvf" data-find src="${u}&amp;find&amp;pt${A.tts?'&amp;ra':''}" sandbox="${SANDBOX}" title="${esc(f.name)}"></iframe>`
+    :f.kind==='image'?`<div class="pvbox"><span class="pvpic"><img src="${u}" alt="${esc(f.name)}"></span></div>`
     :f.kind==='video'?`<div class="pvbox v"><video src="${u}" controls></video></div>`
     :`<iframe class="pvf" src="${u}" title="${esc(f.name)}"></iframe>`};
+
+/* ---------- Point: click something in the preview and say what to change (design/round106.html) ----------
+   What you click becomes a numbered pin on the page and a line with the same number in the message box; a picture of the
+   spot goes along. A page is another site than this window, so its side is a script the service adds (preview-point.js);
+   pictures and videos are pointed at from here. In the message a point is a line anyone can read:
+   Point 1: “words” in /path/page.html (at main > h1, 12% across, 40% down) */
+const PNT={on:false,go:null};
+const ptWords=p=>p.words?`“${p.words.slice(0,60).trim()}${p.words.length>60||p.more?'…':''}”`:'A spot';
+const ptLine=p=>`Point ${p.n}: ${p.words?`“${p.words.slice(0,120)}${p.more?'…':''}”`:'A spot'} in ${p.file} (${p.sel?`at ${p.sel}, `:''}${p.at!=null?`${p.at.toFixed(1)}s in, `:''}${Math.round(p.x*100)}% across, ${Math.round(p.y*100)}% down)`;
+const PTRE=/^Point (\d+): (“([\s\S]*?)”|A spot) in (.+?) \((?:at (.+), )?(?:([\d.]+)s in, )?(-?\d+)% across, (-?\d+)% down\)$/;
+function ptSplit(t){const L=(t||'').split('\n'),pts=[];while(L.length){const m=PTRE.exec(L[L.length-1]);if(!m)break;const w=m[3]||'';
+    pts.unshift({n:+m[1],words:w.replace(/…$/,''),more:w.endsWith('…'),file:m[4],sel:m[5]||'',...(m[6]?{at:+m[6]}:{}),x:m[7]/100,y:m[8]/100});L.pop()}
+  return {text:pts.length?L.join('\n').trim():t||'',pts}}
+const ptText=t=>{const {text,pts}=ptSplit(t);return esc(text)+(pts.length?`<div class="mpts">${pts.map(p=>`<button data-ptgo="${esc(JSON.stringify(p))}"><b class="ptn">${p.n}</b><span>${esc(ptWords(p))} in ${esc(baseName(p.file))}</span></button>`).join('')}</div>`:'')};
+const ptFile=()=>V.pv&&!$('pvw').hidden?pvList().find(f=>f.path===V.pv):null;
+// What is marked on the file that shows: the points of the message you are writing, else those of the last one that had some;
+// one you clicked in an older message; and the spots the agent marked.
+function ptMarks(f){
+  const draft=V.att.filter(a=>a.pt).map(a=>a.pt);let L=draft;
+  if(!L.length)for(let i=V.items.length-1;i>=0&&!L.length;i--)if(V.items[i].kind==='user')L=ptSplit(V.items[i].text).pts;
+  L=L.filter(p=>p.file===f.path);const g=PNT.go?.file===f.path?PNT.go:null;
+  if(g&&!L.some(p=>p.n===g.n&&p.sel===g.sel&&p.x===g.x))L=[g];
+  return [...L.map(p=>({n:p.n,sel:p.sel,words:p.words,x:p.x,y:p.y,...(g&&g.n===p.n?{go:g.k}:{})})),...(f.spots||[]).map((p,i)=>({text:p.text,nth:p.nth,note:p.note,...(!i&&!g&&!draft.length?{go:1}:{})}))]}
+const ptAcc=()=>document.documentElement.dataset.theme==='dark'?'#6f64dd':'#5449c4';
+function ptPins(){const f=ptFile();if(!f)return;
+  if(f.kind==='page')return pvWin()?.postMessage({ww:'pt',t:'pins',pins:ptMarks(f),acc:ptAcc()},'*');
+  const box=$('stage').querySelector('.pvpic');if(!box)return;box.querySelectorAll('.ptn').forEach(e=>e.remove());
+  for(const p of ptMarks(f))if(p.n)box.insertAdjacentHTML('beforeend',`<b class="ptn" style="left:${p.x*100}%;top:${p.y*100}%">${p.n}</b>`)}
+const ptNext=()=>Math.max(0,...V.att.filter(a=>a.pt).map(a=>a.pt.n))+1;
+function ptHead(f){const can=f.kind==='page'||f.kind==='image',b=$('bPoint');if(PNT.on&&PNT.on!==f.path)ptOff();hMute(b,!can,'Point works on pages and pictures','Point');b.classList.toggle('on',!!PNT.on);b.setAttribute('aria-pressed',!!PNT.on);
+  $('pvSize').hidden=f.kind!=='page';for(const x of $('pvSize').children){const on=x.dataset.sz===pvSize();x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}fitStage();ptPins()}
+function ptOn(){const f=ptFile();if(!f||V.isNew)return;if(V.att.length>=10){oops('Attach at most 10 files at a time.');return}
+  PNT.on=f.path;$('stage').classList.add('pting');$('bPoint').classList.add('on');$('bPoint').setAttribute('aria-pressed',true);if(f.kind==='page'){pvWin()?.postMessage({ww:'pt',t:'on',n:ptNext(),acc:ptAcc()},'*');$('stage').querySelector('iframe')?.focus()}}
+function ptOff(){if(!PNT.on)return;PNT.on=false;$('stage').classList.remove('pting');$('bPoint').classList.remove('on');$('bPoint').setAttribute('aria-pressed',false);pvWin()?.postMessage({ww:'pt',t:'off'},'*')}
+function ptAdd(pt,data){const a={id:++attSeq,name:`point-${pt.n}.jpg`,type:'image/jpeg',pic:!!data,pt,data:data?data.split(',')[1]:undefined,url:null};V.att.push(a);
+  if(V.full&&!PHONE){V.full=false;renderPanel()}renderAtt();grow();fitSend();$('input').focus();return a}
+$('bPoint').onclick=()=>{if($('bPoint').classList.contains('mute'))return;PNT.on?ptOff():ptOn()};
+$('pvSize').onclick=e=>{const b=e.target.closest('[data-sz]');if(!b)return;localStorage.setItem('ww.pvsz',b.dataset.sz);const f=ptFile();if(f)ptHead(f)};
+addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='pt'||e.source!==pvWin())return;const f=ptFile();
+  if(m.t==='ready')ptPins();else if(m.t==='off')ptOff();
+  else if(m.t==='hit'&&f&&PNT.on){PNT.go=null;ptOff();ptAdd({n:m.n,file:f.path,sel:String(m.sel||''),words:String(m.words||''),more:!!m.more,x:+m.x||0,y:+m.y||0})}
+  else if(m.t==='pic'&&typeof m.data==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data)){const a=V.att.find(a=>a.pt?.n===m.n&&!a.data);if(a){a.data=m.data.split(',')[1];a.pic=true;keepDraft()}}});
+// A picture is pointed at where you click it; what goes along is the part around it, ringed.
+$('stage').addEventListener('click',async e=>{const f=ptFile(),im=e.target.closest?.('.pvpic')?.querySelector('img');if(!PNT.on||!f||!im)return;
+  const r=im.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||y<0||x>1||y>1)return;PNT.go=null;ptOff();
+  const a=ptAdd({n:ptNext(),file:f.path,sel:'',words:'',x:+x.toFixed(3),y:+y.toFixed(3)});
+  try{const b=new Image();b.crossOrigin='anonymous';b.src=fileUrl(f);await b.decode();const bw=b.naturalWidth||r.width,bh=b.naturalHeight||r.height,w=Math.min(bw,Math.max(480,bw*.5)),h=Math.min(bh,Math.max(360,bh*.5)),X=Math.max(0,Math.min(bw-w,x*bw-w/2)),Y=Math.max(0,Math.min(bh-h,y*bh-h/2)),k=Math.min(1,1400/w),c=document.createElement('canvas');c.width=w*k;c.height=h*k;
+    const g=c.getContext('2d');g.scale(k,k);g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(b,-X,-Y,bw,bh);g.strokeStyle='#5449c4';g.lineWidth=4/k;g.beginPath();g.arc(x*bw-X,y*bh-Y,22/k,0,7);g.stroke();a.data=c.toDataURL('image/jpeg',.88).split(',')[1];a.pic=true;keepDraft()}catch{}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PNT.on){e.preventDefault();e.stopImmediatePropagation();ptOff()}},true);
+// A point named in a message or in the box opens its file at the spot.
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ptgo]');if(!b)return;e.preventDefault();e.stopPropagation();let p;try{p=JSON.parse(b.dataset.ptgo)}catch{return}
+  PNT.go={...p,k:performance.now()};if(pvList().some(f=>f.path===p.file)){showWork(p.file);ptPins();return}
+  const sid=V.sel;fpath(p.file,true).then(f=>{if(V.sel!==sid)return;if(!f){oops('That file is no longer there.');return}if(!V.work.some(w=>w.path===f.path))V.work=V.work.concat(f);showWork(f.path);ptPins()})},true);
+// Pages at the width of a phone or a tablet, or as wide as there is room; one wider than the panel is scaled to fit.
+const pvSize=()=>{const v=localStorage.getItem('ww.pvsz');return v==='phone'||v==='tablet'?v:'fit'};
+function fitStage(){const st=$('stage'),fr=st.querySelector('iframe[data-find]'),w={phone:390,tablet:820}[pvSize()];if(PHONE||!fr)return;st.classList.toggle('sized',!!w);
+  if(!w){fr.style.cssText='';return}const W=st.clientWidth-32,H=st.clientHeight-32;if(W<=0)return;const k=Math.min(1,W/w);
+  fr.style.cssText=`flex:none;width:${w}px;height:${H/k}px;transform:scale(${k});transform-origin:0 0;margin:0 ${-(w-w*k)}px ${-(H/k-H)}px ${Math.max(0,(W-w*k)/2)}px`}
+new ResizeObserver(fitStage).observe($('stage'));
+// All it made, a small picture each, under the one that shows.
+function renderStrip2(W,f){const el=$('pvStrip');el.hidden=W.length<2||PHONE;if(el.hidden){el.innerHTML='';el._h='';return}
+  const h=W.map(w=>`<button data-pick="${esc(w.path)}" class="ht k-${w.kind}" data-tip="${esc(w.name)}">${thumb(w)}</button>`).join('');if(el._h!==h){el._h=h;el.innerHTML=h}
+  for(const b of el.children){const on=b.dataset.pick===f.path;if(on&&!b.classList.contains('on'))requestAnimationFrame(()=>b.scrollIntoView({block:'nearest',inline:'nearest'}));b.classList.toggle('on',on);b.setAttribute('aria-current',on)}}
+$('pvStrip').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)showWork(b.dataset.pick)};
 
 /* ---------- long conversations: a rail of turns beside the thread, and an outline in the side panel ---------- */
 function turnsOf(items=V.items,h=items===V.items?V.thread?.handoff:V.older.get(items[0]?.sid)?.handoff){const out=[];let cur=null;const skip=firstAuto(items,h);
@@ -1107,7 +1219,7 @@ function threadParts(){
 /* The recap, where a new session starts: what the last one came to, the whole thread, and a question that waits for you.
    It folds to one line once you carry on. One from before recaps were written shows where its handoff said things stood. */
 const bullets=(h,name,n)=>(new RegExp(`## ${name}\\s*\\n([\\s\\S]*?)(?:\\n##|$)`).exec(h?.sections||'')?.[1]||'').split('\n').filter(l=>/^[-*•]\s/.test(l)).slice(0,n).map(l=>l.replace(/^[-*•]\s+/,''));
-const inlineMd=t=>md(t).replace(/^<p>|<\/p>$/g,'');
+const inlineMd=t=>md(t).trim().replace(/^<p>|<\/p>$/g,'');
 function joinHtml(){
   const T=V.thread,h=T.handoff,last=T.sessions[T.sessions.length-1],wait=!!T.waiting,name=`Session ${T.n}`;
   if(!h)return `<div class="jn plain"><b>${name}</b></div>`;
@@ -1622,8 +1734,8 @@ const plainMd=t=>String(t||'').replace(/```chart\n([\s\S]*?)```/g,(_,c)=>readCha
 // lower case that keeps every character's length, so a place in the lowered text is the same place in the text
 const lower=t=>{const l=t.toLowerCase();return l.length===t.length?l:[...t].map(c=>{const x=c.toLowerCase();return x.length===c.length?x:c}).join('')};
 const cfCount=(s,q)=>{if(!q||!s)return 0;s=lower(s);let n=0,k=0;while((k=s.indexOf(q,k))>=0){n++;k+=q.length}return n};
-const cfStepText=x=>[x.what,x.cmd,x.out,x.report].filter(Boolean).join('\n');
-const cfItemText=(it,steps)=>it.kind==='user'?it.text||'':it.kind==='assistant'?plainMd(it.text):it.kind==='tools'&&steps?it.tools.map(cfStepText).join('\n'):'';
+const cfStepText=x=>x.group==='agent'?'':[x.what,x.cmd,x.out,x.report].filter(Boolean).join('\n');
+const cfItemText=(it,steps)=>it.kind==='user'?ptSplit(it.text).text:it.kind==='assistant'?plainMd(it.text):it.kind==='tools'&&steps?it.tools.map(cfStepText).join('\n'):'';
 const itemByN=n=>{for(const L of [V.items,...[...V.older.values()].map(o=>o.items)]){const it=L.find(x=>x.n===n);if(it)return it}return null};
 // What the thread shows that is not the conversation: buttons, times, the foot of a turn, the seams of a thread
 const CF_SKIP='button,svg,time,summary,.tfoot,.macts,.stm,.newline,.w1,.seam,.tstub,.stt,.el,.stl,.rwcut,.sys,.hmeta,.loading,.empty,.sth>b,[hidden]';
@@ -2089,11 +2201,12 @@ async function addFiles(files){
   renderAtt();$('input').focus();
 }
 function renderAtt(){
-  keepDraft();
+  keepDraft();ptPins();
   // Pictures and files share one strip above the text, so a long file name never crowds the buttons below it.
-  const im=V.att.filter(a=>a.pic),fl=V.att.filter(a=>!a.pic);
+  const pt=V.att.filter(a=>a.pt),im=V.att.filter(a=>a.pic&&!a.pt),fl=V.att.filter(a=>!a.pic&&!a.pt);
   $('atts').hidden=!V.att.length;
-  $('atts').innerHTML=im.map(a=>`<span class="ath" data-tip="${esc(a.path||a.name)}" style="background-image:url(${a.url})"><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('')
+  $('atts').innerHTML=pt.map(a=>`<div class="ptr"><button data-ptgo="${esc(JSON.stringify(a.pt))}"><b class="ptn">${a.pt.n}</b><span>${esc(ptWords(a.pt))} in ${esc(baseName(a.pt.file))}</span></button><button class="ib" data-rm="${a.id}" aria-label="Remove" data-tip="Remove">${svg('x')}</button></div>`).join('')
+    +im.map(a=>`<span class="ath" data-tip="${esc(a.path||a.name)}" style="background-image:url(${a.url})"><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('')
     +fl.map(a=>`<span class="fch"${a.path?` data-tip="${esc(a.path)}"`:''}>${svg('file')}<span class="fn">${esc(a.name)}</span><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('');
 }
 function clearAtt(){for(const a of V.att)if(a.url)URL.revokeObjectURL(a.url);V.att=[];renderAtt()}
@@ -2105,9 +2218,9 @@ const DKEY='ww.drafts',DRAFTS=new Map();let dT=null;
 try{for(const [k,d] of Object.entries(JSON.parse(localStorage.getItem(DKEY)||'{}')))DRAFTS.set(k,{text:d.text||'',att:(d.att||[]).map(a=>{const pic=!!a.pic&&!!a.data;return {...a,id:++attSeq,pic,url:pic?`data:${a.type};base64,${a.data}`:null}})})}catch{}
 const draftKey=()=>V.isNew?'new':V.sel;
 function saveDrafts(){
-  const o={};for(const [k,d] of [...DRAFTS].slice(-50))o[k]={text:d.text,att:d.att.map(({name,type,pic,data,path})=>({name,type,pic,data,path}))};
+  const o={};for(const [k,d] of [...DRAFTS].slice(-50))o[k]={text:d.text,att:d.att.map(({name,type,pic,data,path,pt})=>({name,type,pic,data,path,pt}))};
   try{localStorage.setItem(DKEY,JSON.stringify(o))}
-  catch{for(const k in o)o[k].att=o[k].att.filter(a=>!a.data);try{localStorage.setItem(DKEY,JSON.stringify(o))}catch{}}   // too big: pasted files stay in memory only
+  catch{for(const k in o)o[k].att=o[k].att.filter(a=>!a.data||a.pt).map(a=>a.pt?{...a,data:undefined,pic:false}:a);try{localStorage.setItem(DKEY,JSON.stringify(o))}catch{}}   // too big: pasted files stay in memory only
 }
 // The box as it is now, under the session it belongs to; an empty box is no draft.
 function keepDraft(k=draftKey()){
@@ -2950,9 +3063,10 @@ function renderCard(){
       sub=`<div class="frow">${esc(inp.file_path||inp.notebook_path||'')}<span class="plus">+${add.length}</span>${inp.old_string?`<span class="minus">−${del.length}</span>`:''}${hidden||full?`<button class="lnk" data-act="full">${full?'Show less':'View full change'}</button>`:''}</div>`;
       detail=`<div class="peek ${full?'all':''}">${rows.join('')}${hidden?`<div>  … ${hidden} more lines</div>`:''}</div>`;
     }else{head=`Allow ${p.toolName.replace(/^mcp__/,'').replace(/__/g,' · ')}?`;detail=`<div class="raw">${esc(JSON.stringify(inp,null,1).slice(0,700))}</div>`}
-    put(`<div class="qq">${esc(head)}</div>${sub}<div class="qbody">${detail}</div>
+    const by=p.helper;
+    put(`<div class="qq">${esc(head)}</div>${by?`<div class="why by">Asked by a helper: <button data-tk="${esc(by.id)}">${esc(by.name||'Helper')}</button></div>`:''}${sub}<div class="qbody">${detail}</div>
       ${decide('Allow once','Deny','Allow more',widerItems(p.choices))}
-      ${typeBox('Or tell the agent what to do instead…')}`);
+      ${typeBox(`Or tell the ${by?'helper':'agent'} what to do instead…`)}`);
   }
 }
 const answered=()=>!!V.ans&&V.run?.pending?.id===V.ans;
@@ -3060,7 +3174,7 @@ function fitShelf(){const s=document.querySelector('.support');if(!s?.clientWidt
   for(let k=0;k<=8;k++){for(let i=1;i<=8;i++)s.classList.toggle('f'+i,i<=k);
     const last=[...s.children].filter(e=>e.getClientRects().length).pop();if(!last||s.scrollWidth<=s.clientWidth&&last.getBoundingClientRect().right<=s.getBoundingClientRect().right-parseFloat(getComputedStyle(s).paddingRight)+.5)break}}
 const fitSoon=()=>{cancelAnimationFrame(shelfT);shelfT=requestAnimationFrame(fitShelf)};
-new ResizeObserver(fitShelf).observe($('box'));
+{const o=new ResizeObserver(fitShelf);o.observe($('box'));o.observe(document.querySelector('.support'))}   // the box is gone while a card waits for you
 function renderComposer(){
   const nw=V.isNew,s=selSession(),working=!nw&&V.run&&(V.run.status==='working'||V.run.status==='waiting'),locked=!nw&&s?.locked&&!working;
   $('sProject').hidden=!nw;
@@ -3243,7 +3357,8 @@ $('send').onclick=async()=>{
   // The box empties at once; if the message could not be sent, what you wrote comes back.
   const att=V.att;V.att=[];input.value='';renderAtt();grow();fitSend();
   // One at a time: a message sent while the one before is still on its way goes right after it.
-  const go=sendQ.then(()=>sendText(text,undefined,att.map(({name,type,data,path})=>({name,type,data,path}))));sendQ=go.catch(()=>{});
+  const full=[text,att.filter(a=>a.pt).map(a=>ptLine(a.pt)).join('\n')].filter(Boolean).join('\n\n');
+  const go=sendQ.then(()=>sendText(full,undefined,att.filter(a=>!a.pt||a.data).map(({name,type,data,path})=>({name,type,data,path}))));sendQ=go.catch(()=>{});
   if(await go)for(const a of att){if(a.url)URL.revokeObjectURL(a.url)}
   else draftBack(dk,text,att);
 };
@@ -3258,33 +3373,39 @@ const bgList=()=>V.isNew?[]:V.run?.bg||[];
 const BGI={shell:'term',monitor:'eye',agent:'user'};
 window.wwBackground=()=>[...A.sessions.filter(s=>s.bg).map(s=>({title:s.title,n:s.bg})),
   ...Object.entries(A.servers||{}).map(([top,h])=>[top,h.list.filter(s=>s.who==='workwood'&&s.state!=='exited').length]).filter(([,n])=>n).map(([top,n])=>({title:'Servers in '+top.split(/[\\/]/).pop(),n}))];   // asked by the window before it quits
+const tkOf=t=>t.tool||t.id;                          // what the drawer knows a task by: the step that started it
+const tkKey=()=>V.side==='tasks'&&!V.pv?V.task:null;
+const bgOf2=k=>bgList().find(t=>t.id===k||t.tool===k);
+// How far a script is, when it says so: "54 of 212 photos", "[3/12]", "40%".
+function progressOf(t){const l=t?.last||'';let m=/(?:^|[\s([])(\d[\d,]*)\s*(?:of|\/)\s*(\d[\d,]*)(?=$|[\s)\],.:;])(?:\s+([a-z]+))?/i.exec(l);
+  if(m){const a=+m[1].replace(/,/g,''),b=+m[2].replace(/,/g,'');if(b>1&&a<=b)return {p:a/b*100,a:m[1],of:`of ${m[2]}${m[3]?' '+m[3]:''}`}}
+  m=/(?:^|[\s([])(\d{1,3})(?:\.\d+)?\s?%/.exec(l);return m&&+m[1]<=100?{p:+m[1],a:m[1]+'%',of:''}:null}
+// A watcher's events as bars, green or red, when they read like test runs.
+const runBad=x=>/\b[1-9]\d* (?:tests? )?(?:failed|failing|failures?|errors?)\b|\bFAIL(?:ED)?\b|✖/i.test(x),runGood=x=>/\b\d+ (?:tests? )?(?:passed|passing)\b|\bPASS(?:ED)?\b|✔/i.test(x);
+const runsOf=x=>(x?.events||[]).filter(e=>runBad(e.x)||runGood(e.x));
+const barsHtml=L=>`<span class="tbars">${L.slice(-14).map(e=>`<i class="${runBad(e.x)?'n':''}"></i>`).join('')}</span>`;
+const scriptTile=(t,c='')=>`<span class="sgn ic ${c}">${svg(srvByTask().has(t.id)?'server':t.kind==='monitor'?'eye':'term')}</span>`;
+const tkFace=(t,x,c='')=>t?.kind==='agent'||x?.group==='agent'?sign(x||{id:tkOf(t),count:t.steps,state:'bg'},c):scriptTile(t||{id:x.id,kind:x.group==='monitor'?'monitor':'shell'},c);
+const tkViz=(t,x)=>{if(t?.kind==='agent'||x?.group==='agent')return x?laneEl(x.id):'<span></span>';
+  const p=progressOf(t),R=runsOf(x);return p?`<span class="pgbar"><i style="width:${p.p.toFixed(1)}%"></i></span>`:R.length>1?barsHtml(R):'<span></span>'};
 function bgRow(t,sel){
-  const sv=srvByTask().get(t.id);
-  const [a,l]=t.kind==='agent'?['steps','Steps']:t.kind==='monitor'?['out','Events']:['out','Output'];
-  const fresh=t.kind==='monitor'&&t.events>(V.seenEv[t.id]||0);
-  const sub=t.kind==='agent'?[t.last,t.steps!=null&&plural(t.steps,'step'),t.tokens&&Math.round(t.tokens/1000)+'k tokens'].filter(Boolean).join(' · ')
-    :t.last||(t.kind==='monitor'?'No events yet':t.cmd||'');
-  return `<div class="tk ${sel?'on':''}" data-task="${esc(t.id)}"><span class="tki ${sv?'server':t.kind}">${svg(sv?'server':BGI[t.kind]||'term')}</span>
-    <div class="tk1"><b>${esc(t.name)}</b>${sv?`<span class="who">agent</span>${portsEl(sv.ports)}`:''}${t.sub?`<span class="stt n">${esc(t.sub)}</span>`:''}${fresh?'<span class="stt mo">new event</span>':''}</div>
-    <div class="tka">${clockEl(t.start,'go')}<button class="mini" data-bg${a}="${esc(t.id)}">${l}</button><button class="mini stop" data-bgstop="${esc(t.tool||t.id)}" data-tip="Stop it">${svg('stop')}Stop</button></div>
-    <div class="tk2 ${t.kind==='agent'?'':'mono'}">${esc(sub)}</div></div>`;
+  const x=t.tool?stepById(t.tool):null,sv=srvByTask().get(t.id),fresh=t.kind==='monitor'&&t.events>(V.seenEv[t.id]||0);
+  const sub=t.kind==='agent'?(x?helperSays(x):t.last||'Starting'):t.last||(t.kind==='monitor'?'No events yet':t.cmd||'');
+  return `<div class="bt1 ${sel?'on':''}"><button class="go1" data-tk="${esc(tkOf(t))}">${tkFace(t,x)}<span class="x"><b>${esc(t.name)}</b><small>${fresh?'<i class="newev" data-tip="New event"></i>':''}${esc(sub)}</small></span>${tkViz(t,x)}${clockEl(t.start)}</button>${sv?portsEl(sv.ports,1):''}<button class="hbt sm" data-bgstop="${esc(t.tool||t.id)}">Stop</button></div>`;
 }
+const noClock=h=>h.replace(/(data-from="\d+">)[^<]*/g,'$1');   // a clock's text alone is no reason to draw again
 function renderTray(){
   const l=bgList(),sv=srvRows(),link=srvByTask(),tr=$('tray'),b=$('bTasks'),any=l.length+sv.length;
-  hMute(b,!any,'Nothing running in the background','Running in the background');$('tkN').textContent=any||'';renderServe();renderServers();b.classList.toggle('on',V.side==='tasks'&&!V.pv);
-  if(V.side==='tasks'&&!any){V.side=null;renderPanel()}
-  // What the agent itself runs in the background, in a line that opens to a row per task (Output or Steps show it in
-  // the side panel). Servers have places of their own (the header's chip and its list, and the Servers page).
+  hMute(b,!any,'Nothing running in the background','Running in the background');$('tkN').textContent=any||'';renderServe();renderServers();b.classList.toggle('on',V.side==='tasks'&&!V.pv&&(!tkStep()||!!bgOf2(V.task)));
+  if(V.side==='tasks'&&!any&&!tkStep()){V.side=null;renderPanel()}
+  // What the agent itself runs in the background, on top of the message box: a line that opens to a row per task, each
+  // opening its drawer. Servers have places of their own (the header's chip and its list, and the Servers page).
   tr.hidden=!l.length;tr.classList.toggle('open',!tr.hidden&&V.trayOpen);
-  if(tr.hidden)tr.innerHTML='';
-  else{
-    const names=l.slice(0,3).map(t=>`<span class="tkk ${link.has(t.id)?'server':t.kind}">${esc(t.name)}</span>`).join('')+(l.length>3?`<span class="tkk">+${l.length-3}</span>`:'');
-    const ports=[...new Set([...link.values()].flatMap(s=>s.ports))];
-    tr.innerHTML=`<div class="tl" data-tray role="button" tabindex="0"><b>${l.length} running</b>${names}<span class="gap"></span>${portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="mini stop" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">${svg('stop')}Stop all</button>`:''}${svg('chev-d')}</div>${V.trayOpen?`<div class="tasks">${l.map(t=>bgRow(t)).join('')}</div>`:''}`;
-    hydrate(tr);
-  }
+  const ports=[...new Set([...link.values()].flatMap(s=>s.ports))];
+  const h=tr.hidden?'':`<div class="tl"><button data-tray aria-expanded="${!!V.trayOpen}"><span class="stk">${l.slice(0,4).map(t=>tkFace(t,t.tool?stepById(t.tool):null)).join('')}</span><b>${l.length} running</b><span class="tnm">${V.trayOpen?'':esc(l.map(t=>t.name).join(' · '))}</span>${svg(V.trayOpen?'chev-d':'chev-u')}</button>${V.trayOpen?'':portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="hbt sm" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">Stop all</button>`:''}</div>${V.trayOpen?`<div class="tasks">${l.map(t=>bgRow(t,tkKey()===tkOf(t)||tkKey()===t.id)).join('')}</div>`:''}`;
+  if(tr._h!==noClock(h)){const at=tr.querySelector('.tasks')?.scrollTop||0;tr._h=noClock(h);tr.innerHTML=h;const T=tr.querySelector('.tasks');if(T)T.scrollTop=at}
   if(V.side==='tasks'&&!V.pv)renderTasks();
-  fillBgLeft();
+  drawLanes();fillBgLeft();
 }
 // Stopping a turn stops only the turn: under its Interrupted, until you or the agent write again, a line says what the agent
 // left running in the background, with Stop them too. Shift Esc stops the turn and all of it at once; the tray has Stop all.
@@ -3515,31 +3636,73 @@ function srvInfo(s){
     tkTimer=setTimeout(pull,1500)};
   pull();
 }
-let tkTimer=null;
+const tkStep=()=>{const k=V.task;if(!k||k.startsWith('s:'))return null;const t=bgOf2(k);return stepById(t?.tool||k)||null};
+// A server keeps the list with its details under it; a task or a helper gets the drawer to itself.
 function renderTasks(){
-  const l=bgList(),sv=srvRows(),ids=[...sv.map(s=>'s:'+s.id),...l.map(t=>t.id)];if(!ids.includes(V.task))V.task=ids[0]||null;
-  const t=l.find(x=>x.id===V.task);
-  $('tkList').innerHTML=sv.map(s=>srvRow(s,'s:'+s.id===V.task)).join('')+l.map(x=>bgRow(x,x.id===V.task)).join('');hydrate($('tkList'));
-  const srv=sv.find(s=>'s:'+s.id===V.task);if(srv)return srvInfo(srv);
-  $('tkAct').hidden=true;$('tkOut').classList.remove('none');
+  const l=bgList(),sv=srvRows(),ids=[...sv.map(s=>'s:'+s.id),...l.map(tkOf)];if(!ids.includes(V.task)&&!bgOf2(V.task)&&!tkStep())V.task=ids[0]||null;
+  const srv=sv.find(s=>'s:'+s.id===V.task);$('tkw').classList.toggle('one',!srv);$('tkS').hidden=!!srv;$('panel').classList.toggle('sheet',!srv);
+  if(srv){$('tkList').innerHTML=sv.map(s=>srvRow(s,'s:'+s.id===V.task)).join('')+l.map(x=>bgRow(x)).join('');hydrate($('tkList'));drawLanes();$('tkOut').hidden=false;$('tkOut').classList.remove('none');return srvInfo(srv)}
+  $('tkAct').hidden=true;$('tkOut').hidden=true;drawTask()}
+// Who else is there to step to: the other helpers of the same card, or what else runs in the background.
+function tkMates(){const t=bgOf2(V.task),x=tkStep();if(t&&(t.kind!=='agent'||!x))return bgList().map(tkOf);
+  if(x)for(const g of WK.values())for(const c of g.chapters)if(c.tools.includes(x)){const L=c.tools.filter(y=>y.group===x.group&&(x.group==='agent'||y.id===x.id)).map(y=>y.id);if(L.length)return L}
+  return [V.task]}
+const SICON={read:'file',edit:'pencil',run:'term',search:'search',web:'globe',agent:'user',skill:'zap',recall:'history',monitor:'eye'};
+const hdBusy=new Set();
+// A helper's whole history is read when its drawer opens and once more when it is done; while it works its newest steps come by themselves.
+function helperFetch(x){const on=helperOn(x),had=V.hd.get(x.id);if(hdBusy.has(x.id)||had&&(on||had.over))return;const sel=V.sel;hdBusy.add(x.id);
+  api(`sessions/${x.owner||sel}/helper?tool=${encodeURIComponent(x.id)}${x.agent||x.task?'&agent='+encodeURIComponent(x.agent||x.task):''}`).then(d=>{if(V.sel===sel)V.hd.set(x.id,{...d,over:!on})},()=>{if(V.sel===sel)V.hd.set(x.id,{over:!on,none:true})})
+    .finally(()=>{hdBusy.delete(x.id);if(V.sel===sel&&tkStep()===x)drawTask()})}
+let tkTimer=null,tkPull=null;   // the output being followed
+function drawTask(){
+  const t=bgOf2(V.task),x=tkStep(),el=$('tkS');if(!t&&!x){el.innerHTML='';return}
+  const hp=(t?.kind||x?.group)==='agent',on=t?true:hp?helperOn(x):false,key=t?tkOf(t):x.id,L=tkMates(),at=L.indexOf(key),p=progressOf(t);
   if(t?.kind==='monitor')V.seenEv[t.id]=t.events;
-  $('tkInfo').innerHTML=!t?'':[t.cmd&&`<span>Command</span><code>${esc(t.cmd)}</code>`,`<span>Started</span><div>${clock(new Date(t.start))} · running ${clockEl(t.start)}</div>`,
-    t.limit&&`<span>Limit</span><div>stops by itself after ${sdur(t.limit)}</div>`,t.kind==='monitor'&&`<span>Events</span><div>${t.events||0}</div>`,
-    t.kind==='agent'&&`<span>Doing</span><div>${esc(t.last||'Starting')}${t.tokens?' · '+Math.round(t.tokens/1000)+'k tokens':''}</div>`].filter(Boolean).join('');
-  clearTimeout(tkTimer);
-  const out=$('tkOut');out.hidden=!t||t.kind==='agent';
-  if(!t||t.kind==='agent')return;
-  const sid=V.sel,id=t.id;
-  const pull=async()=>{if(V.sel!==sid||V.task!==id||V.side!=='tasks')return;
-    try{const d=await api(`sessions/${sid}/task-output?task=${encodeURIComponent(id)}`);const end=out.scrollTop+out.clientHeight>=out.scrollHeight-8;
-      if(out.textContent!==d.text){out.textContent=d.text||'Nothing printed yet.';if(end)out.scrollTop=out.scrollHeight}}catch{}
-    tkTimer=setTimeout(pull,1500)};
+  if(hp&&x)helperFetch(x);
+  const d=hp&&x?V.hd.get(x.id):null,start=t?.start||x.start,w=x&&hp&&helperWaits(x),tokens=x?.tokens||t?.tokens,model=x?.model||d?.model;
+  const state=w?'<span class="need">Waits for you</span>':`<span>${on?'Running':x?.state==='stop'?'Stopped':x?.state==='bad'?'Failed':'Done'}</span>`;
+  const time=on?clockEl(start):x?.end&&x.start?`<span class="el">${sdur(x.end-x.start)}</span>`:'';
+  const R=runsOf(x),viz=hp&&x?laneEl(x.id):p?`<span class="pgbar"><i style="width:${p.p.toFixed(1)}%"></i></span>`:R.length>1?barsHtml(R):'';
+  let body='';
+  if(hp&&x){
+    const live=x.sub||[],st=d?.steps?.length>=live.length?d.steps:live,n=Math.max(st.length,x.count||x.subN||0),all=V.subAll.has('d'+x.id),show=all?st:st.slice(-8),rep=on?'':d?.report||x.report||'',ask=d?.ask||x.ask||'';
+    const [head,...rest]=rep.trim().split(/\n\s*\n/),big=head&&head.length<=180&&!/^\s*(#|[-*|>]\s|\d+[.)]\s|```)/.test(head)&&!head.includes('\n');
+    body=(rep?`${big?`<p class="hfind">${inlineMd(head)}</p>`:''}<div class="ai hrep">${md(big?rest.join('\n\n'):rep)}</div>`:'')
+      +(st.length?`<h3>${on?'Doing':'What it did'}</h3>${n>show.length?`<button class="hmore" data-suball="d${esc(x.id)}">${plural(n-show.length,'earlier step')}</button>`:''}<ol class="htl" style="--h:${helperHue(x.id)}">${show.map((s,i)=>{const g=on&&!s.end&&i===show.length-1,W=w&&g;return `<li class="${W?'wait':g?'go':s.state==='bad'?'bad':''}"><span class="nd1">${svg(W?'need':SICON[s.group]||'dots')}</span><span class="tx3">${esc(W?wantsWords(s):stepWords(s,g))}</span>${s.end&&s.start?`<small>${sdur(s.end-s.start)}</small>`:g&&!W?`<small>${clockEl(s.start)}</small>`:'<small></small>'}</li>`}).join('')}</ol>`
+        :on?'<h3>Doing</h3><p class="hqt">'+esc(helperSays(x))+'</p>':d||hdBusy.has(x.id)?'':'')
+      +(ask?`<h3>What the agent asked for</h3><div class="askd ${V.repAll.has('a'+x.id)?'all':''}">${esc(ask)}</div>${ask.length>420||ask.split('\n').length>7?`<button class="hmore" data-repall="a${esc(x.id)}">${V.repAll.has('a'+x.id)?'Show less':'Show all'}</button>`:''}`:'');
+  }else{
+    const cmd=t?.cmd||x?.cmd,ev=x?.events||[];
+    body=(ev.length?`<h3>${R.length>1?'Test runs':'Events'}</h3><ol class="htl evl">${ev.slice(-8).reverse().map(e=>`<li class="${runBad(e.x)?'bad':''}"><span class="nd1">${svg(runBad(e.x)?'x':runGood(e.x)?'check':'eye')}</span><span class="tx3">${esc(e.x)}</span><small>${clock(new Date(e.t).toISOString())}</small></li>`).join('')}</ol>`:'')
+      +`<h3>Output</h3><pre class="tko">${cmd?`<b>$ ${esc(cmd)}</b>\n`:''}<span data-tkout>${esc(V.tkText.get(key)??'')}</span></pre>${t?.limit?`<p class="hqt">Stops by itself after ${sdur(t.limit)}.</p>`:''}`}
+  const h=`<header>${L.length>1&&at>=0?`<button class="ib" data-tkn="-1" aria-label="Previous" data-tip="Previous">${svg('chev-l')}</button><button class="ib" data-tkn="1" aria-label="Next" data-tip="Next">${svg('chev-r')}</button><small>${at+1} of ${L.length}</small>`:''}<span class="gap"></span>${on&&!t&&x?.task?`<button class="hbt sm" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">Background</button>`:''}${on&&(t||x?.task)?`<button class="hbt sm" data-bgstop="${esc(key)}">Stop</button>`:''}<button class="ib" data-tkx aria-label="Close" data-tip="Close">${svg('x')}</button></header>
+    <div class="scr"><div class="hero2 ${hp?'':'nt'}"${hp&&x?` style="--h:${helperHue(x.id)}"`:''}>${hp&&x?sign({...x,state:'ok',end:1},'bgm'):''}<div class="tp2">${tkFace(t,x)}<div><h2>${esc(t?.name||x.what||'Helper')}</h2><div class="mt2">${state}${time}${model?`<span>${esc(modelName(model))}</span>`:''}${tokens?`<span>${kTok(tokens)} tokens</span>`:''}</div></div></div>${p?`<div class="hbig"><b>${esc(p.a)}</b> ${esc(p.of)}</div>`:''}${viz}</div><div class="bdy2">${body}</div></div>`;
+  if(el._h!==noClock(h)||el._k!==key){const same=el._k===key,sc=same?el.querySelector('.scr')?.scrollTop||0:0,f=same&&el.contains(document.activeElement)?Object.keys(document.activeElement.dataset)[0]:null;el._h=noClock(h);el._k=key;el.innerHTML=h;el.querySelector('.scr').scrollTop=sc;
+    if(f)el.querySelector(`[data-${f.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}]`)?.focus({preventScroll:true})}
+  drawLanes();
+  if(hp||tkPull===key&&t)return;
+  clearTimeout(tkTimer);tkPull=key;const sid=x?.owner||V.sel,sel=V.sel;
+  const pull=async()=>{if(V.sel!==sel||V.side!=='tasks'||V.pv||tkKey()!==key&&bgOf2(V.task)!==bgOf2(key)){if(tkPull===key)tkPull=null;return}
+    try{const o=await api(`sessions/${sid}/task-output?task=${encodeURIComponent(key)}`),q=el.querySelector('[data-tkout]'),sc=el.querySelector('.scr');V.tkText.set(key,o.text||'Nothing printed yet.');
+      if(q&&el._k===key&&q.textContent!==V.tkText.get(key)){const end=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-12;q.textContent=V.tkText.get(key);if(end&&sc.scrollTop>0)sc.scrollTop=sc.scrollHeight}}
+    catch{if(!V.tkText.has(key)&&el._k===key){V.tkText.set(key,'Its output is no longer kept.');const q=el.querySelector('[data-tkout]');if(q)q.textContent=V.tkText.get(key)}}
+    if(bgOf2(key))tkTimer=setTimeout(pull,1500);else tkPull=null};
   pull();
 }
-const openTask=id=>{V.side='tasks';V.task=id;V.pv=null;V.full=false;renderPanel();renderTray()};
+const closeTask=()=>{V.side=null;V.task=null;renderPanel();renderTray();renderThread()};
+$('tkS').addEventListener('click',e=>{const b=e.target.closest('[data-tkx],[data-tkn],[data-bgstop],[data-bgstep],[data-suball],[data-repall],[data-tk]');if(!b)return;const d=b.dataset;
+  if('tkx' in d)return closeTask();
+  if(d.tkn){const L=tkMates(),k=bgOf2(V.task)?tkOf(bgOf2(V.task)):V.task;return openTask(L[(L.indexOf(k)+ +d.tkn+L.length)%L.length])}
+  if(d.suball||d.repall){const S=d.suball?V.subAll:V.repAll,k=d.suball||d.repall;S.has(k)?S.delete(k):S.add(k);return drawTask()}
+  if(d.bgstop||d.bgstep){b.disabled=true;api(`sessions/${V.sel}/${d.bgstop?'stop-step':'bg-step'}`,{id:d.bgstop||d.bgstep}).catch(err=>{b.disabled=false;oops(err.message)})}});
+// Esc closes the drawer while you are in it; anywhere else it still stops the turn.
+$('tkS').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTask();$('input').focus()}});
+// A helper or a task named anywhere (its card, the tray, the line where it ended, a permission it asks for) opens its drawer.
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tk]');if(!b)return;e.stopPropagation();if(getSelection().toString()&&b.contains(getSelection().anchorNode))return;tkKey()===b.dataset.tk?closeTask():openTask(b.dataset.tk)},true);
+const openTask=id=>{V.side='tasks';V.task=id;V.pv=null;V.full=false;renderPanel();renderTray();renderThread()};
 function bgClick(e){
   if(e.target.closest('a.prt'))return;   // a port: opens the page
-  const b=e.target.closest('[data-srvmenu],[data-srvout],[data-srvstop],[data-srvre],[data-srv],[data-tray],[data-bgout],[data-bgsteps],[data-bgstop],[data-bgall],[data-task]');if(!b)return;const d=b.dataset;
+  const b=e.target.closest('[data-srvmenu],[data-srvout],[data-srvstop],[data-srvre],[data-srv],[data-tray],[data-bgstop],[data-bgall]');if(!b)return;const d=b.dataset;
   if('bgall' in d){e.stopPropagation();b.disabled=true;stopAll()}
   else if('srvmenu' in d){e.stopPropagation();srvMenu(b)}
   else if(d.srvout)openTask('s:'+d.srvout);
@@ -3547,14 +3710,9 @@ function bgClick(e){
   else if(d.srvre){b.disabled=true;api('servers/restart',{top:V.place?.top,id:d.srvre,sessionId:V.sel}).catch(err=>oops(err.message)).finally(()=>{b.disabled=false})}
   else if(d.srv){if(e.currentTarget.id==='tkList'){V.task='s:'+d.srv;renderTasks()}}
   else if('tray' in d){V.trayOpen=!V.trayOpen;renderTray()}
-  else if(d.bgout)openTask(d.bgout);
-  else if(d.bgsteps){const t=bgList().find(x=>x.id===d.bgsteps),it=t&&V.items.find(i=>i.kind==='tools'&&i.tools.some(s=>s.id===t.tool));
-    if(it){unfold(it.n);document.querySelector(`#thread [data-step="${CSS.escape(t.tool)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})}}
   else if(d.bgstop){b.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.bgstop}).catch(err=>{b.disabled=false;oops(err.message)})}
-  else if(d.task&&e.currentTarget.id==='tkList'){V.task=d.task;renderTasks()}
 }
 $('tray').onclick=bgClick;$('tkList').onclick=bgClick;$('tkAct').onclick=bgClick;
-$('tray').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.tl')){e.preventDefault();e.target.click()}};
 $('bTasks').onclick=()=>{if($('bTasks').classList.contains('mute'))return;if(V.side==='tasks'&&!V.pv)V.side=null;else{V.side='tasks';V.pv=null;V.full=false}renderPanel();renderTray()};
 $('tkClose').onclick=()=>{V.side=null;renderPanel();renderTray()};
 function renderQueue(){renderTray();
@@ -3569,6 +3727,8 @@ function renderQueue(){renderTray();
 function backToBox(items){
   if(!items.length)return;
   const was=input.value.trim();
+  // points come back as the lines they were, each with its picture, numbered on from the ones already here
+  items=items.map(m=>{const {text,pts}=ptSplit(m.text),att=[...(m.attachments||[])];for(const pt of pts){const k=att.findIndex(a=>a.name===`point-${pt.n}.jpg`),a=k>=0?att.splice(k,1)[0]:null,n=ptNext();V.att.push({id:++attSeq,name:`point-${n}.jpg`,type:'image/jpeg',pic:!!a?.data,data:a?.data,url:null,pt:{...pt,n}})}return {...m,text,attachments:att}});
   input.value=[...items.map(m=>m.text.trim()).filter(Boolean),...(was?[was]:[])].join('\n\n');
   for(const m of items)for(const a of m.attachments||[]){const pic=PICS.includes(a.type);V.att.push({...a,id:++attSeq,pic,url:pic&&a.data?`data:${a.type};base64,${a.data}`:null})}
   renderAtt();grow();fitSend();input.focus();input.setSelectionRange(input.value.length,input.value.length);

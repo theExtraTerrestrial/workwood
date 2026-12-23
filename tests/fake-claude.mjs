@@ -145,6 +145,9 @@ const ask = (toolName, input, suggestions = []) => new Promise(resolve => {
   out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: toolName, input, tool_use_id: toolUseId, permission_suggestions: suggestions } });
 });
 
+// a helper asks to use a tool: its step is already told, only the permission is asked
+const subAsk = (toolUseId, toolName, input) => new Promise(resolve => { const requestId = randomUUID(); waiting.set(requestId, resolve);
+  out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: toolName, input, tool_use_id: toolUseId, permission_suggestions: [] } }); });
 let modeChanged = null, turnUuid = null;
 // Claude Code asked mid-session after a turn whose tools auto mode judged reports a smaller window than the model's (400k
 // for Opus 5.5): a prompt naming JUDGED_WINDOW makes the next readings say 100k, while the turn's usage still says 200k.
@@ -324,6 +327,49 @@ async function turn(prompt, said = prompt, uuid) {
       sys('background_tasks_changed', { tasks: [{ task_id: 'task_mon', task_type: 'local_bash', description: 'Watch the tests' }] });
       notice(`<task-id>task_dev</task-id>\n<tool-use-id>toolu_dev</tool-use-id>\n<output-file>${devOut}</output-file>\n<status>failed</status>\n<summary>Background command "Start the dev server" failed with exit code 1</summary>`, 'The dev server stopped: the port is in use.');
     }, 2200);
+    return;
+  }
+  if (/\bHELPERS\b/.test(prompt)) {   // three helpers at once, one asking to run a command; then a script and a test watcher left running
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const wait = ms => new Promise(r => setTimeout(r, ms)), dir = path.join(home, '.tasks', sessionId), subs = path.join(transcript.replace(/\.jsonl$/, ''), 'subagents');
+    fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(subs, { recursive: true });
+    const H = [['toolu_h1', 'Measure on a slow phone', 'claude-sonnet-5-6', 'Open the product grid as a slow phone would.\nSay how long it takes until the first photo shows.'], ['toolu_h2', 'Look for slow code', 'claude-opus-5-6', 'Find what does more work than it must.'], ['toolu_h3', 'Check the photo sizes', 'claude-haiku-5-5', 'List every photo with its size.']];
+    const sub = (h, type, message) => { const [id, , model] = H[h], m = type === 'assistant' ? { id: 'msg_' + randomUUID(), type: 'message', role: 'assistant', model, ...message } : { role: 'user', ...message };
+      fs.appendFileSync(path.join(subs, `agent-a${h + 1}.jsonl`), JSON.stringify({ type, isSidechain: true, agentId: 'a' + (h + 1), timestamp: new Date().toISOString(), message: m }) + '\n');
+      if (m.content[0]?.name !== 'SubagentHandback' && typeof m.content !== 'string') out({ type, message: m, parent_tool_use_id: id, session_id: sessionId, uuid: randomUUID() }); };
+    const step = (h, k, name, input) => sub(h, 'assistant', { content: [{ type: 'tool_use', id: `toolu_h${h + 1}s${k}`, name, input }] }), over = (h, k, text = 'ok') => sub(h, 'user', { content: [{ type: 'tool_result', tool_use_id: `toolu_h${h + 1}s${k}`, content: text }] });
+    const end = (h, report, tokens, count) => { const [id, name] = H[h]; sub(h, 'assistant', { content: [{ type: 'tool_use', id: `toolu_back${h}`, name: 'SubagentHandback', input: { message: report } }] });
+      result(id, [{ type: 'text', text: report }], { agentId: 'a' + (h + 1), totalTokens: tokens, totalToolUseCount: count }); sys('task_notification', { task_id: 'a' + (h + 1), tool_use_id: id, status: 'completed', output_file: '', summary: name }); };
+    say([{ type: 'text', text: "I'll look at it from three sides at once." }]);
+    say(H.map(([id, name, , ask]) => ({ type: 'tool_use', id, name: 'Agent', input: { description: name, subagent_type: 'Explore', prompt: ask } })));
+    H.forEach(([id, name, model, ask], h) => { fs.writeFileSync(path.join(subs, `agent-a${h + 1}.meta.json`), JSON.stringify({ agentType: 'Explore', description: name, toolUseId: id, model, finished: true })); sub(h, 'user', { content: ask });
+      sys('task_started', { task_id: 'a' + (h + 1), tool_use_id: id, description: name, task_type: 'local_agent', subagent_type: 'Explore', is_backgrounded: false }); });
+    step(0, 1, 'Read', { file_path: path.join(cwd, 'package.json') }); step(1, 1, 'Grep', { pattern: 'ProductGrid' }); step(2, 1, 'Glob', { pattern: 'photos/**' });
+    await wait(500); over(2, 1); step(2, 2, 'Bash', { command: 'du -a photos', description: 'a list of their sizes' });
+    await wait(400); over(0, 1); over(1, 1); step(1, 2, 'Read', { file_path: path.join(cwd, 'Grid.tsx') });
+    await wait(300); over(2, 2); end(2, '212 photos are four times larger than shown.\n\nTogether they are **410 MB**. At the right size they would be about 38 MB.', 12000, 2);
+    step(0, 2, 'Bash', { command: 'npx lighthouse http://localhost:5173/products', description: 'a speed check' });
+    await subAsk('toolu_h1s2', 'Bash', { command: 'npx lighthouse http://localhost:5173/products', description: 'Measure the page' });
+    over(1, 2); step(1, 3, 'Read', { file_path: path.join(cwd, 'Filters.tsx') }); await wait(/\bSLOWLY\b/.test(prompt) ? 2500 : 300);
+    over(1, 3); end(1, 'Every filter change draws all 240 cards again.', 63000, 3); over(0, 2); end(0, '3.8 seconds until the first photo.\n\nPhotos are 2.9 of it.', 41000, 2);
+    bgAlive = true;
+    const shr = path.join(dir, 'task_shr.output'), all = () => [['task_shr', 'Shrink the photos'], ['task_tw', 'Watch the tests']].filter(([id]) => left.has(id)).map(([task_id, description]) => ({ task_id, task_type: 'local_bash', description })), left = new Set(['task_shr', 'task_tw']);
+    fs.writeFileSync(shr, 'bowl-1.jpg 1.4 MB\n53 of 212 photos\n');
+    say([{ type: 'tool_use', id: 'toolu_shr', name: 'Bash', input: { command: 'node scripts/shrink.mjs photos/', description: 'Shrink the photos', run_in_background: true } }]);
+    sys('task_started', { task_id: 'task_shr', tool_use_id: 'toolu_shr', description: 'Shrink the photos', task_type: 'local_bash', is_backgrounded: true });
+    result('toolu_shr', `Command running in background with ID: task_shr. Output is being written to: ${shr}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_shr' });
+    say([{ type: 'tool_use', id: 'toolu_tw', name: 'Monitor', input: { description: 'Watch the tests', command: 'npm test -- --watch', timeout_ms: 600000 } }]);
+    sys('task_started', { task_id: 'task_tw', tool_use_id: 'toolu_tw', description: 'Watch the tests', task_type: 'local_bash', is_backgrounded: true });
+    sys('background_tasks_changed', { tasks: all() });
+    result('toolu_tw', 'Monitor started (task task_tw).', { taskId: 'task_tw', timeoutMs: 600000, persistent: false });
+    for (const e of ['210 passed, 2 failed', '212 passed', '212 passed']) notice(`<task-id>task_tw</task-id>\n<summary>Monitor event: "Watch the tests"</summary>\n<event>${e}</event>`);
+    text('Two things made it slow: photos four times larger than shown, and a grid that drew every card at every filter change.');
+    finish('ok');
+    const close = (id, tool, name, status, text) => { if (!left.delete(id)) return; if (!left.size) bgAlive = false;
+      sys('task_notification', { task_id: id, tool_use_id: tool, status, output_file: '', summary: `Background command "${name}" ${status}` }); sys('background_tasks_changed', { tasks: all() });
+      notice(`<task-id>${id}</task-id>\n<tool-use-id>${tool}</tool-use-id>\n<status>${status}</status>\n<summary>Background command "${name}" ${status}</summary>`, text); };
+    stopTask = id => id === 'task_shr' ? close(id, 'toolu_shr', 'Shrink the photos', 'stopped') : close(id, 'toolu_tw', 'Watch the tests', 'stopped');
+    if (/\bENDS\b/.test(prompt)) setTimeout(() => { fs.appendFileSync(shr, '212 of 212 photos\n'); close('task_shr', 'toolu_shr', 'Shrink the photos', 'completed', 'All 212 photos are done.'); }, 2500);
     return;
   }
   if (/\bQUIETBG\b/.test(prompt)) {   // one server left running after the turn, quiet until it is stopped

@@ -35,7 +35,7 @@ export function describeTool(name, input = {}) {
 // What a finished step is called, e.g. 'Ran' for 'Running'.
 const PAST = { Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
   Watching: 'Watched', 'Looking back': 'Looked back', 'Stopping a background task': 'Stopped a background task', 'Checking background output': 'Checked background output' };
-const REPORT_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
+const REPORT_CHARS = 1200, ASK_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
 // What an agent said back, without the bookkeeping Claude Code appends for the main agent.
 const cleanReport = t => String(t || '').replace(/<usage>[\s\S]*?<\/usage>/g, '').replace(/^agentId:.*$/gm, '').trim();
 const clipReport = t => { t = cleanReport(t); return t.length > REPORT_CHARS ? t.slice(0, REPORT_CHARS - 1) + '…' : t; };
@@ -62,7 +62,10 @@ function stepOf(d, b, ts) {
   const input = b.input || {};
   if (input.run_in_background) d.bg = true;
   if (d.group === 'monitor') { d.bg = true; d.cmd = input.command || input.ws?.url || ''; if (input.timeout_ms > 0) d.limit = input.timeout_ms; }
-  if (d.group === 'agent' && input.subagent_type) d.kind = String(input.subagent_type);
+  if (d.group === 'agent') {
+    if (input.subagent_type) d.kind = String(input.subagent_type);
+    if (typeof input.prompt === 'string') d.ask = input.prompt.length > ASK_CHARS ? input.prompt.slice(0, ASK_CHARS - 1) + '…' : input.prompt;
+  }
   if (d.group === 'run' && typeof input.command === 'string') {
     d.cmd = input.command.length > 20000 ? input.command.slice(0, 20000) + '\n…' : input.command;
     if (!input.description) d.what = '';           // the command itself says it, right under the heading
@@ -182,6 +185,7 @@ export class Builder {
     this.cmdFrom = null;                        // when the turn's first command started
     this.steps = new Map();                     // tool_use id -> the step and the item it is drawn in
     this.asks = new Map();                      // tool_use id -> the questions of a card, until it is answered
+    this.subKeep = SUB_KEEP;
     this.output = keepOutput ? new Map() : null; // a live turn keeps whole outputs, for "Show all output"
   }
   /**
@@ -217,6 +221,7 @@ export class Builder {
         const out = extra.outputFile || /Output is being written to: (\S+?\.output)\b/.exec(text)?.[1];
         if (out) step.file = out;
       } else step.state = 'ok';
+      if (step.group === 'agent' && extra.agentId) step.agent = extra.agentId;
       if (step.group === 'agent' && step.state !== 'bg' && step.state !== 'no') {
         if (text) step.report = clipReport(text);
         if (extra.totalTokens) step.tokens = extra.totalTokens;
@@ -246,13 +251,14 @@ export class Builder {
     const h = this.steps.get(parentId);
     if (!h) return [];
     const p = h.step;
+    if (message?.model && message.model !== '<synthetic>') p.model = message.model;
     for (const b of message?.content || []) {
       if (b.type === 'text' && b.text.trim()) p.said = clip(b.text, 160);
-      if (b.type !== 'tool_use') continue;
+      if (b.type !== 'tool_use' || b.name === 'SubagentHandback') continue;
       const d = stepOf(describeTool(b.name, b.input), b, ts);
       (p.sub ||= []).push(d); p.subN = (p.subN || 0) + 1;
-      if (p.sub.length > SUB_KEEP) p.sub.shift();
-      if (b.id) this.steps.set(b.id, { item: h.item, step: d });
+      if (p.sub.length > this.subKeep) p.sub.shift();
+      if (b.id) this.steps.set(b.id, { item: h.item, step: d, by: parentId });
     }
     return [h.item];
   }
@@ -645,4 +651,42 @@ export async function readTranscript(file, limit = 400, cwd = null, repo = null,
   }
   const items = b.items.slice(-limit).map(({ open, ...it }) => it);
   return { items, context: b.context, total: b.items.length, cut: start > 0 || b.items.length > limit, work, model: b.model || null, effort: b.effort || null, mode, prs: prsIn(b.items, repo) };
+}
+
+/**
+ * A helper's own history, which Claude Code saves beside the session's (<session>/subagents/agent-<id>.jsonl): what it was
+ * asked, every step it took with its times, and all it answered. Found by the helper's id, else by the step that started it.
+ */
+export async function readHelper(sessionFile, { agent = null, tool = null } = {}) {
+  if (!sessionFile) return null;
+  const dir = path.join(sessionFile.replace(/\.jsonl$/, ''), 'subagents');
+  const meta = async id => { try { return JSON.parse(await fs.promises.readFile(path.join(dir, `agent-${id}.meta.json`), 'utf8')); } catch { return null; } };
+  let id = /^[\w-]+$/.test(agent || '') && fs.existsSync(path.join(dir, `agent-${agent}.jsonl`)) ? agent : null, m = id && await meta(id);
+  if (!id && tool) {
+    for (const f of await fs.promises.readdir(dir).catch(() => [])) {
+      const k = /^agent-([\w-]+)\.meta\.json$/.exec(f)?.[1]; if (!k) continue;
+      const x = await meta(k); if (x?.toolUseId === tool) { id = k; m = x; break; }
+    }
+  }
+  if (!id) return null;
+  let text; try { text = await fs.promises.readFile(path.join(dir, `agent-${id}.jsonl`), 'utf8'); } catch { return null; }
+  const b = new Builder(), root = {}; b.subKeep = Infinity; b.steps.set('root', { item: {}, step: root });
+  let ask = null, report = '';
+  for (const line of text.split('\n')) {
+    let l; try { l = JSON.parse(line); } catch { continue; }
+    const c = l.message?.content;
+    if (l.type === 'user') {
+      if (ask == null && typeof c === 'string') ask = c;
+      else if (ask == null && Array.isArray(c) && c.some(x => x.type === 'text')) ask = c.filter(x => x.type === 'text').map(x => x.text).join('\n');
+      if (Array.isArray(c)) b.results(c, l.timestamp, { result: l.toolUseResult, denial: l.toolDenialKind });
+    } else if (l.type === 'assistant' && l.message) {
+      // newer Claude Code has a helper hand its report back with a tool: that is its answer, not a step
+      const back = (c || []).find(x => x.type === 'tool_use' && x.name === 'SubagentHandback');
+      b.sub(back ? { ...l.message, content: c.filter(x => x !== back) } : l.message, 'root', l.timestamp);
+      const said = back ? Object.values(back.input || {}).filter(v => typeof v === 'string').sort((x, y) => y.length - x.length)[0] || '' : (c || []).filter(x => x.type === 'text').map(x => x.text).join('\n').trim();
+      if (said) report = said;
+    }
+  }
+  return { ask, report: m?.finished === false ? '' : report, model: root.model || m?.model || null,
+    steps: (root.sub || []).map(({ id, group, verb, past, what, cmd, start, end, state }) => ({ id, group, verb, past, what: what || (cmd ? cmd.split('\n')[0].slice(0, 120) : ''), start, end, state })) };
 }

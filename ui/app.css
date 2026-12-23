@@ -798,13 +798,15 @@
   .m.fresh{color:var(--text)}.m.fresh .bar i{background:var(--text)}
   .m.mid{color:var(--warn)}.m.mid .bar i{background:var(--warn)}
   .m.hot{color:var(--hot)}.m.hot .bar i{background:var(--hot)}
-  /* A narrow row lets things go in this order, never wrapping or clipping; whatever is amber or red stays (round 37). */
+  /* A line too narrow for all it holds lets things go in this order, as fitShelf() finds it needs (f1 to f8), never wrapping or clipping; whatever is amber or red stays. */
   .support .nm::before{content:attr(data-i);display:none}#pProfile .nm{max-width:12em;overflow:hidden;text-overflow:ellipsis}
-  @container (max-width:630px){#lim .bar{display:none}}                                   /* the bars; "5h 67%" stays */
-  @container (max-width:545px){#pModel .eff{display:none}}                               /* "· Medium"; still in the menu */
-  @container (max-width:490px){#lim .m.cool{display:none}#lim u{display:none}}           /* only the fuller of 5h and 7d */
-  @container (max-width:435px){#pMode .lbl{display:none}.support .pick.mode{margin-right:6px}.support .ctx:not(.mid) .pct{display:none}}   /* mode as its dot, context as its ring */
-  @container (max-width:325px){#pProfile .nm>span{display:none}#pProfile .nm::before{display:inline}#lim .m:not(.mid):not(.hot) .wn{display:none}}   /* the profile's initial, the limit as "67%" */
+  .f1 .m .bar{width:30px}.f2 #lim .bar{display:none}
+  .f3 .pick .cv,.f3 .pick:not(.mode) svg{display:none}.f3 .cwarm span{display:none}
+  .f4 #pModel .eff{display:none}                               /* "· Medium"; still in the menu */
+  .f5 .lcost,.f5 .limnote:not(.mid):not(.hot){display:none}
+  .f6 #lim .m.cool,.f6 #lim u{display:none}                    /* only the fuller of 5h and 7d */
+  .f7 #pMode .lbl,.f7 .ctx:not(.mid) .pct{display:none}        /* mode as its icon, context as its ring */
+  .f8 #pProfile .nm>span{display:none}.f8 #pProfile .nm::before{display:inline}.f8 #lim .m:not(.mid):not(.hot) .wn{display:none}   /* the profile's initial, the limit as "67%" */
   .limnote{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.limnote.mid{color:var(--warn)}.limnote.hot{color:var(--hot)}
   .support .ctx{height:22px;padding:0 6px;margin:0 -6px;gap:6px;font-size:12px;color:var(--faint);cursor:pointer}
   .support .ctx:hover,.support .ctx.open{background:var(--surface);color:var(--text)}
@@ -2227,8 +2229,6 @@ section.nd .sess{padding-left:9px;padding-right:9px;border-radius:0}section.nd :
 .scard code{display:block;margin-top:8px;padding:9px 11px;border-radius:var(--r1);background:var(--well);font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .scard dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:10px 0 0;font-size:12px}.scard dt{color:var(--faint)}.scard dd{margin:0;min-width:0;display:flex;align-items:center;gap:5px;overflow-wrap:anywhere}.scard dd svg{width:12px;height:12px;flex:none}
 .hca{display:flex;flex-wrap:wrap;gap:8px}.scard .hca{margin-top:12px;padding:0}
-/* the composer's small clock, until the session view is rebuilt */
-.wdial{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block;background:conic-gradient(var(--warm) calc(var(--left)*360deg),transparent 0);box-shadow:inset 0 0 0 1.25px color-mix(in srgb,var(--warm) 60%,transparent)}
 span.st{display:inline-flex;align-items:center;gap:7px;flex:none}span.st .askl{font-size:12px;font-weight:500;color:var(--need)}
 
 /* ---------- Home: the day at a glance, nothing to fill in ---------- */
@@ -2274,3 +2274,73 @@ html:not(.ph) .newmode:not(.home) .composer>*{max-width:720px}
 /* the phone keeps its own bar: the title and Find, and no limits at the foot (Home has them) */
 html.ph .side-head .st{display:block;flex:1;font-size:20px;font-weight:600;color:var(--text)}html.ph .side-foot{display:none}
 .composer .pop.down{bottom:auto;top:calc(100% + 8px)}
+
+/* ================= the session view (design/round106.html, round107.html, round116.html, round118.html) ================= */
+.head{height:52px;gap:6px;padding:0 12px 0 20px}
+.hd{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}.hd h1{flex:0 1 auto;min-width:0}.head h1{font-size:15px}
+.htile{display:flex;flex:none}.htile .tile{width:18px;height:18px;border-radius:5px;font-size:10px}
+.where{flex:0 0 auto;gap:8px}.where .br{display:inline-flex;align-items:center;gap:5px;max-width:180px;height:20px;padding:0 7px;border-radius:5px;background:rgb(var(--ln)/.08);color:var(--dim);font-size:12px}.where .br i{font-style:normal;overflow:hidden;text-overflow:ellipsis}.where .br svg{color:inherit}
+.where button.br:hover{background:rgb(var(--ln)/.16);color:var(--text)}
+.head .ib{width:32px;height:32px;border-radius:var(--r1)}.head .ib:hover{background:var(--hov)}.head .ib.on{background:var(--sel);color:var(--text)}.head .ib.wide{width:auto}
+.hbt,.head .doneb{display:inline-flex;align-items:center;gap:8px;flex:none;height:32px;padding:0 12px;border:0;border-radius:var(--r1);box-shadow:none;font-size:13px;font-weight:500;color:var(--dim);background:none}.hbt svg,.head .doneb svg{width:17px;height:17px}
+.hbt{color:var(--text);background:rgb(var(--ln)/.09)}.hbt:hover{background:rgb(var(--ln)/.15)}.hbt.on{background:var(--sel)}.hbt i{display:flex}.hbt.mute{opacity:.45;background:rgb(var(--ln)/.05)}.hbt small{margin-left:4px;font-size:12px;font-weight:400;color:var(--dim)}
+.head .doneb:hover{background:var(--hov);color:var(--text)}
+@container main (max-width:640px){.where .br:not(.chain),#pvN,.head .doneb span{display:none}.hbt,.head .doneb{padding:0 9px}}
+.main{container:main/inline-size}
+/* what you read and write: 14 px on a wide line; your message a card at the right */
+.col{max-width:700px}.scroll{container:read/inline-size}
+.me{margin:0 0 20px auto;max-width:84%;padding:10px 16px;background:var(--card);border-radius:var(--r3) var(--r3) 4px var(--r3);box-shadow:var(--sh1);text-wrap:pretty}
+#thread>.tfoot+.me,#thread>.ai+.me,#thread>.wmade+.me,#thread>.acts+.me,#thread>.sys+.me{margin-top:44px}
+.ai{margin-bottom:20px}.ai h2,.ai h3{letter-spacing:-.01em}
+/* finished work is one line; opened, a line per chapter and its steps */
+.acts{margin:0 0 18px}.acts .act,.chb{display:flex;align-items:center;gap:8px;min-height:32px;max-width:100%;font-size:13px;color:var(--faint);text-align:left}.acts .act:hover,.chb:hover{color:var(--text)}
+.acts .act svg,.chb svg{width:14px;height:14px;flex:none;transition:transform .12s}.ch.open>.chb svg{transform:rotate(90deg)}.acts.open:not(.chaps) .ch:not(.open)>.chb svg{transform:none}
+.chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}
+.chl{margin-left:7px;padding-left:15px;border-left:1px solid var(--line2)}
+.chs{margin:2px 0 8px 22px;color:var(--dim);font-size:14px;line-height:1.6}.chs p{margin:0 0 8px}.acts>.chs{margin-left:0}
+.steps{margin:2px 0 10px 7px;padding-left:18px}.acts.cur .steps{margin:0;padding:6px 14px 6px 32px;border:0;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1)}.acts.cur .agb .steps{padding:0 0 0 12px;background:none;box-shadow:none;border-left:1px solid var(--line2);border-radius:0}
+.acts.cur .step::before{left:-19px;background:var(--card)}.acts.cur .step.s-ok::before{background:var(--go)}.acts.cur .step.s-bad::before{background:var(--hot)}.acts.cur .step.s-stop::before,.acts.cur .step.s-no::before{background:var(--warn)}
+.cbk,.cbo{background:var(--well)}
+.w1{margin:0 0 20px;font-size:13px;color:var(--dim)}
+.tfoot{margin:-6px 0 20px}.ai .afoot{margin:6px 0 0}.tfoot button{width:28px;height:28px;border-radius:var(--r1);display:inline-grid;place-items:center;color:var(--faint)}.tfoot button:hover{background:var(--hov);color:var(--text)}.tfoot button svg{width:14px;height:14px}.tfoot button.ok{color:var(--ok)}
+.tfoot .cost{color:var(--dim)}
+/* what it made: the main thing large, the rest beside it, wider than the words */
+.wmade{position:relative;left:50%;width:min(960px,100cqw - 56px);transform:translateX(-50%);margin:0 0 26px}
+.wmade:has(.hero.n1),.wmade:not(:has(.hero)){width:100%}
+.hero{gap:12px;margin:0;height:auto;grid-template-columns:3.3fr 1fr;grid-template-rows:repeat(3,1fr)}.hero.n1{height:auto;grid-template-columns:1fr;grid-template-rows:auto}.hero.n2{height:auto;grid-template-columns:3.3fr 1.6fr;grid-template-rows:auto;align-items:start}
+.hero .hc:first-child{grid-row:1/4}.hero.n2 .hc:first-child{grid-row:auto}
+.hc{position:relative;min-width:0;background:var(--card);border-radius:var(--r2);box-shadow:var(--sh1)}[data-theme=dark] .hc{box-shadow:0 0 0 1px var(--line)}.hc:hover{transform:none;box-shadow:0 0 0 1.5px var(--line2),var(--sh1)}.hc.on{box-shadow:0 0 0 2px var(--acc)}
+.hc .ht{flex:1;min-height:0;width:100%}.hc.lead .ht,.hero.n2 .ht{flex:none;aspect-ratio:16/10}
+.hc .cap{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:0;font-size:12px;color:var(--dim);flex:none}.hc .cap svg{width:14px;height:14px;color:var(--faint)}.hc .cap b{flex:1;min-width:0;font-size:12px;font-weight:500}.hc .cap span{flex:none;max-width:50%}
+.hc:not(.lead) .cap span{display:none}.hc.lead .cap{height:40px;padding:0 14px}.hc.lead .cap b{font-size:14px;color:var(--text)}
+.ht .play{width:36px;height:36px;border-radius:50%;background:rgb(15 18 24/.78);color:#fff;display:grid;place-items:center}.lead .ht .play{width:56px;height:56px}
+.hero+.morework,.hero+.sknote.wk,.morework+.sknote.wk{margin:8px 0 0}
+@container read (max-width:640px){.hero,.hero.n2{grid-template-columns:repeat(3,1fr);grid-template-rows:auto}.hero .hc:first-child,.hero.n2 .hc:first-child{grid-column:1/-1;grid-row:auto}.hc:not(.lead) .ht{flex:none;aspect-ratio:16/10}}
+/* the message box, and the shelf it rests on: who it runs as, the limits, how it thinks, how warm and how full */
+.composer{padding:8px 24px 12px}.composer::before{content:"";position:absolute;left:0;right:0;top:-28px;height:28px;background:linear-gradient(transparent,var(--page));pointer-events:none}.newmode .composer::before,.main.home .composer::before{display:none}
+.box,.qcard{z-index:1;position:relative;background:var(--menu);border-radius:var(--r3)}.box{border-color:var(--line2);box-shadow:var(--sh1)}
+.box textarea{font-weight:400;letter-spacing:0}.box textarea::placeholder{font-weight:400;color:var(--faint);opacity:1}
+.support,html:not(.ph) .newmode:not(.home) .composer>.support{gap:2px;margin-top:-16px;padding:21px 8px 5px;border-radius:0 0 var(--r3) var(--r3);background:color-mix(in srgb,var(--acc) 9%,var(--page));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 16%,transparent)}
+.support .pick,.support .ctx{height:32px;margin:0;padding:0 8px;border-radius:var(--r1);font-size:13px;font-weight:400;gap:6px;color:var(--text)}.support .pick.mode{margin:0}.support .pick svg:not(.cv){width:15px;height:15px;color:var(--dim)}.support .pick .cv{width:13px;height:13px;opacity:.7}
+.support .pick:hover,.support .pick.open,.support .ctx:hover,.support .ctx.open{background:var(--hov)}
+.support .pick.k-plan,.support .pick.k-plan svg:not(.cv){color:var(--acc)!important}.support .pick.k-bypassPermissions,.support .pick.k-bypassPermissions svg:not(.cv){color:var(--bad)!important}
+.box.m-plan{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.lim{gap:0;margin:0}.m{gap:7px;padding:0 9px;font-size:12px;color:var(--dim)}.m b{font-size:13px;font-weight:600;color:var(--text)}.m.mid b{color:var(--need)}.m.hot b{color:var(--bad)}
+.m .bar{position:relative;width:54px;height:6px;border-radius:3px;background:rgb(var(--ln)/.14)}.m .bar i{position:absolute;inset:0 auto 0 0;height:auto;border-radius:0;background:rgb(var(--ln)/.55)}.m .bar .tk{background:var(--acc);box-shadow:-1.5px 0 0 var(--page)}
+.lcost{padding:0 6px;font-size:12px;font-weight:600;color:var(--acc)}
+.cwarm{gap:6px;height:32px;padding:0 6px;font-size:12px;color:var(--dim)}.cwarm.cool{color:var(--cool)}.cwarm .wb{height:13px;margin:0}.cwarm svg{width:14px;height:14px}
+.support .ctx{color:var(--dim);font-size:12px;padding:0 6px}.support .ring{width:16px;height:16px;-webkit-mask:radial-gradient(circle,transparent 5.5px,#000 6px);mask:radial-gradient(circle,transparent 5.5px,#000 6px)}
+@container (max-width:690px){.m .bar{width:44px}}
+.f1 .m{padding:0 6px}.f3 .pick,.f3 .ctx,.f3 .cwarm{padding:0 5px!important}.f3 .pick.mode svg:not(.cv){display:block}.f7 .ctx{gap:0!important}
+/* strips over the box: the cache's is cool, never amber */
+.hstrip{max-width:700px;padding:5px 8px 21px 14px;border-radius:var(--r3) var(--r3) 0 0}.hdeck{max-width:700px}
+.hstrip.cache,.hstrip.expired{background:color-mix(in srgb,var(--cool) 12%,var(--page));border-color:color-mix(in srgb,var(--cool) 34%,transparent)}
+.hstrip.cache .ci,.hstrip.expired .ci{width:14px;height:14px;color:var(--cool)}.hstrip.cache .t b,.hstrip.cache:not(.expired) .t b{color:var(--text);font-weight:600}
+.hstrip.cache .hgo{background:none;color:var(--text);font-weight:500}.hstrip.cache .hgo:hover{background:var(--hov)}
+/* what needs you: the one amber card */
+.qcard{border:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--need) 45%,transparent),var(--sh2);padding:16px}
+.qbtn{height:32px;padding:0 12px;border-radius:var(--r1);font-weight:500;box-shadow:none;background:rgb(var(--ln)/.09)}.qbtn:hover{background:rgb(var(--ln)/.15)}.qbtn.pri,.qbtn.pri:hover{background:var(--acc);color:var(--on)}.qbtn.pri:hover{filter:brightness(1.08)}
+.qbtn kbd{opacity:.75;font-weight:400}.qcard .cmd,.qcard .raw{background:var(--well);border:0;border-radius:var(--r1)}
+html.ph .where,html.ph .htile{display:none}html.ph .hbt{background:none}html.ph .wmade{position:static;transform:none;width:auto}html.ph .hc.lead .ht{flex:1;aspect-ratio:auto}html.ph .hc.lead .cap{height:30px;padding:0 10px}html.ph .composer::before{display:none}
+.qbtn kbd,.qbtn.pri kbd{color:inherit}
+.send[data-i=stop]{background:var(--text);color:var(--page)}

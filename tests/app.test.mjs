@@ -1820,11 +1820,11 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
   const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
   const { projectOrder } = (await state()).prefs;
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
-  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));
   assert.deepEqual([kept.defaultProfile, kept.language, typeof kept.done], ['other', 'latvian', 'object']);
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: false, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
   const a = (await svc.call('about')).body;
   assert.deepEqual([a.version, a.claude, typeof a.speech.model], [JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, '2.1.322', 'string']);
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);
@@ -2182,20 +2182,17 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   await page.click('#dClose');
 });
 
-ui('window: shows the inbox by project, the opened conversation, and the limits under the message box only when near or when asked for', async () => {
+ui('window: shows the inbox by project, the opened conversation, and the limits under the message box always, or only when near', async () => {
   await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   const groups = await page.locator('.grp b').allInnerTexts();
   assert.ok(groups.includes('alpha') && groups.includes('beta') && new Set(groups).size === groups.length, groups.join());
   assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOld}"]`).count(), 0);   // cleared itself; still found by search
   assert.equal(await page.locator('#title').innerText(), 'Tidy the alpha readme');
-  assert.match(await page.locator('#where').innerText(), /alpha/);
-  assert.match(await page.locator('.tfoot').innerText(), /Worked for 3m 12s/);
+  assert.equal(await page.locator('#hTile').getAttribute('data-tip'), 'alpha');
+  assert.match(await page.locator('.tfoot').innerText(), / · 3m 12s/);
   assert.equal(await page.locator('#pProfile').innerText(), 'live');
-  // 34% and 41% are far from a limit: nothing shows, until you ask for them always, in the profile menu or in Settings
+  // both limits show all the time; the profile menu and Settings turn that off, and then only one that is near does
   const lim = async () => (await page.locator('#lim').innerText()).replace(/\s+/g, ' ').trim();
-  assert.equal(await lim(), '');
-  await page.click('#pProfile'); await page.click('#mProfile [data-showlim]');
-  await page.waitForSelector('#mProfile [data-showlim][aria-checked=true]'); await page.keyboard.press('Escape');
   assert.match(await lim(), /5h ?34% ?7d ?41%/); assert.equal((await state()).prefs.showLimits, true);
   await page.waitForTimeout(360);                                                 // the cog takes two presses this close for one, and the test before pressed it
   await page.click('#bGear'); await page.click('#stabs [data-st="5"]'); await page.click('[data-set=limits].on');
@@ -2205,6 +2202,9 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   await page.evaluate(() => { const p = A.profiles.find(x => x.name === 'live'); p.was = p.h5; p.h5 = 86; renderComposer(); });
   assert.match(await lim(), /^5h ?86%$/);
   await page.evaluate(() => { const p = A.profiles.find(x => x.name === 'live'); p.h5 = p.was; renderComposer(); });
+  await page.click('#pProfile'); await page.click('#mProfile [data-showlim]');
+  await page.waitForSelector('#mProfile [data-showlim][aria-checked=true]'); await page.keyboard.press('Escape');
+  assert.match(await lim(), /5h ?34% ?7d ?41%/);
   // the last reply's size; opening a session does not start Claude Code to count it (that waits for the breakdown)
   await page.waitForFunction(() => document.querySelector('#pCtx').innerText.trim() === '21%');
   assert.match(await page.locator('#pCtx').getAttribute('data-tip'), /42k of 200k/);
@@ -2279,21 +2279,19 @@ ui('window: the line under the message box lets things go as it narrows, and nev
     return { over: sup.scrollWidth - sup.clientWidth, bars: shown('#lim .bar'), eff: shown('#pModel .eff'), d7: [...document.querySelectorAll('#lim .m')].filter(m => m.getClientRects().length).length,
       mode: shown('#pMode .lbl'), pct: shown('#pCtx .pct'), name: shown('#pProfile .nm>span'), initial: getComputedStyle(document.querySelector('#pProfile .nm'), '::before').display !== 'none', text: sup.innerText.replace(/\s+/g, ' ') };
   }, w);
-  await page.evaluate(() => { A.prefs = { ...A.prefs, showLimits: true }; renderComposer(); });   // with everything it can show
-  // widths are the composer's; its 24px padding each side leaves the line 48px less
+  // the widths depend on the words in it, so what counts is the order they go in, and that nothing ever overflows
+  const fits = async (from, to) => { const seen = []; for (let w = from; w >= to; w -= 10) { const r = await at(w); assert.ok(r.over <= 1, `${w}px overflows by ${r.over}px: ${r.text}`); seen.push(r); } return seen; };
+  const order = seen => { const gone = k => { const i = seen.findIndex(r => k === 'd7' ? r.d7 < 2 : k === 'initial' ? r.initial : !r[k]); return i < 0 ? 999 : i; };
+    const at = ['bars', 'eff', 'd7', 'mode', 'initial'].map(gone); assert.deepEqual(at, [...at].sort((a, b) => a - b), JSON.stringify(at)); assert.equal(gone('mode'), gone('pct')); return at; };
   try {
-    let r = await at(760); assert.ok(r.bars && r.eff && r.d7 === 2 && r.mode && r.pct && r.name && !r.initial, JSON.stringify(r));
-    r = await at(650); assert.ok(!r.bars && r.eff && r.d7 === 2, JSON.stringify(r));
-    r = await at(570); assert.ok(!r.eff && r.d7 === 2 && r.mode, JSON.stringify(r));
-    r = await at(510); assert.ok(r.d7 === 1 && r.mode && r.pct, JSON.stringify(r));
-    assert.match(r.text, /7d 41%/);                                                // the fuller window is the one kept
-    r = await at(450); assert.ok(!r.mode && !r.pct && r.name, JSON.stringify(r));
-    r = await at(360); assert.ok(!r.name && r.initial && /^41% Test/.test(r.text), JSON.stringify(r));   // "l", the initial, is drawn by CSS
-    // the longest labels it can show still fit at every width
+    let seen = await fits(760, 300), r = seen[0];
+    assert.ok(r.bars && r.eff && r.d7 === 2 && r.mode && r.pct && r.name && !r.initial, JSON.stringify(r));   // room for everything
+    order(seen); r = seen.find(x => x.d7 === 1); if (r) assert.match(r.text, /7d 41%/);                       // the fuller window is the one kept
+    // the longest labels it can show, and what the last turn took
     await page.evaluate(() => { document.querySelector('#pProfile .nm>span').textContent = 'erhards'; document.querySelector('#pMode .lbl').textContent = 'Accept edits';
-      document.querySelector('#pModel .eff').innerHTML = ' <i>·</i> Medium'; document.querySelector('#pCtx .pct').textContent = '100%'; });
-    for (let w = 800; w >= 300; w -= 5) { const r = await at(w); assert.ok(r.over <= 1, `${w}px overflows by ${r.over}px: ${r.text}`); }
-  } finally { await page.evaluate(() => { document.querySelector('.composer').style.width = ''; A.prefs = { ...A.prefs, showLimits: false }; renderComposer(); }); }
+      document.querySelector('#pModel .eff').innerHTML = ' <i>·</i> Medium'; document.querySelector('#pCtx .pct').textContent = '100%'; const c = document.querySelector('#lcost'); c.hidden = false; c.textContent = '+12%'; fitSoon(); });
+    assert.ok(order(await fits(800, 260))[2] < 999, 'the narrowest lets a limit go');
+  } finally { await page.evaluate(() => { document.querySelector('.composer').style.width = ''; renderComposer(); }); }
 });
 
 ui('window: steps expand when the activity line is clicked', async () => {
@@ -2549,7 +2547,7 @@ ui('window: new session with project and profile menus', async () => {
   const before = readLog(sb).length;
   await startNew('typed in the window', { project: 'beta', profile: 'other' });
   await page.waitForSelector('.ai:has-text("Echo: typed in the window")');
-  assert.equal(await page.locator('#where').innerText().then(t => t.includes('beta')), true);
+  assert.equal(await page.locator('#hTile').getAttribute('data-tip'), 'beta');
   assert.ok(readLog(sb).slice(before).some(l => /config=other/.test(l)));
   await page.waitForSelector('.tfoot');
 });
@@ -2968,7 +2966,7 @@ ui('window: preview cards open at full width, the header button beside the conve
   await page.click('#bFull'); assert.equal(await page.locator('#conv').isHidden(), true);
   await page.click('#bClose'); assert.equal(await page.locator('#panel').isHidden(), true);
   // the header has its own button for the preview: it opens again on what was last looked at, and closes it
-  assert.equal(await page.locator('#pvN').innerText(), '3');
+  assert.equal(await page.locator('#pvN').innerText(), 'Preview 3');
   await page.click('#bPreview'); assert.equal(await page.locator('#pName').innerText(), 'shot.png');
   assert.equal(await page.locator('#bPreview.on').count(), 1);
   assert.equal(await page.locator('#conv').isVisible(), true);                   // from the header it opens beside the conversation
@@ -3513,7 +3511,7 @@ ui('window: while the agent works you can write to it; the button stops only whe
   await startNew('please LISTEN while you build');
   await page.waitForSelector('.w1:has-text("Build everything")');
   assert.equal(await page.locator('#send').getAttribute('data-tip'), 'Stop');
-  assert.match(await page.locator('#input').getAttribute('placeholder'), /reads this when the current step ends/);
+  assert.match(await page.locator('#input').getAttribute('placeholder'), /while it works/);
   await page.press('#input', 'Enter');                                            // Enter on an empty box does not stop the turn
   await page.fill('#input', 'use the blue one');
   assert.equal(await page.locator('#send').getAttribute('data-tip'), 'Send');
@@ -3836,7 +3834,10 @@ ui('window: Ctrl+F finds in the conversation, across tags; Steps adds commands a
   await page.waitForSelector('#cfBar:not([hidden])');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'cfQ');
   await page.keyboard.type('websocket'); await page.waitForSelector('#cfN:has-text("1 of 1")');
-  assert.deepEqual(await lit(), ['websocket', 1, false]);                             // "web" + "socket" across the bold
+  // said on the way to the answer, so it is folded with the steps: counted without Steps, and opened when you go to it
+  assert.equal(await page.locator('.acts .act .fnd').innerText(), '1');
+  await page.keyboard.press('Enter'); await page.waitForSelector('.acts.open');
+  assert.deepEqual(await lit(), ['websocket', 1, true]);                              // "web" + "socket" across the bold
   // a match in the steps is counted, and marked on their folded line, but not visited until Steps is on
   await page.fill('#cfQ', 'econnreset'); await page.waitForSelector('#cfN:has-text("1 of 1 · +1 in Steps")');
   assert.equal(await page.locator('.acts .act .fnd').innerText(), '1');
@@ -4066,7 +4067,7 @@ ui('window: scrolled up, a mark counts the replies that arrive below, and a clic
   await page.waitForSelector('#jump.new:has-text("3 new messages")');              // only replies count
   assert.equal(await top(), 0);                                                    // the thread stayed where you were reading
   assert.equal(await page.locator('.newline').count(), 1);
-  assert.equal(await page.evaluate(() => document.querySelector('.newline').nextElementSibling.textContent.trim()), 'Chatter reply 1.');
+  assert.match(await page.evaluate(() => document.querySelector('.newline').nextElementSibling.textContent), /Chatter reply 1\./);   // the line it is folded into
   await page.click('#jump');                                                       // lands on the first new one, or the end when they all fit
   await page.waitForFunction(() => { const s = document.getElementById('scroll'), l = document.querySelector('.newline'); return Math.abs(s.scrollTop - (l.offsetTop - 16)) < 4 || s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
   await page.waitForSelector('#jump', { state: 'hidden' });                        // read: the count is gone, and so is the mark at the bottom
@@ -4247,7 +4248,7 @@ ui('window: a project can be given by typing its folder', async () => {
   await page.fill('#pFind', '~/somewhere/theta'); await page.click('#mProject [data-path]');
   await page.waitForSelector('#pProject:has-text("theta")');
   await send('hello from theta'); await page.waitForSelector('.ai:has-text("Echo: hello from theta")');
-  assert.equal(await page.locator('#where').innerText().then(t => t.includes('theta')), true);
+  assert.equal(await page.locator('#hTile').getAttribute('data-tip'), 'theta');
 });
 
 ui('window: the sidebar goes compact by itself in a narrow window, and by its button or B at any width', async () => {
@@ -4422,7 +4423,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
-  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['LIMITS', 'HANDOFF']);
+  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['CONVERSATION', 'LIMITS', 'HANDOFF']);
   await page.selectOption('#sDays', '14'); await until(async () => (await state()).prefs.doneDays === 14, 'the clearing time to be saved'); await page.selectOption('#sDays', '7');
   await until(async () => { const p = (await state()).prefs; return p.defaultProfile === 'other' && p.language === 'german'; }, 'the settings to be saved');
   await page.click('#stabs [data-st="0"]');
@@ -4690,7 +4691,7 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
       go: document.querySelectorAll('#hstrip [data-hgo]').length, warm: !q('#cWarm').hidden }; }, [id, min, sel, row], { polling: 200 }).then(h => h.jsonValue());
   // warm: a clock by the session and in the composer, its tooltip saying what it means; no strip
   let now = await at(22, `${row} .wb:not(.no)`);
-  await page.waitForSelector('#cWarm .wdial');
+  await page.waitForSelector('#cWarm .wb');
   assert.equal(now.strip, null);
   assert.match(now.tip, /^Warm for 38 min$/);
   await page.hover(`${row} .wb`);
@@ -4698,23 +4699,23 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
   const list = await page.locator('#list').boundingBox();
   await shot('warm-list', { x: list.x, y: list.y, width: list.width, height: Math.min(list.height, 360) });
   await page.mouse.move(700, 400);
-  await page.hover('#cWarm .wdial'); await page.waitForTimeout(700);
+  await page.hover('#cWarm'); await page.waitForTimeout(700);
   const sup = await page.locator('#box').boundingBox();
   await shot('warm-composer', { x: sup.x - 30, y: sup.y - 90, width: sup.width + 60, height: sup.height + 140 });
   await page.mouse.move(700, 400);
   // eight minutes left: the quiet countdown too
   now = await at(52, '#hstrip.cache:not(.expired)');
-  assert.match(now.strip, /Cache cools in 8 min/);
+  assert.match(now.strip, /Cools in 8 min/);
   assert.equal(now.tip, 'Cools in 8 min'); assert.equal(await page.locator(`${row} time.cool`).innerText(), '8m');   // and in the list, in place of the time
   assert.equal(now.go, 0);
   await page.waitForTimeout(400);
   const box = await page.locator('#hstrip').boundingBox(), clip = { x: box.x - 30, y: box.y - 20, width: box.width + 60, height: box.height + 140 };
   await shot('countdown-strip', clip);
-  // two hours: no clock anywhere (cold is the usual state), and the warning with the handoff
+  // two hours: no mark in the list (cold is the usual state), a snowflake under the box, and what the next message costs, with the handoff
   now = await at(120, '#hstrip.expired');
   assert.equal(now.dials, 0);
-  assert.equal(now.warm, false);
-  assert.match(now.strip, /Cache likely expired\s*· idle 2 h · your next message re-reads \d+k tokens/);
+  assert.equal(await page.locator('#cWarm.cool svg').count(), 1);
+  assert.match(now.strip, /Cooled[\s\S]*Your next message reads all \d+k tokens again/);
   assert.equal(now.go, 1);
   await page.waitForTimeout(400);
   await shot('expired-strip', clip);
@@ -4725,7 +4726,7 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
   await svc.call('settings', { cacheMinutes: 0 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 0);
   await at(22, 'body');
-  await page.waitForFunction(r => !document.querySelector(r + ' .wb, ' + r + ' .cool') && !document.querySelector('#cWarm .wdial'), row);
+  await page.waitForFunction(r => !document.querySelector(r + ' .wb, ' + r + ' .cool') && document.querySelector('#cWarm').hidden, row);
   await svc.call('settings', { cacheMinutes: 60 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 60);
 });

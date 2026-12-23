@@ -60,6 +60,9 @@ const P={
   rpause:'<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
   rback:'<g fill="currentColor" stroke="none"><rect x="5" y="5.5" width="2.6" height="13" rx="1"/><path d="M19 6.6v10.8c0 .8-.9 1.2-1.5.8l-7.9-5.4a1 1 0 0 1 0-1.6l7.9-5.4c.6-.4 1.5 0 1.5.8z"/></g>',
   rfwd:'<g fill="currentColor" stroke="none"><rect x="16.4" y="5.5" width="2.6" height="13" rx="1"/><path d="M5 6.6v10.8c0 .8.9 1.2 1.5.8l7.9-5.4a1 1 0 0 0 0-1.6L6.5 5.8C5.9 5.4 5 5.8 5 6.6z"/></g>',
+  image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  film:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
   copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
@@ -99,7 +102,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),openTools:new Set(),shutTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -376,8 +379,6 @@ const cacheMin=()=>A.prefs?.cacheMinutes??60;
 // A small clock marks the few sessions whose cache is still warm, emptying as it cools; cold ones (most) show nothing.
 const hm=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')};
 const warmLeft=end=>{const l=end-Date.now();return l>0?l:0};
-function warmDial(end,total){const l=warmLeft(end);if(!l)return'';
-  return `<span class="wdial" style="--left:${Math.min(1,l/total).toFixed(3)}" data-tip="Cache warm · ${hm(l)} left" data-tip-d="A reply sent within this time reads the conversation from Claude's cache, which costs far less of your limits. After it, the next message reads it all again."></span>`}
 const coldAt=c=>!c?.at||!cacheMin()?null:c.at+Math.min(cacheMin()*60,c.ttl||Infinity)*1000;
 // In the list: a bar that drains over the time its cache lasts, beside when it was last worked on. The last ten minutes are
 // said instead, with a snowflake. One that works, or has cooled, shows nothing.
@@ -663,7 +664,7 @@ async function openSession(id,sending){
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;
-  V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.shutTools.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
@@ -769,7 +770,7 @@ function patch(root,parts){
   while(root.children.length>parts.length)root.lastElementChild.remove();
 }
 const KIND={page:'Page',image:'Image',video:'Video',pdf:'PDF'};
-const RANK={video:0,page:1,pdf:2,image:3};
+const RANK={page:0,video:1,image:2,pdf:3};
 // Pictures you sent show as small cards in your message, from the copy the service keeps; one opens large.
 const picUrl=id=>`/api/picture/${encodeURIComponent(id)}?token=${encodeURIComponent(TOKEN)}`;
 // Each is the same small square the message box showed before sending; `gap` keeps it off the words that follow.
@@ -802,19 +803,84 @@ $('thread').addEventListener('click',e=>{const b=e.target.closest('[data-cpmsg],
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cpcode]');if(!b)return;e.stopPropagation();
   Promise.resolve(copyText(b.parentElement.querySelector('code')?.textContent||'')).then(()=>{b.classList.add('done');b.innerHTML=svg('check');setTimeout(()=>{if(b.isConnected){b.classList.remove('done');b.innerHTML=svg('copy')}},1200)}).catch(()=>{})});
 let lbx=null;   // the pictures of the message open in the large view, and which one shows
+/* ---------- finished work folds to one line ----------
+   A turn reads as your message, one line for the work, what it made, and the answer. The work is kept as chapters: a
+   short thing the agent said on the way and the steps that followed it. While the turn runs, the chapters it is done
+   with are a line each and the newest is open. With "Chapters" (Settings) a finished turn keeps a line per chapter. */
+const WK=new Map();       // the group drawn under a key's number -> { n, tools, says, items: their numbers, chapters }
+const chapLook=()=>A.prefs?.workLook==='chapters';
+// Said in passing: one short, plain paragraph. A longer one, a list, a table, code or a question is meant to be read, and stays in the open.
+const passing=t=>!!t&&t.length<=320&&!/\n\s*\n/.test(t.trim())&&!/(^|\n)\s*(#{1,6}\s|\||```|[-*]\s|\d+[.)]\s)/.test(t)&&!/\?\s*$/.test(t);
+const chapOpen=(g,c)=>V.openTools.has(c.key)||FD.open?.n===g.n;
+const stepsHtml=(tools,live)=>`<div class="steps">${tools.map(x=>stepHtml(x,live)).join('')}</div>`;
+function chapHtml(g,c,live){
+  const on=chapOpen(g,c),n=c.tools.length;
+  return `<div class="ch ${on?'open':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${plural(n,'step')}</small></button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live):''}</div>`}
+// `way`: 'line' (finished), 'chapters' (finished, a line each), 'past' (chapters of the turn in progress it is done with), 'now' (its newest)
+function groupHtml(g,way,ms){
+  const live=way==='past'||way==='now';
+  if(way==='past'||way==='chapters')return `<div class="acts chaps ${FD.open?.n===g.n?'open':''}">${g.chapters.map(c=>chapHtml(g,c,live)).join('')}</div>`;
+  if(way==='now')return `<div class="acts open cur">${stepsHtml(g.tools,true)}</div>`;
+  const open=V.openTools.has(g.n)||FD.open?.n===g.n,n=g.tools.length,t=ms?dur(ms):stepsTime(g.tools,false).replace(/<[^>]*>/g,''),one=g.chapters.length===1;
+  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''} · ${plural(n,'step')}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
+function makeGroup(chapters){
+  const g={n:(chapters[0].say||chapters[0].first).n,chapters,tools:chapters.flatMap(c=>c.tools),says:chapters.map(c=>c.say).filter(Boolean),items:new Set(chapters.flatMap(c=>c.ns))};
+  WK.set(g.n,g);return g}
+/* The conversation as [item, html, group's items] in the order it is read. `since`: where the turn in progress starts. */
+function blocksOf(items,{since=Infinity,latest,skip=null}){
+  const out=[],put=(it,h,g)=>{if(h)out.push({n:g?g.n:it.n,it,h,g})};
+  // a stretch ends where a turn does, or where news of background work wakes the agent after it had answered
+  let from=0;const cut=k=>{if(k>from)stretch(from,k);from=k};
+  for(let k=0;k<items.length;k++){const it=items[k],was=items[k-1]?.kind;
+    if(it.kind==='user'||it.kind==='bg'&&was==='assistant')cut(k);else if(was==='done'||was==='note')cut(k)}
+  cut(items.length);
+  return out;
+  function stretch(a,b){
+    const live=b-1>since,base=out.length;let last=-1,ans=null;for(let k=a;k<b;k++)if(items[k].kind==='assistant')last=k;
+    const ms=items[b-1].kind==='done'?items[b-1].ms:0;
+    let chs=[],groups=0;const lines=[];
+    const flush=end=>{
+      const L=chs;chs=[];if(!L.length)return;
+      const real=L.filter(c=>c.tools.length);
+      // words with no steps after them are not a chapter: they are said in the open
+      const tail=[];while(L.length&&!L[L.length-1].tools.length)tail.unshift(L.pop());
+      for(let i=0;i<L.length;i++)if(!L[i].tools.length&&L[i+1]){L[i+1].before=[...(L[i].before||[]),L[i].say,...(L[i+1].before||[])];L.splice(i--,1)}
+      let run=[];const close=way=>{if(!run.length)return;const g=makeGroup(run);run=[];groups++;const at={it:g.chapters[0].say||g.chapters[0].first,g,way};lines.push(at);out.push({n:g.n,it:at.it,h:'',g,at})};
+      L.forEach((c,i)=>{const now=live&&end&&!tail.length&&i===L.length-1;
+        if(c.before){close(live?'past':null);for(const x of c.before)put(x,itemPart(x,items.indexOf(x),since,latest))}
+        if(now){close('past');if(c.say){put(c.say,itemPart(c.say,items.indexOf(c.say),since,latest));c={...c,say:null,ns:c.ns.filter(n=>n!==c.say.n)}}run=[c];close('now')}
+        else run.push(c)});
+      close(live?'past':null);
+      for(const c of tail)put(c.say,itemPart(c.say,items.indexOf(c.say),since,latest))};
+    for(let k=a;k<b;k++){const it=items[k];if(it.n===skip)continue;
+      if(it.kind==='tools'){let c=chs[chs.length-1];if(!c){c={say:null,tools:[],ns:[]};chs.push(c)}
+        if(!c.first){c.first=it;c.key='c'+(c.say||it).n}c.tools.push(...it.tools);c.ns.push(it.n);continue}
+      if(it.kind==='skill'){let c=chs[chs.length-1];if(!c){c={say:null,tools:[],ns:[]};chs.push(c)}if(!c.first){c.first=it;c.key='c'+(c.say||it).n}c.tools.push({group:'skill',verb:'Loading skill',past:'Loaded skill',what:it.name,state:'ok'});c.ns.push(it.n);continue}
+      if(it.kind==='assistant'&&(k!==last||live)&&passing(it.text)){chs.push({say:it,tools:[],ns:[it.n]});continue}
+      flush(false);
+      if(it.kind==='assistant'&&k===last&&!live)ans=out.length;
+      // what it made stands above the words about it
+      if(it.kind==='work'&&!live&&ans!=null&&A.preview){out.splice(ans,0,{n:it.n,it,h:itemPart(it,k,since,latest)});ans++;continue}
+      put(it,itemPart(it,k,since,latest))}
+    flush(true);
+    for(const l of lines)l.html=groupHtml(l.g,l.way||(chapLook()?'chapters':'line'),groups===1?ms:0);
+    for(let i=base;i<out.length;i++)if(out[i].at)out[i].h=out[i].at.html}
+}
+// Where an item shows in the thread: its own block, or the line it is folded into.
+const shownAt=n=>{const t=$('thread'),el=t.querySelector(`:scope>[data-k="i${n}"]`);if(el)return el;for(const g of WK.values())if(g.items.has(n))return t.querySelector(`:scope>[data-k="i${g.n}"]`);return null};
+// Opens what holds an item that is folded away (a thing said on the way, a step), so it can be gone to.
+function unfold(n){for(const g of WK.values())if(g.items.has(n)){V.openTools.add(g.n);const c=g.chapters.find(c=>c.ns.includes(n));if(c)V.openTools.add(c.key);renderThread();return true}return false}
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
     let h='';
     if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${esc(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
     else if(it.kind==='assistant')h=`<div class="ai" data-n="${it.n}" data-sid="${esc(it.sid||'')}">${md(it.text)}${ix>since||!lastWord(it,ix)?'':raIs(it)&&raPlace()==='answer'?`<div class="tfoot afoot ply">${raHtml('answer')}</div>`:`<div class="tfoot afoot">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${raBtn(it)}${cpTurn(it)}</div>`}</div>`;
-    else if(it.kind==='tools'){const live=ix>since,open=V.openTools.has(it.n)||FD.open?.n===it.n||live&&!V.shutTools.has(it.n);
-      h=`<div class="acts ${open?'open':''}"><button class="act" data-tools="${it.n}" data-on="${open?1:''}">${svg('chev-r')}${esc(toolSummary(it.tools))}${stepsTime(it.tools,live)}</button>${open?`<div class="steps">${it.tools.map(x=>stepHtml(x,live)).join('')}</div>`:''}</div>`}
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
     else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
-    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot">Worked for ${dur(it.ms)}${it.ts?' · '+clock(it.ts):''}${raBtn(it)}${cpTurn(it)}</div>`;
+    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot"><span>${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time> · `:''}${dur(it.ms)}</span>${raBtn(it)}${cpTurn(it)}</div>`;
     else if(it.kind==='work'&&A.preview)h=workCards(it,latest);
     return h;
 }
@@ -839,12 +905,12 @@ function thumb(f,url=fileUrl(f)){
 function workCards(it,latest){
   // the ones that get a picture: a video or page before the stills that went into it
   const cards=it.files.filter(f=>latest.get(f.path)===it.n).sort((a,b)=>(RANK[a.kind]??9)-(RANK[b.kind]??9)),old=it.files.filter(f=>latest.get(f.path)!==it.n);
-  const show=PHONE?cards:cards.slice(0,3),rest=cards.length-show.length;
-  return `<div>${show.length?`<div class="hero n${show.length}">${show.map(f=>`<button class="hc" data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}"><span class="ht k-${f.kind}">${thumb(f)}</span><span class="cap"><b>${esc(f.name)}</b><span>${KIND[f.kind]}${folderOf(f)?' · '+esc(folderOf(f)):''}</span></span></button>`).join('')}</div>`:''}${rest>0?`<button class="morework" data-open="${esc(cards[3].path)}">and ${rest} more</button>`:''}${old.length?`<div class="sknote wk">${svg('file')}<span>Worked on ${old.map(f=>`<button data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}">${esc(f.name)}</button>`).join(', ')}</span></div>`:''}</div>`;
+  const show=PHONE?cards:cards.slice(0,4),rest=cards.length-show.length,FI={page:'globe',image:'image',video:'film',pdf:'file'};
+  return `<div class="wmade">${show.length?`<div class="hero n${show.length}">${show.map((f,i)=>`<button class="hc ${i?'':'lead'}" data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}"><span class="ht k-${f.kind}">${thumb(f)}</span><span class="cap">${svg(FI[f.kind]||'file')}<b>${esc(f.name)}</b><span>${KIND[f.kind]}${folderOf(f)?' · '+esc(folderOf(f)):''}</span></span></button>`).join('')}</div>`:''}${rest>0?`<button class="morework" data-open="${esc(cards[show.length].path)}">and ${rest} more</button>`:''}${old.length?`<div class="sknote wk">${svg('file')}<span>Worked on ${old.map(f=>`<button data-open="${esc(f.path)}" data-tip-path="${esc(f.path)}">${esc(f.name)}</button>`).join(', ')}</span></div>`:''}</div>`;
 }
 function fitThumbs(){document.querySelectorAll('.ht iframe').forEach(f=>{const w=f.parentNode.clientWidth,h=f.parentNode.clientHeight;if(!w)return;const k=w/1280;f.style.transform=`scale(${k})`;f.style.height=Math.ceil(h/k)+'px'})}
 new ResizeObserver(fitThumbs).observe($('thread'));
-function renderThread(){linkLook();
+function renderThread(){linkLook();WK.clear();
   const nw=V.isNew,t=$('thread');
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
@@ -862,13 +928,11 @@ function renderThread(){linkLook();
   lastStep=null;if(busy()){const t=V.items.findLast(x=>x.kind==='tools')?.tools;lastStep=t?.[t.length-1]?.id??null}
   const going=busy(),since=going?V.items.findLastIndex(x=>x.kind==='done'||x.kind==='note'||x.kind==='user'):Infinity;
   const skip=firstAuto(V.items,V.thread?.handoff);let day=null;
-  for(const [ix,it] of V.items.entries()){
-    if(it.n===skip)continue;
-    const h=itemPart(it,ix,since,latest);
+  for(const {it,h,g} of blocksOf(V.items,{since,latest,skip})){
     // a line where the day changes, at your message; above the first one only when it was not today
     if(h&&it.kind==='user'&&it.ts){const d=dayOf(it.ts);if(d&&d!==day&&(day||d!=='Today'))parts.push(['day'+it.n,`<div class="dayline">${esc(d)}</div>`]);day=d||day}
-    if(h&&it.n===J.at)parts.push(['newline','<div class="newline">New</div>']);
-    if(h)parts.push(['i'+it.n,h]);
+    if(h&&(it.n===J.at||g?.items.has(J.at)))parts.push(['newline','<div class="newline">New</div>']);
+    if(h)parts.push(['i'+(g?g.n:it.n),h]);
   }
   if(V.cont&&!V.handing)parts.push(['cont',`<div class="tstub"><span>Handed off · <b>continues in Session ${V.cont.n}</b></span><span class="gap"></span><button data-tgo="${esc(V.cont.id)}">Open</button></div>`]);
   if(V.handing)parts.push(['handing',`<div class="seam writing"><span>Writing the handoff · ${esc(hLabel(V.handing))}…</span></div>`]);
@@ -908,7 +972,7 @@ function pvList(){const out=[...V.work],has=new Set(out.map(f=>f.path));
   return out}
 function renderPanel(){
   const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null;
-  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').textContent=W.length>1?W.length:'';pb.classList.toggle('on',open);
+  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=`Preview${W.length?` <small>${W.length}</small>`:''}`;pb.classList.toggle('on',open);
   const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length+srvRows().length)>0;$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();
@@ -942,7 +1006,8 @@ const turnMeta=(t,html)=>[t.files&&plural(t.files,'file'),t.cmds&&plural(t.cmds,
 const dayOf=ts=>{const d=new Date(ts);if(!ts||isNaN(d))return '';const a=new Date();a.setHours(0,0,0,0);const b=new Date(d);b.setHours(0,0,0,0);const diff=Math.round((a-b)/864e5);
   return diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'short'})};
 let curTurn=null,railT;
-const goTurn=n=>{const el=$('thread').querySelector(`[data-k="i${n}"]`);if(el)$('scroll').scrollTo({top:Math.max(0,el.offsetTop-16),behavior:'smooth'})};
+const goTurn=n=>{let el=$('thread').querySelector(`:scope>[data-k="i${n}"]`);
+  if(!el||el.classList.contains('acts'))if(unfold(n))el=$('thread').querySelector(`[data-say="${n}"]`)?.closest('#thread>*,.ch')||el;if(el)$('scroll').scrollTo({top:Math.max(0,$('scroll').scrollTop+el.getBoundingClientRect().top-$('scroll').getBoundingClientRect().top-16),behavior:'smooth'})};
 function renderRail(){
   const r=$('rail');
   // in a thread, the turns of the sessions shown above this one count too, with a dot where each starts
@@ -1011,7 +1076,7 @@ const handHtml=h=>`<div class="hoff"><div class="ai">${md(h.sections||'')}</div>
 function olderParts(x,o,dim){
   const out=[],latest=new Map(),skip=firstAuto(o.items,o.handoff);
   for(const it of o.items)if(it.kind==='work')for(const f of it.files)latest.set(f.path,it.n);
-  for(const [ix,it] of o.items.entries()){if(it.n===skip)continue;const h=itemPart(it,ix,Infinity,latest);if(h)out.push(['i'+it.n,dim?pastify(h):h])}
+  for(const {it,h,g} of blocksOf(o.items,{latest,skip}))out.push(['i'+(g?g.n:it.n),dim?pastify(h):h]);
   return out;
 }
 function threadParts(){
@@ -1255,10 +1320,9 @@ const coldOff=()=>{try{return JSON.parse(localStorage.getItem('ww.cold')||'{}')}
 function coldStrip(c,id){
   const end=coldAt(c);if(!end||coldOff()[id]===c.at)return null;
   const left=end-Date.now(),soon=Math.min(10*60000,(c.ttl||3600)*1000/3);if(left>soon)return null;
-  return {cls:'cache'+(left<=0?' expired':''),style:`--left:${Math.max(0,left/soon*100)}%`,
-    html:(left>0?`<span class="t">${svg('cold','ci')}<b>Cache cools in ${hm(left)}</b><span> · send now to keep it warm</span></span>`
-    :`<span class="t">${svg('cold','ci')}<b>Cache likely expired</b><span> · idle ${hm(Date.now()-c.at)} · your next message re-reads ${kTok(c.used)} tokens</span></span><span class="by">by <u data-hpick>${esc(hLabel(hPick()))}</u>${svg('chev-d','cv')}</span><button class="hgo" data-hgo>Hand off</button>`)
-    +`<button class="ib hx" data-cx data-tip="Not now">${svg('x')}</button>`+(left>0?'<span class="drain"></span>':'')}}
+  return {cls:'cache'+(left<=0?' expired':''),html:`<span class="t">${svg('cold','ci')}<b>${left>0?`Cools in ${hm(left)}`:'Cooled'}</b><span>${left>0?'Send before then to use less of your limits':`Your next message reads all ${kTok(c.used)} tokens again`}</span></span>`
+    +(left>0||PHONE?'':`<button class="hgo" data-hgo data-tip="Go on in a new session" data-tip-d="Handoff by ${esc(hLabel(hPick()))}. It reads a summary instead of the whole conversation.">Hand off</button>`)
+    +`<button class="ib hx" data-cx data-tip="Close" data-tip-d="Until the next reply.">${svg('x')}</button>`}}
 // The strips above the box, most urgent first: reading aloud (when its player is the strip), a rewind, the cache
 // countdown, the handoff offer. The first is in front; the others wait behind it as lips, and a tab on its top edge
 // counts them and opens them all, docked one above another.
@@ -1271,7 +1335,11 @@ function stripList(){
   return L}
 function renderStrip(){
   const el=$('hstrip'),dk=$('hdeck'),c=V.context;
-  const w=$('cWarm'),end=!V.isNew&&!isWorking()&&coldAt(c);w.innerHTML=end?warmDial(end,end-c.at):'';w.hidden=!w.innerHTML;
+  const w=$('cWarm'),end=!V.isNew&&!isWorking()&&coldAt(c),l=end?warmLeft(end):0,note='A reply before then costs far less of your limits; after it, the next message reads the whole conversation again.';
+  w.hidden=!end;w.className='cwarm'+(l>COOL?'':' cool');
+  w.innerHTML=!end?'':l>COOL?`<i class="wb" style="--w:${Math.round(Math.min(1,l/(end-c.at))*100)}%"></i><span>${Math.round(l/60000)}m</span>`:svg('cold')+(l?`<span>${Math.max(1,Math.round(l/60000))}m</span>`:'');
+  w.dataset.tip=l>COOL?`Warm for ${hm(l)}`:l?`Cools in ${hm(l)}`:'Cooled';w.dataset.tipD=l?note:`The next message reads all ${c?kTok(c.used):''} tokens again.`;
+  fitSoon();
   const L=stripList(),[f,...rest]=L;if(!rest.length)V.deckOpen=false;
   const open=!!V.deckOpen;
   if(!f){el.hidden=true;el.className='hstrip';dk.hidden=true;raLift();return}
@@ -1535,7 +1603,7 @@ function cfScan(q,steps){
   let blk=null,txt='',nodes=[];
   const flush=()=>{if(nodes.length){const low=lower(txt);let k=0;while((k=low.indexOf(q,k))>=0){out.push(rangeAt(nodes,k,k+q.length));k+=q.length}}nodes=[];txt=''};
   for(let n;(n=w.nextNode());){const el=n.parentElement;
-    if(!n.data||el.closest(CF_SKIP)||el.closest('details:not([open])')||!steps&&el.closest('.acts'))continue;
+    if(!n.data||el.closest(CF_SKIP)||el.closest('details:not([open])')||!steps&&el.closest('.steps'))continue;
     const b=el.closest('p,li,pre,h1,h2,h3,h4,h5,h6,td,th,div');if(b!==blk){flush();blk=b}
     nodes.push({n,at:txt.length});txt+=n.data}
   flush();return out}
@@ -1549,10 +1617,11 @@ function cfScanAll(){
   const tm=new Map();let tn=null;for(const c of th.children){if(c.classList.contains('me')&&/^i-?\d+$/.test(c.dataset.k||''))tn=+c.dataset.k.slice(1);tm.set(c,tn)}
   const dom=cfScan(q,steps).map(r=>({r,el:r.startContainer.parentElement.closest('#thread>[data-k]')})).filter(e=>e.el);
   const G=[];
-  for(const p of th.querySelectorAll(':scope>.acts')){const it=itemByN(+String(p.dataset.k).slice(1));if(it?.kind!=='tools')continue;
-    const c=cfCount(cfItemText(it,true),q);if(!c)continue;
-    if(!steps){FD.hidden+=c;cfBadge(p.querySelector('.act'),c);continue}
-    const h=c-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act'),h)}
+  for(const p of th.querySelectorAll(':scope>.acts')){const g=WK.get(+String(p.dataset.k).slice(1));if(!g)continue;
+    // what the agent said on the way is found like any message; what its steps hold, only with Steps on
+    const said=g.says.reduce((a,x)=>a+cfCount(plainMd(x.text),q),0),ran=cfCount(g.tools.map(cfStepText).join('\n'),q);if(!said&&!ran)continue;
+    if(!steps&&ran){FD.hidden+=ran;if(!said)cfBadge(p.querySelector('.act,.chb'),ran)}
+    const h=said+(steps?ran:0)-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act,.chb'),h)}
   let g=0;const put=x=>{for(let k=0;k<x.h;k++)FD.list.push({virt:true,el:x.p})};
   for(const e of dom){while(g<G.length&&G[g].p!==e.el&&G[g].p.compareDocumentPosition(e.el)&Node.DOCUMENT_POSITION_FOLLOWING)put(G[g++]);FD.list.push(e)}
   while(g<G.length)put(G[g++]);
@@ -1595,7 +1664,7 @@ function cfGo(i,d=1){const e=FD.list[i];if(!e)return;
   if(e.virt)return cfOpenGroup(e.el,d);
   FD.i=i;if(FD.open&&e.el.dataset.k!=='i'+FD.open.n){FD.open=null;cfKeep();renderThread();return cfFind(true,true)}
   cfMark(true)}
-function cfOpenGroup(p,d){const n=+String(p.dataset.k).slice(1),it=itemByN(n);if(!it)return;
+function cfOpenGroup(p,d){const n=+String(p.dataset.k).slice(1),it=WK.get(n);if(!it)return;
   const q=lower($('cfQ').value.trim()),o={n,code:new Set(),out:new Set()};
   for(const x of it.tools){if(cfCount([x.what,x.cmd].filter(Boolean).join('\n'),q))o.code.add(x.id);if(x.out&&cfCount(x.out,q)){o.code.add(x.id);o.out.add(x.id)}}
   FD.open=o;FD.cur=null;renderThread();cfScanAll();
@@ -1623,7 +1692,7 @@ $('cfX').onclick=()=>cfClose();
 $('cfUp').onclick=()=>cfStep(-1);$('cfDn').onclick=()=>cfStep(1);
 $('cfSteps').onclick=()=>{localStorage.setItem('ww.findSteps',cfSteps()?'0':'1');if(!cfSteps()&&FD.open){FD.open=null;renderThread()}cfFind(true);$('cfQ').focus()};
 $('cfN').onclick=e=>{if(e.target.closest('[data-cfe]'))cfIntoEarlier();else if(e.target.closest('[data-cfs]'))$('cfSteps').click()};
-$('cfQ').oninput=()=>{FD.cur=null;cfFind(false)};
+$('cfQ').oninput=()=>{FD.cur=null;if(FD.open){FD.open=null;renderThread()}cfFind(false)};
 $('cfQ').onkeydown=e=>{if(e.key==='Enter'||e.key==='F3'){e.preventDefault();cfStep(e.shiftKey?-1:1)}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cfClose()}};
 // The mini player: a card over the conversation, in one of six spots, bottom center unless you dragged it elsewhere.
@@ -1813,8 +1882,8 @@ $('thread').onclick=e=>{const st=e.target.closest('[data-astep]');if(st){const c
     else if(d.bgstep){t.disabled=true;api(`sessions/${V.sel}/bg-step`,{id:d.bgstep}).catch(err=>{t.disabled=false;oops(err.message)})}
     else if(d.stopstep){t.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.stopstep}).catch(err=>{t.disabled=false;oops(err.message)})}
     return}
-  const b=e.target.closest('[data-tools]');if(!b)return;const n=+b.dataset.tools;if(FD.open?.n===n)FD.open=null;
-  if(b.dataset.on){V.openTools.delete(n);V.shutTools.add(n)}else{V.openTools.add(n);V.shutTools.delete(n)}renderThread()};
+  const b=e.target.closest('[data-tools]');if(!b)return;const k=b.dataset.tools,n=k[0]==='c'?k:+k,g=[...WK.values()].find(g=>g.n===n||g.chapters.some(c=>c.key===n));if(FD.open&&FD.open.n===g?.n)FD.open=null;
+  if(b.dataset.on)V.openTools.delete(n);else V.openTools.add(n);renderThread()};
 function tick(){const el=$('elapsed');if(el&&V.run?.startedAt)el.textContent=dur(Date.now()-V.run.startedAt);
   const now=Date.now();for(const c of document.querySelectorAll('[data-from]'))c.textContent=sdur(now-c.dataset.from)}
 setInterval(tick,200);
@@ -1845,7 +1914,7 @@ function noteArrival(item,isNew){   // called before the item is drawn, while th
 function paintJump(){
   const b=$('jump'),s=$('scroll'),away=!V.isNew&&!V.loading&&awayNow();
   if(!away){J.unseen.clear();J.below=false}
-  else{const edge=s.scrollTop+s.clientHeight-24;for(const n of [...J.unseen]){const el=$('thread').querySelector(`[data-k="i${n}"]`);if(!el||el.offsetTop<edge)J.unseen.delete(n)}}
+  else{const edge=s.scrollTop+s.clientHeight-24;for(const n of [...J.unseen]){const el=shownAt(n);if(!el||el.offsetTop<edge)J.unseen.delete(n)}}
   const n=J.unseen.size,h=!away?'':n+(J.below?'b':'');if(b._h===h)return;b._h=h;
   b.hidden=!away;b.className='jump'+(n?' new':'');b.dataset.tip=n?'Go to the first new message':'Go to the latest';
   b.innerHTML=svg('arrow-down')+(n?`<span>${plural(n,'new message')}</span>`:J.below?'<i class="dot"></i>':'')}
@@ -1855,7 +1924,7 @@ function paintJump(){
 let landing=null;
 function land(){
   if(!landing)return;if(performance.now()>landing.until){landing=null;return}
-  const s=$('scroll'),el=landing.n!=null&&$('thread').querySelector(`[data-k="i${landing.n}"]`),max=s.scrollHeight-s.clientHeight;
+  const s=$('scroll'),el=landing.n!=null&&shownAt(landing.n),max=s.scrollHeight-s.clientHeight;
   const head=el&&el.previousElementSibling?.dataset.k==='newline'?el.previousElementSibling:el;
   const to=Math.max(0,Math.min(max,head?head.offsetTop-16:max));
   if(Math.abs(to-s.scrollTop)>2)s.scrollTo({top:to,behavior:landing.smooth?'smooth':'auto'})}
@@ -2156,6 +2225,7 @@ function renderSettings(){
   else if(stab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
     <div class="srow"><span>Clear quiet sessions<small>One untouched for this long leaves the sidebar. Search still finds it.</small></span><select class="sval" id="sDays">${[[1,'After a day'],[3,'After 3 days'],[7,'After 7 days'],[14,'After 14 days'],[30,'After 30 days'],[0,'Never']].map(([v,n])=>`<option value="${v}" ${(pf.doneDays??7)===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="srow"><span>Offer Bypass mode<small>A permission mode that never asks before edits or commands. Only for work you fully trust.</small></span><i class="stog ${pf.bypass?'on':''}" data-set="bypass"></i></div>
+    <div class="lgrp">Conversation</div><div class="srow"><span>Finished work<small>One line for the whole turn, or a line for each thing it did.</small></span><div class="seg2">${[['line','One line'],['chapters','Chapters']].map(([k,n])=>`<button data-wlook="${k}" class="${(pf.workLook||'line')===k?'on':''}">${n}</button>`).join('')}</div></div>
     <div class="lgrp">Limits</div><div class="srow"><span>Always show limits<small>Under the message box. Otherwise one shows only from 80%.</small></span><i class="stog ${pf.showLimits?'on':''}" data-set="limits"></i></div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="lgrp">Handoff</div><div class="srow"><span>Offer a handoff at<small>A strip above the message box offers it from here, or at ¾ of a smaller window.</small></span><select class="sval" id="sHOffer">${[100000,200000,300000,400000,600000].map(v=>`<option value="${v}" ${(pf.handoff?.offer||400000)===v?'selected':''}>${v/1000}k tokens</option>`).join('')}</select></div>
@@ -2580,6 +2650,7 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='phone'){try{PH=await api('phone/on',{on:!PH?.on});renderSettings()}catch(err){oops(err.message)}return}
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
   {const pr=e.target.closest('[data-phrev]');if(pr){try{PH=await api('phone/revoke',{id:pr.dataset.phrev});renderSettings()}catch(err){oops(err.message)}return}}
+  const wl=e.target.closest('[data-wlook]');if(wl){try{A.prefs=await api('settings',{workLook:wl.dataset.wlook});renderSettings();renderThread()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='limits')return flipLimits();
   if(s?.dataset.set==='auto'){try{A.prefs=await api('settings',{autoContinue:!A.prefs?.autoContinue});renderSettings()}catch(err){oops(err.message)}}
   if(s?.dataset.set==='bypass'){try{A.prefs=await api('settings',{bypass:!A.prefs?.bypass});renderSettings();renderComposer()}catch(err){oops(err.message)}}
@@ -2929,6 +3000,12 @@ function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send'),s
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 let limT;
+// The line under the box in the width it has: all of it, or without the least of it (f1 to f8 in app.css), until it fits.
+let shelfT=0;
+function fitShelf(){const s=document.querySelector('.support');if(!s?.clientWidth)return;
+  for(let k=0;k<=8;k++){for(let i=1;i<=8;i++)s.classList.toggle('f'+i,i<=k);if(s.scrollWidth<=s.clientWidth)break}}
+const fitSoon=()=>{cancelAnimationFrame(shelfT);shelfT=requestAnimationFrame(fitShelf)};
+new ResizeObserver(fitShelf).observe($('box'));
 function renderComposer(){
   const nw=V.isNew,s=selSession(),working=!nw&&V.run&&(V.run.status==='working'||V.run.status==='waiting'),locked=!nw&&s?.locked&&!working;
   $('sProject').hidden=!nw;
@@ -2936,21 +3013,23 @@ function renderComposer(){
   // Disabling the box takes the focus from it; when it opens again, give it back if it was there.
   const inp=$('input');if(locked&&!inp.disabled&&document.activeElement===inp)V.refocus=true;
   inp.disabled=!!locked;if(!locked&&V.refocus){V.refocus=false;const a=document.activeElement;if(!a||a===document.body)inp.focus()}
-  $('input').placeholder=nw?'Describe the task…':locked?'In use in a terminal. You can write here when it is idle.':working&&!PHONE?'Message the agent… it reads this when the current step ends':'Message the agent…';
+  $('input').placeholder=nw?'Describe the task…':locked?'In use in a terminal. You can write here when it is idle.':working&&!PHONE?'Add something while it works…':'Message the agent…';
   fitSend();
   const pr=A.projects.find(p=>p.cwd===V.project);
   $('pProject').innerHTML=pr?`${tile(pr.name,'s')}</span><span>${esc(pr.name)}</span>${svg('chev-d','cv')}`:`${svg('folder')}<span>Pick a project</span>${svg('chev-d','cv')}`;
   // Under the box: who this conversation runs as and how much of that profile's limits is used, then how it will think.
   const cur=profile(curProfile());
   const mine=cur?Math.max(cur.h5||0,cur.d7||0):0;   // the dot is about this profile only; the others show their state in the menu
-  $('pProfile').innerHTML=`${mine>=80?`<i class="adot ${lvl(mine)}"></i>`:''}<span class="nm" data-i="${esc((cur?.name||'P').slice(0,1))}"><span>${esc(cur?.name||'Profile')}</span></span>${svg('chev-d','cv')}`;
+  $('pProfile').innerHTML=`${svg('user')}${mine>=80?`<i class="adot ${lvl(mine)}"></i>`:''}<span class="nm" data-i="${esc((cur?.name||'P').slice(0,1))}"><span>${esc(cur?.name||'Profile')}</span></span>${svg('chev-d','cv')}`;
   $('pProfile').dataset.tip=(nw?'The profile this session starts on':'The profile this conversation runs on. Pick another to continue on it.')+(mine>=100?' It has reached a limit.':mine>=80?' It is close to a limit.':'');
-  const b=V.limBase&&cur&&V.limBase.name===cur.name&&!working?V.limBase:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='',   // the emptier window, which a tight row lets go
-    meter=(k,v,was)=>v==null?'':`<span class="m ${lvl(v)} ${was!=null&&was!==v?'fresh':''} ${cool(k)?'cool':''}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i></span>${was!=null&&was!==v?`<u>${was} →</u> `:''}${v}%</span>`;
-  // Shown when one is near its limit, or both always if you choose so (in the profile menu or Settings).
+  const b=V.limBase&&cur&&V.limBase.name===cur.name&&!working?V.limBase:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='';   // the emptier window, which a tight row lets go
+  // What the last turn took of the 5 hours: the tip of the bar, and the number beside the bars. A whole percent, as Claude tells it.
+  const took=b&&cur.h5>b.h5?cur.h5-b.h5:0;
+  const meter=(k,v,tip)=>v==null?'':`<span class="m ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="tk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
+  // Both limits always, unless you turned that off (in the profile menu or Settings): then only one that is near.
   const lims=v=>A.prefs?.showLimits||v>=80;
-  $('lim').innerHTML=cur?(lims(cur.h5)?meter('5h',cur.h5,b?.h5):'')+(lims(cur.d7)?meter('7d',cur.d7,b?.d7):''):'';
-  if(b&&(cur.h5!==b.h5||cur.d7!==b.d7)&&!limT)limT=setTimeout(()=>{limT=null;V.limBase=null;renderComposer()},60000);   // what the turn cost stays readable for a minute
+  $('lim').innerHTML=cur?(lims(cur.h5)?meter('5h',cur.h5,took):'')+(lims(cur.d7)?meter('7d',cur.d7):''):'';
+  $('lcost').hidden=!took||!lims(cur.h5);$('lcost').textContent=took?`+${took}%`:'';
   // The note speaks for the window that sets its colour: a full 7d one, else a full 5h one, else whichever is higher.
   const h5=cur?.h5||0,d7=cur?.d7||0,full7=d7>=100||(h5<100&&d7>=h5),top=Math.max(h5,d7),rs=cur&&(full7?cur.r7:cur.r5);
   $('limNote').className='limnote '+lvl(top);
@@ -2965,7 +3044,7 @@ function renderComposer(){
   if(last){$('mFrom').innerHTML=`<span>Last session's</span><button data-usedef>Use default</button>`;$('mFrom').dataset.tip='Your default: '+defName()}
   const md=shownMode();
   $('pMode').className='pick mode k-'+md+($('mMode').hidden?'':' open');
-  $('pMode').innerHTML=`<i class="dot"></i><span class="lbl">${esc(modeName(md))}</span>${svg('chev-d','cv')}`;
+  $('pMode').innerHTML=`${svg('shield')}<span class="lbl">${esc(modeName(md))}</span>`;
   $('pMode').dataset.tip=`${modeName(md)}: ${MODES.find(x=>x[0]===md)?.[2]||''}. Shift+Tab in the message box switches modes.`;
   $('box').classList.toggle('m-plan',md==='plan');$('box').classList.toggle('m-bypass',md==='bypassPermissions');
   const c=!nw&&V.context,pct=c?Math.min(100,Math.round(c.used/c.window*100)):0;
@@ -3416,7 +3495,7 @@ function bgClick(e){
   else if('tray' in d){V.trayOpen=!V.trayOpen;renderTray()}
   else if(d.bgout)openTask(d.bgout);
   else if(d.bgsteps){const t=bgList().find(x=>x.id===d.bgsteps),it=t&&V.items.find(i=>i.kind==='tools'&&i.tools.some(s=>s.id===t.tool));
-    if(it){V.openTools.add(it.n);V.shutTools.delete(it.n);renderThread();document.querySelector(`#thread [data-step="${CSS.escape(t.tool)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})}}
+    if(it){unfold(it.n);document.querySelector(`#thread [data-step="${CSS.escape(t.tool)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'})}}
   else if(d.bgstop){b.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.bgstop}).catch(err=>{b.disabled=false;oops(err.message)})}
   else if(d.task&&e.currentTarget.id==='tkList'){V.task=d.task;renderTasks()}
 }
@@ -4042,12 +4121,14 @@ function renderHead(){
   const nw=V.isNew,s=selSession(),w=$('where');
   $('title').textContent=nw?(isHome()?'Home':'New session'):s?.title||'';
   renderPrs();linkLook();
-  if(nw||!s){w.innerHTML='';return}
+  $('hTile').hidden=nw||!s;if(nw||!s){w.innerHTML='';return}
   const pl=V.place||{project:s.project,worktree:null,branch:s.branch,cwd:s.cwd};
-  w.dataset.tip=pl.cwd||s.cwd;
-  w.innerHTML=(pl.worktree?`<span class="pl1">${svg('tree')}<b>${esc(pl.worktree)}</b><small>worktree</small></span>${pl.branch&&pl.branch!==pl.worktree?`<span>${svg('branch')}${esc(pl.branch)}</span>`:''}`
-    :pl.branch?`<span class="pl1">${svg('branch')}<b>${esc(pl.branch)}</b></span>`:'')+`<span class="${pl.worktree||pl.branch?'plp':'pl1'}">${pl.worktree||pl.branch?'':svg('folder')}${pl.worktree||pl.branch?esc(pl.project||s.project):`<b>${esc(pl.project||s.project)}</b>`}</span>`
-    +(V.thread?`<button class="chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${V.thread.n<=4?`<span class="thr">${'<i></i>'.repeat(V.thread.n)}</span>`:''}${V.thread.n} sessions</button>`:'');
+  // its project's tile, then where it works when that is not the project's main branch: the worktree, else the branch
+  const pn=pl.project||s.project,wt=pl.worktree,br=pl.branch&&pl.branch!==wt&&(wt||!/^(main|master)$/.test(pl.branch))?pl.branch:null;
+  $('hTile').innerHTML=tile(pn);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd);
+  w.innerHTML=(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
+    +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:'')
+    +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:'');
   const d=$('bDone');d.innerHTML=`${svg(s.done?'refresh':'check')}<span>${s.done?'Reopen':'Done'}</span>`;d.dataset.tip=s.done?'Bring this session back into the sidebar':'Mark done';d.dataset.tipD=s.done?'':'It leaves the sidebar, and search still finds it.';d.dataset.tipK=s.done?'':'Ctrl D';
 }
 function render(){

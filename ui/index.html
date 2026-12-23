@@ -29,12 +29,12 @@
     <div class="hbg" id="hbg" hidden></div>
     <div class="wface" id="wface" hidden><div class="wlim" id="wlim"></div><div class="wq" id="wq"></div></div>
     <header class="head">
-      <div class="hd"><div class="tline"><h1 id="title"></h1><span class="hpr" id="hPr"></span></div><div class="where" id="where"></div></div>
+      <div class="hd"><span class="htile" id="hTile" hidden></span><h1 id="title"></h1><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div>
       <button class="ib hset" id="hset" data-tip="Look" data-tip-d="The theme, and the backgrounds for Home, sessions and the sidebar." data-i="sliders" hidden></button>
       <div class="dseg" id="dseg" hidden></div>
       <div id="tools" style="display:flex;align-items:center;gap:4px">
         <button class="ib wide hsv" id="bServe"></button>
-        <button class="ib wide hcnt" id="bPreview" data-tip="Preview what the agent made" data-tip-k="N" hidden><i data-i="monitor"></i><span id="pvN"></span></button>
+        <button class="hbt" id="bPreview" data-tip="Preview what the agent made" data-tip-k="N" hidden><i data-i="monitor"></i><span id="pvN"></span></button>
         <button class="ib wide hcnt" id="bTasks" data-tip="Running in the background"><i data-i="pulse"></i><span id="tkN"></span></button>
         <span class="hpins" id="hpins">
           <button class="ib wide hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
@@ -81,7 +81,7 @@
             <div class="atts" id="atts" hidden></div>
             <textarea id="input" rows="1" placeholder="Message the agent…"></textarea>
             <div class="row">
-              <button class="ib" id="bAttach" data-tip="Attach files" data-i="clip"></button><button class="ib" id="bSkills" data-tip="Skills" data-tip-d="What the agent can be asked to do here. Typing / opens the same list." data-tip-k="/" data-i="slash"></button><span class="cwarm" id="cWarm" hidden></span><input type="file" id="filePick" multiple hidden>
+              <button class="ib" id="bAttach" data-tip="Attach files" data-i="clip"></button><button class="ib" id="bSkills" data-tip="Skills" data-tip-d="What the agent can be asked to do here. Typing / opens the same list." data-tip-k="/" data-i="slash"></button><input type="file" id="filePick" multiple hidden>
               <span class="slot" id="sProject" hidden>
                 <button class="pick" id="pProject" data-tip="Project"></button>
                 <div class="pop" id="mProject" hidden></div>
@@ -92,7 +92,7 @@
               <button class="send" id="send" data-tip="Send" data-tip-k="Enter" data-i="up"></button>
             </div>
           </div>
-          <div class="support"><span class="slot" id="sProfile"><button class="pick" id="pProfile"></button><div class="pop" id="mProfile" hidden></div></span><span class="lim" id="lim"></span><span class="gap"></span><span class="limnote" id="limNote" data-tip-full></span><span class="mfrom" id="mFrom" hidden></span><span class="slot"><button class="pick mode" id="pMode"></button><div class="pop sm r" id="mMode" hidden></div></span><span class="slot"><button class="pick" id="pModel" data-tip="Model and effort for your next message"></button><div class="pop sm r" id="mModel" hidden></div></span><span class="slot" id="sCtx"><button class="ctx" id="pCtx"></button><div class="pop sm r" id="mCtx" hidden></div></span></div>
+          <div class="support"><span class="slot" id="sProfile"><button class="pick" id="pProfile"></button><div class="pop" id="mProfile" hidden></div></span><span class="lim" id="lim"></span><span class="lcost" id="lcost" data-tip="The last turn" data-tip-d="Its share of the 5-hour limit. With two sessions on one profile, it counts both." hidden></span><span class="gap"></span><span class="limnote" id="limNote" data-tip-full></span><span class="mfrom" id="mFrom" hidden></span><span class="slot"><button class="pick mode" id="pMode"></button><div class="pop sm r" id="mMode" hidden></div></span><span class="slot"><button class="pick" id="pModel" data-tip="Model and effort for your next message"></button><div class="pop sm r" id="mModel" hidden></div></span><span class="cwarm" id="cWarm" hidden></span><span class="slot" id="sCtx"><button class="ctx" id="pCtx"></button><div class="pop sm r" id="mCtx" hidden></div></span></div>
           <div class="oops" id="oops" hidden></div>
         </div>
         <div class="npick" id="npick" hidden></div>

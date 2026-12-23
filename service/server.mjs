@@ -471,7 +471,9 @@ async function doRefresh() {
   state.projects = await src.loadProjects(state.sessions, folders());
   // The Servers page lists what runs in every project's folders, not only those a window showed lately; a folder that
   // holds projects (the workspace) is not one of them.
-  { const skip = new Set(folders()); sv.lookIn(state.sessions.flatMap(s => [s.root, s.cwd]).filter(d => d && !skip.has(d))); }
+  { const skip = new Set(folders()); sv.lookIn(state.sessions.flatMap(s => [s.root, s.cwd]).filter(d => d && !skip.has(d)));
+    sv.offer(state.sessions.flatMap(s => [s.root || s.cwd, isDone(s, decorate(s).status) ? null : s.top || s.cwd]).filter(d => d && !skip.has(d)));
+    srvState = await sv.serversNow(); }
   state.ready = true; state.fresh = !!(profiles && sessions);
   await readRows().catch(() => {});
   pushState();

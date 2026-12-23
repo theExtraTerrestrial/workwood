@@ -41,6 +41,14 @@ export function lookIn(dirs) {
   wide = [...new Set(dirs.filter(d => typeof d === 'string' && path.isAbsolute(d)).map(d => path.resolve(d)))].filter(d => !within(home, d));
 }
 
+// Folders shown on the Servers page with nothing running in them, when they list servers: every project's own folder
+// and those the sessions in the sidebar work in.
+let offered = [];
+export function offer(tops) {
+  const home = os.homedir();
+  offered = [...new Set(tops.filter(d => typeof d === 'string' && path.isAbsolute(d)))].filter(d => !within(home, d));
+}
+
 /* ---------- what a repo lists ---------- */
 // JSON with // comments allowed (outside strings).
 function parseLoose(text) {
@@ -269,12 +277,56 @@ async function look() {
     for (const [t, l] of next) if (!l.length && !watched.has(t)) next.delete(t);   // a project's folder with nothing running in it
     for (const l of next.values()) l.sort((a, b) => (a.who === 'workwood') - (b.who === 'workwood') || a.start - b.start);
     const was = JSON.stringify([...found]), now = JSON.stringify([...next]);
-    found = next;
+    found = next; askPages();
     if (was !== now) onChange();
   })().finally(() => { looking = null; });
 }
+// One with an address is starting until it listens; one without is given a moment, in which it may still fall over.
+const startingOf = (o, open) => o.state === 'running' && !o.ports.length && performance.now() - o.t0 < (o.name === open || /\bPORT\b/.test(o.cmd) ? 90_000 : 3000);
+// Why one ended, from what it printed: the last line that names an error, or else its last line.
+function whyOf(o) {
+  const l = clean(o.out).split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('[exited'));
+  return ((l.findLast(x => /error|not found|cannot|can't|failed|in use|denied|no such/i.test(x) && !/^at /.test(x)) || l.at(-1) || '').slice(0, 240)) || null;
+}
+
+/* ---------- which ones have a page ---------- */
+// A server's front page is shown as a small picture where the server is listed. It is asked for once, when its port
+// opens (again for a while if it does not answer yet), and only of servers Workwood or an agent started or the folder
+// lists: a database someone runs in a project's folder is left alone. A page that refuses to be framed has no picture.
+const pages = new Map();   // key -> { tries, busy, page: true | false | undefined }
+const pageKey = s => `${s.top}\n${s.id}\n${s.start}\n${s.ports[0]}`;
+function askPages() {
+  const now = new Set();
+  for (const l of found.values()) for (const s of l) {
+    if (!s.ports.length || s.state === 'exited' || (s.who === 'you' && !s.lines.length)) continue;
+    const k = pageKey(s), p = pages.get(k) || { tries: 0 };
+    now.add(k); pages.set(k, p);
+    if (p.busy || p.page !== undefined || p.tries >= 10) continue;
+    p.busy = true; p.tries++;
+    hasPage(s.ports[0]).then(v => { p.page = v; if (v) onChange(); }, () => {}).finally(() => { p.busy = false; });
+  }
+  for (const k of pages.keys()) if (!now.has(k)) pages.delete(k);
+}
+async function hasPage(port) {
+  let url = `http://localhost:${port}/`;
+  for (let i = 0; i < 4; i++) {
+    const res = await fetch(url, { redirect: 'manual', headers: { accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
+    res.body?.cancel().catch(() => {});
+    if (res.status >= 300 && res.status < 400) {
+      const to = new URL(res.headers.get('location') || '', url);
+      if (to.port !== String(port) || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(to.hostname)) return false;
+      url = to.href; continue;
+    }
+    if (res.status >= 500) throw new Error('not yet');
+    const csp = /frame-ancestors([^;]*)/i.exec(res.headers.get('content-security-policy') || '');
+    return res.ok && /text\/html/.test(res.headers.get('content-type') || '') && !res.headers.get('x-frame-options') && (!csp || /\s\*(\s|$)/.test(csp[1]));
+  }
+  return false;
+}
+
 const pubOwn = o => ({ id: o.id, pid: o.child?.pid || null, top: o.top, who: 'workwood', by: o.by, name: o.name, cmd: o.cmd, ports: o.state === 'exited' ? [] : o.ports || [], kids: [],
-  start: o.start, state: o.state, code: o.code ?? null, port: o.port, setup: o.name === 'setup' || undefined, lines: o.name === 'setup' ? [] : [o.name] });
+  start: o.start, state: o.state, code: o.code ?? null, port: o.port, setup: o.name === 'setup' || undefined, lines: o.name === 'setup' ? [] : [o.name],
+  starting: startingOf(o, confCache.get(o.top)?.v?.open) || undefined, why: o.why || undefined });
 
 // The agent's background commands, so a server one of them started is shown on its row: [{ id, cmd, name, sessionId }].
 let tasksOf = () => [];
@@ -283,17 +335,19 @@ const taskFor = s => { if (s.who !== 'agent') return null; const text = s.argv.j
 /** What runs in each checkout looked at: top -> { list, conf }. */
 export async function serversNow() {
   const out = {};
-  for (let [top, list] of found) {
+  for (let [top, list] of [...found, ...offered.filter(t => !found.has(t)).map(t => [t, null])]) {
     const c = await confOf(top);
+    if (!list) { if (!c) continue; list = []; }
     const at = s => s.who === 'workwood' ? (c?.lines.findIndex(l => l.name === s.name) ?? 0) + (s.name === 'setup' ? -1 : 0) : -2;   // Workwood's own in the Procfile's order, after the rest
     list = [...list].sort((a, b) => at(a) - at(b) || a.start - b.start);
-    out[top] = { root: (await placeOf(top)).root, list: list.map(({ argv, ...s }) => ({ ...s, task: (t => t && { id: t.id, sessionId: t.sessionId, name: t.name })(taskFor({ ...s, argv })), restart: s.who === 'workwood' ? s.name !== 'setup' : !!c && s.lines.length > 0 })),
-      conf: c && { file: c.file, names: c.lines.map(l => l.name), open: c.open, error: c.error, setup: !!c.setup, done: !!saved.setup[top] } };
+    out[top] = { root: (await placeOf(top)).root, list: list.map(({ argv, ...s }) => ({ ...s, task: (t => t && { id: t.id, sessionId: t.sessionId, name: t.name })(taskFor({ ...s, argv })), page: s.ports.length && pages.get(pageKey(s))?.page || undefined, restart: s.who === 'workwood' ? s.name !== 'setup' : !!c && s.lines.length > 0 })),
+      conf: c && { file: c.file, names: c.lines.map(l => l.name), cmds: c.lines.map(l => l.cmd), from: saved.ports[top] || null, open: c.open, error: c.error, setup: !!c.setup, done: !!saved.setup[top] } };
   }
   return out;
 }
 
 /* ---------- starting the repo's own ---------- */
+const clean = t => t.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g, '').replace(/\r(?!\n)/g, '\n');
 const ownKey = (top, name) => top + '\n' + name;
 let ownSeq = 0;
 function envFor(top, pl, port) {
@@ -311,6 +365,7 @@ function launch(top, name, cmd, port, env, by = null) {
   child.on('error', e => { take(`\n${e.message}\n`); });
   child.on('exit', (code, sig) => {
     o.state = 'exited'; o.code = code ?? (sig ? 128 : null); o.ended();
+    if (!o.stopping && code !== 0) o.why = whyOf(o);
     if (o.stopping) own.delete(key); else take(`\n[exited${code != null ? ' with code ' + code : sig ? ' on ' + sig : ''}]\n`);
     look();
   });
@@ -415,7 +470,7 @@ export async function stopNamed(top, names = null) {
 /** The end of a server's output, when Workwood holds it (one it started). */
 export function output(top, id) {
   const o = [...own.values()].find(x => x.id === id && x.top === top);
-  return o ? o.out.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g, '').replace(/\r(?!\n)/g, '\n') : null;
+  return o ? clean(o.out) : null;
 }
 /** The servers Workwood started that are still running, for the question before quitting. */
 export const running = () => [...own.values()].filter(o => o.state !== 'exited').map(o => ({ top: o.top, name: o.name }));

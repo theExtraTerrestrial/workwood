@@ -206,27 +206,28 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Servers: a dev server and its companions (a worker, a queue) running in any
   of your projects' folders (a checkout or a worktree), whoever started them:
   Workwood, the agent, or you in a terminal. They stay out of the message box.
-  - In a session, the header's chip is green with this folder's first server
-    and its port while they run, says Serve when the folder lists servers that
-    are not running, and otherwise quietly counts those running elsewhere. A
-    click lists them all: this folder's first (with Start for what is not
-    running), then the rest with their project and worktree. A port opens the
-    page; a row opens a card beside the list with what it is, who started it,
-    Open, Restart, Stop and the latest output Workwood holds.
-  - Servers, under Home in the sidebar (while any are known), counts those
-    running and opens a page with a card for each session that has servers,
-    in its project's bracket: the session's name and state (a click opens
-    it), its folder, Stop all and Start. A server is in the card of the
-    session that started it and of every session in the inbox working in its
-    folder, so one that several share shows in each of their cards: a dot per
-    session (solid for the one that started it, ringed for the others) and a
-    link mark with how many share it, their names in its tip. Hovering it
-    lights every place it shows. Sessions with nothing running have no card;
-    servers in a folder no session works in get a card of the folder's own.
-    The one you pick shows its details and output beside the list. Esc or ×
-    closes the page.
+  - In a session, one press on Serve starts all the folder lists; the arrow
+    beside it opens the list, to start one. While they run it shows the first
+    one's port and how many more, with a red dot when one stopped with an
+    error. The list has this folder's servers, running or not, then those
+    running elsewhere. Open opens the page; a row opens a drawer with what it
+    is, its page, who uses it, Restart, Stop and the output Workwood holds.
+  - The first start in a worktree runs its setup. When that fails, or a server
+    stops with an error, it says why, and Ask the agent to fix it writes the
+    message for you to send.
+  - Where the agent served, its answer has the same rows, as they are now.
+  - Servers, under New session in the sidebar, counts those running and opens a
+    page with every folder that lists or runs servers, by project: each server
+    once, the sessions that use its folder, Stop all or Serve. Stop unused
+    stops those no session in the sidebar uses (never yours from a terminal).
+    A project that lists none has Ask an agent to list them, which writes the
+    message. Esc closes the drawer, then the page.
+  - A server's front page shows small beside its name. Workwood asks for it once,
+    when the port opens, and only of servers it or an agent started or the
+    folder lists. A page that does not allow being shown inside another (Rails
+    does not, unless told to) has a plain mark instead.
   - A group (Foreman, `bin/dev`) shows what it started under it. Stop asks
-    first for one Workwood did not start, and stops the whole group. Workwood
+    first for one you started in a terminal, and stops the whole group. Workwood
     finds them by the ports they listen on and the folder they run in; a
     process with no port (a worker) counts when it runs beside one that listens
     or matches a Procfile line.
@@ -237,7 +238,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     `name: command` a line), and may add `.workwood/servers.json`:
     `{ "procfile": "Procfile.dev", "setup": "bin/worktree-setup",
     "teardown": "bin/worktree-teardown", "open": "web" }` (all optional; //
-    comments allowed). Then Serve in the header (Start in its list, the
+    comments allowed). Then Serve in the header (the page, the
     session's menu in the sidebar, or `/serve [name…]`)
     runs them, each on a port of its own: a block of ten for each folder, the
     same every time, from 3100, given as `PORT` (use `$PORT` in the Procfile).
@@ -245,9 +246,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     `WORKWOOD_CHECKOUT`. The setup runs once per worktree before the first
     start (copy the shared dev database, pick a Redis namespace); when the
     worktree is removed, its servers stop and the teardown runs from the
-    checkout it was made from. Workwood holds their output (Output, in the side
-    panel) and can restart them. While they run, Serve turns green with the first
-    one's port.
+    checkout it was made from. Workwood holds their output (in
+    the drawer) and can restart them.
   - The agent in such a project is told to use `workwood serve` instead of
     starting servers itself: `workwood serve [name…]` starts them and waits
     until they are up, printing their addresses; `--status`, `--logs <name>

@@ -32,7 +32,7 @@
       <button class="ib hset" id="hset" data-tip="Look" data-tip-d="The theme, and the backgrounds for Home, sessions and the sidebar." data-i="sliders" hidden></button>
       <div class="dseg" id="dseg" hidden></div>
       <div id="tools" style="display:flex;align-items:center;gap:4px">
-        <button class="ib wide hsv" id="bServe"></button>
+        <span class="sv-chip" id="srvs" hidden><button class="hbt" id="bServe"></button><button class="hbt" id="bServeM" aria-label="Choose what to start" data-tip="Choose what to start" data-i="chev-d" hidden></button></span>
         <button class="hbt" id="bPreview" data-tip="Preview what the agent made" data-tip-k="N" hidden><i data-i="monitor"></i><span id="pvN"></span></button>
         <button class="ib wide hcnt" id="bTasks" data-tip="Running in the background"><i data-i="pulse"></i><span id="tkN"></span></button>
         <span class="hpins" id="hpins">
@@ -53,8 +53,8 @@
     </header>
 
     <section class="srvpg" id="srvpg" tabindex="-1" hidden>
-      <div class="sgtop"><h2>Servers</h2><span class="sgsub"></span><span class="gap"></span><button class="ib" data-srvx data-tip="Close" data-tip-k="Esc" data-i="x"></button></div>
-      <div class="sgbody"><div class="sgl"></div><div class="sgd" hidden></div></div>
+      <div class="sv-scr"><div class="sv-wrap"></div></div>
+      <aside class="sv-sheet tks" id="svP" aria-label="Server" hidden></aside>
     </section>
     <div class="split" id="split">
       <section class="conv" id="conv">
@@ -128,12 +128,8 @@
           <div class="stage cms" id="cmStage"></div>
         </div>
         <div class="pwrap" id="tkw" hidden>
-          <div class="phead"><span class="ctitle">Running in the background</span><span class="gap"></span><button class="ib" id="tkClose" data-tip="Close" data-i="x"></button></div>
-          <div class="tkl" id="tkList"></div>
-          <div class="tkinfo" id="tkInfo"></div>
-          <div class="tkact" id="tkAct" hidden></div>
-          <pre class="tkout mono" id="tkOut"></pre>
           <div class="tks" id="tkS" hidden></div>
+          <div class="tks" id="svS" aria-label="Server" hidden></div>
         </div>
         <div class="pwrap" id="chw" hidden>
           <div class="phead"><span class="ctitle" id="chT"></span><span class="cstat mono" id="chS"></span><span class="gap"></span><button class="ib" id="chRefresh" data-tip="Refresh" data-i="refresh"></button><button class="ib" id="chClose" data-tip="Close" data-i="x"></button></div>
@@ -157,9 +153,8 @@
 <div class="fmenu olm" id="olm" hidden></div>
 <div class="fmenu" id="smenu" hidden></div>
 <div class="fmenu hmenu" id="hmenu" hidden></div>
-<div class="fmenu srvm" id="srvm" hidden></div>
-<div class="fmenu srvpop" id="srvpop" hidden></div>
-<div class="fmenu srvcard" id="srvcard" hidden></div>
+<div class="pop sv-pop" id="srvpop" role="dialog" aria-label="Servers" hidden></div>
+<div class="pop sv-ask" id="srvm" role="alertdialog" aria-label="Stop?" hidden></div>
 <div class="fmenu prm" id="prm" hidden></div>
 <div class="fmenu lmenu" id="lmenu" hidden></div>
 <div class="lcard" id="lcard" hidden></div>

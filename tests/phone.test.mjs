@@ -384,6 +384,12 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`);
     await page.waitForSelector('html.ph[data-pt=home]');
     await page.click('#phAdd [data-padd-no]');   // Add to Home Screen: its own test below
+    // Servers, in the sessions list, opens the page over it; a tab leaves it
+    await page.click('[data-pt=sessions]'); await page.click('#bServers');
+    await page.waitForSelector('#srvpg:visible h1:has-text("No servers running")');
+    await page.waitForSelector('#srvpg .sv-no:visible');
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-servers.png' });
+    await page.click('[data-pt=home]'); await page.waitForSelector('#srvpg', { state: 'hidden' });
     // a visit again: at the bare address, since one that names a session reopens it when Workwood's state comes in,
     // which can be after a tap on a tab (and hide the tabs under it)
     const fresh = async () => { await page.goto(page.url().split('#')[0]); await page.waitForSelector('html.ph[data-pt=home]'); };

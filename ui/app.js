@@ -41,7 +41,8 @@ const P={
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   cline:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
   ctable:'<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>',
-  'chev-d':'<path d="m6 9 6 6 6-6"/>',
+  palette:'<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+ 'chev-d':'<path d="m6 9 6 6 6-6"/>',
   'chev-u':'<path d="m18 15-6-6-6 6"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
   'chev-r':'<path d="m9 18 6-6-6-6"/>',
@@ -2357,7 +2358,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey&&e.shiftKey&&!e.altKey&&!
   e.preventDefault();if(R){if(!R.done)stopVoice();return}startVoice(document.activeElement?.id==='qText'?'qText':'input')});
 
 /* ---------- settings dialog ---------- */
-const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications','Reports'],SORDER=[0,5,6,8,7,4,-1,1,2,9,3],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
+const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications','Reports'],SORDER=[0,5,6,8,7,4,-1,1,2,9,3],SETIC=['sliders','user','sparkles','info','palette','chat','mic','phone','bell','cline'],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null,PM=false; // PSel: the profile open on the Profiles page (null: the list); PM: its model menu is open; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
  // L: the sign-in terminal on screen {name, term, es, ro}; PE: a profile being renamed or asked about {name, kind}
@@ -2387,8 +2388,8 @@ function renderLook(pg){
   const seg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
   pg.innerHTML=`<div class="pgh">Look</div>
     <div class="srow"><span>Theme${th==='auto'?'<small>Follows your system.</small>':''}</span>${seg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>
-    <div class="lhead"><span>Background</span>${seg(BGPLACES,ed,'bgp')}</div>
-    <div class="hbgs">${BGKINDS[ed].map(([v,n])=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="bgth" data-bgpv="${v}"></span><b>${n}</b></button>`).join('')}</div><div class="bgsay">${esc(BGSAY[k]||'')}</div>
+    <div class="lgrp lhead"><span>Background</span>${seg(BGPLACES,ed,'bgp')}</div>
+    <div class="setcd lbg"><div class="hbgs">${BGKINDS[ed].map(([v,n])=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="bgth" data-bgpv="${v}"></span><b>${n}</b></button>`).join('')}</div><div class="bgsay">${esc(BGSAY[k]||'')}</div></div>
     `+(wl?`<div class="srow"><span>Motion<small>${b.motion==='never'?'Holds still.':'It holds still when this window is hidden.'}</small></span>${sw('wallmotion',b.motion!=='never')}</div>
     <div class="srow"><span>Clock<small>Shown while no session is open there.</small></span>${sw('wallclock',pref('ww.wallclock')!=='never')}</div>
     <div class="srow"><span>Chime<small>A soft one, when a session needs you while the Wall shows.</small></span>${sw('wallchime',pref('ww.wallchime')!=='off')}</div>
@@ -2404,14 +2405,21 @@ function lookThumbs(pg,wl){
     if(wl){const m=Scenes.thumb(v);c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0)}
     else Scenes.draw(c,v,t.clientWidth,t.clientHeight,20,{h,seed:7,work:true,small:true,pf:0,rows:Object.values(Scenes.projects).slice(0,4).map((p,i)=>({h:p[1],st:i?'idle':'work'}))})}
 }
+// Rows that follow one another stand on one card. Called before anything in the page takes the focus: a row that moves loses it.
+function rowCards(pg){
+  for(const x of [...pg.querySelectorAll('.srow,.phq')]){if(x.closest('.setcd'))continue;
+    const c=document.createElement('div');c.className='setcd';x.before(c);for(let n=x;n?.matches('.srow,.phq');){const nx=n.nextElementSibling;c.append(n);n=nx}}
+}
 function renderSettings(){
   if($('sdim').hidden)return;
-  $('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${i===stab?'on':''}">${STABS[i]}</button>`).join('');
+  $('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${i===stab?'on':''}">${svg(SETIC[i])}${STABS[i]}</button>`).join('');
   if(L&&stab===1)return;                                     // the sign-in terminal is showing; leave it be
   if([0,5,6].includes(stab)&&$('spage').contains(document.activeElement)&&document.activeElement.tagName==='SELECT')return; // a menu is open
   const cd=svg('chev-d'),pf=A.prefs||{},pg=$('spage');
   if(stab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}
-    <div class="srow"><span>Project folders<small>Folders that hold your projects. Separate several with a semicolon.</small></span><input class="sval sin mono" id="sFolders" spellcheck="false" autocomplete="off" value="${esc((pf.folders||[]).map(short).join('; '))}" placeholder="${esc(short((A.folders||[])[0]||''))}">${window.workwood?.pickFolder?'<button class="sval" id="sBrowse" data-tip="Choose a folder to add">Add…</button>':''}</div>`;
+    <div class="lgrp">Project folders</div>${(A.folders||[]).map(f=>`<div class="srow"><span class="mono">${esc(short(f))}</span>${pf.folders?.length?`<button class="ib" data-fdel="${esc(f)}" data-tip="Take it off the list" data-tip-d="Nothing on the disk is touched.">${svg('x')}</button>`:'<span class="sstate">Default</span>'}</div>`).join('')}
+    <div class="srow"><input class="sval sin mono" id="sFolders" spellcheck="false" autocomplete="off" aria-label="Add a folder" placeholder="Add a folder, like ~/code"><button class="sval" id="sFadd">Add</button>${window.workwood?.pickFolder?'<button class="sval" id="sBrowse">Browse…</button>':''}</div>
+    <div class="cap2">Every folder inside these shows as a project.</div>`;
   else if(stab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
     <div class="srow"><span>Clear quiet sessions<small>One untouched for this long leaves the sidebar. Search still finds it.</small></span><select class="sval" id="sDays">${[[1,'After a day'],[3,'After 3 days'],[7,'After 7 days'],[14,'After 14 days'],[30,'After 30 days'],[0,'Never']].map(([v,n])=>`<option value="${v}" ${(pf.doneDays??7)===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="srow"><span>Offer Bypass mode<small>A permission mode that never asks before edits or commands. Only for work you fully trust.</small></span><i class="stog ${pf.bypass?'on':''}" data-set="bypass"></i></div>
@@ -2427,13 +2435,15 @@ function renderSettings(){
   else if(stab===8)renderNotifyPage(pg);
   else if(stab===4)renderLook(pg);
   else if(stab===9)renderReports(pg);
-  else if(stab===2){needSkills();const all=skillList();pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`:all.map(s=>`<div class="srow" data-tip="${esc(s.about)}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">/${esc(s.name)}</span><span class="sstate">${s.from}</span></div>`).join('')+`<div class="cap2" style="padding:10px 8px">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
-  else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`<div class="srow"><span>Workwood</span><span class="sstate">${esc(about.version)}</span></div>
-    ${updRow()}
+  else if(stab===2){needSkills();const all=skillList(),by=['Yours','Project','Plugin','Built in'];pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`
+    :by.map(k=>{const l=all.filter(x=>x.from===k);return l.length?`<div class="lgrp">${{Project:'This project’s',Plugin:'From plugins'}[k]||k}</div>`+l.map(x=>`<div class="srow"><span><b class="mono">/${esc(x.name)}</b>${x.about?`<small class="sk2" data-tip="${esc(x.about)}">${esc(x.about)}</small>`:''}</span></div>`).join(''):''}).join('')+`<div class="cap2">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
+  else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`${updRow()}
     ${ccRows()}
+    <div class="lgrp">Running on this computer</div>
     <div class="srow"><span>Speech model<small>${esc(about.speech.model)}, on ${about.speech.device==='cuda'?'the graphics card':'the processor'}.</small></span><span class="sstate ${about.speech.state==='failed'?'bad':''}">${{idle:'Loads when you dictate',loading:'Loading…',ready:'Ready',failed:'Could not be loaded'}[about.speech.state]}</span></div>
     <div class="srow"><span>Service<small>Node ${esc(about.node)}</small></span><span class="sstate">Running</span></div>`:'<div class="cap2">Loading…</div>');
     if(!about)api('about').then(a=>{about=a;renderSettings()}).catch(()=>{})}
+  rowCards(pg);
 }
 // A QR code (byte mode, error correction M, versions 1-10) as a grid of booleans, for the pairing code. Null if too long.
 function qrGrid(text){
@@ -2555,11 +2565,11 @@ function renderPhonePage(pg){
       <code><i class="phl"></i>${esc(p.ips[0])} · ${esc(p.name)}</code>${Date.now()-p.setupSeen<120000?'<span class="ok">A phone opened the setup page</span>':''}</div></div>`;
     if(phRep&&(phRep.until<Date.now()||!(p.phones.find(x=>x.id===phRep.id)?.paired<phRep.at)))phRep=null;   // ran out, used, or the phone was revoked
     const sg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${String(v)===String(cur)?'on':''}">${n}</button>`).join('')}</div>`,pr=A.prefs||{};
-    body+=`<div class="lgrp">Notifications</div><div class="srow"><span>While you’re at this PC<small>${({wait:'Not sent while you use the PC. One that comes while it is quiet goes to the phone a minute later, unless you use the PC meanwhile.',never:'Nothing goes to the phone while you are here.',now:'Everything goes to the phone at once, as when away.'})[pr.pcHold||'wait']}</small></span>${sg([['wait','Wait a minute'],['never','Don’t send'],['now','Send at once']],pr.pcHold||'wait','pch')}</div>
-      <div class="srow"><span>Away after<small>No keyboard or mouse anywhere on this PC. Locked or asleep is away at once.${A.pc?` <span class="pcnow ${A.pc.away?'a':''}"><i></i>${A.pc.away?'Away now':'At this PC now'}</span>`:''}</small></span>${sg([[2,'2 min'],[5,'5 min'],[15,'15 min']],pr.awayMin||5,'pcm')}</div>`;
+    body+=`<div class="lgrp">Notifications</div>${A.pc?.push?`<div class="srow"><span>Away<small>${A.pc.away?esc(pcWhy(A.pc))+' Your phone gets notifications now.':'Turn on to send them to your phone from now, until you are back.'}</small></span><i class="stog ${A.pc.away?'on':''}" data-awaynow></i></div>`:''}<div class="srow"><span>While you’re at this PC<small>${({wait:'Not sent while you use the PC. One that comes while it is quiet goes to the phone a minute later, unless you use the PC meanwhile.',never:'Nothing goes to the phone while you are here.',now:'Everything goes to the phone at once, as when away.'})[pr.pcHold||'wait']}</small></span>${sg([['wait','Wait a minute'],['never','Don’t send'],['now','Send at once']],pr.pcHold||'wait','pch')}</div>
+      <div class="srow"><span>Away after<small>No keyboard or mouse anywhere on this PC. Locked or asleep is away at once.</small></span>${sg([[2,'2 min'],[5,'5 min'],[15,'15 min']],pr.awayMin||5,'pcm')}</div>`;
     body+='<div class="lgrp">Paired phones</div>'+(p.phones.length?p.phones.map(x=>`<div class="srow"><span>${esc(x.name)}<small>${x.seen?(Date.now()-x.seen<90000?'Seen just now':'Seen '+ago(x.seen/1000)+' ago'):'Not opened yet'}${x.push?' · notifications on':''}</small>${x.lost?`<small class="bad">This PC's address changed since. Pair it again to reach it.</small>`:''}</span><span class="phb"><button class="sval" data-phrep="${esc(x.id)}">Pair again</button><button class="sval" data-phrev="${esc(x.id)}">Revoke</button></span></div>`
       +(phRep?.id===x.id&&phRep.url?`<div class="phq">${qrSvg(phRep.url)}<div><b>Scan with ${esc(x.name)}</b><span>Pairs it again as itself: its name and notifications stay. The code lasts 10 minutes.</span></div></div>`:'')).join('')
-      :'<div class="cap2" style="padding:8px">No phones yet.</div>')+'<div class="cap2" style="padding:10px 8px">Works while this PC is on and Workwood is open.</div>';
+      :'<div class="cap2">No phones yet.</div>')+'<div class="cap2">Works while this PC is on and Workwood is open.</div>';
   }
   pg.innerHTML=head+`<div class="srow"><span>Open Workwood on your phone<small>On your home Wi-Fi · only phones you pair</small></span><i class="stog ${p.on?'on':''}" data-set="phone"></i></div>`+body;
 }
@@ -2640,7 +2650,7 @@ function updRow(){
   const btn=u.state==='ready'&&!U.busy?`<button class="sval" data-set="updgo">${canRestart()?'Restart':'Update'}</button>`
     :u.state==='updated'?(canRestart()?'<button class="sval" data-set="updrestart">Restart</button>':'')
     :`<button class="sval" data-set="updcheck" ${u.checking||U.busy?'disabled':''}>Check now</button>`;
-  return `<div class="srow" id="sUpd"><span>Updates<small class="${bad?'bad':''}">${esc(line)}</small></span>${btn}</div>`;
+  return `<div class="srow" id="sUpd"><span>Workwood<small class="${bad?'bad':''}">${esc(line)}</small></span><span class="sstate">${esc(about?.version||'')}</span>${btn}</div>`;
 }
 // Settings, About: Claude Code (your own `claude`, which Workwood runs, and its models with it) and the Agent SDK
 // Workwood is built with. Claude Code is updated by itself, unless its own updates are off (then with Update here); a
@@ -2718,15 +2728,16 @@ function renderProfilePage(pg){
   const back=ed?`<button class="pback" data-pback>${svg('chev-l')}Profiles</button>`:'Profiles';
   if(PAdd)pg.innerHTML=`<div class="pgh">${back}</div><div class="pfh">${avatar('+','big')}<div><b>Add a profile</b><small>Another Claude account, in a folder of its own.</small></div></div>
     <div class="srow"><span>Name</span><input class="sval sin" id="sNew" placeholder="e.g. work" spellcheck="false" autocomplete="off"></div>
-    <div class="cap2" style="padding:6px 8px 0">Profiles live in ~/.claude-profiles, where Claudius finds them too.</div>
+    <div class="cap2">Profiles live in ~/.claude-profiles, where Claudius finds them too.</div>
     <div class="pacts"><button class="sval q" data-pcancel>Cancel</button><span class="gap"></span><button class="sval pri" data-add>Sign in</button></div>`;
   else if(p)pg.innerHTML=`<div class="pgh">${back}</div>`+profileDetail(p,ed);
   else{
     const mini=(x,k)=>`<span>${k==='h5'?'5h':'7d'}</span><span class="bar ${lvl(x[k]??0)}"><i style="width:${Math.min(100,x[k]||0)}%"></i></span><em>${x[k]??'–'}%</em>`;
     pg.innerHTML=`<div class="pgh">Profiles</div><div class="pfls">${A.profiles.map(x=>{const w=worst(problems(x));
       return `<button class="pfr" data-psel="${esc(x.name)}">${avatar(x.name)}<span class="pfn"><span><b>${esc(x.name)}</b>${isDefault(x)?'<span class="ptag" data-tip="New sessions start here">Default</span>':''}</span><small class="${w?w.lv:''}">${esc(w?w.t:x.email||cap(x.plan||''))}</small></span><span class="pmini">${mini(x,'h5')}${mini(x,'d7')}</span>${svg('chev-r')}</button>`}).join('')}
-      ${ed?`<button class="pfr padd" data-padd><span class="pav">${svg('plus')}</span><span class="pfn">Add profile</span></button>`:''}</div>`;
+</div>${ed?`<button class="sval padd" data-padd>${svg('plus')}Add profile</button>`:''}`;
   }
+  rowCards(pg);
   if(PE?.kind==='rename'&&$('sRen')){const i=$('sRen');i.focus();i.select()}
   if(PAdd&&$('sNew')&&document.activeElement?.id!=='sNew')$('sNew').focus();
   placePM();const m=pg.querySelector('.pmm');if(m)m.scrollTop=top;
@@ -2748,6 +2759,11 @@ function profileDetail(p,ed){
     +(rm?`<div class="pacts sconf"><span>Remove <b>${esc(p.name)}</b>? Its sign-in and settings are deleted. Sessions and their history stay.</span><button class="sval" data-pe="cancel">Cancel</button><button class="sval danger" data-pe="remove">Remove</button></div>`
       :`<div class="pacts">${ps.some(x=>x.a.some(a=>a.k==='signin'))?'':`<button class="sval q" data-login="${esc(p.name)}">Sign in again</button>`}${ed?`<button class="sval q" data-pe="rename">Rename</button><span class="gap"></span><button class="sval q red" data-pe="ask" ${p.global?'disabled data-tip="This is the account ~/.claude is signed in to. Switch to another with Claudius before removing it."':''}>Remove</button>`:'<span class="cap2">The account Claude Code is signed in to on this computer.</span>'}</div>`)+'</div>';
 }
+// The project folders: the default one is listed until you add your own, and stays beside it. With none
+// left the service goes back to the default, which comes with its next state.
+async function saveFolders(list){
+  try{A.prefs=await api('settings',{folders:list});if(A.prefs.folders.length)A.folders=A.prefs.folders;renderSettings();return true}catch(err){oops(err.message);return false}}
+async function addFolder(f){if(await saveFolders([...new Set([...(A.folders||[]),f])]))$('sFolders')?.focus()}
 function openSettings(tab=0,prof){if(PANE)return UP.settings(tab,prof);closePops();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;$('sdim').hidden=false;renderSettings()}
 function closeSettings(){dropLogin(true);$('sdim').hidden=true}
 // Links in a terminal open in your browser. xterm's own way opens an empty window and then sends it to the link,
@@ -2831,7 +2847,10 @@ $('spage').onclick=async e=>{
     if(k==='remove'){try{await api(`profiles/${name}/remove`,{});PE=null;PSel=null;renderSettings()}catch(err){oops(err.message)}return}}
   if(e.target.closest('[data-add]')){const n=$('sNew').value.trim();if(!n){$('sNew').focus();return}PE=null;PAdd=false;PSel=n;startLogin(n,true);return}
   if(e.target.closest('#sBrowse')){const f=await window.workwood.pickFolder();if(!f)return;
-    try{A.prefs=await api('settings',{folders:[...(A.prefs.folders||[]),f]});renderSettings()}catch(err){oops(err.message)}return}
+    addFolder(f);return}
+  if(e.target.closest('#sFadd')){const f=$('sFolders').value.trim();if(f)addFolder(f);else $('sFolders').focus();return}
+  {const fd=e.target.closest('[data-fdel]');if(fd){saveFolders(A.folders.filter(f=>f!==fd.dataset.fdel));return}}
+  {const aw=e.target.closest('[data-awaynow]');if(aw){const away=!A.pc?.away;try{pcTake(await api('presence',{away}));if(!away){PCR.input=performance.now();pcReport()}renderSettings()}catch(err){oops(err.message)}return}}
   if(s?.dataset.set==='getread'){try{VS=await api('voice/read',{});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='getspeech'){try{VS=await api('voice/better',{});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='speech'){try{A.prefs=await api('settings',{speech:A.prefs?.speech==='turbo'?'small':'turbo'});VS=null;renderSettings()}catch(err){oops(err.message)}return}
@@ -2851,6 +2870,7 @@ $('spage').onclick=async e=>{
 };
 $('spage').addEventListener('keydown',async e=>{
   if(e.target.id==='sNew'&&e.key==='Enter'){e.preventDefault();$('spage').querySelector('[data-add]').click();return}
+  if(e.target.id==='sFolders'&&e.key==='Enter'){e.preventDefault();$('sFadd').click();return}
   if(e.target.id!=='sRen')return;
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();PE=null;renderSettings();return}
   if(e.key!=='Enter')return;
@@ -2866,7 +2886,7 @@ $('spage').onchange=async e=>{
     if(e.target.id==='sVoice'){A.prefs=await api('settings',{readVoice:e.target.value});raSample()}
     if(e.target.id==='sCache'){A.prefs=await api('settings',{cacheMinutes:+e.target.value});renderList();renderStrip()}
     if(e.target.id==='sHModel'||e.target.id==='sHEffort'||e.target.id==='sHOffer')A.prefs=await api('settings',{handoff:{[{sHModel:'model',sHEffort:'effort',sHOffer:'offer'}[e.target.id]]:e.target.id==='sHOffer'?+e.target.value:e.target.value}});
-    if(e.target.id==='sFolders'){A.prefs=await api('settings',{folders:e.target.value.split(';').map(x=>x.trim()).filter(Boolean)});e.target.value=(A.prefs.folders||[]).map(short).join('; ')}}catch(err){oops(err.message);renderSettings()}
+  }catch(err){oops(err.message);renderSettings()}
   e.target.blur();
 };
 

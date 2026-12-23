@@ -106,7 +106,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   until you answer it. It shows the session's real mode (from its history, or the
   profile's `permissions.defaultMode` for a new session), and "Make … the default"
   writes that setting into the profile's own Claude Code settings. Bypass is listed
-  only once "Offer Bypass mode" is on in Settings → General.
+  only once "Offer Bypass mode" is on in Settings, Sessions.
 - Cards for questions, permissions and plans, and for a turn that stopped on a
   limit, a lost sign-in or an error (with "continue on another profile"). A permission has Allow once (Enter) and
   Deny (Esc); "Allow more" holds what Claude Code offers beyond that, for the session or always in the project, with
@@ -146,7 +146,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   is, what was decided, what was tried and failed, and what is open; every
   message you wrote, your answers, the files changed and the failed commands go
   along word for word. A new session starts from it, and the agent can search
-  the earlier sessions with a `recall` tool. Auto (in Settings, General) picks
+  the earlier sessions with a `recall` tool. Auto (in Settings, Sessions) picks
   Haiku for short sessions, Sonnet for most and Opus for long or intricate ones;
   the model under the action changes it for one handoff. From 400k tokens (or ¾
   of a smaller window) a strip above the message box offers it; `/handoff`
@@ -159,7 +159,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Files a shell command made (a screenshot, a page written by a script) get
   preview cards too, when the command names them.
 - New session: the project menu also takes a typed folder or "Browse…".
-- "Open at login" (Windows window): in Settings, General.
+- "Open at login" (Windows window): in Settings, General. The project folders are there too: a row each, with one
+  to add another. Every folder inside them shows as a project.
 - Compare: when the agent asks a question about things it made in the same
   turn, the options become pictures of them, and you pick by clicking one. Each
   option is matched to the file its wording names (or to the text the agent
@@ -298,7 +299,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the terminal.
 - Settings (the gear, bottom left, opens it): theme, the profile new sessions start on,
   when quiet sessions clear themselves, the dictation language, your profiles with their usage,
-  the skills list, and versions.
+  the skills with what each is for, reports of when you worked, and versions.
 - Settings, About: the versions of Workwood, Claude Code and the Agent SDK. Workwood looks for a newer Claude Code
   on npm (on the channel Claude Code follows, `autoUpdatesChannel`) when it starts and every three hours, and runs
   `claude update` when there is one: Claude Code started by Workwood does not update itself. When Claude Code's own
@@ -347,7 +348,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   open in front of you is not sent. With no keyboard or mouse input
   anywhere on the PC for 5 minutes (or 2, or 15), or with the PC locked or asleep, you are away and
   notifications go at once. A mark in the sidebar's footer says which: Here, a ring running down to one
-  that waits, or Away; click it for Away now or I'm here. Settings, Phone can make it Don't send or Send
+  that waits, or Away; click it for Away now or I'm here. Settings, Phone has the same switch, and can make it Don't send or Send
   at once while you are at the PC, and the phone's Home says whether the PC has you.
 - **Notifications on this PC.** The Workwood window shows the same news with the system's own
   notifications (the Windows toast and Action Center), whether or not a phone is paired. Nothing for

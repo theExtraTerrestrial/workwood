@@ -4520,7 +4520,7 @@ ui('window: Settings is one size on every tab, Profiles too', async () => {
   await page.evaluate(() => openSettings(0));          // not by the gear: the next test's click on it would land inside its double-click guard
   const sizes = [];
   for (const t of await page.locator('#stabs [data-st]').all()) { await t.click(); const b = await page.locator('#dlg').boundingBox(); sizes.push(`${b.width}x${b.height}`); }
-  assert.deepEqual([...new Set(sizes)], ['760x540']);
+  assert.deepEqual([...new Set(sizes)], ['920x660']);
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
 });
 
@@ -4611,17 +4611,23 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
-  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['CONVERSATION', 'LIMITS', 'HANDOFF']);
+  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['Conversation', 'Limits', 'Handoff']);
   await page.selectOption('#sDays', '14'); await until(async () => (await state()).prefs.doneDays === 14, 'the clearing time to be saved'); await page.selectOption('#sDays', '7');
   await until(async () => { const p = (await state()).prefs; return p.defaultProfile === 'other' && p.language === 'german'; }, 'the settings to be saved');
   await page.click('#stabs [data-st="0"]');
   await page.fill('#sFolders', '/nowhere/at/all'); await page.press('#sFolders', 'Enter');
   await page.waitForSelector('text=There is no folder at');
-  await page.fill('#sFolders', '~/workspace; ~/.claude'); await page.press('#sFolders', 'Enter');
+  assert.equal((await state()).prefs.folders.length, 0);
+  // one more stays beside the default; each has a row, and with none left the default is back
+  await page.fill('#sFolders', '~/.claude'); await page.click('#sFadd');
   await until(async () => (await state()).prefs.folders.length === 2, 'the project folders to be saved');
-  await page.waitForFunction(() => document.querySelector('#sFolders')?.value.includes('workspace') && document.activeElement?.id !== 'sFolders'); await sleep(200);
-  await page.click('#sFolders'); await page.fill('#sFolders', ''); await page.press('#sFolders', 'Enter');
+  await page.waitForSelector('#spage .srow:has-text("~/workspace") [data-fdel]');
+  await page.click('#spage .srow:has-text("~/.claude") [data-fdel]');
+  await until(async () => (await state()).prefs.folders.length === 1, 'one to be taken off');
+  await page.waitForFunction(() => document.querySelectorAll('#spage [data-fdel]').length === 1);
+  await page.click('#spage [data-fdel]');
   await until(async () => (await state()).prefs.folders.length === 0, 'the project folders to be cleared');
+  await page.waitForSelector('#spage .srow:has-text("~/workspace") .sstate:has-text("Default")');
   await page.click('#stabs [data-st="3"]');
   await page.waitForSelector('#spage .srow:has-text("Claude Code") .sstate:has-text("2.1.322")');
   await page.click('#stabs [data-st="2"]');
@@ -4917,7 +4923,16 @@ ui('window: the page says you are at this PC, and while a phone has notification
     await page.click('#pcb'); await page.waitForSelector('#pcpop [data-pcset="here"]');
     await page.click('#pcpop [data-pcset="here"]');
     await until(async () => (await state()).pc?.why === 'here', 'I\'m here to reach the service');
+    // Settings, Phone has the same switch
+    await fake({}); await page.mouse.click(700, 400);
+    await page.evaluate(() => { phBusy = true; PH = { on: true, url: 'http://192.168.1.20/x', ips: ['192.168.1.20'], name: 'desk', setupSeen: 0, relay: {}, phones: [] }; openSettings(STABS.indexOf('Phone')); });
+    await page.click('#spage [data-awaynow]:not(.on)');
+    await until(async () => (await state()).pc?.why === 'manual', 'the switch to reach the service');
+    await fake({ away: true, why: 'manual' }); await page.evaluate(() => renderSettings());
+    await page.click('#spage [data-awaynow].on');
+    await until(async () => (await state()).pc?.why === 'here', 'the switch to turn it off');
   } finally {
+    await page.evaluate(() => { phBusy = false; PH = null; closeSettings(); });
     await svc.call('presence', { away: false });
     await page.evaluate(() => { delete A.pc; delete window.wwPc; $('pcpop').hidden = true; });
   }

@@ -177,7 +177,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     // (only from the project or the folders it may read: a page is served with its neighbours)
     if (kind === 'question') {
       const inside = f => [cwd, ...readable].some(d => d && !path.relative(d, f).startsWith('..') && !path.isAbsolute(path.relative(d, f)));
-      for (const q of input.questions) for (const o of q.options) { const f = previewPath(o?.preview, cwd); if (f && inside(f)) run.builder.offer(f); }
+      run.pending.shown = input.questions.map(q => q.options.map(o => { const f = previewPath(o?.preview, cwd); if (!f || !inside(f)) return null; run.builder.offer(f); return f; }));
     }
     if (kind !== 'permission') sayItems(run.builder.flushWork()); // what it made so far is usually what the question is about
     else if (toolUseID) sayItems(run.builder.touchStep(toolUseID, st => { st.wait = true; }));

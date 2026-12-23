@@ -438,6 +438,7 @@ function groupRows(k,l){
   return (V.more[k]?l:vis).map(sessRow).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
 }
 function drawList(){
+  if(phSw.row){phSw.late=true;return}                         // a row is under a finger
   if(V.dragP)return;                                        // a heading is being dragged: drawing now would take it from under the pointer
   $('prog').classList.toggle('on',!A.fresh);$('list').classList.toggle('stale',A.ready&&!A.fresh);
   $('newBtn').classList.toggle('on',isHome()&&!V.page);$('newSess').classList.toggle('on',V.isNew&&!isHome()&&!V.pend&&!V.page);
@@ -445,11 +446,13 @@ function drawList(){
   if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
   const need=waiting(),groups=projGroups();
   if(V.compact){drawStrip(need,groups);return}
+  if(PHONE&&phQ){$('list').innerHTML=phFound();return}
   $('list').innerHTML=((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
     const shut=!!V.shut[k],mk=g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':'';
-    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':groupRows(k,g.list));
+    return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
   }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`;
   if(V.fly)flyOff();
+  if(phSw.id)phSwOpen(phSw.id);
 }
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
@@ -629,11 +632,11 @@ function renderPick0(){
   if(!el.firstChild){el.innerHTML=`<header><h2>Projects</h2><label>${svg('search')}<input id="npQ" placeholder="Find a project" aria-label="Find a project" autocomplete="off" spellcheck="false"></label></header><div class="ntl" id="npT"></div>`}
   const h=npTiles();if($('npT').innerHTML!==h)$('npT').innerHTML=h;
 }
-function npTiles(){
+function npTiles(n=5){
   const at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i])),q=npQ.trim().toLowerCase(),cur=A.projects.find(p=>p.cwd===V.project);
   let l=A.projects.filter(p=>at.has(p.cwd)).sort((a,b)=>at.get(a.cwd)-at.get(b.cwd));
   if(q)l=[...l,...A.projects.filter(p=>!l.includes(p))].filter(p=>p.name.toLowerCase().includes(q)).slice(0,11);
-  else{for(const p of A.projects)if(l.length<3&&!l.includes(p))l.push(p);l=l.slice(0,5);if(cur&&!l.includes(cur))l=[cur,...l.slice(0,4)]}
+  else{for(const p of A.projects)if(l.length<3&&!l.includes(p))l.push(p);l=l.slice(0,n);if(cur&&!l.includes(cur))l=[cur,...l.slice(0,n-1)]}
   const last=new Map();for(const s of A.sessions){const k=projKey(s);if(!(last.get(k)>s.mts))last.set(k,s.mts)}
   const about=p=>{const n=(H.d?.uncommitted||[]).filter(u=>u.root===p.cwd).reduce((n,u)=>n+u.count,0),t=last.get(p.cwd);
     return n?plural(n,'file')+' not committed':t?t>=dayStart()?'Used today':t>=dayStart(1)?'Used yesterday':`Used ${ago(t)} ago`:'Not used here yet'};
@@ -1043,14 +1046,14 @@ function pvList(){const out=[...V.work],has=new Set(out.map(f=>f.path));
   return out}
 function renderPanel(){
   const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null;
-  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=`Preview${W.length?` <small>${W.length}</small>`:''}`;pb.classList.toggle('on',open);
+  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=PHONE?W.length?`<em>${W.length}</em>`:'':`Preview${W.length?` <small>${W.length}</small>`:''}`;pb.classList.toggle('on',open);
   const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length>0||!!tkStep()||!!srvTask());$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();if(PANE)UP.over(window,!$('panel').hidden||!!V.page);
   pwKind=open?'pv':'side';pwCanFull=!!(open||cm);applyPw();
   $('split').classList.toggle('full',!!(open||cm)&&V.full);$('panel').classList.toggle('sheet',tk);markCards();fitSide();
   if(!open){ptOff();if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
-  $('pName').textContent=f.name;$('pCnt').textContent=W.length>1?`${i+1} of ${W.length}`:'';
+  $('pName').textContent=f.name;$('pCnt').textContent=[W.length>1&&`${i+1} of ${W.length}`,PHONE&&KIND[f.kind]].filter(Boolean).join(' · ');
   $('pPrev').disabled=$('pNext').disabled=W.length<2;
   $('menu').innerHTML=W.map(w=>`<button data-pick="${esc(w.path)}" class="${w.path===V.pv?'cur':''}" data-tip-path="${esc(w.path)}"><b>${esc(w.name)}</b><span>${w.ts?ago(Date.parse(w.ts)/1000)==='now'?'just now':ago(Date.parse(w.ts)/1000)+' ago':''}</span></button>`).join('');
   $('bFull').dataset.i=V.full?'min':'max';$('bFull').dataset.tip=V.full?'Show conversation':'Full width';$('bFull').classList.toggle('on',V.full);hydrate($('bFull').parentNode);
@@ -1103,7 +1106,7 @@ function ptAdd(pt,data){const a={id:++attSeq,name:`point-${pt.n}.jpg`,type:'imag
 $('bPoint').onclick=()=>{if($('bPoint').classList.contains('mute'))return;PNT.on?ptOff():ptOn()};
 $('pvSize').onclick=e=>{const b=e.target.closest('[data-sz]');if(!b)return;localStorage.setItem('ww.pvsz',b.dataset.sz);const f=ptFile();if(f)ptHead(f)};
 addEventListener('message',e=>{const m=e.data;if(!m||m.ww!=='pt'||e.source!==pvWin())return;const f=ptFile();
-  if(m.t==='ready')ptPins();else if(m.t==='off')ptOff();
+  if(m.t==='ready')ptPins();else if(m.t==='off')ptOff();else if(m.t==='swipe'){if(PHONE&&!PNT.on)step(m.d<0?-1:1)()}
   else if(m.t==='hit'&&f&&PNT.on){PNT.go=null;ptOff();ptAdd({n:m.n,file:f.path,sel:String(m.sel||''),words:String(m.words||''),more:!!m.more,x:+m.x||0,y:+m.y||0})}
   else if(m.t==='pic'&&typeof m.data==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data)){const a=V.att.find(a=>a.pt?.n===m.n&&!a.data);if(a){a.data=m.data.split(',')[1];a.pic=true;keepDraft()}}});
 // A picture is pointed at where you click it; what goes along is the part around it, ringed.
@@ -1124,7 +1127,7 @@ function fitStage(){const st=$('stage'),fr=st.querySelector('iframe[data-find]')
   fr.style.cssText=`flex:none;width:${w}px;height:${H/k}px;transform:scale(${k});transform-origin:0 0;margin:0 ${-(w-w*k)}px ${-(H/k-H)}px ${Math.max(0,(W-w*k)/2)}px`}
 new ResizeObserver(fitStage).observe($('stage'));
 // All it made, a small picture each, under the one that shows.
-function renderStrip2(W,f){const el=$('pvStrip');el.hidden=W.length<2||PHONE;if(el.hidden){el.innerHTML='';el._h='';return}
+function renderStrip2(W,f){const el=$('pvStrip');el.hidden=W.length<2;if(el.hidden){el.innerHTML='';el._h='';return}
   const h=W.map(w=>`<button data-pick="${esc(w.path)}" class="ht k-${w.kind}" data-tip="${esc(w.name)}">${thumb(w)}</button>`).join('');if(el._h!==h){el._h=h;el.innerHTML=h}
   for(const b of el.children){const on=b.dataset.pick===f.path;if(on&&!b.classList.contains('on'))requestAnimationFrame(()=>b.scrollIntoView({block:'nearest',inline:'nearest'}));b.classList.toggle('on',on);b.setAttribute('aria-current',on)}}
 $('pvStrip').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)showWork(b.dataset.pick)};
@@ -2031,7 +2034,7 @@ $('bRefresh').onclick=async()=>{staged=null;await checkWork();if(!staged)renderP
 const showWork=(p,full)=>{V.pv=V.lastPv=p;V.side=null;if(full!==undefined)V.full=full;renderPanel();if(V.run?.pending?.kind==='question')renderCard()};
 const step=d=>()=>{const W=pvList(),i=W.findIndex(f=>f.path===V.pv),n=W.length;if(n)showWork(W[(i+d+n)%n].path)};
 $('pPrev').onclick=step(-1);$('pNext').onclick=step(1);
-$('moreBtn').onclick=e=>{e.stopPropagation();const was=$('menu').hidden;closePops();$('menu').hidden=!was};
+$('moreBtn').onclick=PHONE?null:e=>{e.stopPropagation();const was=$('menu').hidden;closePops();$('menu').hidden=!was};
 $('menu').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){closePops();showWork(b.dataset.pick)}};
 $('bFull').onclick=()=>{V.full=!V.full;renderPanel()};
 $('bClose').onclick=()=>{V.pv=null;V.full=false;renderPanel()};
@@ -2217,6 +2220,8 @@ function renderAtt(){
   // Pictures and files share one strip above the text, so a long file name never crowds the buttons below it.
   const pt=V.att.filter(a=>a.pt),im=V.att.filter(a=>a.pic&&!a.pt),fl=V.att.filter(a=>!a.pic&&!a.pt);
   $('atts').hidden=!V.att.length;
+  // On the phone the message box comes up under the preview once something in it is pointed at.
+  if(PHONE)document.documentElement.classList.toggle('phpt',pt.length>0);
   $('atts').innerHTML=pt.map(a=>`<div class="ptr"><button data-ptgo="${esc(JSON.stringify(a.pt))}"><b class="ptn">${a.pt.n}</b><span>${esc(ptWords(a.pt))} in ${esc(baseName(a.pt.file))}</span></button><button class="ib" data-rm="${a.id}" aria-label="Remove" data-tip="Remove">${svg('x')}</button></div>`).join('')
     +im.map(a=>`<span class="ath" data-tip="${esc(a.path||a.name)}" style="background-image:url(${a.url})"><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('')
     +fl.map(a=>`<span class="fch"${a.path?` data-tip="${esc(a.path)}"`:''}>${svg('file')}<span class="fn">${esc(a.name)}</span><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('');
@@ -2545,11 +2550,6 @@ $('pcpop').onclick=async e=>{
   if(k==='settings'){$('pcpop').hidden=true;openSettings(STABS.indexOf('Phone'));return}
   try{pcTake(await api('presence',{away:k==='away'}));if(k==='here'){PCR.input=performance.now();pcReport()}}catch(err){oops(err.message)}
 };
-// on the phone's Home: whether the PC has you, so you know whether to expect notifications here
-function pcLine(){
-  const p=A.pc;if(!p?.push)return null;
-  return ['pc',`<section class="hs hs-pc"><div class="pcline ${p.away?'a':''}"><i></i><span><b>${p.away?'You’re away from the PC':'You’re at the PC'}</b>${p.away?'Notifications come here.':p.hold==='wait'?'Notifications wait while you use it.':p.hold==='never'?'Notifications stay there.':'Notifications come here too.'}</span></div></section>`];
-}
 function renderPhonePage(pg){
   phonePoll();
   const p=PH,head='<div class="pgh">Phone</div>';
@@ -3286,9 +3286,9 @@ function renderMenus(){
   const f=V.find.toLowerCase(),list=A.projects.filter(p=>!f||p.name.toLowerCase().includes(f)||p.cwd.toLowerCase().includes(f));
   const row=p=>`<button class="item" data-proj="${esc(p.cwd)}">${tile(p.name)}</span><span class="nm"><b>${esc(p.name)}</b><span class="mono">${esc(p.cwd.replace(/^\/home\/[^/]+/,'~'))}</span></span>${p.cwd===V.project?svg('check','ck'):''}</button>`;
   const rec=list.filter(p=>p.recent),rest=list.filter(p=>!p.recent);
-  $('mProject').innerHTML=`<div class="find">${svg('search')}<input id="pFind" placeholder="Find a project or type a path" value="${esc(V.find)}" autocomplete="off" spellcheck="false"></div>${/^(~|\/|[A-Za-z]:[\\/]|\\\\)/.test(V.find.trim())?`<button class="item" data-path="${esc(V.find.trim())}">${svg('folder')}<span class="nm"><b>Use this folder</b><span class="mono">${esc(V.find.trim())}</span></span></button>`:''}
+  $('mProject').innerHTML=`<div class="find">${svg('search')}<input id="pFind" placeholder="Find a project${PHONE?'':' or type a path'}" value="${esc(V.find)}" autocomplete="off" spellcheck="false"></div>${!PHONE&&/^(~|\/|[A-Za-z]:[\\/]|\\\\)/.test(V.find.trim())?`<button class="item" data-path="${esc(V.find.trim())}">${svg('folder')}<span class="nm"><b>Use this folder</b><span class="mono">${esc(V.find.trim())}</span></span></button>`:''}
     ${rec.length?'<div class="lab">Recent</div>'+rec.map(row).join(''):''}${rest.length?`<div class="lab">${(A.folders||[]).length===1?'In '+esc(short(A.folders[0])):'In your project folders'}</div>`+rest.map(row).join(''):''}${!list.length?'<div class="lab">Nothing matches.</div>':''}
-    <div class="sep"></div>${window.workwood?.pickFolder?`<button class="item" data-browse>${svg('folder')}<span class="nm"><b>Browse…</b></span></button>`:''}${V.mk?`<div class="mk"><span class="mono">${esc(short((A.folders||[])[0]||'')+(/\\/.test((A.folders||[])[0]||'')?'\\':'/'))}</span><input id="mkName" placeholder="folder-name" autocomplete="off"><button data-create>Create</button></div>`:`<button class="item" data-mk>${svg('folder-plus')}<span class="nm"><b>New folder…</b></span></button>`}`;
+    ${PHONE?'':`<div class="sep"></div>${window.workwood?.pickFolder?`<button class="item" data-browse>${svg('folder')}<span class="nm"><b>Browse…</b></span></button>`:''}${V.mk?`<div class="mk"><span class="mono">${esc(short((A.folders||[])[0]||'')+(/\\/.test((A.folders||[])[0]||'')?'\\':'/'))}</span><input id="mkName" placeholder="folder-name" autocomplete="off"><button data-create>Create</button></div>`:`<button class="item" data-mk>${svg('folder-plus')}<span class="nm"><b>New folder…</b></span></button>`}`}`;
   renderProfiles();
   const md=shownMode(),dmo=V.def.mode||'default',who=curProfile();
   $('mMode').innerHTML=`<div class="lab">Permission mode <span class="kbd">Shift+Tab</span></div>`+modeList().map(([v,n,d])=>`<button class="item k-${v} ${v===md?'on':''}" data-mode="${v}"><i class="dot"></i><span class="nm"><b>${n}</b><span>${d}</span></span>${v===dmo?'<small class="def">default</small>':''}${v===md?svg('check','ck'):''}</button>`).join('')
@@ -3814,6 +3814,7 @@ async function sendText(text,asProfile,attachments){
   {const m=/^\/serve(?:\s+(.+))?$/.exec(text.trim());if(!V.isNew&&m&&srvHere()?.conf&&!attachments?.length){srvServe(V.place.top,m[1]?m[1].split(/[\s,]+/):null);return true}}
   if(V.handing&&!V.isNew){V.nextMsg=V.nextMsg?{text:V.nextMsg.text+'\n\n'+text,attachments:[...(V.nextMsg.attachments||[]),...(attachments||[])]}:{text,attachments};renderThread();toBottom(true);return true}   // it begins the new session, once the recap is written
   if(V.busy)return false;V.busy=true;oops('');
+  if(PHONE&&!$('panel').hidden){V.pv=null;V.side=null;renderPanel()}   // back to the conversation, where the answer comes
   const later=isWorking()&&V.run?.status==='working';   // the agent is busy: it waits in the queue, where it can still be changed
   const tmp=later?{id:'tmp'+(++qSeq),text,files:(attachments||[]).map(a=>a.name),tmp:true}:null;
   if(later){V.qLocal.push(tmp);renderQueue()}
@@ -3871,8 +3872,6 @@ function homeSoon(){if(!isHome()||PANE)return;const g=homeSig();if(g===H.sig&&H.
 const dayStart=(back=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-back);return d.getTime()/1000};
 const dayName=ts=>new Date(ts*1000).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
 const hsec=(k,title,right,body)=>[k,`<section class="hs hs-${k}"><h4><span>${title}</span><span class="gap"></span>${right||''}</h4>${body}</section>`];
-// Waiting for you first, the longest waiting on top as in the sidebar, then the newest.
-const pickups=n=>A.sessions.filter(s=>!s.done).sort((a,b)=>(b.status==='wait')-(a.status==='wait')||(a.waitNo||0)-(b.waitNo||0)||b.mts-a.mts).slice(0,n);
 // What you asked for says what the work is. One that waits on you shows what it waits for, and is answered here when the card
 // can show all of it: a command, or one question with a few options. Anything larger is reviewed in the session.
 // The command or file it waits on; a file by its path in the session's folder.
@@ -3883,32 +3882,15 @@ function askBits(s,parts){
   const acts=!said?'':`<span class="hca">${a.opts?a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join(''):(a.cut?btn('Review','data-nopen','pri'):btn('Allow once','data-nact="allow"','pri'))+btn('Deny','data-nact="deny"')}</span>`;
   return parts?[said,acts]:said+acts;
 }
-function leftCard(s){
-  const acts=askBits(s);
-  if(acts)return `<div class="hcard waits" data-sid="${s.id}"><button class="hct">${tile(s.project,'s')}</span><b>${esc(s.title)}</b></button>${acts}</div>`;
-  const w=H.d?.words?.[s.id],say=w?.ask||w?.first||w?.text||(s.status==='work'?s.line:'');
-  const chip=s.status==='wait'?`<span class="hchip w">${esc(askLabel(s.line))}</span>`:s.status==='work'?`<span class="hchip"><i class="spin"></i>Working</span>`:s.unread?'<span class="hchip">New</span>':'';
-  return `<button class="hcard ${s.status==='wait'?'waits':''}" data-sid="${s.id}"><span class="hct">${tile(s.project,'s')}</span><b>${esc(s.title)}</b></span><p>${say?esc(say):H.d?'<em>No reply yet</em>':skl('94%','ln')+skl('86%','ln')+skl('52%','ln')}</p><span class="hcf">${chip}<span class="hpl">${esc(s.branch||s.project)}</span><time>${ago(s.mts)}</time></span></button>`;
-}
-const leftOff=()=>{const l=pickups(3);return l.length?hsec('left','Left off','',`<div class="hcards">${l.map(leftCard).join('')}</div>`):null};
-
 // Limits: a slim row per profile with both its windows. How fast one is used, and when that pace would reach the limit, is on hover.
 function winMeter(p,k,tr){
   const v=p[k],r=p[WIN[k][1]],h=k==='h5',rate=tr?.[h?'rate5':'rate7'],eta=tr?.[h?'eta5':'eta7'],full=v>=100;
   const when=eta?(h?clock(eta*1000):new Date(eta*1000).toLocaleDateString([],{weekday:'short'})+' '+clock(eta*1000)):'';
   const more=[r?`${full?'Clears':'Resets'} ${fullAt(r)}.`:'',rate!=null?`Used at ${rate.toFixed(1)}% an hour${when&&!full?`, which reaches the limit ${h?'at':'on'} ${when}`:''}.`:''].filter(Boolean).join(' ');
-  if(!PHONE)return `<span class="hlx ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5 hours':'7 days'}</span><span class="trk ${lvl(v??0)}"><i style="left:0;width:${Math.min(100,v||0)}%"></i></span><b>${v==null?'–':v+'%'}</b></span>`;
-  return `<span class="hlw ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5h':'7d'}</span><i><u style="width:${Math.min(100,v||0)}%"></u></i><b>${v==null?'–':v+'%'}</b><small>${r?`${full?'clears':'resets'} in ${until(r)}`:''}</small></span>`;
-}
-function profRow(p,tr){
-  const full=Math.max(p.h5||0,p.d7||0)>=100,why=p.failed&&WHY[p.failed];
-  return `<button class="hlr" data-prof="${esc(p.name)}"><span class="hln" data-tip="Settings for ${esc(p.name)}" data-tip-d="${esc([p.email,p.org].filter(Boolean).join(' · '))}"><b>${esc(p.name)}</b>${why?`<em class="w">${esc(why.split(' · ')[0])}</em>`:p.name===A.next&&!full?'<em>Most room</em>':''}</span>${winMeter(p,'h5',tr)}${winMeter(p,'d7',tr)}</button>`;
+  return `<span class="hlx ${lvl(v??0)}" data-tip="${h?'5-hour':'7-day'} limit: ${v==null?'not read yet':v+'% used'}" data-tip-d="${esc(more)}"><span>${h?'5 hours':'7 days'}</span><span class="trk ${lvl(v??0)}"><i style="left:0;width:${Math.min(100,v||0)}%"></i></span><b>${v==null?'–':v+'%'}</b></span>`;
 }
 // When the limits were last read, for the refresh button's note: the oldest reading speaks for all.
 const limRead=()=>{const at=A.profiles.map(p=>p.at).filter(Boolean);if(A.profiles.some(p=>p.reading))return 'Reading…';if(!at.length)return 'Not read yet';const t=ago(Math.min(...at));return t==='now'?'Read just now':`Read ${t} ago`};
-const limits=()=>{if(!A.profiles.length)return null;const tr=new Map((H.d?.trends||[]).map(t=>[t.name,t])),busy=A.profiles.some(p=>p.reading);
-  return hsec('lim','Limits',`<button class="ib hrf ${busy?'busy':''}" data-limrefresh data-tip="Read the limits again" data-tip-d="${limRead()}. Nothing is sent to Claude.">${svg('refresh')}</button>`,`<div class="hlims">${A.profiles.map(p=>profRow(p,tr.get(p.name))).join('')}</div>`)};
-
 // Home on the PC (design/round104.html): what is going on, in a sentence; the day by project; what happened since you looked;
 // and each profile's limits. There is nothing to fill in: New session is for that.
 const NUM=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'],say9=n=>NUM[n]||String(n);
@@ -3997,9 +3979,9 @@ function timeView(){
 function renderHome(){
   const on=isHome(),d=$('dash');
   d.hidden=!on;$('dseg').hidden=$('hset').hidden=!on;$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
-  if(!on||inWall())return;
+  if(!on||inWall()||PHONE&&phScreen()!=='home')return;
   $('dseg').innerHTML=PHONE?'':`<button data-hv="wall" data-tip="Wall" data-tip-d="Sessions side by side, over a scene.">${svg('panes')}Wall</button>`;
-  const parts=PHONE?[pcLine(),leftOff(),limits()].filter(Boolean):[['say',`<h1 class="hh1">${homeSays()}</h1>`],['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
   patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));if(CARD.id&&!$('scard').hidden)cardPaint();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
@@ -4304,7 +4286,7 @@ function renderHead(){
 }
 function render(){
   const nw=V.isNew,s=selSession();
-  if(s?.unread&&!nw&&!document.hidden){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
+  if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
   renderList();if(!PANE){renderUpd();renderCcUpd()}renderThread();renderHome();renderCard();renderQueue();renderComposer();renderPanel();renderTerm();renderHead();raSeen();
   $('tools').style.visibility=nw||!s?'hidden':'visible';
   $('main').classList.toggle('newmode',nw&&!V.pend);
@@ -4385,7 +4367,7 @@ applyPins();
 const root=document.documentElement;
 const themePref=()=>{const t=localStorage.getItem('ww.theme');return ['dark','light','auto'].includes(t)?t:'dark'};
 const sysDark=matchMedia('(prefers-color-scheme: dark)');
-const setTheme=t=>{localStorage.setItem('ww.theme',t);root.dataset.theme=t==='auto'?(sysDark.matches?'dark':'light'):t;
+const setTheme=t=>{localStorage.setItem('ww.theme',t);if(PHONE)requestAnimationFrame(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor});root.dataset.theme=t==='auto'?(sysDark.matches?'dark':'light'):t;
   if(T?.term)T.term.options.theme=termTheme();if(!PHONE&&!PANE&&typeof WL!=='undefined'){for(const p of WL.panes)tellPane(p,w=>w.theme());if(window.Scenes&&WL.on)Scenes.go(Scenes.kind);bgTick()}};
 sysDark.addEventListener('change',()=>{if(themePref()==='auto'){setTheme('auto');renderSettings()}});
 let gearAt=-1e9;
@@ -4440,6 +4422,7 @@ function connect(){
   const es=PANE?{addEventListener:(t,f)=>{FEED[t]=f}}:new EventSource('/api/events?token='+TOKEN);
   window.WW.live=es;
   if(!PHONE&&!PANE)for(const t of ['state','cost','run','item','handoff'])es.addEventListener(t,e=>{if(t==='state')WL.state=e.data;for(const p of WL.panes)tellPane(p,w=>w.feed(t,e.data))});
+  if(PHONE)es.addEventListener('error',()=>phLost(es));
   es.addEventListener('state',e=>{
     const mine=V.isNew&&V.project&&A.projects?.find(p=>p.cwd===V.project);
     Object.assign(A,JSON.parse(e.data));renderPc();deskCalm();
@@ -4448,6 +4431,7 @@ function connect(){
     if(first&&A.ready){first=false;if(PANE){if(PANE==='new')newSession(null,true);else if(A.sessions.some(x=>x.id===PANE))openSession(PANE);else UP.close(window);return}const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else
     if(V.isNew){if(!V.profile)V.profile=startProfile()?.name;if(!V.project)V.project=A.projects[0]?.cwd||null}
+    if(PHONE)phAlive();
     loadModels();render();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
   });
   es.addEventListener('cost',take(d=>{if(d.sessionId!==V.sel)return;V.costs[d.uid]=d.cost;renderThread();renderComposer()}));
@@ -4463,13 +4447,14 @@ function connect(){
     else{V.handing=null;nextBack();render();oops('The handoff was not written: '+(d.error||'something went wrong'))}}));
   es.onerror=()=>{};
 }
-/* ---------- the phone: the same app, laid out for one hand (design/round60.html to round69.html). Only a paired phone
-   gets it, from the phone port (see service/phone.mjs). Four tabs: Home, Sessions, New and Settings; a session opens
-   full screen. Limits and controls sit in one pill in the message box, which opens a drawer. ---------- */
+/* ---------- the phone: the same app, laid out for one hand (design/round113.html). Only a paired phone gets it, from
+   the phone port (see service/phone.mjs). Home and Sessions, and New between them; a session, a new one and this phone's
+   settings open over them and go Back to where you were. Under the message box one line always says the profile, its
+   limits, the model and the context; it opens a sheet to change them, and ⋯ one with the rest. ---------- */
 const PH_KINDS=[['needs','A session needs you','A question, a plan or a permission to answer'],['turn','A turn ends','In a session you are not looking at'],['stopped','Work stops mid-turn','A limit, a sign-out or an error'],['cleared','A limit has cleared','A profile has room again'],['near','A limit is near','Above 80% of 5h or 7d'],['cool','The cache is about to cool','Ten minutes before, in a session at rest'],['context','Context is large','Time to continue in a new session']];
 const MODE_SAY={default:'asks first',acceptEdits:'edits freely',plan:'plans first',auto:'auto mode',bypassPermissions:'never asks'};
 const MODE_SHORT={default:'Ask',acceptEdits:'Edits',plan:'Plan',auto:'Auto',bypassPermissions:'Bypass'};
-let PT='home',phMe=null,phDr=null,phAfter=null,phLastV={id:undefined,at:0},phVT=0,phInstall=null,phEdit=false;
+let PT='home',phFrom='home',phMe=null,phDr=null,phAfter=null,phLastV={id:undefined,at:0},phVT=0,phInstall=null,phEdit=false,phQ='';
 const phStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const phIos=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
 const phScreen=()=>PT==='sessions'||PT==='settings'?PT:V.isNew?(PT==='new'?'new':'home'):'session';
@@ -4477,26 +4462,31 @@ function phInit(){
   document.documentElement.classList.add('ph');
   {const m=/^#s=([^&]+)(?:&do=(\w+))?/.exec(location.hash);if(m){phAfter={s:decodeURIComponent(m[1]),act:m[2]||null};PT='session';history.replaceState(null,'','#'+phAfter.s)}}
   const nav=document.createElement('nav');nav.className='ptabs';nav.id='ptabs';
-  nav.innerHTML=[['home','home','Home'],['sessions','list','Sessions'],['new','plus','New'],['settings','cog','Settings']].map(([k,i,n])=>`<button data-pt="${k}">${svg(i)}<span>${n}</span><u></u></button>`).join('');
+  nav.innerHTML=[['home','home','Home'],['new','plus','New'],['sessions','chat','Sessions']].map(([k,i,n])=>`<button data-pt="${k}"${k==='new'?' aria-label="New session"':''}>${svg(i)}<span>${n}</span><u></u></button>`).join('');
   document.body.appendChild(nav);nav.onclick=e=>{const b=e.target.closest('[data-pt]');if(b)phGo(b.dataset.pt)};
-  const back=document.createElement('button');back.className='ib phback';back.id='phBack';back.innerHTML=svg('chev-l');back.onclick=()=>history.state?.ph?history.back():phGo('sessions');
+  const back=document.createElement('button');back.className='ib phback';back.id='phBack';back.setAttribute('aria-label','Back');back.onclick=()=>history.state?.ph?history.back():phGo(phFrom);
   document.querySelector('.head').prepend(back);
   const cache=document.createElement('div');cache.id='phCache';cache.className='phcache';document.querySelector('.hd').appendChild(cache);
-  const pill=document.createElement('button');pill.className='phpill';pill.id='phPill';pill.onclick=e=>{e.stopPropagation();phOpen('main')};$('bAttach').after(pill);
-  const use=document.createElement('button');use.className='phuse';use.id='phUse';use.hidden=true;pill.after(use);
-  const ring=document.createElement('button');ring.className='ctx phctx';ring.id='phCtx';ring.hidden=true;use.after(ring);ring.onclick=e=>{e.stopPropagation();phOpen('ctx')};
+  const more=document.createElement('button');more.className='ib';more.id='phMore';more.setAttribute('aria-label','More');more.innerHTML=svg('dots');$('tools').append(more);more.onclick=e=>{e.stopPropagation();phOpen('more')};
+  $('bPreview').setAttribute('aria-label','Preview what it made');
+  // the line under the box: a tap opens the sheet; on a profile that is full, the one with most room is a tap away
+  const pill=document.createElement('div');pill.className='phline';pill.id='phPill';pill.innerHTML='<button class="phlb" id="phLine"></button><button class="phuse" id="phUse" hidden></button>';document.querySelector('.support').after(pill);
+  $('phLine').onclick=e=>{e.stopPropagation();phOpen('main')};const use=$('phUse');
   use.onclick=e=>{e.stopPropagation();const n=use.dataset.to;if(!n)return;if(V.isNew){V.profile=n;loadDefaults()}else choose('profile',n);render()};
-  const sum=document.createElement('button');sum.className='phsum';sum.id='phSum';sum.onclick=()=>phOpen('main');$('box').after(sum);
+  const pick=document.createElement('div');pick.id='phPick';pick.className='phpick';$('conv').querySelector('.composer').before(pick);
+  pick.onclick=e=>{const b=e.target.closest('[data-np]');if(b){V.project=b.dataset.np;render();loadDefaults();$('input').focus()}else if(e.target.closest('[data-npo]')){e.stopPropagation();$('pProject').click()}};
+  const find=document.createElement('label');find.className='phfind';find.innerHTML=`${svg('search')}<input id="phQ" placeholder="Find any session" aria-label="Find any session" autocomplete="off" spellcheck="false">`;$('list').before(find);
+  $('phQ').oninput=e=>{phQ=e.target.value.trim();renderList();$('list').scrollTop=0};
+  const off=document.createElement('div');off.id='phOffBar';off.className='phoffb';off.hidden=true;off.setAttribute('role','status');off.innerHTML='<i class="spin"></i>Can’t reach your PC, trying again';document.querySelector('.head').after(off);
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--cph',$('input').closest('.composer').offsetHeight+'px')).observe($('input').closest('.composer'));   // with a point in the message, the preview ends above it
   const d=document.createElement('div');d.id='phDim';d.className='phdim';d.hidden=true;d.innerHTML='<div class="phdr" id="phDr"></div>';document.body.appendChild(d);
   d.addEventListener('pointerdown',e=>{if(e.target===d)phClose()});$('phDr').onclick=phDrawerClick;
   const s=document.createElement('div');s.id='phSet';s.className='phset';$('main').appendChild(s);s.onclick=phSetClick;s.addEventListener('change',phSetChange);
-  $('hello').textContent='What are we working on?';
   $('bAttach').dataset.i='plus';hydrate($('bAttach').parentNode);
-  // The preview's Open in browser would leave the app in a window Back cannot get out of; the phone gets Fit instead:
-  // the page laid out at a desktop width and scaled down to the screen, as a browser shows a page made for a computer.
-  $('bExt').dataset.i='zoomout';$('bExt').dataset.tip='Fit the whole page';hydrate($('bExt').parentNode);
-  V.pvFit=localStorage.getItem('ww.pvFit')==='1';   // Fit stays as you left it, across previews and visits
-  $('bExt').onclick=()=>{V.pvFit=!V.pvFit;localStorage.setItem('ww.pvFit',V.pvFit?'1':'0');phFit()};addEventListener('resize',phFit);
+  {const b=document.createElement('button');b.className='ib';b.id='phPv';b.setAttribute('aria-label','More');b.innerHTML=svg('dots');$('bClose').after(b);b.onclick=e=>{e.stopPropagation();phOpen('pv')}}
+  // Fit: the page laid out at a desktop width and scaled down to the screen, as a browser shows a page made for a computer.
+  V.pvFit=localStorage.getItem('ww.pvFit')==='1';   // it stays as you left it, across previews and visits
+  addEventListener('resize',phFit);phSwipePv();
   // Zoomed out, a swipe in from the left or right edge goes to the previous or next preview. The page takes its own
   // touches, so two thin strips over its edges catch these.
   for(const d of [-1,1]){const e=document.createElement('div');e.className='phedge '+(d<0?'l':'r');e.innerHTML=`<i>${svg(d<0?'chev-l':'chev-r')}</i>`;$('pvw').appendChild(e);
@@ -4504,20 +4494,22 @@ function phInit(){
     e.addEventListener('touchstart',t=>{x0=t.touches[0].clientX;dx=0;e.classList.add('drag')},{passive:true});
     e.addEventListener('touchmove',t=>{if(x0==null)return;t.preventDefault();dx=t.touches[0].clientX-x0;pull(Math.max(0,Math.min(80,-d*dx))*-d)},{passive:false});
     const end=()=>{if(x0==null)return;x0=null;e.classList.remove('drag');const go=-d*dx>=56;pull(0);if(go)step(d)()};
-    e.addEventListener('touchend',end,{passive:true});e.addEventListener('touchcancel',()=>{x0=null;e.classList.remove('drag');pull(0)},{passive:true})}   // the phone's own picker offers the camera, photos and files
-  // Swipe up on the box, or on the line under it, opens the drawer. It opens while the finger moves, so a gesture the
+    e.addEventListener('touchend',end,{passive:true});e.addEventListener('touchcancel',()=>{x0=null;e.classList.remove('drag');pull(0)},{passive:true})}
+  // Swipe up on the box, or on the line under it, opens the sheet. It opens while the finger moves, so a gesture the
   // browser takes over (a focused box, the keyboard moving the page) still counts. Text that scrolls keeps its swipe.
-  for(const el of [$('box'),sum]){let y0=null;
+  for(const el of [$('box'),pill]){let y0=null;
     el.addEventListener('touchstart',e=>{const ta=e.target.closest('textarea');y0=ta&&ta.scrollHeight>ta.clientHeight+1?null:e.touches[0].clientY},{passive:true});
     el.addEventListener('touchmove',e=>{if(y0!=null&&y0-e.touches[0].clientY>40){y0=null;phOpen('main')}},{passive:true});
     el.addEventListener('touchend',()=>{y0=null},{passive:true});el.addEventListener('touchcancel',()=>{y0=null},{passive:true})}
   phDrag();phSwipeDone();
   $('list').addEventListener('click',e=>{const b=e.target.closest('.sess[data-id]');if(b)PT='session'},true);
-  $('dash').addEventListener('click',e=>{if(e.target.closest('[data-sid],[data-made],[data-ch]'))PT='session'},true);
-  // Back closes an open preview (or other panel) first, and only then leaves the session
+  $('dash').addEventListener('click',e=>{if(e.target.closest('[data-nact],[data-nopt],[data-phg]'))return;if(e.target.closest('[data-sid],[data-made],[data-ch]'))PT='session'},true);
+  $('dash').addEventListener('click',phHomeClick);
+  // Back closes an open sheet first, then a preview (or other panel), and only then goes to the screen you came from
   addEventListener('popstate',()=>{if(phSkipPop){phSkipPop=false;return}
+    if(phDr){const pane=!$('panel').hidden,k=phKey();phClose();if(k)phPush(k);if(k&&pane)phPush(k,1);return}
     if(!$('panel').hidden&&!history.state?.pane){V.pv=null;V.full=false;V.side=null;renderPanel();return}
-    if(!V.isNew&&PT==='session'){PT='sessions';render()}});
+    if(phKey())phGo(phFrom)});
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();phInstall=e;phSettings();phAddUi()});
   addEventListener('appinstalled',()=>{phAdded=true;phAsk=false;phSettings();phAddUi()});
   const strip=document.createElement('div');strip.id='phStrip';strip.className='phstrip';strip.hidden=true;$('dash').before(strip);strip.onclick=phAddClick;
@@ -4531,80 +4523,112 @@ function phInit(){
 // way (its ×), that step is taken back so the next Back leaves the session.
 let phSkipPop=false;
 function phPane(){const on=!$('panel').hidden&&phScreen()==='session',st=history.state;
-  if(on&&!st?.pane){if(st?.ph!==V.sel)history.pushState({ph:V.sel},'','#'+V.sel);history.pushState({ph:V.sel,pane:1},'','#'+V.sel)}
-  else if(!on&&st?.pane){phSkipPop=true;history.back()}}
+  if(on&&!st?.pane){if(st?.ph!==V.sel)phPush(V.sel);phPush(V.sel,1)}
+  else if(!on&&st?.pane&&!phSkipPop){phSkipPop=true;history.back()}}   // once: the step is still there until the browser has gone back
+// What opens over Home and Sessions is a step in the history, named by its session or its screen.
+const phKey=()=>{const sc=phScreen();return sc==='session'?V.sel:sc==='new'||sc==='settings'?sc:null};
+const phPush=(k,pane)=>history.pushState(pane?{ph:k,pane:1}:{ph:k},'','#'+k);
 const PH_FIT=980;
-function phFit(){const st=$('stage'),on=!!V.pvFit;$('pvw').classList.toggle('fit',on);$('bExt').classList.toggle('on',on);
+function phFit(){const st=$('stage'),on=!!V.pvFit;$('pvw').classList.toggle('fit',on);
   $('pvw').classList.toggle('many',pvList().length>1);$('pvw').style.setProperty('--st',st.offsetTop+'px');
   if(on&&st.clientWidth){const k=st.clientWidth/PH_FIT;st.style.setProperty('--fs',k);st.style.setProperty('--fh',st.clientHeight/k+'px')}}
-function phGo(k){phClose();if(V.page)srvPageOff();if(k==='home'||k==='new'){PT=k;newSession();if(k==='home')$('input').blur()}else{PT=k;render()}if(k==='settings')phSettings();$('scroll').scrollTop=0}
+function phGo(k){phClose();if(V.page)srvPageOff();
+  if((k==='home'||k==='sessions')&&history.state?.ph)history.replaceState(null,'',location.pathname);   // back on a tab: the address no longer names what was open
+  if(k==='home'||k==='new'){PT=k;newSession();if(k==='home')$('input').blur()}else{PT=k;if(k==='sessions'&&V.isNew===false)keepDraft();render()}if(k==='settings')phSettings();$('scroll').scrollTop=0}
 function phFromNote(sid,act){if(!sid)return;phAfter={s:sid,act};PT='session';openSession(sid)}
 function phRender(){
-  const sc=phScreen();document.documentElement.dataset.pt=sc;phAddUi();
-  $('ptabs').querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('on',b.dataset.pt===sc));
-  $('ptabs').querySelector('[data-pt=sessions] u').textContent=A.sessions.filter(s=>s.status==='wait').length||'';
-  if(sc==='session'&&history.state?.ph!==V.sel)history.pushState({ph:V.sel},'','#'+V.sel);
-  if(sc==='new')$('title').textContent='New session';
+  const sc=phScreen(),key=phKey(),wait=A.sessions.filter(s=>s.status==='wait').length;if(document.documentElement.dataset.pt!==sc){document.documentElement.dataset.pt=sc;grow()}phAddUi();   // the box has another shape on another screen
+  if(sc==='home'||sc==='sessions')phFrom=sc;
+  $('ptabs').querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('on',b.dataset.pt===sc&&!V.page));
+  $('ptabs').querySelector('[data-pt=home] u').textContent=wait||'';
+  if(key&&history.state?.ph!==key)phPush(key);
+  const b=$('phBack'),bi=sc==='new'?'x':'chev-l';if(b.dataset.k!==bi){b.dataset.k=bi;b.innerHTML=svg(bi)}
+  if(sc==='new')$('title').textContent='';
   if(sc==='settings')$('title').textContent='Settings';
   if(phAfter&&V.sel===phAfter.s&&!V.loading){const {s,act}=phAfter;phAfter=null;if(act==='stay')api(`sessions/${s}/stay`,{}).catch(()=>{});if(act==='go')api(`sessions/${s}/go-now`,{}).catch(err=>oops(err.message))}
-  phPill();phCache();clearTimeout(phVT);phVT=setTimeout(phViewing,300);
+  phPick();phPill();phCache();clearTimeout(phVT);phVT=setTimeout(phViewing,300);
   if(sc==='settings'&&document.activeElement?.id!=='phName')phSettings();
-  if(!$('phDim').hidden)phDrawer();
+  if(!$('phDim').hidden&&phDr!=='name')phDrawer();
 }
-// The one window that matters in the pill: 5h, unless 7d is closer to its limit. Amber or red always shows; amber shows
-// when it resets instead of a bar; full shows when it clears, and the profile with the most room next to it.
+// A new session: its projects, over the message box
+function phPick(){const el=$('phPick'),on=phScreen()==='new'&&!V.pend;el.hidden=!on;if(!on)return;
+  const h='<h1>What should the agent do?</h1><div class="ntl">'+npTiles(4)+'</div>';if(el._h!==h){el._h=h;el.innerHTML=h}}
+// Both limits and what the last turn took, always; one that is full says when it clears, and offers the profile with most room.
 function phPill(){
-  // the context, as a ring beside the pill; from 80% with its number, and the pill gives up its bar to make room
-  const c=!V.isNew&&V.context,cp=c?Math.min(100,Math.round(c.used/c.window*100)):0,full=cp>=80,rg=$('phCtx');
-  rg.hidden=!c;rg.className='ctx phctx'+(full?' mid':'');rg.innerHTML=c?`<i class="ring" style="--p:${cp}"></i>${full?`<span class="pct">${cp}%</span>`:''}`:'';
-  rg.setAttribute('aria-label',c?`Context ${cp}% used`:'');
-  const cur=profile(curProfile()),h5=cur?.h5,d7=cur?.d7;let k='5h',v=h5,r=cur?.r5;
-  if(d7!=null&&(h5==null||d7>=80&&d7>h5)){k='7d';v=d7;r=cur?.r7}   // the 5h window, unless the week is near its end and closer than it
-  const m=shownModel()?modelName(shownModel()).split(' ')[0]:'Default';
-  const lim=v==null?'':v>=100?`<b>${k} full</b>${r?`<small> · clears ${clock(r*1000)}</small>`:''}`:v>=80?`<b>${k} ${Math.round(v)}%</b>${r?`<small> · ${clock(r*1000)}</small>`:''}`
-    :`<span class="pk">${k}</span>${full?'':`<span class="pbr"><i style="width:${Math.max(4,v)}%"></i></span>`}${Math.round(v)}%`;
-  $('phPill').innerHTML=(lim?`<span class="pl">${lim}</span><i class="pdot">·</i>`:'')+`<span>${esc(m)}</span>${svg('chev-d','cv')}`;
-  $('phPill').className='phpill '+lvl(v??0);
-  const alt=v>=100?roomOrder(A.profiles).find(p=>p.name!==cur?.name&&Math.max(p.h5||0,p.d7||0)<100):null,u=$('phUse');
-  u.hidden=!alt;if(alt){u.dataset.to=alt.name;u.innerHTML=`Use ${esc(alt.name)} ${svg('chev-r')}`}
-  if(V.isNew){const pr=A.projects.find(p=>p.cwd===V.project),eff=EFFORTS.find(x=>x[0]===shownEffort())?.[1];
-    $('phSum').innerHTML=`<b>${esc(pr?.name||'Pick a project')}</b> on <b>${esc(curProfile()||'a profile')}</b>, ${esc(shownModel()?modelName(shownModel()):'default model')}${eff&&eff!=='Default'?' '+esc(eff.toLowerCase()):''}, ${esc(MODE_SAY[shownMode()]||modeName(shownMode()))} ${svg('chev-d','cv')}`}
+  const c=!V.isNew&&V.context,cp=c?Math.min(100,Math.round(c.used/c.window*100)):0,cur=profile(curProfile()),h5=cur?.h5,d7=cur?.d7;
+  const tc=!V.isNew&&!isWorking()&&turnCost(V.items.length-1),took=tc&&cur&&tc.profile===cur.name&&cur.r5&&Math.abs(tc.r5-cur.r5)<600?tc.h5||0:0;
+  const w=(k,v,r)=>v==null?'':`<span class="pw ${lvl(v)}">${v>=100?`${k} full${r?`<small> until ${k==='7d'?new Date(r*1000).toLocaleDateString([],{weekday:'short'})+' ':''}${clock(r*1000)}</small>`:''}`:`${k} <b>${Math.round(v)}%</b>${k==='5h'&&took?`<em>+${took}%</em>`:''}`}</span>`;
+  const full=Math.max(h5||0,d7||0)>=100,m=shownModel()?modelName(shownModel()).split(' ')[0]:'Default';
+  $('phLine').innerHTML=`<span class="pn1">${svg('user')}<b>${esc(cur?.name||'Profile')}</b></span>`+(full?(d7>=100?w('7d',d7,cur?.r7):w('5h',h5,cur?.r5)):w('5h',h5,cur?.r5)+w('7d',d7,cur?.r7))
+    +`<span class="gap"></span><span class="pm1 k-${shownMode()}">${svg('shield')}<span>${esc(m)}</span></span>${c?`<span class="pc1 ${cp>=80?'mid':''}"><i class="ring" style="--p:${cp}"></i>${cp>=80?cp+'%':''}</span>`:''}`;
+  $('phLine').setAttribute('aria-label',`Profile ${cur?.name||''}, ${h5==null?'':h5+'% of 5 hours, '}${d7==null?'':d7+'% of 7 days, '}${m}, ${modeName(shownMode())}${c?`, context ${cp}% full`:''}`);
+  const alt=full?roomOrder(A.profiles).find(p=>p.name!==cur?.name&&Math.max(p.h5||0,p.d7||0)<100):null,u=$('phUse');
+  u.hidden=!alt;if(alt){u.dataset.to=alt.name;u.innerHTML=`Use ${esc(alt.name)}${svg('chev-r')}`}
 }
-// Under the session's title: whether its prompt cache is still warm.
+// Under the session's title: where it works, and whether its prompt cache is still warm.
 function phCache(){
   const el=$('phCache'),s=selSession();if(!el)return;
+  if(PT==='settings'){el.className='phcache';el.innerHTML='For this phone';return}
   if(V.isNew||!s){el.innerHTML='';return}
-  const end=s.status!=='idle'?null:coldAt(s.reply),left=end?warmLeft(end):0;
-  el.className='phcache '+(s.status!=='idle'?'go':left>600000?'go':left>0?'mid':'');
-  el.innerHTML=s.status==='work'?'<i></i>Working':s.status==='wait'?'<i></i>Waiting for you':left>600000?`<i></i>Warm · ${hm(left)}`:left>0?`<i></i>Cools in ${hm(left)}`:'<i></i>Cache cold';
+  const end=s.status!=='idle'?null:coldAt(s.reply),left=end?warmLeft(end):0,pl=V.place,wt=pl?.worktree||treeOf(s),br=pl?pl.branch:s.branch,w=wt?['tree',wt]:br&&!/^(main|master)$/.test(br)?['branch',br]:null;
+  el.className='phcache';
+  el.innerHTML=`<span class="pj">${esc(pl?.project||s.project)}</span>${w?`<span class="wh">${svg(w[0])}<span>${esc(w[1])}</span></span>`:''}`
+    +(s.status!=='idle'?'':left>COOL?`<span class="wm">Warm ${Math.round(left/60000)}m</span>`:left>0?`<span class="wm cool">Cools in ${Math.max(1,Math.round(left/60000))}m</span>`:'<span class="wm">Cache cold</span>');
 }
-function phViewing(){const id=!document.hidden&&!V.isNew&&V.sel?V.sel:null;if(id===phLastV.id&&performance.now()-phLastV.at<25000)return;phLastV={id,at:performance.now()};api('phone/viewing',{sessionId:id}).catch(()=>{})}
+function phViewing(){const id=!document.hidden&&phScreen()==='session'&&V.sel?V.sel:null;if(id===phLastV.id&&performance.now()-phLastV.at<25000)return;phLastV={id,at:performance.now()};api('phone/viewing',{sessionId:id}).catch(()=>{})}
 
-/* the drawer: "Start in" for a new session, "This session" for one open; the context page behind it */
-function phOpen(k){if(phScreen()==='home')return;phDr=k;$('phDim').hidden=false;if(k==='ctx')phCtxLoad();phDrawer();if(k==='main')loadDefaults()}
+/* the sheets: profile, limits and model (with what fills the context behind it), a session's ⋯, a preview's ⋯, its new
+   name, and every profile's limits from Home */
+function phOpen(k){if(phScreen()==='home'&&k!=='lims')return;phDr=k;$('phDim').hidden=false;$('phDr').scrollTop=0;if(k==='ctx')phCtxLoad();phDrawer();if(k==='main')loadDefaults();if(k==='name'){const i=$('phNew');i.focus();i.select()}}
 function phCtxLoad(){phDr='ctx';const id=V.sel;V.ctx={id,at:performance.now()};
   api(`sessions/${id}/context`).then(r=>{V.ctx={id,at:performance.now(),rows:r.rows}},err=>{V.ctx={id,at:-Infinity,err:'The breakdown is not available ('+err.message+')'}}).then(()=>{if(phDr==='ctx'&&V.sel===id)phDrawer()})}
 function phClose(){phDr=null;$('phDim').hidden=true;const dr=$('phDr');dr.style.transform=dr.style.transition='';$('phDim').style.background=''}
-// Pulled down from its top (or from anywhere once its list is scrolled to the top), the drawer follows the finger and
-// closes past a third of its height or on a quick flick; short of that it springs back.
-// Swiped left in the Sessions list, a row is marked done (or, when done, goes back to the inbox), as in a mail app.
+// Swiped left in the Sessions list, a row shows Pin and Done; swiped on across most of the screen it is marked done at
+// once (or, when done, goes back to the list), as in a mail app. The list may be drawn again meanwhile, with new times or
+// a session that finished: a row that is open stays open, and while a finger moves one the drawing waits for it.
+const phSw={id:null,row:null,late:false};
+function phSwOpen(id){
+  const L=$('list');L.querySelectorAll('.phund').forEach(x=>x.remove());L.querySelectorAll('.swp').forEach(r=>{r.classList.remove('swp');r.style.transform=''});phSw.id=null;
+  const row=id&&L.querySelector(`.sess[data-id="${CSS.escape(id)}"]`),s=row&&A.sessions.find(x=>x.id===id);if(!s)return;
+  phSw.id=id;phUnder(row,s);row.classList.add('swp');row.style.transition='none';row.style.transform='translateX(-152px)';void row.offsetWidth;row.style.transition=''}   // redrawn: it stands open, without sliding again
+function phUnder(row,s){const u=document.createElement('div'),pin=pinned(s);u.className='phund';u.dataset.for=s.id;
+  u.innerHTML=`<button data-phpin>${svg('pin')}${pin?'Unpin':'Pin'}</button><button data-phdone>${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Done'}</button>`;
+  u.style.top=row.offsetTop+'px';u.style.height=row.offsetHeight+'px';row.parentElement.prepend(u);return u}
 function phSwipeDone(){
-  const L=$('list');let row=null,x0=0,y0=0,dx=0,dir=null,bg=null,swiped=-1e9;
-  L.addEventListener('click',e=>{if(performance.now()-swiped<400){e.stopPropagation();e.preventDefault()}},true);
-  const reset=()=>{if(bg)bg.remove();if(row){row.style.transform=row.style.transition='';row.classList.remove('swp')}row=bg=null;dir=null};
-  L.addEventListener('touchstart',e=>{reset();const r=e.target.closest('.sess[data-id]');if(!r||r.classList.contains('ren'))return;row=r;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0},{passive:true});
+  const L=$('list');let row=null,x0=0,y0=0,dx=0,from=0,dir=null,und=null,swiped=-1e9,turn=0;
+  L.addEventListener('pointerdown',()=>{swiped=-1e9},true);   // a new touch is a tap of its own
+  L.addEventListener('click',e=>{
+    if(performance.now()-swiped<400&&!e.target.closest('.phund')){e.stopImmediatePropagation();e.preventDefault();return}
+    const b=e.target.closest('[data-phpin],[data-phdone]');
+    if(b){e.stopImmediatePropagation();const s=A.sessions.find(x=>x.id===b.parentElement.dataset.for);phSwOpen(null);if(s)b.dataset.phpin!=null?setPin(s,!pinned(s)):setDone(s,!s.done);return}
+    if(phSw.id){e.stopImmediatePropagation();e.preventDefault();phSwOpen(null)}   // a tap elsewhere puts the row back
+  },true);
+  const settle=()=>{row=und=null;dir=null;phSw.row=null;if(phSw.late){phSw.late=false;renderList()}};
+  L.addEventListener('touchstart',e=>{if(e.target.closest('.phund'))return;const r=e.target.closest('.sess[data-id]');if(phSw.id&&r?.dataset.id!==phSw.id)phSwOpen(null);
+    if(!r||r.classList.contains('ren'))return;row=r;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;dir=null;from=phSw.id===r.dataset.id?-152:0;turn++;phSw.row=r},{passive:true});   // the list waits while a finger is on it: a row redrawn under it would lose its touch
   L.addEventListener('touchmove',e=>{if(!row)return;const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
-    if(!dir){if(Math.abs(mx)<8&&Math.abs(my)<8)return;dir=Math.abs(mx)>Math.abs(my)&&mx<0?'x':'y';if(dir==='y'){row=null;return}
-      const s=A.sessions.find(x=>x.id===row.dataset.id);bg=document.createElement('div');bg.className='phswipe'+(s?.done?' back':'');
-      bg.innerHTML=`${svg(s?.done?'refresh':'check')}<span>${s?.done?'Inbox':'Done'}</span>`;
-      row.classList.add('swp');bg.style.top=row.offsetTop+'px';bg.style.left=row.offsetLeft+'px';bg.style.width=row.offsetWidth+'px';bg.style.height=row.offsetHeight+'px';row.before(bg)}
-    e.preventDefault();dx=Math.min(0,mx);row.style.transform=`translateX(${dx}px)`;bg.classList.toggle('arm',-dx>row.offsetWidth*.3)},{passive:false});
-  const end=()=>{if(!row||dir!=='x')return reset();const r=row,b=bg,go=-dx>r.offsetWidth*.3;
-    swiped=performance.now();   // the lift is not a tap
-    r.style.transition='transform .2s ease-out';r.style.transform=go?'translateX(-100%)':'';row=bg=null;dir=null;
-    setTimeout(()=>{b.remove();r.style.transform=r.style.transition='';r.classList.remove('swp');if(go){const s=A.sessions.find(x=>x.id===r.dataset.id);if(s){s.done=!s.done;s.unread=false;api(`sessions/${s.id}/done`,{on:s.done}).then(()=>{if(s.done)doneToast(s)},err=>{s.done=!s.done;oops(err.message);render()});render()}}},200)};
-  L.addEventListener('touchend',end,{passive:true});L.addEventListener('touchcancel',()=>reset(),{passive:true});
+    if(!dir){if(Math.abs(mx)<8&&Math.abs(my)<8)return;dir=Math.abs(mx)>Math.abs(my)&&(mx<0||from)?'x':'y';if(dir==='y'){settle();return}
+      const s=A.sessions.find(x=>x.id===row.dataset.id);if(!s){settle();return}
+      und=row.parentElement.querySelector('.phund')||phUnder(row,s);row.classList.add('swp','drag')}
+    e.preventDefault();dx=Math.min(0,from+mx);row.style.transform=`translateX(${dx}px)`;und.classList.toggle('all',-dx>row.offsetWidth*.6)},{passive:false});
+  const end=()=>{if(!row)return;if(dir!=='x'){row=null;dir=null;setTimeout(()=>{if(!row)settle()},60);return}   // a tap: its click comes first
+    const r=row,id=r.dataset.id,mine=turn,done=()=>{if(turn===mine)settle()},all=-dx>r.offsetWidth*.6,open=!all&&dx<-60;swiped=performance.now();   // the lift is not a tap
+    r.classList.remove('drag');r.style.transform=all?'translateX(-100%)':open?'translateX(-152px)':'';phSw.id=open?id:null;
+    setTimeout(()=>{if(all){const s=A.sessions.find(x=>x.id===id);done();phSwOpen(null);if(s)setDone(s,!s.done)}else{if(!open&&phSw.id!==id)phSwOpen(phSw.id);done()}},200)};
+  L.addEventListener('touchend',end,{passive:true});L.addEventListener('touchcancel',()=>{if(row&&dir==='x')phSwOpen(null);settle()},{passive:true});
+  L.addEventListener('scroll',()=>{if(phSw.id&&!phSw.row)phSwOpen(null)},{passive:true});
 }
+// What the search finds: every session, those done too.
+function phFound(){const q=phQ.toLowerCase(),l=A.sessions.filter(s=>(s.title+' '+s.project+' '+(s.branch||'')).toLowerCase().includes(q)).sort((a,b)=>a.done-b.done||b.mts-a.mts).slice(0,60);
+  const part=(t,l)=>l.length?`<div class="grp phlab"><b>${t}</b></div><div class="phlst">${l.map(sessRow).join('')}</div>`:'';
+  return part('Open',l.filter(s=>!s.done))+part('Done',l.filter(s=>s.done))||'<div class="none">No session matches that.</div>'}
+// A preview swiped sideways goes to the next one. A page is another site and tells of the swipe itself (preview-point.js).
+function phSwipePv(){const st=$('stage');let t0=null;
+  st.addEventListener('touchstart',e=>{t0=e.touches.length===1&&!e.target.closest('video')?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now()}:null},{passive:true});
+  st.addEventListener('touchend',e=>{if(!t0||PNT.on||(visualViewport?.scale||1)>1.02)return;const t=e.changedTouches[0],dx=t.clientX-t0.x,dy=t.clientY-t0.y,k=performance.now()-t0.t;t0=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)&&k<700)step(dx<0?1:-1)()},{passive:true})}
+// Pulled down from its top (or from anywhere once its list is scrolled to the top), a sheet follows the finger and
+// closes past a third of its height or on a quick flick; short of that it springs back.
 function phDrag(){
   const dr=$('phDr'),dim=$('phDim');let y0=null,dy=0,t0=0,on=false;
   const set=y=>{dr.style.transform=y?`translateY(${y}px)`:'';dim.style.background=y?`rgba(0,0,0,${.45*Math.max(0,1-y/dr.offsetHeight)})`:''};
@@ -4618,42 +4642,95 @@ function phDrag(){
   dr.addEventListener('touchend',end,{passive:true});dr.addEventListener('touchcancel',end,{passive:true});
 }
 const phBar=(v,r)=>`<span class="dbar ${lvl(v??0)}"><span class="db"><i style="width:${Math.min(100,v||0)}%"></i></span><span class="dv">${v==null?'–':Math.round(v)+'%'}</span><small>${r?until(r):''}</small></span>`;
+const phProf=(p,cur)=>`<button class="prw ${p.name===cur?'on':''}" data-dprof="${esc(p.name)}" ${p.name===cur?'aria-current="true"':''}>${svg('user')}<b>${esc(p.name)}</b><span class="pk">5h</span>${phBar(p.h5,p.r5)}<span class="pk">7d</span>${phBar(p.d7,p.r7)}</button>`;
 function phDrawer(){
-  const nw=V.isNew,dr=$('phDr'),c=!nw&&V.context;
+  const nw=V.isNew,dr=$('phDr'),c=!nw&&V.context,s=selSession(),head=t=>`<div class="pdg"></div><div class="pdh"><b>${t}</b></div>`;
+  const item=(act,icon,t,sub='',x='')=>`<button class="pmi" data-act2="${act}" ${x}>${svg(icon)}<span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span></button>`;
+  const off=isWorking()||!!V.handing;
   if(phDr==='ctx'&&c){
-    const d=V.ctx?.id===V.sel?V.ctx:null,pct=Math.min(100,Math.round(c.used/c.window*100)),COL=['var(--accent)','var(--warn)','var(--go)','var(--dim)','var(--hot)'],rows=d?.rows||[];
-    dr.innerHTML=`<div class="pdg"></div><div class="pdh"><button class="ib" data-dback>${svg('chev-l')}</button><b>What fills the context</b></div>
-      <div class="pbig"><b>${kTok(c.used)}</b><small>of ${kTok(c.window)}</small><em>${pct}%</em></div>`
-      +(rows.length?`<div class="cbar">${rows.slice(0,5).map((r,i)=>`<i style="width:${Math.min(100,r.tokens/c.window*100)}%;background:${COL[i]}"></i>`).join('')}</div>`+rows.map((r,i)=>`<div class="pit"><i style="background:${COL[i%5]}"></i><span>${esc(r.name)}</span><b>${kTok(r.tokens)}</b></div>`).join('')
-        :`<div class="cbar"><i style="width:${pct}%;background:var(--accent)"></i></div><div class="cap2">${d?.err?esc(d.err):'Counting what fills it…'}</div>`);
+    const d=V.ctx?.id===V.sel?V.ctx:null,pct=Math.min(100,Math.round(c.used/c.window*100)),COL=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--faint)'],rows=d?.rows||[];
+    dr.innerHTML=`<div class="pdg"></div><div class="pdh"><button class="ib" data-dback aria-label="Back">${svg('chev-l')}</button><b>What fills the context</b></div>
+      <div class="pbig"><b>${kTok(c.used)}</b><small>of ${kTok(c.window)} tokens</small><em>${pct}%</em></div>`
+      +(rows.length?`<div class="cbar">${rows.slice(0,5).map((r,i)=>`<i style="width:${Math.min(100,r.tokens/c.window*100)}%;background:${COL[i]}"></i>`).join('')}</div><div class="plst">`+rows.map((r,i)=>`<div class="pit"><i style="background:${COL[i%5]}"></i><span>${esc(r.name)}</span><b>${kTok(r.tokens)}</b></div>`).join('')+'</div>'
+        :`<div class="cbar"><i style="width:${pct}%;background:var(--c1)"></i></div><div class="cap2">${d?.err?esc(d.err):'Counting what fills it…'}</div>`);
     return}
-  const seg=(k,list,cur)=>`<div class="pseg">${list.map(([v,n])=>`<button class="${v===cur?'on':''}" data-${k}="${esc(v)}">${esc(n)}</button>`).join('')}</div>`;
+  if(phDr==='lims'){dr.innerHTML=head('Limits')+`<div class="plst">${roomOrder(A.profiles).map(p=>phProf(p).replace('<button','<div').replace('</button>','</div>')).join('')}</div><button class="pwide" data-act2="readlims" ${A.profiles.some(p=>p.reading)?'disabled':''}>${svg('refresh')}${A.profiles.some(p=>p.reading)?'Reading…':'Read again'}</button><div class="cap2">${limRead()}. Nothing is sent to Claude.</div>`;return}
+  if(phDr==='pv'){dr.innerHTML=head(esc($('pName').textContent))+`<div class="plst">${item('fit','zoomout',V.pvFit?'Show at the phone’s width':'Fit the whole page','',$('stage').querySelector('iframe')?'':'disabled')}${$('stage').querySelector('iframe[data-find]')?item('pfind','search','Find in page'):''}${$('bRead').hidden?'':item('pread','spk','Read page aloud')}${item('prel','refresh','Refresh')}</div>`;return}
+  if(phDr==='name'&&s){dr.innerHTML=head('Rename')+`<label class="phfld"><input id="phNew" maxlength="120" value="${esc(s.title)}" autocomplete="off" aria-label="Session name"></label><button class="pwide pri" data-act2="save">Save</button>`;return}
+  if(phDr==='more'&&s){dr.innerHTML=head(esc(s.title))+`<div class="plst">${item('search','search','Search this thread')}${V.thread?item('recap','history','Recap'):''}${item('hand','arrow-r','Hand off to a new session','',`data-dho ${off?'disabled':''}`)}${item('rename','pencil','Rename')}${item('pin','pin',pinned(s)?'Unpin':'Pin')}${item('done',s.done?'refresh':'check',s.done?'Reopen':'Mark done','','data-ddone')}</div>`;return}
+  const seg=(k,list,cur)=>`<div class="pseg">${list.map(([v,n])=>`<button class="${v===cur?'on':''}" data-${k}="${esc(v)}" aria-pressed="${v===cur}">${esc(n)}</button>`).join('')}</div>`;
   const dm=V.def.model,de=V.def.effort,cur=curProfile();
   const models=MODELS.filter(x=>x[0]||!dm).map(([v,n])=>[v,n.split(' ')[0]]),effs=EFFORTS.filter(x=>x[0]||!de).map(([v,n])=>[v,n==='Medium'?'Med':n]);
-  const recent=[...A.projects].sort((a,b)=>(b.recent?1:0)-(a.recent?1:0)).slice(0,8);
-  const off=isWorking()||!!V.handing;
-  dr.innerHTML=`<div class="pdg"></div><div class="pdh"><b>${nw?'Start in':'This session'}</b></div>`
-    +(nw?`<div class="pdl">Project</div><div class="pchips">${recent.map(p=>`<button class="${p.cwd===V.project?'on':''}" data-dproj="${esc(p.cwd)}">${esc(p.name)}</button>`).join('')}</div>`:'')
-    +`<div class="pdl">Profile</div>`+roomOrder(A.profiles).map(p=>`<button class="prw ${p.name===cur?'on':''}" data-dprof="${esc(p.name)}">${p.name===cur?svg('check','ck'):'<span class="ck"></span>'}<b>${esc(p.name)}</b><span class="pk">5h</span>${phBar(p.h5,p.r5)}<span class="pk">7d</span>${phBar(p.d7,p.r7)}</button>`).join('')
-    +`<div class="pdl">Model</div>${seg('dm',models,shownModel())}<div class="pdl">Effort</div>${seg('de',effs,shownEffort())}<div class="pdl">Permissions</div>${seg('dmode',modeList().map(([v])=>[v,MODE_SHORT[v]||v]),shownMode())}`
-    +(c?`<div class="pdl">Context</div><button class="pctx" data-dctx><i class="ring" style="--p:${Math.min(100,Math.round(c.used/c.window*100))}"></i><b>${kTok(c.used)}</b><span>${Math.min(100,Math.round(c.used/c.window*100))}%</span><span class="gap"></span><em>What fills it</em>${svg('chev-r')}</button>
-      <div class="pact"><button class="pri" data-dho ${off?'disabled':''}>${svg('arrow-r')}<span><b>Continue in a new session</b><small>A handoff carries the work over</small></span></button><button data-dcompact ${off?'disabled':''}>${svg('compress')}<span><b>Summarise to make room</b><small>Compact · earlier detail fades</small></span></button></div>`:'')
-    +(!nw&&selSession()?`<div class="pact"><button data-ddone>${svg(selSession().done?'refresh':'check')}<span><b>${selSession().done?'Reopen':'Mark done'}</b><small>${selSession().done?'It shows in Sessions again':'It leaves Sessions; search still finds it'}</small></span></button></div>`:'');
+  dr.innerHTML=head('Profile and model')+`<div class="plst">${roomOrder(A.profiles).map(p=>phProf(p,cur)).join('')}</div>`
+    +`<div class="pdl">Model</div>${seg('dm',models,shownModel())}<div class="pdl">Effort</div>${seg('de',effs,shownEffort())}<div class="pdl">Before edits and commands</div>${seg('dmode',modeList().map(([v])=>[v,MODE_SHORT[v]||v]),shownMode())}<div class="cap2">The agent ${esc(MODE_SAY[shownMode()]||modeName(shownMode()))}.</div>`
+    +(c?`<div class="pdl">Context</div><div class="plst"><button class="pmi" data-dctx><i class="ring" style="--p:${Math.min(100,Math.round(c.used/c.window*100))}"></i><span><b>${Math.min(100,Math.round(c.used/c.window*100))}% full</b><small>${kTok(c.used)} of ${kTok(c.window)} tokens</small></span>${svg('chev-r')}</button>
+      <button class="pmi" data-dcompact ${off?'disabled':''}>${svg('compress')}<span><b>Summarise to make room</b><small>Earlier detail fades</small></span></button></div>`:'');
 }
 async function phDrawerClick(e){
-  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
   if('dback' in d){phDr='main';return phDrawer()}
-  if(d.dproj){V.project=d.dproj;render();await loadDefaults()}
-  else if(d.dprof){if(V.isNew){V.profile=d.dprof;await loadDefaults()}else{choose('profile',d.dprof)}render()}
+  if(d.act2){const s=selSession(),k=d.act2;
+    if(k==='readlims'){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);return phDrawer()}
+    if(k==='rename')return phOpen('name');
+    if(k==='save')return phRename();
+    phClose();
+    if(k==='fit'){V.pvFit=!V.pvFit;localStorage.setItem('ww.pvFit',V.pvFit?'1':'0');phFit()}
+    else if(k==='pfind')$('bPFind').click();else if(k==='pread')$('bRead').click();else if(k==='prel')$('bRefresh').click();
+    else if(k==='search'||k==='recap'){V.olTab=k==='recap'?'recap':'msgs';V.pv=null;V.side='outline';renderPanel();if(k==='search')$('olQ').focus()}
+    else if(k==='hand'){if(!isWorking()&&!V.handing)handOff()}
+    else if(k==='pin'&&s)setPin(s,!pinned(s));
+    else if(k==='done'&&s){const on=!s.done;await setDone(s,on);if(on)phGo(phFrom)}
+    return}
+  if(d.dprof){if(V.isNew){V.profile=d.dprof;await loadDefaults()}else{choose('profile',d.dprof)}render()}
   else if('dm' in d){choose('model',d.dm);renderComposer()}
   else if('de' in d){choose('effort',d.de);renderComposer()}
   else if(d.dmode){await pickMode(d.dmode)}
   else if('dctx' in d)phCtxLoad()
-  else if('ddone' in d){const s=selSession();phClose();if(!s)return;const on=!s.done;await setDone(s,on);if(on)phGo('sessions');return}
-  else if('dho' in d){if(isWorking()||V.handing)return;phClose();handOff();return}
   else if('dcompact' in d){if(isWorking())return;phClose();sendText('/compact');return}
-  phRender();phDrawer();
+  phRender();if(phDr)phDrawer();
 }
+function phRename(){const s=selSession(),n=($('phNew')?.value||'').replace(/\s+/g,' ').trim();phClose();if(!s||!n||n===s.title)return;s.title=n;render();api(`sessions/${s.id}/rename`,{title:n}).catch(err=>oops(err.message))}
+
+/* Home on the phone: who waits, answered right there; what works; what is new; and how much of the limits is left. */
+function phNeed(s){
+  const a=s.outside||s.term?null:s.ask,busy=NOW.busy.has(s.id)?' disabled':'',btn=(t,d,c='')=>`<button class="phbt ${c}" ${d}${busy}>${esc(t)}</button>`;
+  const pics=a?.pics&&A.preview?a.pics.map((f,i)=>`<button class="phpic" data-phpick="${i}"><span class="th ${f.kind==='page'?'pg':''}">${thumb(f,fileUrl({...f,sid:s.id,v:0}))}</span><b>${esc(a.opts[i])}</b></button>`):null;
+  const body=a?.kind==='permission'&&a.what?`<p>${esc(s.line)}</p><pre>${esc(askWhat(s))}</pre><div class="phtwo">${a.cut?btn('Review','','p'):btn('Allow once','data-nact="allow"','p')}${btn('Deny','data-nact="deny"')}</div>`
+    :a?.opts?`<p>${esc(a.q)}</p>`+(pics?`<div class="phtwo">${pics.join('')}</div>`:`<div class="phtwo">${a.opts.map((o,i)=>btn(o,`data-nopt="${i}"`)).join('')}</div>`)
+    :`<p>${esc(s.line)}</p><div class="phtwo one">${btn(a?.q||a?.kind==='question'?'Answer':'Review','','p')}</div>`;
+  return `<div class="phneed" data-sid="${esc(s.id)}"><button class="hd1">${tile(s.project)}</span><b>${esc(s.title)}</b><time>${ago(s.mts)}</time></button>${body}</div>`}
+function phHome(){
+  const t0=dayStart(),l=A.sessions.filter(s=>!s.done),need=waiting().filter(s=>!s.done),work=l.filter(s=>s.status==='work').sort((a,b)=>b.mts-a.mts),fresh=l.filter(s=>s.status==='idle'&&(s.unread||s.mts>t0)).sort((a,b)=>b.unread-a.unread||b.mts-a.mts).slice(0,5);
+  const row=(s,sub,end)=>`<button class="phr" data-sid="${esc(s.id)}">${tile(s.project)}</span><span class="x"><b>${esc(s.title)}</b><small>${esc(sub)}</small></span>${end}</button>`,sec=(k,t,h)=>[k,`<section class="phs s-${k}"><h2>${t}</h2><div class="phlst">${h}</div></section>`];
+  const P=[['say',`<div class="phsay"><h1>${phOff.on?'Can’t reach your PC':homeSays()}</h1><button class="ib" data-phg="settings" aria-label="Settings">${svg('cog')}</button></div>`]];
+  if(phOff.on)return [...P,['off',`<section class="phs s-off"><div class="phlst"><div class="phr"><span class="x"><b>It may be asleep, or this phone is not on your home Wi-Fi.</b><small>This page comes back by itself once the PC answers.</small></span></div></div></section>`],
+    ...(l.length?[sec('was','As it was at '+clock(phOff.at),[...need,...work,...fresh].slice(0,8).map(s=>row(s,s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||'',`<time>${ago(s.mts)}</time>`).replace('data-sid','data-was')).join('')||'<div class="phr">Nothing was going on.</div>')]:[])];
+  for(const s of need.slice(0,3))P.push(['n:'+s.id,phNeed(s)]);
+  if(need.length>3)P.push(['nmore',`<button class="phmore" data-phg="sessions">${need.length-3} more need${need.length===4?'s':''} you${svg('chev-r')}</button>`]);
+  if(work.length)P.push(sec('work','Working',work.slice(0,5).map(s=>row(s,s.line||'Working','<i class="spin"></i>').replace('<small>','<small class="w">')).join('')));
+  if(fresh.length)P.push(sec('since','Since you looked',fresh.map(s=>row(s,s.say||'Finished',(s.unread?'<i class="dot"></i>':'')+`<time>${ago(s.mts)}</time>`)).join('')));
+  if(A.profiles.length)P.push(['lim',`<section class="phs s-lim"><h2>Limits</h2><button class="phlst phrings" data-phg="lims">${A.profiles.map(p=>{const wk=(p.d7||0)>=80&&(p.d7||0)>(p.h5||0),v=wk?p.d7:p.h5,r=wk?p.r7:p.r5,why=p.failed&&WHY[p.failed];
+    return `<span class="${lvl(v??0)}"><span class="o"><svg viewBox="0 0 24 24" class="rg2" aria-hidden="true"><circle cx="12" cy="12" r="10"/>${v?`<circle cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="${Math.min(100,v)} 100"/>`:''}</svg><b>${v==null?'–':v+'%'}</b></span><b class="nm">${esc(p.name)}</b><small>${why?esc(why.split(' · ')[0]):(wk?'of the week':'of 5 hours')}</small><small>${why||!r?'':(v>=100?'clears':'resets')+' in '+until(r)}</small></span>`}).join('')}</button></section>`]);
+  const n=srvEvery().filter(x=>x.st==='run').length,p=A.pc;
+  P.push(['foot',`<section class="phs"><div class="phlst"><button class="phr" data-phg="servers">${svg('server')}<span class="x"><b>Servers</b><small>${n?n+' running':'None running'}</small></span>${svg('chev-r')}</button>${p?.push?`<div class="phr s-pc">${svg('monitor')}<span class="x"><b>${p.away?'You’re away from the PC':'You’re at the PC'}</b><small>${p.away?'Notifications come here':p.hold==='wait'?'Notifications wait a minute while you use it':p.hold==='never'?'Notifications stay there':'Notifications come here too'}</small></span></div>`:''}</div></section>`]);
+  return P}
+function phHomeClick(e){
+  const g=e.target.closest('[data-phg]')?.dataset.phg;if(g){e.stopPropagation();g==='lims'?phOpen('lims'):g==='servers'?(srvPageOpen(),phRender()):phGo(g);return}
+  const pk=e.target.closest('[data-phpick]');if(pk){   // a picture opens the question with it chosen: nothing is answered yet
+    e.stopImmediatePropagation();const s=A.sessions.find(x=>x.id===pk.closest('[data-sid]').dataset.sid),k=+pk.dataset.phpick;if(!s)return;PT='session';const rid=s.ask?.id;
+    openSession(s.id).then(()=>{if(V.sel===s.id&&rid&&V.run?.pending?.id===rid){V.q.picks[0]=[k];renderCard()}})}}
+/* The PC sleeps, or the phone left the Wi-Fi: the event stream breaks and a ping goes unanswered. Home then says so with
+   what it last knew; elsewhere one line does. What the list was is kept on this phone for phone-asleep.html, which the
+   service worker shows when the app itself cannot be loaded. */
+const phOff={on:false,at:0,t:0,snap:0};
+function phLost(es){if(phOff.t)return;const at=phOff.at||Date.now();
+  const look=async()=>{phOff.t=0;let ok=false;try{const c=new AbortController();setTimeout(()=>c.abort(),4000);ok=(await fetch('/phone/ping',{signal:c.signal,cache:'no-store'})).ok}catch{}
+    if(ok){if(es.readyState===2)location.reload();else if(es.readyState===0)phOff.t=setTimeout(look,2000);return}   // the stream comes back by itself, with everything as it is now
+    if(!phOff.on){phOff.on=true;phOff.at=at;phOffShow()}phOff.t=setTimeout(look,3000)};
+  phOff.t=setTimeout(look,document.hidden?4000:1500)}
+function phAlive(){clearTimeout(phOff.t);phOff.t=0;phOff.at=Date.now();if(phOff.on){phOff.on=false;phOffShow()}
+  if(Date.now()-phOff.snap>5000){phOff.snap=Date.now();try{localStorage.setItem('ww.phSnap',JSON.stringify({at:Date.now(),l:A.sessions.filter(s=>!s.done).sort((a,b)=>b.mts-a.mts).slice(0,8).map(s=>({t:s.title,p:s.project,h:hueOf(s.project),s:s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||''}))}))}catch{}}}
+function phOffShow(){$('phOffBar').hidden=!phOff.on;document.documentElement.classList.toggle('phoff',phOff.on);renderHome()}
 
 /* Not on the Home Screen yet: in a browser tab, each visit asks right where the phone lands (Chrome's own install box
    once it offers one, until then where its menu has it), then a strip on Home stays until it is added or put off for a
@@ -4697,11 +4774,12 @@ function phSettings(){
   const setup=sa&&pushOk?'':`<div class="pgl">Finish setting up</div><div class="pgrp">
     <div class="pitm"><span class="pn2 ${sa?'ok':''}">${sa?svg('check'):'1'}</span><span class="tx">Add to Home Screen<small>${sa?'Done':phAdded?'Added. Open it from your Home Screen.':phInstall?'Opens like an app.':phIos()?'Share › Add to Home Screen, then open it from there.':'Browser menu › Add to Home screen.'}</small></span>${!sa&&!phAdded&&phInstall?'<button class="sval pri" data-pinstall>Add</button>':''}</div>
     <div class="pitm"><span class="pn2 ${pushOk?'ok':''}">${pushOk?svg('check'):'2'}</span><span class="tx">Allow notifications<small>${pushOk?'Done':perm==='denied'?'Blocked. Allow them for Workwood in the phone\'s settings.':phIos()&&!sa?'Open Workwood from your Home Screen first.':'When a session needs you or a turn ends.'}</small></span>${!pushOk&&perm!=='denied'&&!(phIos()&&!sa)?'<button class="sval pri" data-ppush>Allow</button>':''}</div></div>`;
-  el.innerHTML=setup+`<div class="pgl">This phone</div><div class="pgrp"><div class="pitm"><span class="tx">Name</span>${phEdit?`<input class="sval sin" id="phName" value="${esc(me.name)}" maxlength="40">`:`<button class="pval" data-pname>${esc(me.name)}</button>`}</div>
-    <div class="pitm"><span class="tx">Connected to</span><span class="pval">${esc(me.pc||'')}</span></div></div>
-    <div class="pgl">Notify me when</div><div class="pgrp">${PH_KINDS.map(([k,n,dd])=>`<div class="pitm"><span class="tx">${n}<small>${dd}</small></span>${sw(me.kinds?.[k],`data-pkind="${k}"`)}</div>`).join('')}</div>
-    ${!pushOk?'<div class="cap2" style="padding:0 6px 14px">Notifications start once they are allowed above.</div>':''}
-    <div class="pgrp"><button class="pitm red" data-punpair>Unpair this phone</button></div>`;
+  el.innerHTML=setup+`<div class="pgl">Notify me when</div><div class="pgrp">${PH_KINDS.map(([k,n,dd])=>`<div class="pitm"><span class="tx">${n}<small>${dd}</small></span>${sw(me.kinds?.[k],`data-pkind="${k}" role="switch" aria-checked="${!!me.kinds?.[k]}" aria-label="${n}"`)}</div>`).join('')}</div>
+    ${!pushOk?'<div class="cap2">Notifications start once they are allowed above.</div>':''}
+    <div class="pgl">Look</div><div class="pseg">${[['light','Light'],['dark','Dark'],['auto','Automatic']].map(([v,n])=>`<button class="${v===themePref()?'on':''}" data-pth="${v}" aria-pressed="${v===themePref()}">${n}</button>`).join('')}</div>
+    <div class="pgl">This phone</div><div class="pgrp"><div class="pitm"><span class="tx">Name</span>${phEdit?`<input class="sval sin" id="phName" value="${esc(me.name)}" maxlength="40">`:`<button class="pval" data-pname>${esc(me.name)}</button>`}</div>
+    <div class="pitm"><span class="tx">Paired with<small>${esc(me.pc||'')}, on your home Wi-Fi</small></span><button class="phbt s" data-punpair>Unpair</button></div></div>
+    <div class="cap2">Profiles, models and everything else are set on the PC.</div>`;
 }
 const b64bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 async function phSubscribe(){
@@ -4715,6 +4793,7 @@ async function phSetClick(e){
   const t=e.target;
   try{
     if(t.closest('[data-pinstall]')){await phAddNow();return}
+    const th=t.closest('[data-pth]');if(th){setTheme(th.dataset.pth);phSettings();return}
     if(t.closest('[data-ppush]')){const p=await Notification.requestPermission();if(p==='granted')await phSubscribe();phSettings();return}
     const k=t.closest('[data-pkind]');if(k){const kinds={...phMe.kinds,[k.dataset.pkind]:!phMe.kinds[k.dataset.pkind]};phMe={...phMe,kinds};phSettings();phMe=await api('phone/me',{kinds});return}
     if(t.closest('[data-pname]')){phEdit=true;phSettings();const i=$('phName');i.focus();i.select();return}
@@ -4722,6 +4801,6 @@ async function phSetClick(e){
   }catch(err){oops(err.message)}
 }
 async function phSetChange(e){if(e.target.id==='phName'){phEdit=false;try{phMe=await api('phone/me',{name:e.target.value})}catch(err){oops(err.message)}phSettings()}}
-function phGone(){document.body.innerHTML='<div class="phgone"><h1>This phone is not paired</h1><p>Open Settings › Phone in Workwood on your PC and scan the code with this phone.</p></div>'}
+function phGone(){for(const k of ['ww.phSnap',HCACHE])localStorage.removeItem(k);document.body.innerHTML='<div class="phgone"><h1>This phone is not paired</h1><p>Open Settings › Phone in Workwood on your PC and scan the code with this phone.</p></div>'}
 
 hydrate();setTheme(themePref());if(PHONE)phInit();render();connect();if(PANE)UP.ready(window);

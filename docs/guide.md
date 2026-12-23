@@ -327,9 +327,16 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Your phone, on your home Wi-Fi (Settings, Phone; off until you turn it on). Scan the code with the
   phone's camera; a setup page walks it through trusting this PC (Workwood makes its own certificate
   authority, limited to home-network addresses) and opening the app. Each phone gets its own key, which
-  Settings can revoke. The phone has Home, Sessions, New and its own Settings: it answers cards, starts
-  sessions, opens previews, dictates, and switches profile, model, effort and permissions from one pill
-  in the message box. Notifications (a session needs you, a turn ends, work stops, a limit clears, and
+  Settings can revoke. Three buttons at the bottom: Home, New and Sessions.
+  Home shows what waits for you (up to three, answered there), what is working, what finished since you
+  looked, each profile's limits and the servers; the gear opens this phone's own settings (notifications,
+  light or dark, its name). In Sessions, swipe a row to the left for Pin and Done, or all the way for Done,
+  which can be undone; the search looks through every session. In a session, the line under the message box
+  always shows the profile and its limits, the model and how full the context is; tap it to change them.
+  ⋯ has the rest: continue in a new session, rename, pin, done. Previews fill the screen: swipe sideways for
+  the next, and Point to tap something and say what to change. When the PC does not answer, the phone says so,
+  shows what it last knew, and comes back by itself.
+  Notifications (a session needs you, a turn ends, work stops, a limit clears, and
   three more that start off) go through the phone's push service, encrypted end to end. No account and
   no outside server; it works while this PC is on and Workwood is open. Inside WSL, the Windows window
   opens the port on Windows (Windows asks once) and passes connections through to the service. Set up

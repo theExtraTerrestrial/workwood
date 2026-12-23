@@ -1,7 +1,19 @@
-// Workwood's service worker on the phone: it only shows the notifications the PC sends (encrypted end to end) and opens
-// the session a tap is about. Nothing is cached: without the PC on the same Wi-Fi there is nothing to show.
-self.addEventListener('install', () => self.skipWaiting());
+// Workwood's service worker on the phone: it shows the notifications the PC sends (encrypted end to end), opens the
+// session a tap is about, and keeps one small page for when the PC cannot be reached (phone-asleep.html, which has
+// nothing of yours in it). The app itself always comes from the PC.
+const AWAY = '/phone-asleep.html', keep = () => caches.open('ww').then(c => c.add(AWAY)).catch(() => {});
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(keep()); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate' || new URL(e.request.url).pathname !== '/') return;
+  e.respondWith((async () => {
+    const page = fetch(e.request);
+    try {   // a PC that sleeps does not refuse, it stays silent
+      const r = await Promise.race([page, new Promise((_, no) => setTimeout(no, 6000))]);
+      e.waitUntil(keep()); return r;
+    } catch { return (await caches.match(AWAY)) || page; }
+  })());
+});
 
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch { m = { title: 'Workwood', body: e.data?.text() || '' }; }

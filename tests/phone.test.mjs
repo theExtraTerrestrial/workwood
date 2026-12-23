@@ -118,6 +118,10 @@ test('a phone may look and answer, not change Workwood or open a terminal; its k
   assert.deepEqual(me.body.kinds, { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false });
   for (const [p, b] of [['phone', null], ['phone/on', { on: false }], ['settings', { bypass: true }], ['sessions/' + sb.sessions.alphaLive + '/term', {}], ['open-editor', { sessionId: sb.sessions.alphaLive }], ['profiles/live/login', {}]])
     assert.equal((await api(key, p, b)).status, 403, p);
+  // of the settings, only a session's pin, and nothing along with it
+  assert.equal((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: true, bypass: true })).status, 403);
+  assert.deepEqual((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: true })).body.pinned, [sb.sessions.alphaLive]);
+  assert.deepEqual((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: false })).body.pinned, []);
   assert.equal((await api('test-token', 'sessions/' + sb.sessions.alphaLive)).status, 401, 'the desktop token is not a phone key');
   const local = await fetch(new URL('/api/sessions/' + sb.sessions.alphaLive, svc.address), { headers: { 'x-workwood-token': key } });
   assert.equal(local.status, 403);
@@ -366,7 +370,7 @@ function findChrome() {
   return null;
 }
 const chrome = findChrome();
-test('on the phone: tabs, a session full screen with the pill and its drawer, a new session, and this phone\'s settings', { skip: chrome ? false : 'no Chromium found' }, async () => {
+test('on the phone: tabs, a session full screen with the line under its box and its sheets, a new session, and this phone\'s settings', { skip: chrome ? false : 'no Chromium found' }, async () => {
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
   try {
@@ -384,38 +388,38 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`);
     await page.waitForSelector('html.ph[data-pt=home]');
     await page.click('#phAdd [data-padd-no]');   // Add to Home Screen: its own test below
-    // Servers, in the sessions list, opens the page over it; a tab leaves it
-    await page.click('[data-pt=sessions]'); await page.click('#bServers');
+    // Servers, on Home, opens the page over it; a tab leaves it
+    await page.click('#dash [data-phg=servers]');
     await page.waitForSelector('#srvpg:visible h1:has-text("No servers running")');
     await page.waitForSelector('#srvpg .sv-no:visible');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-servers.png' });
-    await page.click('[data-pt=home]'); await page.waitForSelector('#srvpg', { state: 'hidden' });
+    await page.click('#ptabs [data-pt=home]'); await page.waitForSelector('#srvpg', { state: 'hidden' });
     // a visit again: at the bare address, since one that names a session reopens it when Workwood's state comes in,
     // which can be after a tap on a tab (and hide the tabs under it)
     const fresh = async () => { await page.goto(page.url().split('#')[0]); await page.waitForSelector('html.ph[data-pt=home]'); };
-    assert.deepEqual(await page.locator('#ptabs button span').allTextContents(), ['Home', 'Sessions', 'New', 'Settings']);
+    assert.deepEqual(await page.locator('#ptabs button span').allTextContents(), ['Home', 'New', 'Sessions']);
     assert.equal(await page.locator('.composer').isVisible(), false, 'Home has no message box');
-    await page.waitForSelector('#dash .hs-lim');
-    // a session, full screen: back, the cache under the title, the pill
-    await page.click('[data-pt=sessions]');
+    await page.waitForSelector('#dash .s-lim');
+    // a session, full screen: back, where it works and the cache under the title, and the line under the box
+    await page.click('#ptabs [data-pt=sessions]');
     await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`);
     await page.waitForSelector('html[data-pt=session]');
     assert.equal(await page.locator('#ptabs').isVisible(), false);
     assert.ok(await page.locator('#phBack').isVisible());
     assert.match(await page.locator('#phCache').textContent(), /Warm|Cools in|Cache cold/);
-    await page.waitForFunction(() => /5h/.test(document.querySelector('#phPill').textContent));
-    assert.match(await page.locator('#phPill').textContent(), /5h.*34%/, 'the 5h window first, though the week is further along (41% vs 34%): it is not near its end');
-    // the composer: a one-line hint, the context ring beside the pill, which opens what fills the context
+    await page.waitForFunction(() => /5h/.test(document.querySelector('#phLine').textContent));
+    assert.match(await page.locator('#phLine').textContent(), /live.*5h 34%.*7d 41%/, 'the profile and both its limits, always');
+    // the composer: a one-line hint; the context's ring in the line, and what fills it from the sheet the line opens
     assert.equal(await page.locator('#input').getAttribute('placeholder'), 'Message the agent…');
-    await page.waitForSelector('#phCtx:not([hidden]) .ring');
-    await page.click('#phCtx');
+    await page.waitForSelector('#phLine .ring');
+    await page.click('#phLine'); await page.click('[data-dctx]');
     await page.waitForSelector('.phdr .pdh:has-text("What fills the context")');
     await page.mouse.click(195, 30);
     await page.waitForSelector('#phDim[hidden]', { state: 'attached' });
-    // dictating: +, the pill and the ring step aside; the round buttons keep their size
+    // dictating: + steps aside, the line stays; the round buttons keep their size
     await page.evaluate(() => { document.querySelector('#box').classList.add('rec'); document.querySelector('#voice').hidden = false; document.querySelector('#mic').classList.add('live'); });
     if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT + '-rec.png' }); }
-    for (const id of ['#bAttach', '#phPill', '#phCtx']) assert.equal(await page.locator(id).isVisible(), false, id + ' hides while dictating');
+    assert.equal(await page.locator('#bAttach').isVisible(), false); assert.equal(await page.locator('#phLine').isVisible(), true);
     for (const id of ['#send', '#mic', '#vCancel']) { const b = await page.locator(id).boundingBox(); assert.ok(b.width === b.height && b.width >= 36, id + ' stays round: ' + JSON.stringify(b)); }
     await page.evaluate(() => { document.querySelector('#box').classList.remove('rec'); document.querySelector('#voice').hidden = true; document.querySelector('#mic').classList.remove('live'); });
     if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT + '-idle.png' }); }
@@ -432,8 +436,8 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     fs.writeFileSync(wide, '<body style="margin:0"><div id="w" style="width:900px;height:40px;background:#c33"></div></body>');
     await page.evaluate(p => { addWork([{ path: p, name: 'wide.html', kind: 'page', v: 1 }]); showWork(p); }, wide);
     await page.waitForSelector('#pvw:not([hidden]) iframe.pvf');
-    assert.equal(await page.locator('#bExt').getAttribute('data-tip'), 'Fit the whole page');
-    await page.click('#bExt');
+    const fitIt = async () => { await page.click('#phPv'); await page.click('[data-act2=fit]'); };
+    await fitIt();
     const fit = await page.evaluate(() => { const f = document.querySelector('#stage .pvf').getBoundingClientRect(), st = document.querySelector('#stage').getBoundingClientRect(); return { fw: f.width, sw: st.width, fb: f.bottom, sb: st.bottom }; });
     assert.ok(Math.abs(fit.fw - fit.sw) < 1 && Math.abs(fit.fb - fit.sb) < 2, 'the scaled page fills the stage: ' + JSON.stringify(fit));
     assert.equal(await page.frameLocator('#stage iframe').locator('body').evaluate(b => innerWidth), 980);
@@ -451,13 +455,13 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await page.waitForFunction(f => document.querySelector('#pName').textContent !== f, second);
     assert.equal(await page.locator('#pName').textContent(), first, 'and back from the left edge');
     // Fit is remembered: the next visit opens the preview fitted
-    await fresh(); await page.click('[data-pt=sessions]'); await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('html[data-pt=session]'); await page.waitForFunction(() => !V.loading && V.items.length);
+    await fresh(); await page.click('#ptabs [data-pt=sessions]'); await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('html[data-pt=session]'); await page.waitForFunction(() => !V.loading && V.items.length);
     await page.evaluate(p => { addWork([{ path: p, name: 'wide.html', kind: 'page', v: 1 }]); showWork(p); }, wide);
     await page.waitForSelector('#pvw.fit iframe.pvf');
     assert.equal(await page.frameLocator('#stage iframe').locator('body').evaluate(b => innerWidth), 980);
-    await page.click('#bExt');
+    await fitIt();
     assert.equal(await page.frameLocator('#stage iframe').locator('body').evaluate(b => innerWidth) < 500, true, 'and back to the phone\'s width');
-    await fresh(); await page.click('[data-pt=sessions]'); await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('html[data-pt=session]'); await page.waitForFunction(() => !V.loading && V.items.length);
+    await fresh(); await page.click('#ptabs [data-pt=sessions]'); await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('html[data-pt=session]'); await page.waitForFunction(() => !V.loading && V.items.length);
     await page.evaluate(p => { addWork([{ path: p, name: 'wide.html', kind: 'page', v: 1 }]); showWork(p); }, wide);
     await page.waitForSelector('#pvw:not(.fit) iframe.pvf');
     // the phone's Back closes the preview and stays in the session; closed by its ×, Back is not spent on it
@@ -469,11 +473,10 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await page.click('#bClose');
     await page.waitForFunction(() => !history.state?.pane);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.pt), 'session');
-    // the drawer: a model picked shows in the pill; the context page
-    await page.click('#phPill');
+    // the sheet: a model picked shows in the line; the context page
+    await page.click('#phLine');
     await page.click('[data-dm="claude-opus-5-5"]');
-    assert.match(await page.locator('#phPill').textContent(), /Opus/);
-    assert.ok(await page.locator('[data-dho]').isVisible(), 'Continue in a new session is one tap from the open drawer');
+    assert.match(await page.locator('#phLine').textContent(), /Opus/);
     await page.click('[data-dctx]');
     await page.waitForSelector('.phdr .pdh:has-text("What fills the context")');
     await page.click('[data-dback]');
@@ -495,21 +498,22 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await swipe(rb.x + rb.width - 20, rb.y + rb.height / 2, rb.y + rb.height / 2, 10, rb.x + 20);
     await page.waitForSelector(row, { state: 'detached' });
     assert.ok(await page.locator('html[data-pt=sessions]').count(), 'the swipe is not a tap that opens it');
-    await fresh(); await page.click('[data-pt=sessions]');
+    await fresh(); await page.click('#ptabs [data-pt=sessions]');
     await page.waitForSelector(`.sess[data-id="${sb.sessions.alphaLive}"]`);
     assert.equal(await page.locator(row).count(), 0);
-    // and from inside a session, in its drawer; it goes back to the list
+    // and from inside a session, in its ⋯, where the handoff is too; it goes back to the list
     await page.click(`.sess[data-id="${sb.sessions.betaFable}"]`);
     await page.waitForSelector('html[data-pt=session]');
-    await page.click('#phPill');
+    await page.click('#phMore');
+    assert.ok(await page.locator('[data-dho]').isVisible());
     await page.click('[data-ddone]');
     await page.waitForSelector('html[data-pt=sessions]');
     assert.equal(await page.locator(`.sess[data-id="${sb.sessions.betaFable}"]`).count(), 0);
-    // a new session: the sentence under the box
-    await page.click('[data-pt=new]');
+    // a new session: its projects over the box
+    await page.click('#ptabs [data-pt=new]');
     await page.waitForSelector('html[data-pt=new]');
-    assert.equal(await page.locator('#hello').textContent(), 'What are we working on?');
-    assert.match(await page.locator('#phSum').textContent(), /alpha on live/);
+    assert.equal(await page.locator('#phPick h1').textContent(), 'What should the agent do?');
+    assert.match(await page.locator('#pProject').textContent(), /alpha/); assert.match(await page.locator('#phLine').textContent(), /live/);
     // here too: swipe up on the box (its text in focus) opens the drawer, and it pulls down to close
     await page.focus('#input');
     const nbox = await page.locator('#box').boundingBox();
@@ -519,7 +523,8 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await swipe(195, top + 8, top + 500, 10);
     await page.waitForSelector('#phDim[hidden]', { state: 'attached' });
     // this phone's settings: a notification kind switched on reaches the PC
-    await page.click('[data-pt=settings]');
+    await page.goBack(); await page.waitForSelector('html[data-pt=sessions]');
+    await page.click('#ptabs [data-pt=home]'); await page.click('#dash [data-phg=settings]');
     await page.click('[data-pkind=near]');
     await until(async () => (await svc.call('phone')).body.phones.some(p => p.kinds.near), 'the kind to be saved');
     // the desktop is untouched
@@ -527,6 +532,78 @@ test('on the phone: tabs, a session full screen with the pill and its drawer, a 
     await desk.waitForSelector('#list .sess');
     assert.equal(await desk.evaluate(() => document.documentElement.classList.contains('ph')), false);
     assert.equal(await desk.locator('#ptabs').count(), 0);
+  } finally { await browser.close(); }
+});
+
+test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one step, a point goes with a message, and a PC that is gone is said', { skip: chrome ? false : 'no Chromium found' }, async () => {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
+  try {
+    const asked = (await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text: 'PERMISSION to go on' })).body.sessionId;
+    const code = new URL((await svc.call('phone')).body.url).searchParams.get('pair');
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true });
+    const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    await page.addInitScript(more => { if (self !== top) return; sessionStorage.setItem('ww.addAsked', '1'); localStorage.setItem('ww.more', more); }, JSON.stringify({ [sb.projects.alpha]: 1, [sb.projects.beta]: 1 }));
+    const cdp = await ctx.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const sweep = async (x, y, x2) => { await touch('touchStart', [{ x, y }]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [{ x: x + (x2 - x) * i / 8, y }]); await page.waitForTimeout(16); } await touch('touchEnd', []); };
+    const at = k => page.waitForSelector(`html[data-pt=${k}]`), state = () => new Promise((resolve, reject) => {
+      fetch(new URL('/api/events?token=test-token', svc.address)).then(async r => {
+        const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) { const { value, done } = await reader.read(); if (done) throw new Error('no state'); buf += dec.decode(value, { stream: true }); const m = buf.match(/event: state\ndata: (.*)\n\n/); if (m) { reader.cancel(); return resolve(JSON.parse(m[1])); } }
+      }).catch(reject);
+    });
+    await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`); await at('home');
+    // a command is allowed on Home, which stays Home
+    await page.click(`.phneed[data-sid="${asked}"] [data-nact=allow]`);
+    await until(async () => (await state()).sessions.find(s => s.id === asked).status !== 'wait', 'the command to be allowed');
+    await page.waitForSelector(`.phneed[data-sid="${asked}"]`, { state: 'detached' }); await at('home');
+    // a question whose options are all pages shows them on Home; one that names a file outside the project does not
+    const ask = async text => (await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text })).body.sessionId;
+    const pics = await ask('MOCKUP then ASK'), other = await ask('POINTED pick one');
+    await page.waitForSelector(`.phneed[data-sid="${other}"] [data-nopt]`); assert.equal(await page.locator(`.phneed[data-sid="${other}"] .phpic`).count(), 0);
+    assert.deepEqual(await page.locator(`.phneed[data-sid="${pics}"] .phpic b`).allInnerTexts(), ['Light', 'Dark']);
+    // a tap opens the question with that one chosen, and answers nothing yet
+    await page.click(`.phneed[data-sid="${pics}"] [data-phpick="1"]`); await at('session'); await page.waitForSelector('#qcard .qopt.pic.on:has-text("Dark")');
+    assert.equal((await state()).sessions.find(s => s.id === pics).status, 'wait');
+    await page.click('#phBack'); await at('home');
+    // a short swipe shows Pin and Done, which stay through a redraw; at the PC the pin is there too
+    await page.click('#ptabs [data-pt=sessions]');
+    const row = page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`), half = async () => { await row.waitFor(); await row.evaluate(el => el.scrollIntoView({ block: 'center' })); const b = await row.boundingBox(); await sweep(b.x + b.width - 20, b.y + 20, b.x + b.width - 140); };
+    await half(); await page.waitForSelector('.phund [data-phdone]'); await page.evaluate(() => render());
+    await page.click('.phund [data-phpin]');
+    await until(async () => (await state()).prefs.pinned.includes(sb.sessions.alphaLive), 'the pin');
+    await half(); await page.click('.phund [data-phdone]'); await row.waitFor({ state: 'detached' });
+    await page.click('[data-dtundo]'); await row.waitFor();
+    // the search looks through every session
+    await page.fill('#phQ', 'no such thing'); await page.waitForSelector('#list .none'); await page.fill('#phQ', '');
+    // Back: the sheet, then the session, then the screen it was opened from
+    await row.click(); await at('session'); await page.waitForFunction(() => !V.loading && V.items.length);
+    await page.click('#phLine'); await page.waitForSelector('#phDim:not([hidden])');
+    await page.goBack(); await page.waitForSelector('#phDim[hidden]', { state: 'attached' }); await at('session');
+    // a page pointed at: the box comes under it, and sending goes back to the conversation, not past it
+    const made = ['one', 'two'].map(n => { const p = path.join(sb.projects.alpha, n + '.html'); fs.writeFileSync(p, `<!doctype html><meta name="viewport" content="width=device-width"><h1>Page ${n}</h1>`); return { path: p, name: n + '.html', kind: 'page', v: 1 }; });
+    await page.evaluate(l => { addWork(l); showWork(l[0].path); }, made);
+    await page.frameLocator('#stage iframe').locator('h1').waitFor(); await page.waitForTimeout(300);
+    const st = await page.locator('#stage').boundingBox(), name = () => page.locator('#pName').textContent(), was = await name();
+    await sweep(320, st.y + 200, 80);   // the page tells of the swipe
+    await page.waitForFunction(n => document.querySelector('#pName').textContent !== n, was);
+    await page.frameLocator('#stage iframe').locator('h1').waitFor(); await page.waitForTimeout(300);
+    await page.click('#bPoint'); const h = await page.frameLocator('#stage iframe').locator('h1').boundingBox(); await page.touchscreen.tap(h.x + 40, h.y + h.height / 2);
+    await page.waitForSelector('#atts .ptr:has-text("Page")');
+    assert.ok(await page.locator('#panel').isVisible() && await page.locator('#input').isVisible());
+    await page.fill('#input', 'Make it green'); await page.click('#send');
+    await page.waitForSelector('#panel[hidden]', { state: 'attached' }); await page.waitForTimeout(300); await at('session');
+    await page.click('#phBack'); await at('sessions');
+    // settings, over Home; the look is this phone's own
+    await page.click('#ptabs [data-pt=home]'); await page.click('#dash [data-phg=settings]'); await at('settings');
+    await page.click('[data-pth=light]'); assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+    await page.click('#phBack'); await at('home');
+    // the PC does not answer: Home says so, and what it knew is there for the page the service worker keeps
+    await page.route('**/phone/ping', r => r.abort()); await page.evaluate(() => { WW.live.close(); phLost(WW.live); });
+    await page.waitForSelector('.phsay h1:has-text("Can’t reach your PC")'); await page.waitForSelector('.s-was .phr');
+    await page.unroute('**/phone/ping'); await page.waitForSelector('.phsay h1:has-text("reach")', { state: 'detached', timeout: 15000 });
+    await page.route('**/phone/ping', r => r.abort()); await page.goto(`https://127.0.0.1:${INNER}/phone-asleep.html`);
+    await page.waitForSelector('.r b'); assert.match(await page.locator('h1').textContent(), /reach your PC/);
   } finally { await browser.close(); }
 });
 
@@ -558,8 +635,8 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
     await page.waitForSelector('#phStrip:not([hidden])');
     await page.reload(); await page.waitForSelector('html.ph[data-pt=home]'); await page.waitForSelector('#phStrip:not([hidden])');
     assert.equal(await page.locator('#phAdd').isHidden(), true, 'asked once per visit, not on every reload');
-    await page.click('[data-pt=sessions]'); assert.equal(await page.locator('#phStrip').isVisible(), false, 'the strip is on Home only');
-    await page.click('[data-pt=home]');
+    await page.click('#ptabs [data-pt=sessions]'); assert.equal(await page.locator('#phStrip').isVisible(), false, 'the strip is on Home only');
+    await page.click('#ptabs [data-pt=home]');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-add-strip.png' });
     // its Add, with no offer from Chrome, brings back how
     await page.click('#phStrip [data-padd-strip]');
@@ -578,7 +655,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-added.png' });
     await page.click('#phAdd [data-padd-keep]');
     await page.waitForSelector('#phAdd[hidden]', { state: 'attached' });
-    await page.click('[data-pt=settings]');
+    await page.click('#dash [data-phg=settings]');
     assert.match(await page.locator('#phSet').textContent(), /Added\. Open it from your Home Screen/);
     // iPhone: Share › Add to Home Screen
     const ios = await open({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
@@ -587,7 +664,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
     if (process.env.SHOT) await ios.screenshot({ path: process.env.SHOT + '-add.png' });
     // opened from the Home Screen: neither
     const app = await open({}, () => { Object.defineProperty(navigator, 'standalone', { value: true }); });
-    await app.waitForSelector('#dash .hs-lim'); await app.waitForTimeout(200);
+    await app.waitForSelector('#dash .s-lim'); await app.waitForTimeout(200);
     assert.equal(await app.locator('#phAdd').isHidden(), true); assert.equal(await app.locator('#phStrip').isHidden(), true);
   } finally { await browser.close(); }
 });

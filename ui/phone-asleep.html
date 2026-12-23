@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Workwood</title>
+<!-- Shown on the phone when Workwood is opened and the PC does not answer (see sw.js). What it lists is what the app
+     left on this phone the last time it was open; it goes back to the app by itself once the PC answers. -->
+<style>
+:root{--page:#191e25;--card:#232a33;--text:#e9edf2;--dim:#bac3cf;--ln:200 220 245;--sky:linear-gradient(#141b38,#3a2b4c 58%,#191e25);--tl:.48;--tc:.09;color-scheme:dark}
+:root[data-theme=light]{--page:#ebeff4;--card:#f7f9fb;--text:#1c232c;--dim:#47515e;--ln:28 40 56;--sky:linear-gradient(#b9cfe6,#e6d6d6 60%,#ebeff4);--tl:.52;--tc:.11;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 16px) 12px 32px;background:var(--page);color:var(--text);font:400 15px/1.4 system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:absolute;inset:0 0 auto;height:300px;background:var(--sky);opacity:.8;z-index:-1}
+h1{padding:0 4px 16px;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-.015em}
+h2{padding:20px 4px 8px;font-size:13px;font-weight:500;color:var(--dim)}
+.c{background:var(--card);border-radius:14px;overflow:hidden}.c p{padding:14px}.c small{display:block;margin-top:2px;font-size:13px;color:var(--dim)}
+.r{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px}.r+.r{border-top:1px solid rgb(var(--ln)/.12)}
+.r span{flex:1;min-width:0}.r b,.r small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r b{font-weight:500}
+.r i{width:20px;height:20px;border-radius:5px;flex:none;font:600 11px/20px system-ui,sans-serif;text-align:center;color:#fff;background:oklch(var(--tl) var(--tc) var(--h))}
+</style></head><body>
+<h1>Can’t reach your PC</h1>
+<div class="c"><p>It may be asleep, or this phone is not on your home Wi-Fi.<small>Workwood opens by itself once the PC answers.</small></p></div>
+<div id="l"></div>
+<script>
+let s=null;try{s=JSON.parse(localStorage.getItem('ww.phSnap'))}catch{}
+const t=localStorage.getItem('ww.theme')||'dark';document.documentElement.dataset.theme=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;
+if(s?.l?.length){const add=(p,n,x,c)=>{const e=document.createElement(n);if(x)e.textContent=x;if(c)e.className=c;p.append(e);return e},L=document.getElementById('l');
+  add(L,'h2','As it was '+new Date(s.at).toLocaleString([],Date.now()-s.at<72e6?{hour:'2-digit',minute:'2-digit'}:{weekday:'short',hour:'2-digit',minute:'2-digit'}));
+  const c=add(L,'div','','c');for(const x of s.l){const r=add(c,'div','','r');add(r,'i',(x.p||'?')[0].toUpperCase()).style.setProperty('--h',x.h);const w=add(r,'span');add(w,'b',x.t);if(x.s)add(w,'small',x.s)}}
+const ping=async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),4000);if((await fetch('/phone/ping',{signal:c.signal,cache:'no-store'})).ok)return location.reload()}catch{}setTimeout(ping,3000)};
+setTimeout(ping,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ping()});
+</script></body></html>

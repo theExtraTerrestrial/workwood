@@ -376,8 +376,10 @@ const askOf = p => {
   return { id: p.id, kind: p.kind,
     what: p.kind === 'permission' ? clip(p.input?.command || p.input?.file_path || p.input?.notebook_path || p.input?.url || '', 120) : '',
     ...(p.kind === 'permission' && (!whole || whole.length > 120) ? { cut: true } : {}),
-    ...(q ? { q: q.question, ...(!q.multiSelect && q.options.length <= 4 ? { opts: q.options.map(o => o.label) } : {}) } : {}) };   // whole: the answer is keyed by them
+    ...(q ? { q: q.question, ...(!q.multiSelect && q.options.length <= 4 ? { opts: q.options.map(o => o.label), ...picsOf(p.shown?.[0]) } : {}) } : {}) };   // whole: the answer is keyed by them
 };
+// The picture or page each option names as its preview, when every one of them does: the phone's Home shows them.
+const picsOf = files => files?.length > 1 && files.every(f => f && ['page', 'image'].includes(previewKind(f))) ? { pics: files.map(f => ({ path: f, kind: previewKind(f) })) } : {};
 const waitingLine = p => !p ? 'Waiting for you'
   : p.kind === 'question' ? (p.input.questions.length === 1 ? '1 question for you' : `${p.input.questions.length} questions for you`)
   : p.kind === 'plan' ? 'Plan ready for review'
@@ -855,6 +857,7 @@ async function api(req, res, url, who = null) {
     await srvChanged(); return send(res, 200, { ok: true });
   }
   if (parts[0] === 'settings') {
+    if (who && (typeof b.pin !== 'string' || Object.keys(b).some(k => k !== 'pin' && k !== 'on'))) return send(res, 403, { error: 'Not from the phone. Use Workwood on the PC for this.' });   // a phone may pin a session, nothing else here
     if ('defaultProfile' in b) prefs.defaultProfile = state.profiles.some(p => p.name === b.defaultProfile) ? b.defaultProfile : null;
     if ('doneDays' in b) prefs.doneDays = [0, 1, 3, 7, 14, 30].includes(+b.doneDays) ? +b.doneDays : 7;
     if ('bypass' in b) prefs.bypass = b.bypass === true;
@@ -1350,7 +1353,7 @@ function phoneMayNot(method, parts) {
   if (parts[0] === 'sessions' && ['term', 'terminal', 'delete', 'rewind', 'unrewind'].includes(parts[2])) return true;
   if (parts[0] === 'profiles') return parts[2] === 'login' || (method !== 'GET' && parts[2] !== 'dismiss');
   if (parts[0] === 'voice' && parts[1] === 'better') return true;
-  return ['settings', 'open-editor', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
+  return ['open-editor', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
 }
 function endPhone(id) { for (const [res, pid] of phoneClients) if (pid === id) try { res.end(); } catch {} viewing.delete(id); }
 async function phoneApi(req, res, parts, who) {
@@ -1423,6 +1426,7 @@ async function phoneHandler(req, res) {
     if (p === '/phone/ping') { res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end('ok'); }
     if (ICONS[p]) { res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' }); return res.end(await fs.readFile(path.join(UI, ICONS[p]))); }
     if (p === '/sw.js') { res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-store', 'service-worker-allowed': '/' }); return res.end(await fs.readFile(path.join(UI, 'sw.js'))); }
+    if (p === '/phone-asleep.html') { res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }); return res.end(await fs.readFile(path.join(UI, 'phone-asleep.html'))); }   // kept by sw.js, for when this PC cannot be reached
     if (p === '/manifest.webmanifest') {
       const i = url.searchParams.get('i'), start = /^[\w-]{10,40}$/.test(i || '') ? '/?pair=' + i : '/';
       res.writeHead(200, { 'content-type': 'application/manifest+json', 'cache-control': 'no-store' });

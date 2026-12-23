@@ -97,6 +97,11 @@
     say({ t: 'pic', n, data });
   }, true);
   addEventListener('keydown', e => { if (on && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); set(false); say({ t: 'off' }); } }, true);
+  // A finger that sweeps sideways, where nothing scrolls that way and the page did nothing with it: on the phone that is the next preview
+  let s0 = null; const wide = e => { for (; e && e !== document; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && (whole(e) || /auto|scroll/.test(getComputedStyle(e).overflowX))) return true; return false; };
+  addEventListener('touchstart', e => { s0 = e.touches.length === 1 && !on && !e.target.closest?.('input,textarea,select,canvas') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), e: e.target } : null; }, { passive: true });
+  addEventListener('touchend', e => { const a = s0; s0 = null; if (!a || on || e.defaultPrevented || (visualViewport?.scale || 1) > 1.02) return; const p = e.changedTouches[0], dx = p.clientX - a.x, dy = p.clientY - a.y;
+    if (Math.abs(dx) > innerWidth * .18 && Math.abs(dx) > 2 * Math.abs(dy) && performance.now() - a.t < 700 && !wide(a.e)) say({ t: 'swipe', d: dx < 0 ? 1 : -1 }); }, { passive: true });
   let cur = null; function set(v) { on = v; hot = null; if (v && !cur) { cur = document.createElement('style'); cur.textContent = '*{cursor:crosshair!important}'; (document.head || document.documentElement).append(cur); } else if (!v && cur) { cur.remove(); cur = null; } soon(); }
 
   addEventListener('message', e => {

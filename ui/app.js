@@ -2474,7 +2474,7 @@ function renderSettings(){
 const settingTabs=n=>{$('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${n?n[i]?'':'mut':i===stab?'on':''}">${svg(SETIC[i])}<span>${STABS[i]}</span>${n?.[i]?`<small>${n[i]}</small>`:''}</button>`).join('')};
 function fillTab(tab,pg){
   const pf=A.prefs||{};
-  if(tab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}
+  if(tab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}${ENV.list.length>1?`<div class="srow"><span>Where sessions run<small data-envsay>${esc(envSay())}</small></span><div class="seg2">${ENV.list.map(x=>`<button data-env="${esc(x.id)}" class="${x.id===ENV.cur?'on':''}" data-tip="${esc(x.detail||'')}">${esc(x.label)}</button>`).join('')}</div></div>`:''}
     <div class="lgrp">Project folders</div>${(A.folders||[]).map(f=>`<div class="srow"><span class="mono">${esc(short(f))}</span>${pf.folders?.length?`<button class="ib" data-fdel="${esc(f)}" data-tip="Take it off the list" data-tip-d="Nothing on the disk is touched.">${svg('x')}</button>`:'<span class="sstate">Default</span>'}</div>`).join('')}
     <div class="srow"><input class="sval sin mono" id="sFolders" spellcheck="false" autocomplete="off" aria-label="Add a folder" placeholder="Add a folder, like ~/code"><button class="sval" id="sFadd">Add</button>${window.workwood?.pickFolder?'<button class="sval" id="sBrowse">Browse…</button>':''}</div>
     <div class="cap2">Every folder inside these shows as a project.</div>`;
@@ -2506,7 +2506,7 @@ function fillTab(tab,pg){
 /* ---------- find a setting (design/round120.html) ----------
    What it finds are the tabs' own rows, built as their tab builds them, so each works right there. Every word must begin a
    word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
-const SFMORE={'Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
+const SFMORE={'Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
@@ -2725,20 +2725,23 @@ function renderCcUpd(){
   const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-c="later" data-tip="${v.k==='done'?'Close':'Later'}">${svg('x')}</button>`}</div><div class="ud">${esc(v.d)}</div><div class="ub">${btns}</div>`;
   fill(el,html);el.dataset.k=v.k;el.dataset.v=v.v||'';
 }
-$('ccupd').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;
+// On Home the same news has the same buttons, so what changes one redraws the other.
+const updNews=()=>{renderUpd();renderHome()};
+function ccAct(k){
   if(k==='go')ccUpdate();else if(k==='show')openSettings(3);
-  else if(k==='later'){CCU.later=$('ccupd').dataset.v||'';localStorage.setItem('ww.ccLater',CCU.later);renderCcUpd()}};
+  else if(k==='later'){CCU.later=$('ccupd').dataset.v||'';localStorage.setItem('ww.ccLater',CCU.later);renderCcUpd();renderHome()}}
+$('ccupd').onclick=e=>{const b=e.target.closest('[data-c]');if(b)ccAct(b.dataset.c)};
 async function doUpdate(){
-  U.busy=true;U.err='';renderUpd();
-  try{await api('update/apply',{})}catch(e){U.busy=false;U.err=e.message;renderUpd();return}
+  U.busy=true;U.err='';updNews();
+  try{await api('update/apply',{})}catch(e){U.busy=false;U.err=e.message;updNews();return}
   if(canRestart())try{await window.workwood.restart();return}catch{}   // the window goes away and comes back updated
-  U.busy=false;renderUpd();
+  U.busy=false;updNews();
 }
 function updAct(k){
   const u=A.update||{};
   if(k==='go')doUpdate();
   else if(k==='restart')window.workwood.restart().catch(()=>{});
-  else if(k==='later'){U.err='';U.later=u.head||'-';localStorage.setItem('ww.updLater',U.later);renderUpd()}
+  else if(k==='later'){U.err='';U.later=u.head||'-';localStorage.setItem('ww.updLater',U.later);updNews()}
   else if(k==='show')openSettings(3);
 }
 $('upd').onclick=e=>{const b=e.target.closest('[data-u]');if(b)updAct(b.dataset.u)};
@@ -2962,6 +2965,7 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='getread'){try{VS=await api('voice/read',{});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='getspeech'){try{VS=await api('voice/better',{});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='speech'){try{A.prefs=await api('settings',{speech:A.prefs?.speech==='turbo'?'small':'turbo'});VS=null;renderSettings()}catch(err){oops(err.message)}return}
+  {const ev=e.target.closest('[data-env]');if(ev)return envGo(ev.dataset.env)}
   if(s?.dataset.set==='login'){await setLogin(!loginOn);renderSettings()}
   if(s?.dataset.set==='phone'){try{PH=await api('phone/on',{on:!PH?.on});renderSettings()}catch(err){oops(err.message)}return}
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
@@ -2998,21 +3002,13 @@ $('spage').onchange=async e=>{
   e.target.blur();
 };
 
-/* ---------- Windows window only: where sessions run, Windows or WSL ---------- */
-/* ---------- where sessions run: a quiet word after the sidebar title, with the two places in a menu ---------- */
-{const e=window.workwood?.env;if(e&&e.list.length>1){
-  let st={};const cur=e.list.find(x=>x.id===e.current)||e.list[0];
-  const need=()=>{const o=Object.values(st);return o.some(s=>s.wait)?'wait':o.some(s=>s.work)?'work':''};
-  const draw=()=>{const n=need(),w=Object.values(st).reduce((k,s)=>k+(s.wait||0),0);
-    $('envl').innerHTML=`· ${esc(cur.label)}${svg('chev-d')}${n?`<i class="edot ${n}"></i>`:''}`;
-    $('envl').dataset.tip=n==='wait'?`${w} session${w>1?'s':''} on the other side waiting for you`:n?'An agent on the other side is working':'Where sessions run';
-    $('emenu').innerHTML=e.list.map(x=>{const s=st[x.id];
-      return `<button data-env="${esc(x.id)}">${x.id===cur.id?svg('check','ck'):'<i class="ck"></i>'}<b>${esc(x.label)}<small>${esc(x.detail||'')}</small></b>${s?.wait?`<span><i class="edot wait"></i>${s.wait} waiting</span>`:s?.work?`<span><i class="edot work"></i>${s.work} working</span>`:''}</button>`}).join('')};
-  $('envl').hidden=false;draw();
-  $('envl').onclick=ev=>{ev.stopPropagation();const was=$('emenu').hidden;closePops();hideTip();if(was){const r=$('envl').getBoundingClientRect(),m=$('emenu');m.hidden=false;m.style.left=r.left+'px';m.style.top=(r.bottom+6)+'px'}};
-  $('emenu').onclick=ev=>{ev.stopPropagation();const b=ev.target.closest('[data-env]');if(!b)return;closePops();if(b.dataset.env!==cur.id)window.workwood.setEnv(b.dataset.env)};
-  // Told by the window every few seconds: is an agent on the other side working, or waiting for you?
-  window.workwood.onEnvStatus?.(now=>{st=now||{};draw()})}}
+/* ---------- Windows window only: where sessions run, Windows or WSL. Chosen in Settings, General; a session that waits
+   for you on the other side is news on Home. The window says every few seconds how things stand there. ---------- */
+const ENV={list:window.workwood?.env?.list||[],cur:window.workwood?.env?.current,st:{}};
+const envWaits=()=>ENV.list.filter(x=>x.id!==ENV.cur&&ENV.st[x.id]?.wait).map(x=>({...x,n:ENV.st[x.id].wait}));
+const envSay=()=>ENV.list.filter(x=>x.id!==ENV.cur).map(x=>{const s=ENV.st[x.id];return s?.wait?`${x.label}: ${s.wait} waiting for you.`:s?.work?`${x.label}: ${s.work} working.`:''}).filter(Boolean).join(' ')||'What runs on the other side goes on when you switch.';
+const envGo=id=>{if(id!==ENV.cur)window.workwood.setEnv(id)};
+if(ENV.list.length>1)window.workwood.onEnvStatus?.(now=>{if(JSON.stringify(now||{})===JSON.stringify(ENV.st))return;ENV.st=now||{};renderHome();const e=$('spage').querySelector('[data-envsay]');if(e)e.textContent=envSay()});
 
 /* ---------- sidebar width: full, or a strip of project tiles when room is short or you ask for it ---------- */
 const RZ={side:{min:200,max:420,strip:150,def:296},panel:{min:340,conv:480}};
@@ -3437,7 +3433,7 @@ function placePop(m){
   m.classList.remove('down');m.style.maxHeight='';if(PHONE||!m.closest('.composer'))return;
   const b=m.parentElement.getBoundingClientRect(),pg=$('main').getBoundingClientRect(),up=b.top-pg.top-16,below=pg.bottom-b.bottom-16;
   m.classList.toggle('down',m.offsetHeight>up&&below>up);m.style.maxHeight=Math.min(innerHeight*.6,Math.max(m.classList.contains('down')?below:up,160))+'px'}
-function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('emenu').hidden=true;$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('srvs').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
+function closePops(){document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('srvs').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
@@ -4091,19 +4087,43 @@ function timeView(){
   const leg=TV.scale==='30'&&a&&rows.length?`<span class="hleg">Less${[0,1,2,3,4].map(i=>`<i class="c l${i}"></i>`).join('')}More</span>`:'';
   return [['tbar',`<section class="hs">${bar}</section>`],['tstats',`<section class="hs"><div class="hstats">${stats.join('')}</div></section>`],hsec('tbody',TV.scale==='30'?'Messages per day':'Stretches of work',leg,body)];
 }
+// What is new that is about no session here (design/round123.html): an update, a profile that is signed out, a session
+// waiting on the other side. Sessions have their cards, on the Wall too. `need`: it waits for you; `id`: what makes it this news.
+function homeNews(){
+  const out=[],u=updView(),c=ccView(),b=(t,d,p)=>`<button class="wlb ${p?'p':'q'}" ${d}>${esc(t)}</button>`,spin='<i class="spin"></i>';
+  for(const p of A.profiles)if(p.lapsed||p.failed==='expired'||p.failed==='signin')out.push({id:'out:'+p.name,need:true,ic:'user',t:p.name+' is signed out',d:'Its sessions pause until you sign in again.',b:b('Sign in',`data-signin="${esc(p.name)}"`,1)});
+  for(const x of envWaits())out.push({id:'env:'+x.id,need:true,ic:'chat',t:`${plural(x.n,'session')} in ${x.label} ${x.n>1?'need':'needs'} you`,d:'Switching shows them. What runs here goes on.',b:b('Switch to '+x.label,`data-env="${esc(x.id)}"`,1)});
+  if(u){const go=canRestart()?'Restart':'Update',titles=(A.update?.titles||[]).join(' · ');
+    out.push({id:u.k==='going'?null:`upd:${u.k==='busy'?'ready':u.k}:${A.update?.head||''}`,bad:u.k==='fail',ic:u.k==='fail'?'alert':'up',t:u.t,d:u.k==='ready'&&titles?`${u.d}: ${titles}`:u.d,
+      b:u.k==='going'?spin:b('Later','data-u="later"')+(u.k==='fail'?b('Show','data-u="show"',1):u.k==='done'?(canRestart()?b('Restart','data-u="restart"',1):''):b(u.k==='busy'?go+' anyway':go,'data-u="go"',1))})}
+  if(c)out.push({id:c.k==='going'?null:`cc:${c.k}:${c.v}`,bad:c.k==='fail',ic:c.k==='fail'?'alert':'up',t:c.t,d:c.d,b:c.k==='going'?spin:c.k==='done'?b('OK','data-c="later"'):b('Later','data-c="later"')+(c.k==='fail'?b('Show','data-c="show"'):'')+b('Update','data-c="go"',1)});
+  return out}
+// The mark on the Wall's Home button: news Home has not shown yet. A profile signed in again, or nobody waiting on the
+// other side any more, is forgotten, so the next time is news again.
+const NEWS=(()=>{let l=[];try{l=JSON.parse(localStorage.getItem('ww.homeSeen')||'[]')}catch{}return new Set(Array.isArray(l)?l:[])})();
+function newsSeen(looked){
+  const n=homeNews().filter(x=>x.id),ids=new Set(n.map(x=>x.id)),was=[...NEWS].join();
+  for(const id of [...NEWS])if(!ids.has(id)&&(id.startsWith('env:')&&ENV.st[id.slice(4)]||id.startsWith('out:')&&A.ready&&!A.profiles.some(p=>'out:'+p.name===id&&p.reading)))NEWS.delete(id);
+  if(looked)for(const id of ids)NEWS.add(id);
+  if([...NEWS].join()!==was)localStorage.setItem('ww.homeSeen',JSON.stringify([...NEWS].slice(-30)));
+  return n.filter(x=>!NEWS.has(x.id))}
+const newsCard=()=>`<section class="hcd h-news" aria-label="News">${homeNews().map(x=>`<div class="hr ${x.need?'need':x.bad?'bad':''}"><span class="hni">${svg(x.ic)}</span><span class="gx"><b>${esc(x.t)}</b><small data-tip="${esc(x.d)}">${esc(x.d)}</small></span><span class="hnb">${x.b}</span></div>`).join('')}</section>`;
 function renderHome(){
   const on=isHome(),d=$('dash');
   d.hidden=!on;$('dseg').hidden=$('hset').hidden=!on;$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
   if(!on||inWall()||PHONE&&phScreen()!=='home')return;
   $('dseg').innerHTML=PHONE?'':`<button data-hv="wall" data-tip="Wall" data-tip-d="Sessions side by side, over a scene.">${svg('panes')}Wall</button>`;
-  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
   patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
+  if(!PHONE&&!PANE&&!document.hidden)newsSeen(true);
 }
 $('dseg').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;setHome(b.dataset.hv)};
 $('dash').onclick=async e=>{
   const t=e.target;
+  const nw=t.closest('.h-news');if(nw){const b=t.closest('button');if(!b)return;hideTip();const d=b.dataset;
+    if(d.u)updAct(d.u);else if(d.c)ccAct(d.c);else if(d.env)envGo(d.env);else if(d.signin){openSettings(1,d.signin);startLogin(d.signin)}return}
   if(t.closest('[data-limrefresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderHome();return}
   const an=t.closest('[data-nact],[data-nopt]');if(an){const x=A.sessions.find(x=>x.id===an.closest('[data-sid]').dataset.sid);if(x)answerHere(x,an);return}
   const pr=t.closest('[data-prof]');if(pr){if(PHONE)return;hideTip();openSettings(STABS.indexOf('Profiles'),pr.dataset.prof);return}
@@ -4257,6 +4277,11 @@ function wallShow(id,{at,rep}={}){
 function wallDrop(id){
   const p=wallPane(id);if(!p)return;tellPane(p,w=>w.bye());p.el.remove();WL.panes=WL.panes.filter(x=>x!==p);WL.pins.delete(id);
   if(WL.big===id)WL.big=null;if(WL.over===id)WL.over=null;if(WL.foc===id)WL.foc=WL.panes.at(-1)?.id??null;wallKeep();renderWall();pcReport()}
+// All of them at once, for a look at the background; Undo puts them back as they stood.
+function wallClear(){
+  const ids=WL.panes.map(p=>p.id),pins=[...WL.pins],foc=WL.foc;if(!ids.length)return;
+  for(const id of ids)wallDrop(id);
+  wallSay(ids.length>1?`${ids.length} sessions closed`:'Session closed',()=>{for(const id of ids)wallShow(id);for(const id of pins)if(wallPane(id))WL.pins.add(id);if(wallPane(foc))wallShow(foc);else renderWall()})}
 // A sliding change of places: each element starts from where it was seen and goes to where it now stands.
 const wallGlide=(was,els,key)=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   for(const e of els){const x=was.get(key(e));if(x==null)continue;e.glide?.cancel();const d=x-e.getBoundingClientRect().left;if(Math.abs(d)>1)e.glide=e.animate([{transform:`translateX(${d}px)`},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}};
@@ -4356,10 +4381,11 @@ function wallDock(){
 const wlRing=n=>`<svg class="wlring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${n} 100"/></svg>`;
 function wallTop(){
   const k=window.Scenes?.kind,sc=window.Scenes?.sc,free=!WL.panes.length,play=k==='pond'&&sc?.playing?.();
-  const h=`<div class="wlpill"><button class="wlt" data-whome>${svg('home')}<span class="wd">Home</span></button></div>`
+  const nw=newsSeen(),h=`<div class="wlpill"><button class="wlt" data-whome${nw.length?` data-tip="New on Home" data-tip-d="${esc(nw.map(x=>x.t).join(' · '))}" aria-label="Home. New: ${esc(nw.map(x=>x.t).join(', '))}"`:''}>${svg('home')}<span class="wd">Home</span>${nw.length?`<i class="wpip ${nw.some(x=>x.need)?'need':''}"></i>`:''}</button></div>`
     +(A.profiles.length?`<div class="wlpill lims">${A.profiles.slice(0,5).map(p=>{const out=lpOut(p),bk=out&&lpBack(p);return `<button class="${out?'full':''}" data-wprof="${esc(p.name)}" data-tip="${esc(p.name)}" data-tip-d="${p.h5==null?'Not read yet':`${p.h5}% of 5 hours${p.r5?', resets in '+until(p.r5):''}`}${p.d7==null?'':` · ${p.d7}% of 7 days`}">${wlRing(out?100:p.h5||0)}<b>${esc(p.name)}</b>${out?bk?'back '+esc(bk):'full':p.h5==null?'–':p.h5+'%'}</button>`}).join('')}</div>`:'')+'<span class="gap"></span>'
     +(k==='sky'&&free?`<div class="wlpill"><button class="ib" data-wundo data-tip="Undo last drawing" data-tip-k="Ctrl Z"${sc?.mine?.().length?'':' disabled'}>${svg('undo')}</button><button class="wlt ${WL.book?'on':''}" data-wbook data-tip="Star book">${svg('sparkles')}<b>${Scenes.SKY.book.length}</b><span class="wd">found</span></button></div>`:'')
     +(k==='pond'&&free?`<div class="wlpill">${play?`<span class="wlsc"><b id="wlScore">${sc.score().toLocaleString()}</b><span class="wd"> points</span></span><button class="wlt" data-wstop>End</button>`:`<button class="wlt ${WL.game?'on':''}" data-wgame>${svg('fish')}Play</button>`}</div>`:'')
+    +(free?'':`<div class="wlpill"><button class="wlt" data-wnone data-tip="Close all" data-tip-d="They keep running" aria-label="Close all">${svg('x')}<span class="wd">Close all</span></button></div>`)
     +`<div class="wlpill"><button class="ib" data-wfind data-tip="Find a session" data-tip-k="Ctrl K">${svg('search')}</button><button class="ib ${WL.look?'on':''}" data-wlook data-tip="Background">${svg('image')}</button><button class="ib" data-wset data-tip="Settings">${svg('cog')}</button></div>`;
   if($('wlTop').dataset.h!==h){$('wlTop').dataset.h=h;$('wlTop').innerHTML=h}}
 function wallClock(){
@@ -4389,6 +4415,7 @@ $('wall').addEventListener('click',e=>{
   if(q('[data-wnew]'))return wallShow('new');
   if(q('[data-whome]'))return setHome('pick');
   if(b=q('[data-wprof]'))return openSettings(STABS.indexOf('Profiles'),b.dataset.wprof);
+  if(q('[data-wnone]'))return wallClear();
   if(q('[data-wfind]'))return openFinder();
   if(q('[data-wset]'))return $('bGear').click();
   if(q('[data-wundo]'))return Sc.sc.undo();
@@ -4474,7 +4501,7 @@ if(PANE){
     if(e.target.closest?.('#xt,#lgx'))return;const k=e.key.toLowerCase(),mod=(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey,take=()=>{e.preventDefault();e.stopImmediatePropagation()};
     if(mod&&k==='k'){take();UP.find()}else if(mod&&k==='n'){take();if(!e.repeat)UP.neu()}
     else if(k==='b'&&!mod&&!e.altKey&&!e.ctrlKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!e.target.isContentEditable)take();
-    else if(e.key==='Escape'&&!e.shiftKey&&!PNT.on&&!document.querySelector('.pop:not([hidden]),.fmenu:not([hidden]),.emenu:not([hidden])')&&$('dim').hidden&&$('lbx').hidden&&$('slash').hidden&&!(R&&!R.done)&&!(e.target.id!=='input'&&e.target.closest?.('input,textarea,select'))){
+    else if(e.key==='Escape'&&!e.shiftKey&&!PNT.on&&!document.querySelector('.pop:not([hidden]),.fmenu:not([hidden])')&&$('dim').hidden&&$('lbx').hidden&&$('slash').hidden&&!(R&&!R.done)&&!(e.target.id!=='input'&&e.target.closest?.('input,textarea,select'))){
       if(!$('panel').hidden||V.page){take();shut()}else if(o.big&&$('qcard').hidden&&!isWorking()){take();UP.big(me)}}
   },true);
 }

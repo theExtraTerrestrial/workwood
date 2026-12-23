@@ -4613,7 +4613,7 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
   const size = page.viewportSize(), compact = () => page.evaluate(() => document.querySelector('.app').classList.contains('compact'));
   const width = () => page.evaluate(() => document.querySelector('.side').offsetWidth);
   try {
-    assert.equal(await compact(), false); assert.equal(await page.locator('#envl').isHidden(), true);   // one place only: no switch
+    assert.equal(await compact(), false);
     await page.click('#bSide'); assert.equal(await compact(), true); assert.equal(await width(), 56);
     // a tile per project; a click lists its sessions beside it, and one of those opens
     assert.equal(await page.locator('#list .sess').count(), 0);
@@ -5047,8 +5047,44 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
     await still(); const [x, y] = await card(c); await m.dblclick(x, y); await both([a, d, c]);
     // the order is kept
     await page.evaluate(() => setHome('pick')); await toWall(); await both([a, d, c]);
-    await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await still(); assert.deepEqual(await row(), before);
+    // Close all shows the background; Undo puts them back as they stood; a draft being typed is kept
+    await (await pane(d)).fill('#input', 'half a thought'); await page.evaluate(id => { WL.pins.add(id); renderWall(); }, a);
+    await page.click('[data-wnone]'); await both([]); assert.deepEqual(await row(), before); assert.equal(await page.locator('[data-wnone]').count(), 0);
+    await page.click('#wlSay button'); await both([a, d, c]); assert.deepEqual(await page.evaluate(() => [...WL.pins]), [a]);
+    const fd = await pane(d); await fd.waitForFunction(() => document.getElementById('input').value === 'half a thought'); await fd.fill('#input', '');
+    await page.click('[data-wnone]'); await both([]);
   } finally { await m.up(); await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
+ui('window: news about no session is on Home with its buttons, and marks Home on the Wall until it was seen there; where sessions run is chosen in Settings', () => wide(async () => {
+  const pip = () => page.evaluate(() => { wallTop(); const e = document.querySelector('#wlTop .wpip'); return e && (e.classList.contains('need') ? 'need' : 'news'); });
+  await page.evaluate(() => { localStorage.removeItem('ww.homeSeen'); NEWS.clear(); window.was = [updView, ccView, window.workwood, updAct]; updView = () => null; ccView = () => null; });
+  await toWall();
+  try {
+    assert.equal(await pip(), null);
+    await page.evaluate(() => { updView = () => ({ k: 'ready', t: 'Update ready', d: '2 new changes' }); renderWall(); });
+    assert.equal(await pip(), 'news'); assert.match(await page.locator('#wlTop [data-whome]').getAttribute('data-tip-d'), /Update ready/);
+    await page.click('#wlTop [data-whome]');
+    await page.waitForSelector('#dash .h-news .hr:has-text("Update ready") [data-u="go"]'); assert.equal(await page.locator('#dash .h-news .hr').count(), 1);
+    await toWall(); assert.equal(await pip(), null);                                       // seen; the news itself is still on Home
+    // a session waiting on the other side is on no card here: it is news, and it is again after nobody waited
+    const other = wait => page.evaluate(wait => { ENV.list = [{ id: 'windows', label: 'Windows' }, { id: 'wsl', label: 'WSL', detail: 'Ubuntu' }]; ENV.cur = 'windows'; ENV.st = { wsl: { wait, work: 0 } }; }, wait);
+    await other(2); assert.equal(await pip(), 'need');
+    await page.click('#wlTop [data-whome]'); await page.waitForSelector('#dash .h-news .need:has-text("2 sessions in WSL need you")');
+    await page.evaluate(() => { window.went = null; window.workwood = { ...window.workwood, setEnv: id => { window.went = id; } }; });
+    await page.click('#dash .h-news [data-env="wsl"]'); assert.equal(await page.evaluate(() => window.went), 'wsl');
+    await toWall(); assert.equal(await pip(), null); await other(0); assert.equal(await pip(), null); await other(1); assert.equal(await pip(), 'need');
+    assert.equal(await page.evaluate(() => { const p = A.profiles[0], was = p.lapsed; p.lapsed = true; const n = homeNews()[0]; p.lapsed = was; return n.t; }), await page.evaluate(() => A.profiles[0].name + ' is signed out'));
+    // the switch is a setting now
+    await page.evaluate(() => openSettings(0)); await page.waitForSelector('#spage .srow:has-text("Where sessions run") [data-env="windows"].on'); assert.match(await page.locator('[data-envsay]').innerText(), /WSL: 1 waiting for you/);
+    await page.evaluate(() => { window.went = null; }); await page.click('#spage [data-env="wsl"]'); assert.equal(await page.evaluate(() => window.went), 'wsl'); await page.keyboard.press('Escape');
+    // a session that waits marks no Home; when its card is under "+N", that card stands out
+    await other(0); await page.setViewportSize({ width: 700, height: 800 });
+    const id = await newSession('PERMISSION hidden'), ask = await pending(id);
+    await page.evaluate(id => { WL.row = [...WL.row.filter(x => x !== id), id]; renderWall(); }, id);
+    await page.waitForSelector('#wlDock .mor.am:has-text("need")'); assert.equal(await pip(), null);
+    await svc.call(`sessions/${id}/answer`, { requestId: ask.id, action: 'deny' }); await idle(id); await svc.call(`sessions/${id}/delete`, {});
+  } finally { await page.evaluate(() => { [updView, ccView, window.workwood, updAct] = window.was; ENV.list = []; ENV.st = {}; closeSettings(); localStorage.removeItem('ww.homeSeen'); render(); }); await page.setViewportSize({ width: 1440, height: 900 }); await toWall(); await offWall(); }
 }));
 
 ui('window: the Wall\'s scenes: chosen in place, still when asked, constellations found by drawing, and a game in the pond', () => wide(async () => {

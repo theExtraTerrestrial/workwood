@@ -258,6 +258,9 @@ test('at this PC a notification is not sent while you use it, waits a minute whi
     // already in front of you when it comes: not sent
     await quiet({ viewing: id }); await turn(id, 'Watching'); assert.equal((await quiet({ viewing: id })).body.held.length, 0);
     await sleep(5000); assert.equal(mine().length, 1);
+    // on the Wall several are in front of you: a turn in any of them is seen
+    await quiet({ viewing: ['someone-else', id] }); await turn(id, 'On the Wall'); assert.equal((await quiet({ viewing: ['someone-else', id] })).body.held.length, 0);
+    await sleep(5000); assert.equal(mine().length, 1);
     // Don't send: nothing while here
     await svc.call('settings', { pcHold: 'never' }); await here();
     await turn(id, 'Once more'); assert.equal((await here()).body.held.length, 0);

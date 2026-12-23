@@ -47,7 +47,7 @@ after(async () => { await browser?.close(); svc?.stop(); if (sb && !process.env.
 test('the interface keeps to its text sizes', () => {
   const css = fs.readFileSync(new URL('../ui/app.css', import.meta.url), 'utf8'), odd = [];
   for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (/\.sky|\.wor|\.wq \.tm|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings, the Wall's clock, and letters in a mark
+    if (/\.wlclk|\.wlgame \.pts|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings, the Wall's clock and score, and letters in a mark
     for (const [, px] of body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) if (![11, 12, 13, 14, 15, 16, 18, 20, 24, 26].includes(+px)) odd.push(`${sel.trim()} ${px}px`);
   }
   assert.deepEqual(odd, []);
@@ -4146,27 +4146,18 @@ ui('window: Home says what is going on: the day by project, what happened since 
   await page.click('#dash .hpf[data-prof="other"]');                               // a profile's card opens that profile's settings
   await page.waitForSelector('#spage .pfd[data-p="other"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
-  await page.waitForSelector('#hbg:not([hidden]) .horizon');   // the background, Horizon unless you chose another
-  await page.click('#hset'); await page.waitForSelector('#spage .hbgt.on[data-bgk="horizon"]');   // the quiet button beside the Wall: Settings, Look
-  await page.click('#spage [data-bgk="constel"]'); await page.waitForSelector('#spage .hbgt.on[data-bgk="constel"]');
-  await page.waitForSelector('#spage [data-tk="constel"] svg.sky .star');            // its preview is the same drawing
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#hbg svg.sky .fig .star');                             // a figure per project, a star per recent session
-  assert.equal(await page.locator('#hbg .fig .lab').first().isVisible(), false);     // its names are the Wall's: here cards sit over them
-  const sky = await page.evaluate(() => [...document.querySelectorAll('#hbg .fig')].map(f => {
-    const st = [...f.querySelectorAll('.st')].map(c => [+c.getAttribute('cx'), +c.getAttribute('cy'), +c.getAttribute('r')]);
-    const ends = [...f.querySelectorAll('.ln')].flatMap(l => l.getAttribute('d').slice(1).split('L').map(p => p.split(' ').map(Number)));
-    return { stars: st.length, lines: ends.length / 2, near: ends.every(([x, y]) => st.some(([a, b, r]) => Math.abs(Math.hypot(x - a, y - b) - (r + 7)) < 1)) };
-  }));
-  assert.ok(sky.length >= 1);
-  for (const f of sky) { assert.equal(f.lines, f.stars - 1); assert.ok(f.near); }      // each figure is joined into one, and every line ends at a star
+  const painted = sel => page.waitForFunction(sel => { const c = document.querySelector(sel); if (!c?.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((v, i) => i % 4 === 3 && v > 0); }, sel);
+  await painted('#hbg canvas');                                                    // the background, Horizon unless you chose another
+  await page.click('#hset'); await page.waitForSelector('#spage [data-bgk="horizon"].on');   // the quiet button beside the Wall: Settings, Look
+  await page.click('#spage [data-bgk="river"]'); await page.waitForSelector('#spage [data-bgk="river"].on');
+  await page.keyboard.press('Escape'); await painted('#hbg canvas');
   await page.click('#hset'); await page.click('#spage [data-bgk="none"]'); await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#hbg .fld:not(.glow), #hbg svg').count(), 0);
+  await page.waitForSelector('#hbg', { state: 'hidden' });
   await page.evaluate(() => localStorage.removeItem('ww.bg.home'));
   await page.click(`#dash .hr[data-sid="${seen}"]`); await page.waitForSelector(`.sess.sel[data-id="${seen}"]`);
   assert.equal(await page.locator('#dash').isHidden(), true);
   assert.equal(await page.locator('#dseg').isHidden(), true);
-  assert.equal(await page.locator('#hbg .fld:not(.glow), #hbg svg').count(), 0);    // a conversation starts with a plain background
+  assert.equal(await page.locator('#hbg').isHidden(), true);                         // a conversation starts with a plain background
 });
 
 ui('window: Settings, Reports shows when you worked, by day, week or 30 days, per project or profile', async () => {
@@ -4214,19 +4205,17 @@ ui('window: Look sets the theme, and a background for a session and the sidebar 
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   await page.click('#spage [data-th="dark"]');
   await page.click('#spage [data-bgp="session"]'); await page.waitForSelector('#spage [data-bgp="session"].on');
-  assert.equal(await page.locator('#spage [data-bgk="constel"]').count(), 0);          // the constellation maps the inbox: Home only
-  await page.click('#spage [data-bgk="paper"]'); await page.waitForSelector('#spage .srow.lstack.off');   // Paper never moves
-  await page.click('#spage [data-bgk="aurora"]'); await page.click('#spage [data-bgm="never"]');
+  await page.waitForSelector('#spage [data-bgk="none"].on');                            // calm where you work: none, until you choose
+  assert.equal(await page.locator('#spage [data-bgk="neb"]').count(), 0);               // the scenes are the Wall's
+  await page.click('#spage [data-bgk="leaf"]'); await page.click('#spage [data-bgm="never"]');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('#hbg.insession .blob');
-  assert.equal(await page.evaluate(() => document.getElementById('hbg').classList.contains('moving')), false);
-  assert.equal(await page.evaluate(() => document.getElementById('main').classList.contains('bglane')), true);   // the reading column stays calm
+  await page.waitForSelector('#hbg canvas'); assert.equal(await page.locator('#hbg').isHidden(), false);
   await page.click('#bGear'); await page.click('#stabs [data-st="4"]');
-  await page.click('#spage [data-bgp="side"]'); await page.click('#spage [data-bgk="dusk"]'); await page.keyboard.press('Escape');
-  await page.waitForSelector('#sbg.inside .dusk');
+  await page.click('#spage [data-bgp="side"]'); await page.click('#spage [data-bgk="hills"]'); await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#sbg canvas')?.width > 0);
   await page.evaluate(() => { for (const k of ['ww.bg.session', 'ww.motion.session', 'ww.bg.side']) localStorage.removeItem(k); });
   await page.reload(); await page.waitForSelector('.sess');
-  assert.equal(await page.locator('#sbg .fld:not(.glow)').count(), 0);
+  assert.equal(await page.locator('#sbg').isHidden(), true);
 });
 
 ui('window: scrolled up, a mark counts the replies that arrive below, and a click lands on the first of them', async () => {
@@ -4721,133 +4710,110 @@ ui('window: a session that waits is answered on the card its row opens, or revie
   await page.click('#qcard [data-act="deny"]'); await idle(edit);
 });
 
-ui('window: Home\'s Wall is its background and a dock of what is live, answered from the dock or a star that says what waits', async () => {
-  await page.evaluate(() => localStorage.setItem('ww.bg.home', 'constel'));
-  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
-  assert.equal(await page.locator('#now').isVisible(), false);                           // the dock is the Wall's alone
-  await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall');
-  assert.equal(await page.locator('#dash').isVisible(), false);
-  assert.equal(await page.locator('#box').isVisible(), false);
-  const waiting = async () => (await state()).sessions.filter(s => s.status === 'wait' && !s.done).length;
-  const perm = await newSession('PERMISSION please'); await pending(perm);
-  const card = `#now .nc.ask[data-nid="${perm}"]`;
-  await page.waitForSelector(`${card} code:has-text("touch probe.txt")`);               // what it wants to run, on the card
-  const n = await waiting(); await page.waitForFunction(n => document.title === `(${n}) Workwood`, n);   // the window's title counts what waits
-  await page.waitForSelector(`#hbg .star.a[data-id="${perm}"] .askt:has-text("Wants to run a command")`);   // its star turns amber and says why
-  await page.click(`${card} [data-nact="allow"]`);
-  await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed');
-  await page.waitForSelector(`#now .nc.ask[data-nid="${perm}"]`, { state: "detached" });     // answered: its card stops asking
-  // one question with a few options is answered on its card
-  const q = await newSession('POINTED pick one'); await pending(q);
-  await page.waitForSelector(`#now .nc.ask[data-nid="${q}"] .qq:has-text("Which one?")`);
-  await page.click(`#now .nc[data-nid="${q}"] [data-nopt="0"]`);
-  await until(async () => (lastText(await idle(q)) || '').includes('PICKED {"Which one?":"Calm"}'), 'the pick to arrive');
-  // two questions are answered in the session: the card offers Open
-  const two = await newSession('ASK me something'); await pending(two);
-  await page.waitForSelector(`#now .nc.ask[data-nid="${two}"] [data-nopen]`);
-  // a session that starts waiting while the Wall shows chimes
-  await page.evaluate(() => { window.chimed = 0; window.chime = () => window.chimed++; });
-  const deny = await newSession('PERMISSION again'); await pending(deny);
-  await page.waitForFunction(() => window.chimed === 1);
-  // a waiting star opens a card where it is answered (clicked on the sky itself: the dock may cover it in this window)
-  await page.waitForSelector(`#hbg .star.a[data-id="${deny}"] .st`, { state: 'attached' });
-  await page.evaluate(id => { const r = document.querySelector(`#hbg .star[data-id="${id}"] .st`).getBoundingClientRect();
-    document.getElementById('scroll').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }, deny);
-  await page.waitForSelector(`#skypop.pin[data-nid="${deny}"] [data-nact="deny"]`);
-  assert.ok(await page.evaluate(() => { const r = document.getElementById('skypop').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), 'the card stays inside the window');
-  await page.click('#skypop [data-nact="deny"]');
-  await until(async () => /^DENIED/.test(lastText(await idle(deny)) || ''), 'the command to be denied');
-  await page.waitForSelector('#skypop', { state: 'hidden' });
-  // the two-question one is answered in its session, which the card opens
-  await page.click(`#now .nc[data-nid="${two}"] [data-nopen]`); await page.waitForSelector(`.sess.sel[data-id="${two}"]`);
-  await page.waitForSelector('#main:not(.wall)');
-  await page.click('#qcard [data-act=stop]'); await idle(two);
-  // Look: the constellation's project names can go, and the Wall need not be offered
-  await page.click('#newBtn'); await page.waitForSelector('#main.wall');                   // Home opens on the view last left
-  await page.click('#hset'); await page.waitForSelector('#spage [data-set="skylab"].on');
-  await page.click('#spage [data-set="skylab"]'); await page.waitForSelector('#hbg.nolab');
-  await page.click('#spage [data-set="wall"]'); await page.waitForSelector('#spage [data-set="wall"]:not(.on)');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#main.home:not(.wall)');
-  await page.waitForSelector('#now', { state: 'hidden' });
-  assert.equal(await page.locator('#dseg [data-hv="wall"]').count(), 0);
-  await page.evaluate(() => { for (const k of ['ww.bg.home', 'ww.wall', 'ww.skylabels', 'ww.home']) localStorage.removeItem(k); });
-  for (const id of [perm, q, two, deny]) await svc.call(`sessions/${id}/done`, {});
-});
+const toWall = async () => { if (!await page.locator('#wall').isVisible()) { await page.click('#newBtn'); await page.click('#dseg [data-hv="wall"]'); } await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); };
+const offWall = async () => { await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
+  await page.evaluate(() => { for (const k of ['ww.bg.wall', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.sky', 'ww.pond']) localStorage.removeItem(k); }); };
+const open = () => page.evaluate(() => WL.panes.map(p => p.id));
+const pane = async id => { await page.waitForFunction(id => WL.panes.find(p => p.id === id)?.ready, id); return page.frames()[(await Promise.all(page.frames().map(f => f.evaluate(id => window !== top && (id === 'new' ? V.isNew : V.sel === id), id).catch(() => false)))).indexOf(true)]; };
+const wide = async f => { const size = page.viewportSize(); await page.setViewportSize({ width: 1440, height: 900 }); try { await f(); } finally { await page.setViewportSize(size); } };
 
-ui('window: a quiet Wall shows the time and what finished last, the profiles\' limits live in its scene, and a session in a terminal is watched from the dock', async () => {
-  const was = fs.readFileSync(sb.agents, 'utf8'), nudge = () => svc.call(`sessions/${sb.sessions.alphaLive}/send`, { text: 'nudge a refresh' });   // a finished turn re-reads the pool
-  const show = async bg => { await page.evaluate(bg => { localStorage.setItem('ww.bg.home', bg); localStorage.setItem('ww.home', 'wall'); }, bg);
-    if (await page.locator('#dseg [data-hv="pick"]').count()) await page.click('#dseg [data-hv="pick"]'); await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall'); };
+ui('window: the Wall has a card for every session, answered from the card, and chimes when one starts to wait', () => wide(async () => {
+  await toWall();
   try {
-    await page.click('#newBtn'); await page.waitForSelector('#dseg');
-    await show('constel');
-    for (const s of (await state()).sessions) if (s.status === 'wait' || s.status === 'work') await svc.call(`sessions/${s.id}/done`, {});   // what earlier tests left waiting would fill the dock
-    // a session busy in a terminal gets a card to watch, with nothing to press
-    setLive(sb, [{ pid: 1, cwd: sb.projects.alpha, kind: 'interactive', sessionId: sb.sessions.alphaOutside, name: 'outside', status: 'busy' }]); await nudge(); await idle(sb.sessions.alphaLive);
-    const term = `#now .nc.wo[data-nid="${sb.sessions.alphaOutside}"]`;
-    await page.waitForSelector(`${term} .stp:has-text("In a terminal")`, { timeout: 15000 });
-    assert.equal(await page.locator(`${term} button`).count(), 0);
-    await page.waitForSelector('#wface:not(.q)');                                            // something runs: no clock
-    assert.equal(await page.locator('#wface.clk').count(), 0); await page.waitForSelector('#now .nnew[data-nnew]');   // and New still on the dock
-    // the clock can be there always (without "All quiet" while something runs), or never
-    await page.evaluate(() => localStorage.setItem('ww.wallclock', 'always')); await show('constel');
-    await page.waitForSelector('#wface.clk:not(.q) #wq .tm'); assert.equal(await page.locator('#wq .ln1').count(), 0);
-    await page.evaluate(() => localStorage.setItem('ww.wallclock', 'never')); await show('constel');
-    await page.waitForSelector('#wface.noclk'); assert.equal(await page.locator('#wq .tm').count(), 0);
-    await page.evaluate(() => localStorage.removeItem('ww.wallclock')); await show('constel');
-    // the sidebar's New, pressed on the Wall, stays on the Wall: the message box slides up over it; Esc puts it away
-    assert.equal(await page.locator('#box').isVisible(), false);
-    await page.click('#newSess'); await page.waitForSelector('#main.wall.wc #box:visible');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
-    // the box's menus open over the dock's cards, not under them
-    const over = async (btn, pop) => { await page.click(btn); await page.waitForSelector(`${pop}:visible`);
-      await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && /\b(box|support)\b/.test(a.effect?.target?.className || '')));
-      const hit = await page.evaluate(pop => { const p = document.querySelector(pop); let n = 0;
-        for (const c of document.querySelectorAll('#now > *')) { const r = c.getBoundingClientRect(), q = p.getBoundingClientRect();
-          const l = Math.max(r.left, q.left), rt = Math.min(r.right, q.right), t = Math.max(r.top, q.top), b = Math.min(r.bottom, q.bottom);
-          if (rt - l > 4 && b - t > 4) { n++; if (!p.contains(document.elementFromPoint((l + rt) / 2, (t + b) / 2))) return 'covered'; } }
-        return n; }, pop);
-      assert.notEqual(hit, 'covered', `${pop} is under the dock`); await page.keyboard.press('Escape'); await page.waitForSelector(pop, { state: 'hidden' }); return hit; };
-    const size = page.viewportSize(); await page.setViewportSize({ width: 900, height: 560 });   // short enough that the menus reach up into the dock
-    try { assert.ok((await over('#pProject', '#mProject')) + (await over('#pProfile', '#mProfile')) > 0, 'a menu overlaps the dock'); }
-    finally { await page.setViewportSize(size); }
-    await page.locator('#input').focus();
-    await page.keyboard.press('Escape'); await page.waitForSelector('#main.wall:not(.wc)'); await page.waitForSelector('#box', { state: 'hidden' });
-    // so does a project's + in the sidebar, with that project chosen
-    const grp = page.locator('#list [data-grp]').first(), gp = await grp.getAttribute('data-grp');
-    await grp.hover(); await grp.locator('[data-gnew]').click(); await page.waitForSelector('#main.wall.wc #box:visible');
-    assert.equal(await page.evaluate(() => V.project), gp);
-    await page.mouse.click(700, 200); await page.waitForSelector('#main.wall:not(.wc)');
-    // all quiet: the time, the day, and at the dock's place what finished last and New
-    setLive(sb, []); await nudge(); await idle(sb.sessions.alphaLive);
-    await page.waitForSelector('#wface.q #wq .ln1:has-text("All quiet")', { timeout: 15000 });
-    assert.match(await page.locator('#wq .tm').innerText(), /\d/);
-    await until(async () => { const last = (await state()).sessions.filter(s => !s.done && s.status === 'idle' && !s.outside && !s.term).sort((a, b) => b.mts - a.mts)[0];
-      return await page.locator(`#now .wgh .gp[data-nid="${last.id}"]:has-text("Last done")`).count(); }, 'what finished last, at the dock\'s place');
-    await page.waitForSelector('#now .wgh [data-nnew]');
-    // a moon per profile: the one at its limit is dark and says when it is back; hover reads it
-    assert.equal(await page.locator('#wlim .wmo').count(), (await state()).profiles.length);
-    await page.waitForSelector('#wlim .wmo.out[data-lp="full"] em:has-text("back")');
-    const m = await page.locator('#wlim .wmo[data-lp="live"] svg').boundingBox();
-    await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
-    await page.waitForSelector('#wlpop:has-text("live"):has-text("5-hour"):has-text("34%")');
-    await page.mouse.move(700, 450); await page.waitForSelector('#wlpop', { state: 'hidden' });
-    // a curtain of light on Aurora, a planet around the clock on Orbits, one line on the calm ones
-    await show('aurora'); await page.waitForSelector('#wlim .wcu.out[data-lp="full"]'); assert.equal(await page.locator('#wlim .wcu').count(), 3);
-    await show('orbits'); await page.waitForSelector('#wlim .wor g.out[data-lp="full"] text.bk'); assert.equal(await page.locator('#wlim .wor g[data-lp]').count(), 3);
-    await show('paper'); await page.waitForSelector('#wlim .wll:has-text("live 66% left")');
-    // the limits are the Wall's alone
-    await page.click('#dseg [data-hv="pick"]'); await page.waitForSelector('#wface', { state: 'hidden' });
-    // the dock's New, too, brings the message box up over the Wall
-    await show('constel'); await page.click('#now [data-nnew]');
-    await page.waitForSelector('#main.wall.wc #box:visible');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
-  } finally {
-    fs.writeFileSync(sb.agents, was);
-    await page.evaluate(() => { for (const k of ['ww.bg.home', 'ww.home', 'ww.wallclock']) localStorage.removeItem(k); });
-  }
-});
+    assert.equal(await page.locator('.side').isVisible(), false);                         // no sidebar beside it
+    const card = id => `.wlcard[data-id="${id}"]`;
+    await page.evaluate(() => { window.chimed = 0; window.chime = () => window.chimed++; });
+    const perm = await newSession('PERMISSION please'); await pending(perm);
+    await page.waitForSelector(`${card(perm)}.wait:has-text("touch probe.txt")`);          // what it wants to run
+    const n = (await state()).sessions.filter(s => s.status === 'wait' && !s.done).length;
+    await page.waitForFunction(n => document.title === `(${n}) Workwood`, n);
+    await page.waitForFunction(() => window.chimed === 1);
+    await page.click(`${card(perm)} [data-nact="allow"]`);
+    await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed');
+    const deny = await newSession('PERMISSION again'); await pending(deny);
+    await page.click(`${card(deny)} [data-nact="deny"]`);
+    await until(async () => /^DENIED/.test(lastText(await idle(deny)) || ''), 'the command to be denied');
+    assert.deepEqual(await open(), []);                                                    // nothing had to open
+    const two = await newSession('ASK me something'); await pending(two);
+    await page.click(`${card(two)} .wlb:has-text("Answer")`);                              // questions are answered in the session
+    const f = await pane(two); await f.waitForSelector('#qcard:not([hidden])');
+    await page.waitForSelector('#wlClk', { state: 'hidden' });                             // the clock makes room
+    await f.click('#qcard [data-act=stop]'); await idle(two);
+    await page.click(`${card(two)} .hit`); assert.deepEqual(await open(), []);             // its card closes it again
+    await page.waitForSelector('#wlClk:not([hidden])');
+    await page.waitForSelector('#wlTop .lims .full[data-wprof="full"]:has-text("back")');  // a profile at its limit says when it is back
+    for (const id of [perm, deny, two]) await svc.call(`sessions/${id}/done`, {});
+    await page.waitForSelector(card(two), { state: 'detached' });
+  } finally { await offWall(); }
+}));
+
+ui('window: sessions stand side by side on the Wall; a fourth takes the oldest\'s place, a pinned one stays, and each is worked in where it stands', () => wide(async () => {
+  const ids = []; for (const t of ['one', 'two', 'three', 'four', 'five']) { const id = await newSession('wall ' + t); await idle(id); ids.push(id); }
+  await toWall();
+  try {
+    const show = async id => { await page.evaluate(id => wallShow(id), id); return pane(id); };
+    for (const id of ids.slice(0, 3)) await show(id);
+    assert.deepEqual(await open(), ids.slice(0, 3));
+    const boxes = await Promise.all((await page.locator('.wlpane').all()).map(l => l.boundingBox()));
+    assert.ok(boxes.every(b => b.width > 390 && b.y === boxes[0].y)); assert.ok(boxes[1].x >= boxes[0].x + boxes[0].width);
+    await show(ids[3]); assert.deepEqual(await open(), [ids[3], ids[1], ids[2]]);          // where the oldest stood; the others did not move
+    const f1 = await pane(ids[1]); await f1.click('#ptools [data-pp]'); await f1.waitForSelector('#ptools [data-pp].on');
+    await show(ids[4]); assert.deepEqual(await open(), [ids[3], ids[1], ids[4]]);          // the kept one is passed over
+    // one large, and back
+    await f1.click('#ptools [data-pb]'); await page.waitForSelector('#wlPanes.full .wlpane.big');
+    assert.equal(await page.locator('.wlpane:visible').count(), 1);
+    await f1.focus('#input'); await page.keyboard.press('Escape'); await page.waitForSelector('#wlPanes:not(.full)');
+    // a message sent in one is answered there, the page around it hears of it too
+    await f1.fill('#input', 'said on the Wall'); await f1.press('#input', 'Enter');
+    await f1.waitForSelector('.ai:has-text("Echo: said on the Wall")'); await page.waitForSelector(`.wlcard[data-id="${ids[1]}"]:has-text("Echo: said on the Wall")`);
+    // a draft is one draft, wherever the session is open
+    const f4 = await pane(ids[4]); await f4.fill('#input', 'half a thought'); await f4.click('#ptools [data-px]');
+    await page.waitForFunction(id => !WL.panes.some(p => p.id === id), ids[4]);
+    // a new session begins on the Wall and becomes the session in its place
+    await page.click('[data-wnew]'); const nw = await pane('new'); await nw.waitForSelector('#newp, #input');
+    await nw.fill('#input', 'begun on the Wall'); await nw.click('#send');
+    await page.waitForFunction(() => WL.panes.length === 3 && !WL.panes.some(p => p.id === 'new'));
+    const born = (await open()).at(-1); ids.push(born); await idle(born);
+    // a narrower window has room for fewer; the one you are in stays
+    await page.setViewportSize({ width: 900, height: 700 }); await page.waitForFunction(() => WL.panes.length === 2); assert.ok((await open()).includes(born));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Home and back: the same sessions stand there
+    const was = await open(); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' }); assert.equal(await page.locator('iframe[title="Session"]').count(), 0);
+    await toWall(); assert.deepEqual(await open(), was);
+    await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]');
+    await page.evaluate(id => openSession(id), ids[4]); await page.waitForFunction(() => document.getElementById('input').value === 'half a thought');
+    await page.fill('#input', '');
+  } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
+ui('window: the Wall\'s scenes: chosen in place, still when asked, constellations found by drawing, and a game in the pond', () => wide(async () => {
+  await toWall();
+  try {
+    assert.equal(await page.evaluate(() => Scenes.kind), 'neb');
+    await page.click('[data-wlook]'); await page.click('[data-wbg="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
+    await page.waitForSelector('.wllk', { state: 'detached' });
+    // a line can be taken back
+    const drag = async pts => { await page.mouse.move(...pts[0]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
+    const star = (k, i) => page.evaluate(([k, i]) => Scenes.sc.where(`h:${k}:${i}`).slice(0, 2), [k, i]);
+    const con = await page.evaluate(() => { const q = Scenes.sc.hid.find(q => !q.c.sec); return { k: q.c.k, e: q.c.e, n: q.c.n, pts: q.c.pts }; });
+    await drag([await star(con.k, con.e[0][0]), await star(con.k, con.e[0][1])]);
+    assert.equal(await page.evaluate(() => Scenes.sc.mine().length), 1);
+    await page.keyboard.press('Control+z'); assert.equal(await page.evaluate(() => Scenes.sc.mine().length), 0);
+    for (const [a, b] of con.e) await drag([await star(con.k, a), await star(con.k, b)]);
+    await page.waitForSelector('#wlTop [data-wbook]:has-text("1")');
+    await page.click('[data-wbook]'); await page.waitForSelector(`.wllk.bk .fnd:has-text("${con.n}")`);
+    assert.equal(await page.evaluate(() => Scenes.SKY.pts), con.pts); await page.keyboard.press('Escape');
+    // the pond's game: played, ended with Esc, scored
+    await page.click('[data-wlook]'); await page.click('[data-wbg="pond"]'); await page.waitForFunction(() => Scenes.kind === 'pond'); await page.keyboard.press('Escape');
+    await page.click('[data-wgame]'); await page.click('[data-wbegin]'); await page.waitForFunction(() => Scenes.sc.playing()); await page.waitForSelector('#wlScore');
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !Scenes.sc.playing()); await page.waitForSelector('.wlgame .pts');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.wlgame', { state: 'detached' });
+    // Motion off: the picture stands still
+    await page.click('[data-wlook]'); await page.click('[data-wmotion]'); await page.mouse.move(700, 500); await page.waitForTimeout(200);
+    const shot = () => page.evaluate(() => document.getElementById('wlCv').toDataURL()); const a = await shot(); await page.waitForTimeout(300); assert.equal(await shot() === a, true);
+    await page.click('[data-wmotion]');
+  } finally { await page.evaluate(() => localStorage.removeItem('ww.motion.wall')); await offWall(); }
+}));
 
 test('sandbox containment', () => {
   assert.deepEqual(assertContained(sb), []);

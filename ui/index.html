@@ -27,7 +27,6 @@
 
   <section class="main" id="main">
     <div class="hbg" id="hbg" hidden></div>
-    <div class="wface" id="wface" hidden><div class="wlim" id="wlim"></div><div class="wq" id="wq"></div></div>
     <header class="head">
       <div class="hd"><span class="htile" id="hTile" hidden></span><h1 id="title"></h1><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div>
       <button class="ib hset" id="hset" data-tip="Look" data-tip-d="The theme, and the backgrounds for Home, sessions and the sidebar." data-i="sliders" hidden></button>
@@ -50,6 +49,7 @@
         </span>
         <button class="ib" id="bMore" data-tip="More" data-tip-d="Pin any of them to keep it in the header." data-i="kebab"></button>
       </div>
+      <div class="ptools" id="ptools" hidden></div>
     </header>
 
     <section class="srvpg" id="srvpg" tabindex="-1" hidden>
@@ -66,7 +66,6 @@
           <div class="dash" id="dash" hidden></div>
         </div>
         <div class="composer">
-          <div class="now" id="now" hidden></div>
           <button class="jump" id="jump" hidden></button>
           <div class="pop hpick" id="mHand" hidden></div>
           <div class="pop rpk" id="rwpick" hidden></div>
@@ -144,6 +143,11 @@
       </aside>
     </div>
   </section>
+</div>
+<div class="wall" id="wall" hidden>
+  <canvas id="wlCv"></canvas><div class="wlclk" id="wlClk" hidden></div>
+  <div class="wlgrid"><div class="wltop" id="wlTop"></div><div class="wlpanes" id="wlPanes"></div><div class="wldock" id="wlDock"></div></div>
+  <div class="wlveil" id="wlVeil"></div><div id="wlOver"></div><div class="wltip" id="wlTip" hidden></div><div class="wlsay" id="wlSay" role="status" hidden></div>
 </div>
 <div class="dtoast" id="dtoast" role="status" hidden></div>
 <div class="cfly" id="cfly" hidden></div>

@@ -1595,7 +1595,7 @@ async function serveStatic(res, url) {
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'max-age=86400' });
     res.end(await fs.readFile(lib.resolve(VENDOR[name]))); return true;
   }
-  if (url.pathname !== '/' + name || !['app.js', 'app.css'].includes(name)) return false;
+  if (url.pathname !== '/' + name || !['app.js', 'app.css', 'scenes.js'].includes(name)) return false;
   res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'no-store' });
   res.end(await fs.readFile(path.join(UI, name))); return true;
 }

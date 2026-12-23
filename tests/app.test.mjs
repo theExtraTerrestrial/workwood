@@ -2304,6 +2304,10 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   const box = await page.locator('#upd').boundingBox(), foot = await page.locator('.side-foot').boundingBox();
   const list = await page.locator('#list').boundingBox();
   assert.ok(box.y + box.height <= foot.y && list.y + list.height <= box.y, 'the card sits above the footer, below the list');
+  // with a background the list is only as tall as its rows; the card stays at the footer
+  const gap = await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), rows = [...$('list').children]; setBg('side', 'bg', 'hills'); rows.forEach(e => { e.style.display = 'none'; });
+    const g = [document.querySelector('.side').classList.contains('bgside'), r('.side-foot').top - r('#upd').bottom, r('#upd').top - r('#list').bottom]; rows.forEach(e => { e.style.display = ''; }); localStorage.removeItem('ww.bg.side'); renderBgs(); return g; });
+  assert.ok(gap[0] && gap[1] >= 0 && gap[1] < 20 && gap[2] > 100, gap.join());
   // no window around the page (a browser tab), so it updates and then asks for a restart by hand
   await page.click('#upd [data-u=go]');
   await page.waitForSelector('#upd .ut:has-text("Updated")');

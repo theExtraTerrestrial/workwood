@@ -1156,7 +1156,7 @@
   .main.bgpage .conv::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:min(100%,804px);transform:translateX(-50%);background:var(--page);box-shadow:0 0 40px 20px var(--page);pointer-events:none}
   .main.bgpage>.head,.main.bgpage .panel{background:var(--page)}.main.bgpage .conv{z-index:0;overflow:hidden}
   .main.bgpage .composer::before{left:50%;right:auto;width:min(100%,804px);transform:translateX(-50%)}
-  .side.bgside .list{flex:0 1 auto}.side.bgside .side-foot{margin-top:auto}   /* as tall as its rows, so the background has the rest */
+  .side.bgside .list{flex:0 1 auto;margin-bottom:auto}   /* as tall as its rows, so the background has the rest; the update cards stay down at the footer */
   .side.bgside :is(.list,.side-head,.side-foot,.srvb){background:color-mix(in srgb,var(--side) 92%,transparent);border-radius:var(--r2)}
   /* near a limit: a warm glow low in the page, red at the limit. On its own switch, so it shows when still or None */
   .hbg .glow{position:absolute;inset:auto 10% -30% 10%;height:70%;border-radius:50%;filter:blur(90px);opacity:0;background:var(--warn);transition:opacity 2s,background 2s}

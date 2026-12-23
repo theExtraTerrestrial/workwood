@@ -2134,6 +2134,16 @@ test('project folders: the menu offers what is inside them, new folders go into 
   assert.ok(!(await state()).projects.some(p => p.cwd === path.join(extra, 'zeta')));
 });
 
+test('a folder given by hand stays a project while the list is read again, until a session starts there', async () => {
+  const dir = path.join(sb.home, 'elsewhere', 'iota'); fs.mkdirSync(dir, { recursive: true });
+  assert.equal((await svc.call('projects', { path: dir })).status, 200);
+  await svc.call('settings', { folders: (await state()).prefs?.folders || [] });          // reads the projects again
+  assert.ok((await state()).projects.some(p => p.cwd === dir));
+  const r = await svc.call('sessions', { cwd: dir, profile: 'live', text: 'hello from iota' }); assert.equal(r.status, 200);
+  await idle(r.body.sessionId); await svc.call(`sessions/${r.body.sessionId}/delete`, {});
+  await until(async () => !(await state()).projects.some(p => p.cwd === dir), 'the folder to leave with its only session');
+});
+
 test('creates a project folder, and refuses odd names', async () => {
   const ok = await svc.call('projects', { name: 'gamma' });
   assert.equal(ok.status, 200); assert.ok(fs.statSync(path.join(sb.home, 'workspace', 'gamma')).isDirectory());

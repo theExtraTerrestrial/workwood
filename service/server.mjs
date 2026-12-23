@@ -481,7 +481,7 @@ async function doRefresh() {
     for (const [id, at] of done) { const s = sessions.find(x => x.id === id); if (s && workedAt(s) > at + 2) { done.delete(id); own.add(id); } }   // worked on since, here or in a terminal
   }
   for (const id of titleLater.keys()) if (runs.get(id)?.status === 'idle') nameLater(id);   // a thread's new session that was not listed, or had no history, when its turn ended
-  state.projects = await src.loadProjects(state.sessions, folders());
+  state.projects = await readProjects();
   // The Servers page lists what runs in every project's folders, not only those a window showed lately; a folder that
   // holds projects (the workspace) is not one of them.
   { const skip = new Set(folders()); sv.lookIn(state.sessions.flatMap(s => [s.root, s.cwd]).filter(d => d && !skip.has(d)));
@@ -493,6 +493,14 @@ async function doRefresh() {
   state.next = await nextP;
   pushState();
   if (state.fresh) src.writeCache({ profiles: state.profiles, sessions: state.sessions, projects: state.projects, next: state.next });
+}
+// A folder given by hand is in none of the project folders and has no session yet: it stays listed until it has one,
+// also when the list was already being read as it was given.
+const givenProjects = new Map();   // folder -> its project
+async function readProjects() {
+  const list = await src.loadProjects(state.sessions, folders());
+  for (const [cwd, p] of givenProjects) if (list.some(x => x.cwd === cwd)) givenProjects.delete(cwd); else list.push(p);
+  return list;
 }
 async function refreshLive() { state.live = await src.loadLive(); pushState(); }
 
@@ -930,7 +938,7 @@ async function api(req, res, url, who = null) {
     if ('language' in b) prefs.language = /^[a-z]{3,20}$/.test(b.language || '') ? b.language : null;
     if ('folders' in b) {
       try { prefs.folders = await src.checkFolders(b.folders); } catch (e) { return send(res, 400, { error: e.message }); }
-      state.projects = await src.loadProjects(state.sessions, folders());
+      state.projects = await readProjects();
     }
     await keep(); pushState();
     return send(res, 200, prefs);
@@ -1174,8 +1182,8 @@ async function api(req, res, url, who = null) {
       prevOf.delete(s.id); rw.forget(s.id);
       deleted.add(s.id); runs.delete(s.id); dropAuto(s.id); workPaths.delete(s.id); dirsBySession.delete(s.id);
       done.delete(s.id); own?.delete(s.id); unread.delete(s.id); await keep();
-      state.sessions = state.sessions.filter(x => x.id !== s.id);
-      state.projects = await src.loadProjects(state.sessions, folders());
+      state.sessions = state.sessions.filter(x => x.id !== s.id); givenProjects.delete(s.cwd);
+      state.projects = await readProjects();
       src.writeCache({ profiles: state.profiles, sessions: state.sessions, projects: state.projects, next: state.next });
     }
     pushState();
@@ -1186,11 +1194,11 @@ async function api(req, res, url, who = null) {
       let cwd; try { [cwd] = await src.checkFolders([b.path]); } catch (e) { return send(res, 400, { error: e.message }); }
       if (!cwd) return send(res, 400, { error: 'Type a folder first.' });
       let known = state.projects.find(x => x.cwd === cwd);
-      if (!known) { known = { cwd, name: path.basename(cwd) || cwd, recent: false }; state.projects.push(known); pushState(); }
+      if (!known) { known = { cwd, name: path.basename(cwd) || cwd, recent: false }; givenProjects.set(cwd, known); state.projects.push(known); pushState(); }
       return send(res, 200, known);
     }
     const p = await src.createProject(String(b.name || '').trim(), folders()[0]);
-    state.projects.push(p); pushState();
+    givenProjects.set(p.cwd, p); state.projects.push(p); pushState();
     return send(res, 200, p);
   }
   if (parts[0] === 'open-editor') {

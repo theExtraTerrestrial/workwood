@@ -376,12 +376,12 @@ async function turn(prompt, said = prompt, uuid) {
     return;
   }
   record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
-  // the handoff writer: reads the session it was given and answers with the four sections (HANDOFF_FAILS: a limit instead)
+  // the handoff writer: reads the session it was given and answers with the recap and the four sections (HANDOFF_FAILS: a limit instead)
   if (prompt.includes('<session>') && /Write the handoff\.$/.test(prompt.trim())) {
     log('writer ' + (prompt.includes('<previous-handoff>') ? 'with previous ' : '') + 'saw ' + JSON.stringify((prompt.match(/You: [^\n]*/g) || []).map(l => l.slice(5))));
     if (prompt.includes('HANDOFF_FAILS')) { out({ type: 'assistant', error: 'rate_limit', message: { id: 'm', type: 'message', role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: "You've hit your 5-hour limit" }] }, parent_tool_use_id: null, session_id: sessionId }); return finish("You've hit your 5-hour limit", { is_error: true }); }
     await new Promise(r => setTimeout(r, /HANDOFF_SLOW/.test(prompt) ? 1500 : 100));
-    text('## Where it is\n- The parser is split in two.\n## Decided\n- Keep the old API.\n## Tried\n- Caching the tokens: slower, dropped.\n## Open\n- Tests for the new half.');
+    text('## Recap\nTitle: The parser in two\n- The parser is two parts now.\nQuestion: Shall I write the tests next?\nGoal: A parser that is easy to change.\nHolds: The old API stays.\n## Where it is\n- The parser is split in two.\n## Decided\n- Keep the old API.\n## Tried\n- Caching the tokens: slower, dropped.\n## Open\n- Tests for the new half.');
     return finish('ok');
   }
   if (/\bLIMIT\b/.test(prompt)) {

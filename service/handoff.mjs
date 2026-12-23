@@ -184,7 +184,13 @@ export function trimDigest(digest, model) {
 }
 
 const WRITER = `You write handoffs between two sessions of the same piece of software work. The next session starts with nothing but your handoff, a list of what the user wrote, and a tool to search the old session word for word.
-Read the session and write exactly these four sections, as terse bullet points, nothing before or after them:
+Read the session and write exactly these five sections, nothing before or after them. The first is for the user, who reads it as a card: plain words, no file names unless they matter to them. The other four are for the next session, as terse bullet points.
+## Recap
+Title: what happened in this session, in two to five words ("Faster on phones"), not what was asked.
+- One to three bullets: what is done or was found out, the most important first, each a short sentence.
+Question: the one question that waits for the user's answer, as the agent would ask it, or "none".
+Goal: what the whole piece of work is for, in one sentence, over all its sessions.
+Holds: the decisions the user most needs to remember, in one or two short sentences, or "none".
 ## Where it is
 What state the work is in now, and what the agent was doing last.
 ## Decided
@@ -195,7 +201,7 @@ What was tried and did not work, and why it failed; what worked instead. This ke
 What is left to do or still undecided, including questions waiting for the user.
 Name files, commands and exact values where they matter. Leave out what does not help the next session continue.`;
 
-/** Runs the writer: one turn, no tools, saved nowhere. Resolves with the four sections. */
+/** Runs the writer: one turn, no tools, saved nowhere. Resolves with { recap, sections }. */
 export async function writeSections({ digest, previous, model, effort, cwd, env, claude, timeout = 6 * 60_000 }) {
   const prompt = (previous ? `The session below itself started from this handoff:\n<previous-handoff>\n${previous}\n</previous-handoff>\n\n` : '')
     + `The session:\n<session>\n${trimDigest(digest, model) || '(nothing happened in it yet)'}\n</session>\n\nWrite the handoff.`;
@@ -214,7 +220,19 @@ export async function writeSections({ digest, previous, model, effort, cwd, env,
   finally { clearTimeout(timer); try { q.close?.(); } catch {} }
   if (err && !text.trim()) throw new Error(String(err).split('\n')[0]);
   if (!text.trim()) throw new Error('The handoff came back empty.');
-  return text.trim();
+  return splitRecap(text);
+}
+/**
+ * What the writer wrote, as the recap for the user ({ title, points, question, goal, holds }, null when it left it out)
+ * and the sections for the next session.
+ */
+export function splitRecap(text) {
+  const t = String(text).trim(), m = /^##\s*Recap\s*\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/im.exec(t);
+  if (!m) return { recap: null, sections: t };
+  const field = k => { const v = one((new RegExp(`^\\W*${k}\\W*:\\**\\s*(.+)$`, 'im').exec(m[1])?.[1] || '')).replace(/^["“]|["”.]?$/g, x => x === '.' && k !== 'Title' ? '.' : ''); return /^(none|n\/a|-)?\.?$/i.test(v) ? null : v; };
+  const points = m[1].split('\n').map(l => /^\s*[-*•]\s+(.+)$/.exec(l)?.[1]).filter(l => l && !/^\W*(Title|Question|Goal|Holds)\W*:/i.test(l)).map(one).slice(0, 4);
+  const r = { title: field('Title')?.slice(0, 80) || null, points, question: field('Question'), goal: field('Goal'), holds: field('Holds') };
+  return { recap: r.title || points.length ? r : null, sections: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim() };
 }
 
 const when = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toISOString().slice(0, 16).replace('T', ' '); };
@@ -243,6 +261,15 @@ export const noteFor = (h, n) => `This session continues ${n > 2 ? `${n - 1} ear
 const fileFor = id => path.join(HANDOFF_ROOT, id + '.json');
 export function readHandoff(id) { try { return JSON.parse(fs.readFileSync(fileFor(id), 'utf8')); } catch { return null; } }
 export async function saveHandoff(id, h) { await fsp.mkdir(HANDOFF_ROOT, { recursive: true }); await fsp.writeFile(fileFor(id), JSON.stringify(h)); }
+// A handoff nobody has gone on from yet: written for this session's next message, which begins the new session with it.
+const waiting = new Map();
+const waitFile = id => path.join(HANDOFF_ROOT, id + '.next.json');
+export function readWaiting(id) {
+  if (!waiting.has(id)) { let h = null; try { h = JSON.parse(fs.readFileSync(waitFile(id), 'utf8')); } catch {} waiting.set(id, h); }
+  return waiting.get(id);
+}
+export async function saveWaiting(id, h) { await fsp.mkdir(HANDOFF_ROOT, { recursive: true }); await fsp.writeFile(waitFile(id), JSON.stringify(h)); waiting.set(id, h); }
+export async function dropWaiting(id) { if (!readWaiting(id)) return false; waiting.set(id, null); await fsp.rm(waitFile(id), { force: true }); return true; }
 /** The first line of what a handoff says about where things stood: what the session it was written from was about. */
 export const topicOf = h => one((/## Where it is\s*\n([\s\S]*?)(?:\n##|$)/.exec(h?.sections || '')?.[1] || '').split('\n').map(l => l.replace(/^[-*•\s]+/, '')).find(Boolean) || '').slice(0, 140) || null;
 
@@ -251,16 +278,19 @@ const counts = new Map();
 export async function countMessages(file) {
   let size; try { size = (await fsp.stat(file)).size; } catch { return 0; }
   const had = counts.get(file); if (had?.size === size) return had.n;
-  let n = 0;
+  let n = 0, first = null;
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!(line.includes('"type":"user"') || line.includes(MID)) || line.includes('"tool_result"') || line.includes('"isMeta":true') || line.includes('"isSidechain":true')) continue;
     const m = lineOf(line); if (m?.type !== 'user') continue;
-    if (typed(textOf(m.message?.content))) n++;
+    const t = typed(textOf(m.message?.content)); if (!t) continue;
+    n++; if (!first && !t.startsWith(FIRST)) first = one(t).slice(0, 140);
   }
-  counts.set(file, { size, n });
+  counts.set(file, { size, n, first });
   return n;
 }
+/** What you first wrote in a session, once its messages were counted. */
+export const firstMessage = file => counts.get(file)?.first || null;
 
 /* ---------- recall: the earlier sessions, searched word for word ---------- */
 const WORD = /[\p{L}\p{N}_.:/-]{2,}/gu;

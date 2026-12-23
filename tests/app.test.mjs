@@ -394,9 +394,24 @@ test('handoff: a separate model writes it from the history, a new session goes o
   await svc.call(`sessions/${id}/send`, { text: 'no, keep the old API' }); await idle(id);
   const dir = path.dirname(fileOf(id)), files = () => fs.readdirSync(dir).filter(f => f.endsWith('.jsonl')).length, had = files();
   let before = readLog(sb).length;
+  // with nothing said, the recap waits for your next message: no session is started, and no turn spent on retelling it
+  const ready = async () => { const x = await until(async () => { const d = await session(id); return d.thread?.waiting && !d.handing && d; }, 'the recap to wait'); return x.thread; };
   assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low' })).status, 200);
+  let T = await ready();
+  assert.deepEqual(T.handoff.recap, { title: 'The parser in two', points: ['The parser is two parts now.'], question: 'Shall I write the tests next?', goal: 'A parser that is easy to change.', holds: 'The old API stays.' });
+  assert.deepEqual([T.n, T.sessions.map(x => [x.id, x.name, x.turns])], [2, [[id, 'The parser in two', 2]]]);
+  assert.ok(!T.handoff.sections.includes('Recap')); assert.equal(files(), had); assert.ok(!(await state()).sessions.some(s => s.thread === 2));
+  // staying in this session throws it away
+  assert.equal((await svc.call(`sessions/${id}/handoff`, { drop: true })).status, 200);
+  assert.equal((await session(id)).thread, null);
+  before = readLog(sb).length;
+  assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low' })).status, 200); await ready();
+  // the next message begins the new session; two at once begin one
+  const sent = await Promise.all([svc.call(`sessions/${id}/send`, { text: 'yes, write the tests' }), svc.call(`sessions/${id}/send`, { text: 'yes, write the tests' })]);
+  assert.deepEqual(sent.map(x => x.status).sort(), [200, 409]);
   const st = await until(async () => { const x = await state(); return x.sessions.find(s => s.thread === 2) && x; }, 'the new session of the thread');
   const next = st.sessions.find(s => s.thread === 2).id;
+  assert.equal(sent.find(x => x.status === 200).body.sessionId, next); assert.equal(st.sessions.filter(s => s.thread === 2).length, 1);
   assert.notEqual(next, id);
   assert.equal(st.sessions.find(s => s.id === id).done, true);               // the thread goes on in the new one
   // Claude Code adds bookkeeping to a session's file whenever it is only opened and closed (its context counted, its
@@ -414,8 +429,8 @@ test('handoff: a separate model writes it from the history, a new session goes o
   assert.match(all, /This session continues an earlier session of the same work[^\n]*mcp__workwood__recall/);
   const s2 = await idle(next);
   assert.deepEqual(s2.thread.sessions.map(x => [x.id, x.n, x.turns]), [[id, 1, 2]]);
-  assert.equal(s2.thread.n, 2); assert.equal(s2.thread.handoff.model, 'haiku'); assert.equal(s2.thread.handoff.first, ho.FIRST);
-  assert.ok(s2.items.some(i => i.kind === 'user' && i.text === ho.FIRST));
+  assert.equal(s2.thread.n, 2); assert.equal(s2.thread.handoff.model, 'haiku'); assert.equal(s2.thread.handoff.first, null); assert.ok(!s2.thread.waiting);
+  assert.ok(s2.items.some(i => i.kind === 'user' && i.text === 'yes, write the tests'));
   assert.equal(files(), had + 1);                                              // only the new session was saved, not the writer's run
   await until(async () => (await state()).sessions.find(s => s.id === next)?.title === 'first we split the parser', 'the thread\'s name on the new session');
   // every later turn of the new session starts with the handoff and the tool too
@@ -429,12 +444,10 @@ test('handoff: a separate model writes it from the history, a new session goes o
   const third = await until(async () => (await state()).sessions.find(s => s.thread === 3)?.id, 'the third session');
   assert.ok(readLog(sb).slice(before).some(l => l.startsWith('writer with previous')));
   const s3 = await idle(third);
-  assert.deepEqual(s3.thread.sessions.map(x => [x.id, x.topic, x.turns]), [[id, 'The parser is split in two.', 2], [next, 'The parser is split in two.', 1]]);   // each said by the handoff written from it; the message it began with is not yours   // each said by the handoff written from it
+  assert.deepEqual(s3.thread.sessions.map(x => [x.id, x.topic, x.turns]), [[id, 'The parser is split in two.', 2], [next, 'The parser is split in two.', 2]]);   // each said by the handoff written from it   // each said by the handoff written from it
   assert.equal(s3.thread.handoff.first, null);                                 // what you wrote yourself stays your message
   assert.ok(s3.items.some(i => i.kind === 'user' && i.text === 'carry on with the tests'));
   assert.deepEqual(s3.prs, ['https://github.com/acme/shop/pull/31']);   // the pull requests an earlier session of the thread named stay in its header
-  assert.equal((await svc.call(`sessions/${third}/handoff`, {})).status, 200);  // settled before another test runs
-  await until(async () => (await state()).sessions.find(s => s.thread === 4), 'a fourth');
 });
 
 test('handoff: refused while the session works; a writer that fails leaves the session as it was', async () => {
@@ -513,7 +526,8 @@ test('rewind: a prompt and all after it leave the history, files they wrote go b
   before = readLog(sb).length;
   const q = s.items.filter(i => i.kind === 'user');
   assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low', at: q[1].uid })).status, 200);
-  const next = await until(async () => (await state()).sessions.find(x => x.thread === 2 && x.title === 'plan the export')?.id, 'the new session');
+  await until(async () => (await session(id)).thread?.waiting, 'the recap to wait');
+  const next = (await svc.call(`sessions/${id}/send`, { text: 'and as CSV' })).body.sessionId;
   assert.ok(readLog(sb).slice(before).includes('writer saw ["plan the export"]'), readLog(sb).slice(before).join('|'));
   assert.equal((await session(id)).items.filter(i => i.kind === 'user').length, 3);
   await idle(next);
@@ -523,6 +537,10 @@ test('rewind: a prompt and all after it leave the history, files they wrote go b
 test('handoff: Auto picks the writer by how much went on; the facts are kept word for word', async () => {
   const ho = await import('../service/handoff.mjs');
   assert.equal(ho.pickModel('auto', { messages: 3, failed: 0, corrections: 0, chars: 9000 }), 'haiku');
+  // the recap is taken out of what the writer said; one without it, or with parts missing, still leaves a handoff
+  const cut = ho.splitRecap('## Recap\nTitle: A new parser\n- One\n- Two\nQuestion: none\n## Where it is\n- Here');
+  assert.deepEqual([cut.recap.title, cut.recap.points, cut.recap.question, cut.sections], ['A new parser', ['One', 'Two'], null, '## Where it is\n- Here']);
+  assert.deepEqual([ho.splitRecap('## Where it is\n- Here').recap, ho.splitRecap('## Where it is\n- Here').sections], [null, '## Where it is\n- Here']);
   assert.equal(ho.pickModel('auto', { messages: 20, failed: 4, corrections: 2, chars: 300000 }), 'sonnet');
   assert.equal(ho.pickModel('auto', { messages: 22, failed: 16, corrections: 1, chars: 90000 }), 'opus');   // many failures: intricate
   assert.equal(ho.pickModel('auto', { messages: 12, failed: 1, corrections: 9, chars: 90000 }), 'opus');   // turned around often
@@ -1446,6 +1464,8 @@ test('done: work left running keeps a session in the inbox until you mark it don
   await svc.call(`sessions/${id}/done`, { on: false });
   assert.equal((await listed(id)).done, false);
   assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low' })).status, 200);
+  await until(async () => (await session(id)).thread?.waiting, 'the recap to wait');
+  await svc.call(`sessions/${id}/send`, { text: 'go on' });
   const next = await until(async () => (await state()).sessions.find(s => s.thread === 2 && s.bg === 1)?.id, 'the new session of the thread, counting the old one\'s server');
   await idle(next); await svc.call(`sessions/${next}/seen`, {});
   assert.deepEqual([(await listed(id)).done, (await listed(id)).bg], [true, 0]);   // handed off, it leaves though its server runs
@@ -4209,19 +4229,30 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   assert.match(await page.locator('#mCtx [data-hpick]').innerText(), /^Haiku · medium$/);
   const before = readLog(sb).length;
   await page.click('#mCtx [data-handoff]');
-  await page.waitForSelector('.seam.writing:has-text("Writing the handoff · Haiku · medium")');
-  await page.fill('#input', 'Then the changelog');                                          // written while the handoff is written
-  await page.waitForSelector('.chain:has-text("2 sessions")', { timeout: 12000 });          // the new session opens, as part of the thread
-  assert.equal(await page.inputValue('#input'), 'Then the changelog');                      // and what you wrote goes on with it
-  assert.equal(await page.evaluate(id => DRAFTS.has(id), first), false);
+  await page.waitForSelector('.wtg:has-text("Writing the recap for a new session"):has-text("Haiku · medium")');
+  await page.fill('#input', 'Then the changelog');                                          // half written while the recap is
+  await page.waitForSelector('.rcc:has-text("The parser is two parts now.")', { timeout: 12000 });
+  assert.equal(await page.inputValue('#input'), 'Then the changelog');
+  // the recap, with what waits for you; the session it is about stays open above it
+  await page.waitForSelector('.chain:has-text("2 sessions")'); await page.waitForSelector('.pst .psh:has-text("The parser in two")');
+  await page.waitForSelector('.pst .me:has-text("a HANDOFF_SLOW test")'); await page.waitForSelector('.rcc .rwt:has-text("Shall I write the tests next?")');
+  await page.click('.rcc [data-rct="all"]'); await page.waitForSelector('.rcc:has-text("A parser that is easy to change."):has-text("The old API stays.")');
+  await page.click('.rcc [data-hand]'); await page.waitForSelector('.hoff:has-text("Keep the old API")'); await page.click('.rcc [data-hand]');
+  // staying leaves it as it was; handed off again, a message sent while the recap is written begins the new session
+  await page.click('.rcc [data-rstay]'); await page.waitForSelector('.rcc', { state: 'detached' });
+  await page.waitForSelector('#thread>.me:has-text("a HANDOFF_SLOW test")'); assert.equal(await page.locator('.chain').isVisible(), false);
   await page.fill('#input', '');
+  await page.click('#pCtx'); await page.click('#mCtx [data-hpick]'); await page.click('#mHand [data-hm="haiku"]'); await page.click('#mCtx [data-handoff]');
+  await page.waitForSelector('.wtg'); await page.fill('#input', 'Now the changelog'); await page.press('#input', 'Enter');
+  await page.waitForSelector('.me.later:has-text("Now the changelog")');
+  await page.waitForSelector('#thread>.ai:has-text("Echo: Now the changelog")', { timeout: 12000 });
+  assert.equal(await page.locator('#thread .me:has-text("Now the changelog")').count(), 1);
   assert.ok(readLog(sb).slice(before).some(l => /model=haiku effort=medium .*persist=no/.test(l)));
-  await page.waitForSelector('.seam:has-text("Session 1")'); await page.waitForSelector('.past.me:has-text("a HANDOFF_SLOW test")');
-  assert.equal(await page.locator('.me:has-text("Continue from the handoff")').count(), 0);  // the handoff stands in for the message it started with
+  await page.waitForSelector('.jn:has-text("Session 2")');                                   // you carried on: the recap is one line
   assert.equal(await page.locator('.sess.sel .thr i').count(), 2);
-  await page.click('.seam:has-text("Session 2") .tag'); await page.waitForSelector('.hoff:has-text("Keep the old API")');
+  await page.click('.jn'); await page.waitForSelector('.rcc:has-text("The parser is two parts now.")'); await page.click('.rcc>header [data-rco]'); await page.waitForSelector('.jn');
   // the outline: a group per session, and Find looks through all of them
-  await page.click('.chain'); await page.waitForFunction(() => /^Thread · 2 sessions · \d+ turns?$/.test(document.getElementById('olT').textContent));
+  await page.click('.chain'); await page.click('[data-olt="recap"]'); await page.waitForSelector('#oll:has-text("A parser that is easy to change.")'); await page.click('[data-olt="msgs"]');
   await page.waitForSelector('.sgh:has-text("Session 1")'); await page.fill('#olQ', 'slow');
   await page.waitForSelector('.sg:has-text("Session 1") .olrow mark:has-text("SLOW")');
   await page.fill('#olQ', '');
@@ -4238,14 +4269,14 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   const second = await page.locator('.sess.sel').getAttribute('data-id'); await idle(second);
   await send('/handoff go on with the docs');
   await page.waitForSelector('.chain:has-text("3 sessions")', { timeout: 12000 });
-  await page.waitForSelector('.me:not(.past):has-text("go on with the docs")');
-  await page.waitForSelector('.tstub:has-text("Session 1")');                               // the oldest waits behind a line
+  await page.waitForSelector('#thread>.me:has-text("go on with the docs")');
+  await page.waitForSelector('.ess .esr:has-text("Session 1")');                            // the earlier ones are a row each
   // find in the conversation counts what it says behind the line, and stepping up past the top goes into it
   await page.keyboard.press('Control+f'); await page.waitForSelector('#cfBar:not([hidden])');
   await page.fill('#cfQ', 'handoff_slow'); await page.waitForFunction(() => /\+\d+ earlier/.test(document.getElementById('cfN').textContent));
-  await page.waitForFunction(() => /\d+ match/.test(document.querySelector('.tstub .fnd')?.textContent || ''));
-  await page.keyboard.press('Shift+Enter'); await page.waitForSelector('.tstub:has-text("Session 1")', { state: 'detached' });
-  await until(() => page.evaluate(() => { const c = CSS.highlights.get('ww-find-cur'), r = c && [...c][0]; return !!r && r.toString().toLowerCase() === 'handoff_slow' && !!r.startContainer.parentElement.closest('.past'); }), 'a match in Session 1 to be the one lit');
+  await page.waitForFunction(() => /\d+ match/.test(document.querySelector('.esr .fnd')?.textContent || ''));
+  await page.keyboard.press('Shift+Enter'); await page.waitForSelector('.pst .psh');
+  await until(() => page.evaluate(() => { const c = CSS.highlights.get('ww-find-cur'), r = c && [...c][0]; return !!r && r.toString().toLowerCase() === 'handoff_slow' && !!r.startContainer.parentElement.closest('.pst'); }), 'a match in an earlier session to be the one lit');
   await page.keyboard.press('Escape'); await page.waitForSelector('#cfBar', { state: 'hidden' });
   // an old session says where its thread goes on
   await page.evaluate(id => openSession(id), first);
@@ -4259,7 +4290,7 @@ ui('window: an earlier session of a thread shows its files from where it may: a 
   await page.waitForSelector('.ai:has-text("Both directions are ready")');
   const first = await page.locator('.sess.sel').getAttribute('data-id'); await idle(first);
   const had = new Set((await state()).sessions.map(s => s.id));
-  assert.equal((await svc.call(`sessions/${first}/handoff`, { model: 'haiku', effort: 'low' })).status, 200);
+  assert.equal((await svc.call(`sessions/${first}/handoff`, { model: 'haiku', effort: 'low', text: 'go on' })).status, 200);
   const next = await until(async () => (await state()).sessions.find(s => s.thread === 2 && !had.has(s.id))?.id, 'the new session of the thread');
   await idle(next);
   await page.evaluate(id => openSession(id), next);

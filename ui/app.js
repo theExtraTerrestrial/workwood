@@ -638,7 +638,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||
 const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.profile).sort((a,b)=>b.mts-a.mts)[0]?.profile;return A.profiles.some(x=>x.name===p)?p:null};
 function newSession(project,plain=false){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
-  keepDraft();const was=V.isNew;
+  if(V.nextMsg)nextBack();keepDraft();const was=V.isNew;
   resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
@@ -662,19 +662,20 @@ async function openSession(id,sending){
   const from=sending&&V.isNew?id:draftKey(),move=id!==V.sel||V.isNew;   // a new session's first message just went: what you wrote since goes with it
   if(from!==draftKey()&&R?.key===draftKey())R.key=from;   // the new session's box moves to it, and so does dictation into it
   if(move&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
+  if(V.nextMsg)nextBack();   // not sent yet: it stays with the session it was written in
   keepDraft(from);
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;
   V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
-  FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.shown=0;V.focus=null;V.hopen.clear();V.olOpen=new Set([id]);
+  FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;takeWaiting(d,id);V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
-  if(V.sel===id&&V.thread)showEarlier();   // the session before shows above this one, dimmed
+  if(V.sel===id&&V.thread){const x=V.thread.sessions[V.thread.sessions.length-1];if(x&&!V.openE.has(x.id))openEarlier(x.id)}   // the session before is open above this one
 }
 
 /* ---------- conversation ---------- */
@@ -761,8 +762,9 @@ function toolSummary(tools){
 // Redraws only what changed, so previews inside the conversation are not reloaded on every update.
 function patch(root,parts){
   let i=0;
-  for(const [k,h] of parts){
+  for(const [k,h,inner] of parts){
     const el=root.children[i];
+    if(inner){let sec=el;if(!(el&&el.dataset.k===k)){sec=document.createElement('section');sec.className='pst';sec.dataset.k=k;root.insertBefore(sec,el||null)}patch(sec,inner);i++;continue}
     if(!(el&&el.dataset.k===k&&el._h===h)){
       const t=document.createElement('template');t.innerHTML=h.trim();const neu=t.content.firstElementChild;neu.dataset.k=k;neu._h=h;
       if(el&&el.dataset.k===k)root.replaceChild(neu,el);else root.insertBefore(neu,el||null);
@@ -869,7 +871,7 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
     for(let i=base;i<out.length;i++)if(out[i].at)out[i].h=out[i].at.html}
 }
 // Where an item shows in the thread: its own block, or the line it is folded into.
-const shownAt=n=>{const t=$('thread'),el=t.querySelector(`:scope>[data-k="i${n}"]`);if(el)return el;for(const g of WK.values())if(g.items.has(n))return t.querySelector(`:scope>[data-k="i${g.n}"]`);return null};
+const shownAt=n=>{const el=blockAt('i'+n);if(el)return el;for(const g of WK.values())if(g.items.has(n))return blockAt('i'+g.n);return null};
 // Opens what holds an item that is folded away (a thing said on the way, a step), so it can be gone to.
 function unfold(n){for(const g of WK.values())if(g.items.has(n)){V.openTools.add(g.n);const c=g.chapters.find(c=>c.ns.includes(n));if(c)V.openTools.add(c.key);renderThread();return true}return false}
 // What the turn that ends at (or holds) this place took of the 5 hours, or null: kept by the message that began it.
@@ -929,7 +931,6 @@ function renderThread(){linkLook();WK.clear();
   if(nw||V.loading){patch(t,pd?pend:[['loading','<div class="loading">Opening…</div>']]);renderRail();return}
   const parts=[],latest=new Map();
   for(const it of V.items)if(it.kind==='work')for(const f of it.files)latest.set(f.path,it.n);
-  if(V.thread&&V.focus&&V.older.has(V.focus))return renderFocus(t);
   if(V.thread)parts.push(...threadParts());
   if(V.cut)parts.push(['cut','<div class="sys">Earlier messages are not shown</div>']);
   // the steps of the turn in progress are open while it runs, unless you closed them; they close when it ends.
@@ -944,14 +945,15 @@ function renderThread(){linkLook();WK.clear();
     if(h)parts.push(['i'+(g?g.n:it.n),h]);
   }
   if(V.cont&&!V.handing)parts.push(['cont',`<div class="tstub"><span>Handed off · <b>continues in Session ${V.cont.n}</b></span><span class="gap"></span><button data-tgo="${esc(V.cont.id)}">Open</button></div>`]);
-  if(V.handing)parts.push(['handing',`<div class="seam writing"><span>Writing the handoff · ${esc(hLabel(V.handing))}…</span></div>`]);
+  if(V.handing)parts.push(['handing',`<div class="wtg" role="status"><i class="spin"></i><span>Writing the recap for a new session<small>${V.nextMsg?'What you wrote goes with it.':'You can already write what comes next.'} ${esc(hLabel(V.handing))}</small></span></div>`]);
+  if(V.handing&&V.nextMsg)parts.push(['nextmsg',`<div class="me later">${esc(V.nextMsg.text)}</div>`]);
   parts.push(...pend);
   // a Stop Claude Code did not answer: it may have hung, and only closing it ends the turn
   if(V.run?.stuck)parts.push(['working',`<div class="w1 stuck">${svg('alert')}<span>Claude Code is not answering Stop</span><button class="mini stop" data-force data-tip="Force stop" data-tip-k="Esc" data-tip-d="Closes Claude Code and everything it started: commands, agents and language servers. The conversation is kept, and your next message carries on from it.">${svg('stop')}Force stop</button></div>`]);
   else if(answered())parts.push(['working','<div class="w1"><i class="spin"></i><span class="shim">Working</span></div>']);
   else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
-  if(!V.items.length&&!V.run&&!pd)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
-  if(V.rw&&!V.focus){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
+  if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
+  if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
   patch(t,parts);fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
 const markCards=()=>{document.querySelectorAll('#thread [data-open]').forEach(c=>c.classList.toggle('on',c.dataset.open===V.pv));
@@ -1015,22 +1017,23 @@ const turnMeta=(t,html)=>[t.files&&plural(t.files,'file'),t.cmds&&plural(t.cmds,
 const dayOf=ts=>{const d=new Date(ts);if(!ts||isNaN(d))return '';const a=new Date();a.setHours(0,0,0,0);const b=new Date(d);b.setHours(0,0,0,0);const diff=Math.round((a-b)/864e5);
   return diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'short'})};
 let curTurn=null,railT;
-const goTurn=n=>{let el=$('thread').querySelector(`:scope>[data-k="i${n}"]`);
-  if(!el||el.classList.contains('acts'))if(unfold(n))el=$('thread').querySelector(`[data-say="${n}"]`)?.closest('#thread>*,.ch')||el;if(el)$('scroll').scrollTo({top:Math.max(0,$('scroll').scrollTop+el.getBoundingClientRect().top-$('scroll').getBoundingClientRect().top-16),behavior:'smooth'})};
+const goTurn=n=>{let el=blockAt('i'+n);
+  if(!el||el.classList.contains('acts'))if(unfold(n))el=$('thread').querySelector(`[data-say="${n}"]`)?.closest('.ch,.acts')||el;if(el)$('scroll').scrollTo({top:Math.max(0,$('scroll').scrollTop+el.getBoundingClientRect().top-$('scroll').getBoundingClientRect().top-(el.closest('.pst')?60:16)),behavior:'smooth'})};
 function renderRail(){
   const r=$('rail');
   // in a thread, the turns of the sessions shown above this one count too, with a dot where each starts
-  const segs=V.focus?[V.older.get(V.focus)?.items||[]]:[...threadShown().map(x=>V.older.get(x.id)?.items||[]),V.items];
+  const segs=[...threadShown().map(x=>V.older.get(x.id)?.items||[]),V.items];
   const marks=[];segs.forEach((items,i)=>{const ts=turnsOf(items);if(i&&ts.length)marks.push({brk:true});marks.push(...ts)});
-  const all=marks.filter(m=>!m.brk),keep=all.slice(-48),from=marks.indexOf(keep[0]),ts=from>0?marks.slice(from):marks,more=!V.focus&&V.thread?V.thread.sessions.length-V.shown:0;
+  const all=marks.filter(m=>!m.brk),keep=all.slice(-48),from=marks.indexOf(keep[0]),ts=from>0?marks.slice(from):marks,more=V.thread?V.thread.sessions.length-threadShown().length:0;
   r.hidden=V.isNew||all.length<3&&!V.thread;if(r.hidden){r.innerHTML='';r._h='';return}
   const fk=t=>FD.turns.get(t.n)||'',h=more+'|'+ts.map(t=>t.brk?'|':t.n+(t.asked?'w':'')+(t.n===curTurn?'c':'')+fk(t)).join();if(r._h===h)return;r._h=h;
   let k=all.length-keep.length;
-  r.innerHTML=(more?`<button class="more" data-tbrowse data-tip="${esc(more>1?`Sessions 1–${more} of this thread`:'Session 1 of this thread')}" data-tip-d="Not loaded. Browse them in the outline.">+${more}</button>`:'')
+  r.innerHTML=(more?`<button class="more" data-tbrowse data-tip="${esc(plural(more,'folded session'))}" data-tip-d="Browse them in the outline.">+${more}</button>`:'')
     +ts.map(t=>t.brk?'<span class="brk"></span>':`<button data-turn="${t.n}" class="${t.n===curTurn?'cur':t.asked?'w':''} ${fk(t)}" data-tip="${esc(`Turn ${++k} of ${all.length}${t.ts?' · '+clock(t.ts):''}${turnMeta(t)?' · '+turnMeta(t):''} — ${t.text.slice(0,140)}`)}"><i></i></button>`).join('')}
 // The turn you are reading: the last message of yours at or above the top of the view, or the newest at the bottom.
 function markTurn(){const sc=$('scroll'),top=sc.scrollTop+70,end=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-6;let cur=null,last=null;
-  for(const el of $('thread').children){if(!el.classList.contains('me'))continue;const n=+String(el.dataset.k).slice(1);last=n;if(el.offsetTop<=top)cur=n}
+  const y0=$('thread').getBoundingClientRect().top-$('thread').offsetTop;
+  for(const el of threadKids()){if(!el.classList.contains('me'))continue;const n=+String(el.dataset.k).slice(1);last=n;if(el.getBoundingClientRect().top-y0<=top)cur=n}
   cur=end?last:cur??null;if(cur===curTurn)return;curTurn=cur;renderRail();if(V.side==='outline')renderOutline()}
 $('scroll').addEventListener('scroll',()=>{paintJump();clearTimeout(railT);railT=setTimeout(markTurn,80)},{passive:true});
 $('rail').onclick=e=>{const b=e.target.closest('[data-turn]');if(!b)return;if(FD.turns.has(+b.dataset.turn)&&cfTurn(+b.dataset.turn))return;goTurn(+b.dataset.turn)};
@@ -1052,7 +1055,7 @@ $('olWho').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;local
 function renderOutline(){
   olWhoShow($('olQ').value.trim());
   if(V.thread)return renderThreadOutline();
-  const all=turnsOf(),q=lower($('olQ').value.trim()),hit=q?olHits(V.items,null,q):all;
+  $('olF').hidden=false;const all=turnsOf(),q=lower($('olQ').value.trim()),hit=q?olHits(V.items,null,q):all;
   $('olT').textContent=`Conversation · ${plural(all.length,'turn')}`;$('olQ').placeholder='Find in this conversation';$('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
   let day=null;
   $('oll').innerHTML=hit.length?hit.map(t=>{const d=dayOf(t.ts),sep=d&&d!==day?`<div class="daysep">${d}</div>`:'';day=d||day;
@@ -1065,7 +1068,7 @@ $('oll').onclick=e=>{
   const k=e.target.closest('[data-olk]');if(k){e.stopPropagation();return openOlMenu(k)}
   const g=e.target.closest('[data-sg]');if(g){const id=g.dataset.sg;V.olOpen.has(id)?V.olOpen.delete(id):V.olOpen.add(id);if(V.olOpen.has(id)&&id!==V.sel)loadOlder(id).then(renderOutline);renderOutline();return}
   const b=e.target.closest('[data-turn]');if(!b)return;const sid=b.dataset.sid;
-  if(!sid||sid===V.sel||threadShown().some(x=>x.id===sid)){if(V.focus){V.focus=null;renderThread()}goTurn(+b.dataset.turn);return}
+  if(!sid||sid===V.sel||threadShown().some(x=>x.id===sid)){goTurn(+b.dataset.turn);return}
   look(sid,+b.dataset.turn)};
 
 /* ---------- threads: a session handed off goes on in a new one; together they read as one conversation ---------- */
@@ -1074,76 +1077,87 @@ const hLabel=h=>`${HMODEL[h.model]||h.model}${h.auto&&h.model!=='auto'?' (Auto)'
 const hPick=()=>({model:'auto',effort:'medium',...(A.prefs?.handoff||{}),...(V.hpick[V.sel]||{})});
 // The message a new session of a thread started with when you said nothing: the handoff stands in for it.
 const firstAuto=(items,h)=>{if(!h?.first)return null;const u=items.find(x=>x.kind==='user');return u&&u.text===h.first?u.n:null};
-const pastify=h=>h.replace(/^<(\w+)( class=")?/,(m,t,c)=>c?`<${t} class="past `:`<${t} class="past"`);
-// The earlier sessions that show above this one: the newest `V.shown` of them.
-const threadShown=()=>V.thread?V.thread.sessions.slice(V.thread.sessions.length-V.shown).filter(x=>V.older.has(x.id)):[];
+// The earlier sessions that are open above this one.
+const threadShown=()=>V.thread?V.thread.sessions.filter(x=>V.openE.has(x.id)&&V.older.has(x.id)):[];
+// The thread's blocks in reading order, those inside an open earlier session among them.
+const threadKids=()=>[...$('thread').children].flatMap(c=>c.classList.contains('pst')?[...c.children]:[c]);
+const blockOf=el=>{const b=el.closest('#thread>[data-k],#thread>.pst>[data-k]');return b?.classList.contains('pst')?null:b};
+const blockAt=k=>$('thread').querySelector(`:scope>[data-k="${k}"],:scope>.pst>[data-k="${k}"]`);
 const sessDay=x=>x.mts?dayOf(x.mts*1000):'';
-const span=(a,b)=>{const x=sessDay(a),y=sessDay(b);return x===y?x:`${x} – ${y}`};
-function seamHtml(x,h,now){
-  return `<div class="seam"><span><b>Session ${x.n}</b>${now?'':sessDay(x)?' · '+esc(sessDay(x)):''}${x.turns&&!now?' · '+plural(x.turns,'turn'):''}${h?`<button class="tag ${V.hopen.has(x.id)?'on':''}" data-hand="${esc(x.id)}" data-tip="The handoff this session started from" data-tip-d="${esc(hLabel(h))}">Handoff</button>`:''}</span></div>`}
 const handHtml=h=>`<div class="hoff"><div class="ai">${md(h.sections||'')}</div><details><summary>Word for word: your messages, answers, files changed, failed commands</summary><div class="ai">${md(h.facts||'')}</div></details><div class="hmeta">Written by ${esc(hLabel(h))}${h.at?' · '+clock(new Date(h.at).toISOString()):''}</div></div>`;
-function olderParts(x,o,dim){
+function olderParts(o){
   const out=[],latest=new Map(),skip=firstAuto(o.items,o.handoff);
   for(const it of o.items)if(it.kind==='work')for(const f of it.files)latest.set(f.path,it.n);
-  for(const {it,h,g} of blocksOf(o.items,{latest,skip}))out.push(['i'+(g?g.n:it.n),dim?pastify(h):h]);
+  for(const {it,h,g} of blocksOf(o.items,{latest,skip}))out.push(['i'+(g?g.n:it.n),h]);
   return out;
 }
+// What a session is called: by what happened in it, else by what you first asked.
+const sessName=x=>x.name||x.topic||`Session ${x.n}`;
+const sessPic=x=>x.pic&&A.preview?`<span class="sth2 ht k-${x.pic.kind}">${thumb(x.pic)}</span>`:`<span class="sth2 none">${svg('chat')}</span>`;
+// The earlier sessions: a row each, or, opened, the whole conversation on a sunken surface with its name kept in view.
 function threadParts(){
-  const T=V.thread,E=T.sessions,from=E.length-V.shown,out=[];
-  if(from>0){const turns=E.slice(0,from).reduce((n,x)=>n+(x.turns||0),0);
-    out.push(['tstub',`<div class="tstub"><span><b>${from>1?`Sessions 1–${from}`:'Session 1'}</b> · ${esc(span(E[0],E[from-1]))} · ${plural(turns,'turn')}</span><span class="gap"></span><button data-tmore>${V.olderBusy?'Loading…':'Show'}</button><button data-tbrowse>Browse</button></div>`])}
-  for(const x of E.slice(from)){const o=V.older.get(x.id);if(!o)continue;
-    out.push(['seam'+x.id,seamHtml(x,o.handoff)]);if(V.hopen.has(x.id)&&o.handoff)out.push(['hand'+x.id,handHtml(o.handoff)]);
-    out.push(...olderParts(x,o,true))}
-  out.push(['seamcur',seamHtml({id:V.sel,n:T.n},T.handoff,true)]);
-  if(V.hopen.has(V.sel)&&T.handoff)out.push(['handcur',handHtml(T.handoff)]);
+  const T=V.thread,out=[];let rows='',key='';const flush=()=>{if(rows)out.push(['ess'+key,`<div class="ess">${rows}</div>`]);rows='';key=''};
+  for(const x of T.sessions){const o=V.older.get(x.id);
+    if(V.openE.has(x.id)&&o){flush();
+      out.push(['pst'+x.id,null,[['psh'+x.id,`<header class="psh"><b>${esc(sessName(x))}</b><small>Session ${x.n}${sessDay(x)?' · '+esc(sessDay(x)):''}</small><span class="gap"></span><button class="ib" data-eo="${esc(x.id)}" aria-label="Fold this session" data-tip="Fold">${svg('chev-u')}</button></header>`],...olderParts(o)]])}
+    else{key+=x.n;rows+=`<button class="esr" data-eo="${esc(x.id)}" aria-expanded="false" ${x.here?'':'disabled'}>${sessPic(x)}<span class="x"><b>${esc(sessName(x))}</b><small>Session ${x.n} · ${x.here?plural(x.turns||0,'turn'):'its history was deleted'}</small></span><time>${esc(sessDay(x))}</time>${V.opening===x.id?'<i class="spin"></i>':svg('chev-r')}</button>`}}
+  flush();out.push(['join',joinHtml()]);
   return out;
 }
-// One earlier session looked at on its own (picked in the outline): the rest of the thread folds away on both sides.
-function renderFocus(t){
-  const T=V.thread,E=T.sessions,k=E.findIndex(x=>x.id===V.focus),x=E[k],o=V.older.get(x.id),parts=[];
-  if(k>0)parts.push(['ftop',`<div class="tstub"><span><b>${k>1?`Sessions 1–${k}`:'Session 1'}</b> · ${esc(span(E[0],E[k-1]))}</span><span class="gap"></span><button data-tbrowse>Browse</button></div>`]);
-  parts.push(['seam'+x.id,seamHtml(x,o.handoff)]);if(V.hopen.has(x.id)&&o.handoff)parts.push(['hand'+x.id,handHtml(o.handoff)]);
-  parts.push(...olderParts(x,o,false));
-  parts.push(['fend',`<div class="tstub"><span><b>${k+2<T.n?`Sessions ${k+2}–${T.n}`:`Session ${T.n}`}</b> · to now</span><span class="gap"></span><button data-tback>Show</button></div>`]);
-  patch(t,parts);fitThumbs();markCards();cfSoon();renderRail();renderBack();renderStrip();if(V.side==='outline')renderOutline();raPaint();
-}
-$('tback').onclick=e=>{e.stopPropagation();backToNow()};
-const renderBack=()=>{const b=$('tback');b.hidden=!V.focus||V.isNew;if(!b.hidden)b.innerHTML=`${svg('chev-d')}Back to now · Session ${V.thread.n}`};
+/* The recap, where a new session starts: what the last one came to, the whole thread, and a question that waits for you.
+   It folds to one line once you carry on. One from before recaps were written shows where its handoff said things stood. */
+const bullets=(h,name,n)=>(new RegExp(`## ${name}\\s*\\n([\\s\\S]*?)(?:\\n##|$)`).exec(h?.sections||'')?.[1]||'').split('\n').filter(l=>/^[-*•]\s/.test(l)).slice(0,n).map(l=>l.replace(/^[-*•]\s+/,''));
+const inlineMd=t=>md(t).replace(/^<p>|<\/p>$/g,'');
+function joinHtml(){
+  const T=V.thread,h=T.handoff,last=T.sessions[T.sessions.length-1],wait=!!T.waiting,name=`Session ${T.n}`;
+  if(!h)return `<div class="jn plain"><b>${name}</b></div>`;
+  if(!(V.recap??(wait||!V.items.some(i=>i.kind==='user'&&i.n!==firstAuto(V.items,h)))))return `<button class="jn" data-rco aria-expanded="false">${svg('layers')}<b>${name}</b><span class="gap"></span><small>Recap</small>${svg('chev-d')}</button>`;
+  const k=h.recap,whole=V.recapTab==='all',pts=k?.points?.length?k.points:bullets(h,'Where it is',3),q=wait&&k?.question,open=V.hopen.has(V.sel);
+  const tab=(v,t)=>`<button data-rct="${v}" class="${whole===(v==='all')?'on':''}" aria-pressed="${whole===(v==='all')}">${t}</button>`;
+  return `<section class="rcc"><header><b>Where it stands</b><span class="seg2">${tab('last','Last session')}${tab('all','Whole thread')}</span>${wait?'':`<button class="ib" data-rco aria-label="Fold the recap" data-tip="Fold">${svg('chev-u')}</button>`}</header>`
+    +(whole?`<div class="rcb one"><div>${k?.goal?`<h4>Goal</h4><p>${inlineMd(k.goal)}</p>`:''}<h4>So far</h4><div class="sls">${T.sessions.map(x=>`<button class="esr" data-eo="${esc(x.id)}" data-go ${x.here?'':'disabled'}>${sessPic(x)}<span class="x"><b>${esc(sessName(x))}</b>${x.recap?.points?.[0]?`<small>${esc(plainMd(x.recap.points[0]))}</small>`:''}</span><time>${esc(sessDay(x))}</time></button>`).join('')}</div>${k?.holds?`<h4>Still holds</h4><p>${inlineMd(k.holds)}</p>`:''}</div></div>`
+      :`<div class="rcb ${last?.pic&&A.preview?'':'one'}"><ul>${pts.map(t=>`<li>${inlineMd(t)}</li>`).join('')||'<li>Nothing was written about it.</li>'}</ul>${last?.pic&&A.preview?`<button class="rpic ht k-${last.pic.kind}" data-open="${esc(last.pic.path)}" data-tip-path="${esc(last.pic.path)}">${thumb(last.pic)}</button>`:''}</div>`)
+    +(q?`<div class="rwt">${svg('bell')}<span>${inlineMd(q)}</span><button class="qbtn" data-rans>Answer</button></div>`:'')
+    +`<footer><span>Written by ${esc(hLabel(h).split(' · ')[0])}</span><span class="gap"></span>${wait?'<button data-rstay data-tip="Go on in the session you had" data-tip-d="The handoff is thrown away. Your next message then reads that whole conversation again.">Stay in this session</button>':''}<button data-hand="${esc(V.sel)}" aria-expanded="${open}">Full handoff${svg(open?'chev-u':'chev-d')}</button></footer>${open?handHtml(h):''}</section>`}
 // An earlier session's conversation, read once: its items numbered apart from this session's, and the handoff it began from.
-const olderReq=new Map();
+const olderReq=new Map(),numbered=(items,k,id)=>{const base=-(k+1)*1e8;return items.map(it=>({...it,n:base+it.n,sid:id,...(it.kind==='work'?{files:it.files.map(f=>({...f,sid:id}))}:{})}))};
+function takeWaiting(d,id){if(!d.thread?.waiting)return d;const k=d.thread.sessions.length-1;
+  V.older.set(id,{items:numbered(d.items,k,id),handoff:d.thread.before||null});V.openE.add(id);d.items=[];d.run=null;d.context=null;d.cut=false;d.rewound=null;return d}
 function loadOlder(id){
   if(V.older.has(id))return Promise.resolve(V.older.get(id));
   if(olderReq.has(id))return olderReq.get(id);
-  const sel=V.sel,k=V.thread?.sessions.findIndex(x=>x.id===id)??-1,base=-(k+1)*1e8;
-  const p=api('sessions/'+id).then(d=>{const o={items:d.items.map(it=>({...it,n:base+it.n,sid:id,...(it.kind==='work'?{files:it.files.map(f=>({...f,sid:id}))}:{})})),handoff:d.thread?.handoff||null};if(V.sel===sel)V.older.set(id,o);return o})
+  const sel=V.sel,k=V.thread?.sessions.findIndex(x=>x.id===id)??-1;
+  const p=api('sessions/'+id).then(d=>{const o={items:numbered(d.items,k,id),handoff:d.thread?.handoff||null};if(V.sel===sel)V.older.set(id,o);return o})
     .catch(e=>{oops(e.message);return null}).finally(()=>olderReq.delete(id));
   olderReq.set(id,p);return p;
 }
-// Shows one more earlier session above, keeping what you were reading where it was.
-async function showEarlier(){
-  const T=V.thread;if(!T||V.olderBusy)return;const E=T.sessions,x=E[E.length-V.shown-1];if(!x)return;
-  const sel=V.sel;V.olderBusy=true;renderThread();
-  const o=await loadOlder(x.id);V.olderBusy=false;if(V.sel!==sel)return;
-  const sc=$('scroll'),h0=sc.scrollHeight,top0=sc.scrollTop,end=!awayNow();
-  if(o)V.shown++;renderThread();
-  sc.scrollTop=end?sc.scrollHeight:top0+(sc.scrollHeight-h0);
-  if(o)renderPanel();   // its files join what the preview steps through
-}
-async function look(id,n){
-  const sel=V.sel;await loadOlder(id);if(V.sel!==sel||!V.older.has(id))return;
-  V.focus=id;renderThread();if(n!=null)requestAnimationFrame(()=>goTurn(n));else $('scroll').scrollTop=0;
-}
-function backToNow(){V.focus=null;renderThread();renderBack();renderStrip();toBottom(true)}
+// Opens or folds an earlier session, keeping what you were reading where it was. `go`: a message in it to go to, or true for its start.
+async function openEarlier(id,go){
+  const T=V.thread,sel=V.sel,x=T?.sessions.find(x=>x.id===id);if(!x||!x.here)return;
+  if(!V.older.has(id)){V.opening=id;renderThread();await loadOlder(id);V.opening=null;if(V.sel!==sel)return;if(!V.older.has(id)){renderThread();return}}
+  // opened from its row, it unfolds downward from there: its name stays under the pointer
+  const sc=$('scroll'),row=!go&&$('thread').querySelector(`.ess [data-eo="${CSS.escape(id)}"]`),at=row?.getBoundingClientRect().top,seen=row&&at>=0&&at<innerHeight;
+  V.openE.add(id);keepPlace(renderThread,go||seen);
+  if(seen){const el=$('thread').querySelector(`:scope>[data-k="pst${CSS.escape(id)}"]`);if(el)sc.scrollTop+=el.getBoundingClientRect().top-at}
+  renderPanel();   // its files join what the preview steps through
+  if(typeof go==='number')requestAnimationFrame(()=>goTurn(go));
+  else if(go)requestAnimationFrame(()=>{const el=$('thread').querySelector(`:scope>[data-k="pst${CSS.escape(id)}"]`);if(el)$('scroll').scrollTo({top:Math.max(0,el.offsetTop),behavior:'smooth'})})}
+function foldEarlier(id){const sc=$('scroll'),el=$('thread').querySelector(`:scope>[data-k="pst${CSS.escape(id)}"]`),at=el?.offsetTop??0;V.openE.delete(id);
+  if(FD.open)FD.open=null;const above=el&&at+el.offsetHeight<sc.scrollTop;above?keepPlace(renderThread):renderThread();if(!above&&sc.scrollTop>at)sc.scrollTop=at;renderPanel()}
+function keepPlace(draw,go){const sc=$('scroll'),h0=sc.scrollHeight,top0=sc.scrollTop,end=!awayNow();draw();if(!go)sc.scrollTop=end?sc.scrollHeight:top0+(sc.scrollHeight-h0)}
+const look=(id,n)=>openEarlier(id,n??true);
 function openOutline(){if(V.side!=='outline'||V.pv){V.side='outline';V.pv=null;V.full=false;$('olQ').value='';renderPanel();markTurn()}}
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-tmore],[data-tbrowse],[data-tback],[data-hand],[data-tgo],[data-force]');if(!el)return;
+  const el=e.target.closest('[data-eo],[data-rco],[data-rct],[data-rans],[data-rstay],[data-tbrowse],[data-hand],[data-tgo],[data-force]');if(!el)return;
   e.stopPropagation();
   if(el.dataset.force!=null){el.disabled=true;return api(`sessions/${V.sel}/stop`,{force:true}).catch(err=>{el.disabled=false;oops(err.message)})}
   if(el.dataset.tgo)return openSession(el.dataset.tgo);
-  if(el.dataset.tmore!=null)showEarlier();
+  if(el.dataset.eo)V.openE.has(el.dataset.eo)&&el.dataset.go==null?foldEarlier(el.dataset.eo):openEarlier(el.dataset.eo,el.dataset.go!=null);
+  else if(el.dataset.rco!=null){V.recap=el.tagName==='BUTTON'&&el.classList.contains('jn');renderThread()}
+  else if(el.dataset.rct){V.recapTab=el.dataset.rct;renderThread()}
+  else if(el.dataset.rans!=null)$('input').focus();
+  else if(el.dataset.rstay!=null){el.disabled=true;api(`sessions/${V.sel}/handoff`,{drop:true}).catch(err=>{el.disabled=false;oops(err.message)})}
   else if(el.dataset.tbrowse!=null)openOutline();
-  else if(el.dataset.tback!=null)backToNow();
   else{const id=el.dataset.hand;V.hopen.has(id)?V.hopen.delete(id):V.hopen.add(id);renderThread()}
 });
 // The outline of a thread: one group per session, the current one open; Find looks through all of them.
@@ -1152,18 +1166,23 @@ function renderThreadOutline(){
   const T=V.thread,E=T.sessions,q=lower($('olQ').value.trim()),cur=turnsOf();
   const groups=[...E.map(x=>({x,items:V.older.get(x.id)?.items})),{x:{id:V.sel,n:T.n,turns:cur.length,now:true},items:V.items}];
   if(q){const miss=E.filter(x=>!V.older.has(x.id));if(miss.length&&olWant!==q){olWant=q;Promise.all(miss.map(x=>loadOlder(x.id))).then(()=>{olWant=null;renderOutline()})}}
-  $('olT').textContent=`Thread · ${plural(T.n,'session')} · ${plural(E.reduce((n,x)=>n+(x.turns||0),0)+cur.length,'turn')}`;$('olQ').placeholder='Find in this thread';
+  const rec=V.olTab==='recap';$('olT').innerHTML=`<span class="seg2"><button data-olt="msgs" class="${rec?'':'on'}">Messages</button><button data-olt="recap" class="${rec?'on':''}">Recap</button></span>`;$('olQ').placeholder='Find in this thread';$('olF').hidden=rec;
   $('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
-  const fid=V.focus||null;
+  if(rec){$('oll').innerHTML=recapList(T);return}
   const html=groups.map(({x,items})=>{
     const ts=items?turnsOf(items):null,hits=q&&items?olHits(items,x.now?T.handoff:V.older.get(x.id)?.handoff,q):ts;
     if(q&&ts&&!hits.length)return '';
     const open=!!q||V.olOpen.has(x.id),n=x.now?cur.length:x.turns||0;
-    const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>Session ${x.n}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.topic?esc(x.topic)+' · ':''}${plural(n,'turn')}</small></span></button>`;
+    const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>${esc(x.now?`Session ${x.n}`:sessName(x))}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.now?'':`Session ${x.n} · `}${plural(n,'turn')}</small></span></button>`;
     const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=>q?olHit(t,q,x.id):`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
-    return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${fid===x.id?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
+    return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${!x.now&&V.openE.has(x.id)?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
   $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':olNone('thread')}</div>`;
 }
+// Every recap of the thread in one place: what it is for, then each session, the newest first.
+function recapList(T){const k=T.handoff?.recap,q=T.waiting&&k?.question;
+  return (k?.goal||k?.holds||q?`<div class="rs"><h3>Whole thread</h3>${k?.goal?`<p>${inlineMd(k.goal)}</p>`:''}${k?.holds?`<h4>Still holds</h4><p>${inlineMd(k.holds)}</p>`:''}${q?`<h4>Waiting on you</h4><p class="need">${inlineMd(q)}</p>`:''}</div>`:'')
+    +[...T.sessions].reverse().map(x=>`<div class="rs"><h3>${esc(sessName(x))}<small>${esc(sessDay(x))}</small></h3><div class="rsb"><ul>${(x.recap?.points||[x.topic||'No recap was written of it.']).map(t=>`<li>${inlineMd(t)}</li>`).join('')}</ul>${x.pic&&A.preview?sessPic(x):''}</div></div>`).join('')}
+$('olT').onclick=e=>{const b=e.target.closest('[data-olt]');if(!b)return;V.olTab=b.dataset.olt;renderOutline()};
 const hlite=(t,q)=>{const i=lower(t).indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
 
 
@@ -1195,10 +1214,12 @@ $('mCtx').onclick=e=>{e.stopPropagation();
 /* ---------- handing off: a new session goes on from a handoff, and the old one stays to look back at ---------- */
 async function handOff(text='',at=null){
   const id=V.sel,p=hPick();if(!id||V.isNew)return false;V.rewound=null;
-  V.handing={model:p.model,effort:p.effort};V.focus=null;renderThread();toBottom(true);renderComposer();
+  V.handing={model:p.model,effort:p.effort};renderThread();toBottom(true);renderComposer();
   try{await api(`sessions/${id}/handoff`,{model:p.model,effort:p.effort,text,...(at?{at}:{}),use:{model:curModel()||undefined,effort:curEffort()||undefined,mode:V.pick[id]?.mode||undefined}});delete V.hpick[id];return true}
   catch(e){if(V.sel===id){V.handing=null;render()}oops(e.message);return false}
 }
+// A message kept for the new session goes back to the box when the handoff fails.
+const nextBack=()=>{const m=V.nextMsg;V.nextMsg=null;if(m)backToBox([m])};
 // Who writes the handoff, for this one: picked from the line under the action, or the strip; Settings holds the default.
 function openHPick(anchor){
   const m=$('mHand'),p=hPick(),wasOpen=!m.hidden&&m._a===anchor;
@@ -1216,7 +1237,7 @@ $('mHand').onclick=e=>{e.stopPropagation();const b=e.target.closest('[data-hm],[
 /* ---------- rewind: take back a message of yours and all after it, so it stops filling the context ---------- */
 // Found three ways: the arrow beside a message, Esc Esc (or /rewind) in the message box, and ⋮ on a row of the outline.
 // Each ends in the same menu; every rewind ends in the strip above the box, with Undo until your next message.
-const canRewind=()=>!V.isNew&&!V.loading&&!busy()&&!V.handing&&!V.focus;
+const canRewind=()=>!V.isNew&&!V.loading&&!busy()&&!V.handing&&!V.thread?.waiting;
 // What rewinding to before message `n` takes out: how many turns, how much context, which files their turns edited.
 function rwInfo(n){
   const i=V.items.findIndex(x=>x.n===n),it=V.items[i];if(!it?.uid)return null;
@@ -1226,7 +1247,7 @@ function rwInfo(n){
 // The messages a rewind can go back to, oldest first: this session's own, not the one a handoff began it with.
 const rwPrompts=()=>{const skip=firstAuto(V.items,V.thread?.handoff);return V.items.filter(x=>x.kind==='user'&&x.uid&&x.n!==skip)};
 // While a point is picked, what would go is dimmed under a dashed line.
-function markGone(){let on=false;const at=V.rw&&!V.focus?'i'+V.rw.n:null;
+function markGone(){let on=false;const at=V.rw?'i'+V.rw.n:null;
   for(const el of $('thread').children){if(at&&el.dataset.k===at)on=true;el.classList.toggle('rwgone',on&&el.dataset.k!=='rwcut')}}
 const rwItems=r=>`<button class="item pri" data-rwgo><span class="ic">${svg('rewind')}</span><span class="nm"><b>Rewind to here</b></span>${r.gain?`<small>−${kTok(r.gain)}</small>`:''}</button>`
   +`<button class="item" data-rwedit><span class="ic">${svg('pencil')}</span><span class="nm"><b>Rewind and edit</b></span></button>`
@@ -1253,7 +1274,7 @@ $('rwm').onclick=e=>{e.stopPropagation();rwAct(e.target,$('rwm'))};
 $('thread').addEventListener('click',e=>{const b=e.target.closest('[data-rw]');if(!b)return;e.stopPropagation();const n=+b.dataset.rw;if(V.rw?.n===n&&!$('rwm').hidden)return closePops();openRw(n,b)});
 // The session as the service has it now (after a rewind, or its undo): items, context and the strip.
 async function reread(){const id=V.sel;const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}
-  V.items=d.items;V.prs=d.prs||[];V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.rewound=d.rewound||null;V.ctx=null;render();toBottom(true);loadChanges();letGo(id,d.seq)}
+  takeWaiting(d,id);if(d.thread)V.thread=d.thread;V.items=d.items;V.prs=d.prs||[];V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.rewound=d.rewound||null;V.ctx=null;render();toBottom(true);loadChanges();letGo(id,d.seq)}
 async function doRewind(it,files,edit){
   closePops();if(V.rwing)return;V.rwing=true;oops('');
   try{const r=await api(`sessions/${V.sel}/rewind`,{at:it.uid,files});await reread();V.rewound=r;renderStrip();if(edit)rwEdit(it.text)}
@@ -1336,7 +1357,7 @@ function coldStrip(c,id){
 // countdown, the handoff offer. The first is in front; the others wait behind it as lips, and a tab on its top edge
 // counts them and opens them all, docked one above another.
 function stripList(){
-  const c=V.context,id=V.sel,L=[],quiet=!V.isNew&&!V.loading&&!isWorking()&&!V.handing&&!V.focus;
+  const c=V.context,id=V.sel,L=[],quiet=!V.isNew&&!V.loading&&!isWorking()&&!V.handing&&!V.thread?.waiting;
   if(raHere()&&!raInHead()&&(raPlace()==='strip'||RA.pv&&raPlace()==='answer'))L.push({k:'ra',cls:'ply',html:raHtml('strip')});
   if(quiet&&V.rewound)L.push({k:'rw',...rwStrip()});
   const cold=quiet&&c&&coldStrip(c,id);if(cold)L.push({k:'cold',...cold});
@@ -1623,10 +1644,10 @@ const cfBadge=(el,html)=>el?.insertAdjacentHTML('beforeend',`<span class="fnd">$
 function cfScanAll(){
   const q=lower($('cfQ').value.trim()),steps=cfSteps(),th=$('thread');
   FD.list=[];FD.hidden=0;FD.earlier=[];th.querySelectorAll('.fnd').forEach(e=>e.remove());if(!q)return;
-  const tm=new Map();let tn=null;for(const c of th.children){if(c.classList.contains('me')&&/^i-?\d+$/.test(c.dataset.k||''))tn=+c.dataset.k.slice(1);tm.set(c,tn)}
-  const dom=cfScan(q,steps).map(r=>({r,el:r.startContainer.parentElement.closest('#thread>[data-k]')})).filter(e=>e.el);
+  const tm=new Map();let tn=null;for(const c of threadKids()){if(c.classList.contains('me')&&/^i-?\d+$/.test(c.dataset.k||''))tn=+c.dataset.k.slice(1);tm.set(c,tn)}
+  const dom=cfScan(q,steps).map(r=>({r,el:blockOf(r.startContainer.parentElement)})).filter(e=>e.el);
   const G=[];
-  for(const p of th.querySelectorAll(':scope>.acts')){const g=WK.get(+String(p.dataset.k).slice(1));if(!g)continue;
+  for(const p of th.querySelectorAll(':scope>.acts,:scope>.pst>.acts')){const g=WK.get(+String(p.dataset.k).slice(1));if(!g)continue;
     // what the agent said on the way is found like any message; what its steps hold, only with Steps on
     const said=g.says.reduce((a,x)=>a+cfCount(plainMd(x.text),q),0),ran=cfCount(g.tools.map(cfStepText).join('\n'),q);if(!said&&!ran)continue;
     if(!steps&&ran){FD.hidden+=ran;if(!said)cfBadge(p.querySelector('.act,.chb'),ran)}
@@ -1636,11 +1657,10 @@ function cfScanAll(){
   while(g<G.length)put(G[g++]);
   for(const e of FD.list)e.turn=tm.get(e.el)??null;
   // the earlier sessions of the thread not shown above: read (as the outline's find does) and counted
-  const T=V.thread;if(T&&!V.focus){const E=T.sessions,from=E.length-V.shown,need=[];
-    for(let k=0;k<from;k++){const o=V.older.get(E[k].id);if(!o){need.push(E[k].id);continue}
-      const n=o.items.reduce((a,it)=>a+cfCount(cfItemText(it,steps),q),0);if(n)FD.earlier.push({k,n})}
-    if(need.length&&FD.want!==q){FD.want=q;const sel=V.sel;Promise.all(need.map(loadOlder)).then(()=>{FD.want=null;if(V.sel===sel&&!$('cfBar').hidden)cfFind(true)})}
-    const n=FD.earlier.reduce((a,x)=>a+x.n,0);if(n)th.querySelector(':scope>[data-k="tstub"]>span')?.insertAdjacentHTML('afterend',`<span class="fnd">${plural(n,'match')}</span>`)}}
+  const T=V.thread;if(T){const E=T.sessions,need=[];
+    for(let k=0;k<E.length;k++){if(V.openE.has(E[k].id)||!E[k].here)continue;const o=V.older.get(E[k].id);if(!o){need.push(E[k].id);continue}
+      const n=o.items.reduce((a,it)=>a+cfCount(cfItemText(it,steps),q),0);if(n){FD.earlier.push({k,n});th.querySelector(`.ess [data-eo="${CSS.escape(E[k].id)}"] .x`)?.insertAdjacentHTML('afterend',`<span class="fnd">${plural(n,'match')}</span>`)}}
+    if(need.length&&FD.want!==q){FD.want=q;const sel=V.sel;Promise.all(need.map(loadOlder)).then(()=>{FD.want=null;if(V.sel===sel&&!$('cfBar').hidden)cfFind(true)})}}}
 const cfTop=e=>(e.virt?e.el:e.r).getBoundingClientRect().top;
 // the match nearest the middle of what you're reading
 function cfNear(){const L=FD.list,sc=$('scroll').getBoundingClientRect(),mid=sc.top+sc.height/2;let lo=0,hi=L.length-1;
@@ -1678,7 +1698,7 @@ function cfOpenGroup(p,d){const n=+String(p.dataset.k).slice(1),it=WK.get(n);if(
   for(const x of it.tools){if(cfCount([x.what,x.cmd].filter(Boolean).join('\n'),q))o.code.add(x.id);if(x.out&&cfCount(x.out,q)){o.code.add(x.id);o.out.add(x.id)}}
   FD.open=o;FD.cur=null;renderThread();cfScanAll();
   for(const x of it.tools)if(o.out.has(x.id))fullOut(x);
-  const el=$('thread').querySelector(`:scope>[data-k="i${n}"]`),own=[];FD.list.forEach((e,i)=>{if(e.el===el&&!e.virt)own.push(i)});
+  const el=blockAt('i'+n),own=[];FD.list.forEach((e,i)=>{if(e.el===el&&!e.virt)own.push(i)});
   FD.i=own.length?(d<0?own[own.length-1]:own[0]):Math.max(0,FD.list.findIndex(e=>e.el===el));cfMark(true)}
 function cfStep(d){if(!$('cfQ').value.trim())return;const n=FD.list.length;let i=FD.i;
   for(let t=0;t<n;t++){if(d<0&&i<=0&&FD.earlier.length)return cfIntoEarlier();i=(i+d+n)%n;const e=FD.list[i];
@@ -1687,7 +1707,7 @@ function cfStep(d){if(!$('cfQ').value.trim())return;const n=FD.list.length;let i
 // Up past the first match: the earlier sessions down to the newest one with a match show above, and the find goes on there.
 function cfIntoEarlier(){const T=V.thread,last=FD.earlier[FD.earlier.length-1];if(!T||!last)return;
   const keep=FD.list[0]?.el||null,sc=$('scroll'),h0=sc.scrollHeight,top0=sc.scrollTop;
-  V.shown=T.sessions.length-last.k;FD.open=null;renderThread();sc.scrollTop=top0+(sc.scrollHeight-h0);renderPanel();
+  V.openE.add(T.sessions[last.k].id);FD.open=null;renderThread();sc.scrollTop=top0+(sc.scrollHeight-h0);renderPanel();
   cfScanAll();const k=keep?FD.list.findIndex(e=>e.el===keep):-1;cfGo(k>0?k-1:FD.list.length-1,-1)}
 function cfTurn(n){const i=FD.list.findIndex(e=>e.turn===n);if(i<0)return false;cfGo(i);return true}
 function cfOpen(sel){if(!cfCan())return;const q=$('cfQ'),was=$('cfBar').hidden;$('cfBar').hidden=false;if(sel)q.value=sel;q.focus();q.select();
@@ -3085,7 +3105,7 @@ function renderComposer(){
   const c=!nw&&V.context,pct=c?Math.min(100,Math.round(c.used/c.window*100)):0;
   $('pCtx').innerHTML=c?`<i class="ring" style="--p:${pct}"></i><span class="pct">${pct}%</span>`:'';$('pCtx').className='ctx '+(pct>=80?'mid':'')+($('mCtx').hidden?'':' open');$('sCtx').hidden=!c;
   $('pCtx').dataset.tip=c?`${pct}% of the agent's memory of this conversation is used: ${kTok(c.used)} of ${kTok(c.window)} tokens`:'';
-  renderStrip();renderBack();raTurnEnd(working);if(PHONE&&$('phPill'))phPill();
+  renderStrip();raTurnEnd(working);if(PHONE&&$('phPill'))phPill();
 }
 const short=p=>A.home&&p&&p.startsWith(A.home)?'~'+p.slice(A.home.length):p||'';
 // The profile menu: a small table, one row per account with its 5-hour and 7-day limits, the one with most room first.
@@ -3582,8 +3602,7 @@ async function sendText(text,asProfile,attachments){
   }
   if(!V.isNew&&text.trim()==='/rewind'&&!attachments?.length){openPick();return true}
   {const m=/^\/serve(?:\s+(.+))?$/.exec(text.trim());if(!V.isNew&&m&&srvHere()?.conf&&!attachments?.length){srvGo(m[1]?m[1].split(/[\s,]+/):null);return true}}
-  if(V.handing&&!V.isNew){oops('The handoff is being written; the conversation goes on in the new session.');return false}
-  if(V.focus)V.focus=null;
+  if(V.handing&&!V.isNew){V.nextMsg=V.nextMsg?{text:V.nextMsg.text+'\n\n'+text,attachments:[...(V.nextMsg.attachments||[]),...(attachments||[])]}:{text,attachments};renderThread();toBottom(true);return true}   // it begins the new session, once the recap is written
   if(V.busy)return false;V.busy=true;oops('');
   const later=isWorking()&&V.run?.status==='working';   // the agent is busy: it waits in the queue, where it can still be changed
   const tmp=later?{id:'tmp'+(++qSeq),text,files:(attachments||[]).map(a=>a.name),tmp:true}:null;
@@ -4336,7 +4355,8 @@ function connect(){
   es.addEventListener('handoff',take(d=>{if(d.state==='done')draftOn(d.sessionId,d.to);if(d.sessionId!==V.sel)return;
     if(d.state==='writing'){V.handing={model:d.model,effort:d.effort,auto:d.auto};renderThread();renderComposer()}
     else if(d.state==='done'){V.handing=null;openSession(d.to)}
-    else{V.handing=null;render();oops('The handoff was not written: '+(d.error||'something went wrong'))}}));
+    else if(d.state==='ready'||d.state==='dropped'){V.handing=null;const m=V.nextMsg;V.nextMsg=null;openSession(d.sessionId).then(()=>{if(m&&V.sel===d.sessionId)sendText(m.text,undefined,m.attachments)})}
+    else{V.handing=null;nextBack();render();oops('The handoff was not written: '+(d.error||'something went wrong'))}}));
   es.onerror=()=>{};
 }
 /* ---------- the phone: the same app, laid out for one hand (design/round60.html to round69.html). Only a paired phone

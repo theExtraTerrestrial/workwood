@@ -95,17 +95,22 @@ const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.
 function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevOf.get(id); p && !seen.has(p); p = prevOf.get(p)) { seen.add(p); out.unshift(p); } return out; }
 // The pull requests the sessions before this one in its thread named, oldest first: a session started from a handoff
 // goes on with them, mostly by number. Those sessions are finished, so each is read once (again only if it grew).
-const prsOfFile = new Map();   // file -> { size, prs }
+const prsOfFile = new Map();   // file -> { size, repo, prs, pic: the newest thing it made for you to look at }
 async function chainPrs(id, repo) {
   const out = [];
   for (const x of chainOf(id).slice(0, -1)) {
-    const f = state.sessions.find(z => z.id === x)?.file; if (!f) continue;
-    let size; try { size = fss.statSync(f).size; } catch { continue; }
-    let c = prsOfFile.get(f);
-    if (!c || c.size !== size || c.repo !== repo) prsOfFile.set(f, c = { size, repo, prs: (await readTranscript(f, 1, null, repo, true).catch(() => null))?.prs || [] });
-    out.push(...c.prs);
+    const s = state.sessions.find(z => z.id === x);
+    if (s?.file) out.push(...(await chainRead(s, repo))?.prs || []);
   }
   return out;
+}
+async function chainRead({ file, cwd }, repo) {
+  let size; try { size = fss.statSync(file).size; } catch { return null; }
+  const had = prsOfFile.get(file);
+  if (had && had.size === size && (repo === undefined || had.repo === repo)) return had;
+  const t = await readTranscript(file, 1, cwd, repo ?? null, true).catch(() => null), c = { size, repo, prs: t?.prs || [], pic: t?.work.find(f => f.pic) || null };
+  prsOfFile.set(file, c);
+  return c;
 }
 const handing = new Map();   // session -> { model, effort, at }: its handoff is being written
 const titleLater = new Map(); // a new session of a thread takes the thread's name once its history exists
@@ -531,7 +536,7 @@ async function listNew(id, cwd, title, profile) {
  */
 // After a rewind or its undo the history file is shorter or longer than anything read of it: read it afresh.
 function rewound(s) {
-  forgetEarly(s.file); counted.delete(s.id);
+  forgetEarly(s.file); counted.delete(s.id); ho.dropWaiting(s.id);   // a handoff written before tells of turns that are gone
   const run = runs.get(s.id);
   if (run) { run.context = null; run.endedAt = null; }   // the last turn in memory may be one that was taken out
   setTimeout(() => { refreshAll(); }, 100); pushState();
@@ -542,6 +547,21 @@ async function settled(file) {
   let last = -1;
   for (let i = 0; i < 20; i++) { const n = fss.statSync(file).size; if (n === last) return; last = n; await new Promise(r => setTimeout(r, 150)); }
 }
+// The thread goes on in the new session: it is linked to the old one, takes its name, and the old one leaves the inbox.
+async function wentOn(s, id, h, at, profile) {
+  prevOf.set(id, s.id); await ho.saveHandoff(id, h);
+  titleLater.set(id, s.title);
+  await listNew(id, at, s.title, profile);
+  if (runs.get(id)?.status === 'idle') nameLater(id);   // its first turn ended before it was listed
+  done.set(s.id, Math.max(nowS(), s.mts)); unread.delete(s.id); await keep();
+}
+// The handoff that waits for this session's next message. Work done here since (in a terminal, say) makes it out of date.
+function waitingFor(s) {
+  const h = s && ho.readWaiting(s.id); if (!h) return null;
+  if (s.reply?.at > h.at + 2000) { ho.dropWaiting(s.id); return null; }
+  return h;
+}
+const goingOn = new Set();   // sessions whose thread is being carried on by a message just now
 async function handOff(s, b) {
   const pref = ho.MODELS.includes(b.model) ? b.model : prefs.handoff.model, effort = ho.EFFORTS.includes(b.effort) ? b.effort : prefs.handoff.effort;
   const run = runs.get(s.id), profile = run?.profile || s.profile, use = b.use || {};
@@ -552,17 +572,18 @@ async function handOff(s, b) {
     const c = await ho.collect(s.file, s.cwd, typeof b.at === 'string' ? b.at : null), model = ho.pickModel(pref, c.stats);
     if (handing.get(s.id)) handing.get(s.id).model = model;
     emit('handoff', { sessionId: s.id, state: 'writing', model, effort, auto: pref === 'auto' });
-    const sections = await ho.writeSections({ digest: c.digest, previous: ho.readHandoff(s.id)?.sections || null, model, effort, cwd: s.cwd, env, claude: state.claude });
-    const first = String(b.text || '').trim() || ho.FIRST;
-    const h = { from: s.id, model, effort, auto: pref === 'auto', at: Date.now(), sections, facts: ho.factsText(c.facts), first, own: !!String(b.text || '').trim() };
+    const { recap, sections } = await ho.writeSections({ digest: c.digest, previous: ho.readHandoff(s.id)?.sections || null, model, effort, cwd: s.cwd, env, claude: state.claude });
+    const first = String(b.text || '').trim();
+    const h = { from: s.id, model, effort, auto: pref === 'auto', at: Date.now(), ...(recap ? { recap } : {}), sections, facts: ho.factsText(c.facts), first, own: !!String(b.text || '').trim() };
+    if (!h.own) {   // nothing said yet: the recap waits for your next message, which begins the new session. No turn is spent on retelling it.
+      const { first: _, ...rest } = h;
+      await ho.saveWaiting(s.id, { ...rest, own: true, use });
+      handing.delete(s.id); emit('handoff', { sessionId: s.id, state: 'ready' }); pushState(); return;
+    }
     const at = await workDir(s);   // in the worktree the session worked in, filed under it
     const id = await startTurn({ cwd: at, profile, env, text: first, readable: [src.ATTACH_ROOT], model: use.model || run?.model || undefined, effort: use.effort || run?.effort || undefined,
       mode: modeOf(use.mode) || undefined, claude: state.claude, emit, transcript: fileOf(at), thread: threadFor(null, h, s.id), note: await serveNote(at) });
-    prevOf.set(id, s.id); await ho.saveHandoff(id, h);
-    titleLater.set(id, s.title);
-    await listNew(id, at, s.title, profile);
-    if (runs.get(id)?.status === 'idle') nameLater(id);   // its first turn ended before it was listed
-    done.set(s.id, Math.max(nowS(), s.mts)); unread.delete(s.id); await keep();   // the thread goes on in the new session: the old one leaves the inbox
+    await wentOn(s, id, h, at, profile);
     handing.delete(s.id);
     emit('handoff', { sessionId: s.id, state: 'done', to: id }); pushState();
   } catch (e) {
@@ -573,15 +594,25 @@ async function handOff(s, b) {
 // What the window needs to show a session as part of its thread: the sessions before it, each with its date, how many
 // messages it holds and what it was about, and the handoff this one started from.
 async function threadInfo(id) {
-  const ids = chainOf(id); if (ids.length < 2) return null;
-  const hs = ids.map(x => ho.readHandoff(x));
+  // a handoff waiting for your next message makes this session one of the earlier ones, and the session to come the last
+  const next = waitingFor(state.sessions.find(x => x.id === id)), ids = chainOf(id); if (next) ids.push(null); if (ids.length < 2) return null;
+  const hs = ids.map(x => x ? ho.readHandoff(x) : next);
   const sessions = await Promise.all(ids.slice(0, -1).map(async (sid, i) => {
     const s = state.sessions.find(x => x.id === sid);
     const n = s?.file ? await ho.countMessages(s.file) : 0;   // the message a session started with when you said nothing is not one of yours
-    return { id: sid, n: i + 1, title: s?.title || null, mts: s?.mts || null, turns: Math.max(0, n - (hs[i] && !hs[i].own ? 1 : 0)), topic: ho.topicOf(hs[i + 1]), here: !!s };
+    return { id: sid, n: i + 1, title: s?.title || null, mts: s?.mts || null, turns: Math.max(0, n - (hs[i] && !hs[i].own ? 1 : 0)), topic: ho.topicOf(hs[i + 1]), here: !!s,
+      name: hs[i + 1]?.recap?.title || (s?.file && ho.firstMessage(s.file)) || null, recap: hs[i + 1]?.recap || null, pic: s?.file ? await lastPic(s) : null };
   }));
   const h = hs.at(-1);
-  return { sessions, n: ids.length, handoff: h && { model: h.model, effort: h.effort, auto: !!h.auto, at: h.at, sections: h.sections, facts: h.facts, first: h.own ? null : h.first } };
+  const shape = h => h && { model: h.model, effort: h.effort, auto: !!h.auto, at: h.at, sections: h.sections, facts: h.facts, first: h.own ? null : h.first, recap: h.recap || null };
+  return { sessions, n: ids.length, handoff: shape(h), ...(next ? { waiting: true, before: shape(hs.at(-2)) } : {}) };
+}
+// The newest picture of a finished session, for its row in the thread: read once, and again only if the session grew.
+async function lastPic(s) {
+  await chainRead(s);
+  const f = prsOfFile.get(s.file)?.pic; if (!f || !fss.existsSync(f.path)) return null;
+  previewDirs(s.id).add(path.dirname(f.path)); knownWork(s.id).add(f.path);
+  return { ...f, sid: s.id };
 }
 
 const body = req => new Promise((res, rej) => { let s = ''; req.on('data', d => { s += d; if (s.length > 3e8) req.destroy(); }); req.on('end', () => { try { res(s ? JSON.parse(s) : {}); } catch (e) { rej(e); } }); });
@@ -962,8 +993,20 @@ async function api(req, res, url, who = null) {
     const profile = state.profiles.find(p => p.name === b.profile)?.name || run?.profile || s.profile;
     const env = await src.envForProfile(profile, state.profiles);
     let content; try { content = await src.takeAttachments(b.text, b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
+    const at = await workDir(s), next = waitingFor(s);
+    if (next) {   // handed off, and this is what the new session begins with
+      if (goingOn.has(s.id)) return send(res, 409, { error: 'The new session is starting.' });
+      goingOn.add(s.id);   // two messages at once must not start two sessions
+      try {
+        const { use = {}, ...h } = next, first = b.text || 'Attached files'; h.first = first;
+        const id = await startTurn({ cwd: at, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model || use.model || run?.model || undefined, effort: b.effort || use.effort || run?.effort || undefined,
+          mode: modeOf(b.mode || use.mode) || undefined, claude: state.claude, emit, transcript: fileOf(at), thread: threadFor(null, h, s.id), note: await serveNote(at) });
+        await wentOn(s, id, h, at, profile); await ho.dropWaiting(s.id);
+        emit('handoff', { sessionId: s.id, state: 'done', to: id }); pushState();
+        return send(res, 200, { ok: true, sessionId: id });
+      } finally { goingOn.delete(s.id); }
+    }
     touch(s.id); unread.delete(s.id); keep(); rw.forget(s.id);   // the session goes on: a rewind before stays
-    const at = await workDir(s);
     await startTurn({ sessionId: s.id, cwd: at, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model, effort: b.effort, mode: modeOf(b.mode), claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(s.id), note: await serveNote(at) });
     pushState();
     return send(res, 200, { ok: true });
@@ -973,6 +1016,7 @@ async function api(req, res, url, who = null) {
     if (!s) return send(res, 404, { error: 'No such session.' });
     const run = runs.get(s.id);
     if (handing.has(s.id)) return send(res, 409, { error: 'The handoff is already being written.' });
+    if (b.drop) { await ho.dropWaiting(s.id); emit('handoff', { sessionId: s.id, state: 'dropped' }); return send(res, 200, { ok: true }); }   // stay in this session after all
     if (run && (run.status === 'working' || run.status === 'waiting')) return send(res, 409, { error: 'This session is still working. Hand off once the turn is over.' });
     if (terms.has(s.id) || (state.live.get(s.id) && state.live.get(s.id).status !== 'idle')) return send(res, 409, { error: 'This session is open in a terminal.' });
     if (!s.file || !fss.existsSync(s.file)) return send(res, 409, { error: 'This session has no saved history yet.' });

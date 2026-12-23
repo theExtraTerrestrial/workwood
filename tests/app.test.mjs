@@ -4672,6 +4672,39 @@ ui('window: the sidebar and the side panel are as wide as you drag their edges; 
   }
 });
 
+ui('window: Settings finds a setting across its tabs, by other names too, and it is changed where it is found', async () => {
+  const find = async q => { await page.fill('#sfQ', q); }, rows = () => page.evaluate(() => [...document.querySelectorAll('#spage .srow')].map(sfName));
+  const theme = await page.evaluate(() => themePref()), days = (await state()).prefs?.bypass;
+  await page.evaluate(() => { V.lookEdit = null; openSettings(0); });
+  try {
+    await page.keyboard.press('Control+f'); assert.equal(await page.evaluate(() => document.activeElement.id), 'sfQ');
+    assert.equal(await page.locator('#cfBar').isVisible(), false);                          // not the conversation's
+    await page.keyboard.type('sound'); await page.waitForSelector('#spage .sfh:has-text("Look · Wall")');
+    assert.ok((await rows()).includes('Chime') && (await rows()).includes('Scene sounds') && !(await rows()).includes('Theme'));
+    assert.equal(await page.locator('#spage mark').first().innerText(), 'sound');
+    assert.equal(await page.locator('#stabs [data-st="4"] small').innerText(), '2'); await page.waitForSelector('#stabs [data-st="0"].mut');
+    // the Wall's own, whichever background Look was last on
+    await page.evaluate(() => { V.lookEdit = 'home'; });
+    const chime = page.locator('#spage .srow:has-text("Chime") .stog'), on = await chime.evaluate(e => e.classList.contains('on'));
+    await chime.click(); await page.waitForFunction(on => [...document.querySelectorAll('#spage .srow')].find(r => sfName(r) === 'Chime').querySelector('.stog').classList.contains('on') !== on, on); await chime.click();
+    // other names, more than one word, a choice's name; a word begins where a word begins
+    await find('approve'); assert.deepEqual(await rows(), ['Offer Bypass mode']);
+    await page.click('#spage [data-set="bypass"]'); await until(async () => (await state()).prefs?.bypass !== days, 'Bypass to change'); assert.equal(await page.inputValue('#sfQ'), 'approve');
+    await page.click('#spage [data-set="bypass"]'); await until(async () => !(await state()).prefs?.bypass === !days, 'Bypass to be back');
+    await find('dark MODE'); assert.deepEqual(await rows(), ['Theme']);
+    await find('latvian'); assert.deepEqual(await rows(), ['Language']);
+    await find('ypass'); await page.waitForSelector('#spage .pgh:has-text("No settings found")');
+    await find('<b>zzz'); await page.waitForSelector('#spage .cap2:has-text("<b>")');
+    // a title goes to its tab, a profile opens
+    await find('cache lasts'); await page.click('#spage .sfgo'); await page.waitForSelector('#stabs [data-st="5"].on'); await page.waitForSelector('#spage .sffl #sCache'); assert.equal(await page.inputValue('#sfQ'), '');
+    await find('other@example'); await page.click('#spage .pfr[data-psel="other"]'); await page.waitForSelector('#spage .pfd[data-p="other"]'); assert.equal(await page.inputValue('#sfQ'), '');
+    // Esc clears first, then closes; it opens empty
+    await find('theme'); await page.keyboard.press('Escape'); assert.equal(await page.inputValue('#sfQ'), ''); assert.equal(await page.isVisible('#sdim'), true);
+    await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
+    assert.equal(await page.evaluate(() => themePref()), theme);
+  } finally { await page.evaluate(() => { V.lookEdit = null; closeSettings(); }); }
+});
+
 ui('window: Settings is one size on every tab, Profiles too', async () => {
   await page.evaluate(() => openSettings(0));          // not by the gear: the next test's click on it would land inside its double-click guard
   const sizes = [];

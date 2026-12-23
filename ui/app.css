@@ -1974,6 +1974,11 @@ html.ph .main.onpage{display:flex!important}html.ph .app:has(.main.onpage) .side
 .dlg{position:relative;width:920px;height:660px;background:var(--page);border:0;border-radius:var(--r3);box-shadow:0 0 0 1px var(--line),var(--sh2)}
 .dlg .dtabs{width:208px;border:0;background:var(--side);padding:16px 8px;overflow:auto}
 .dlg .dtabs h3{font-size:15px;margin:0;padding:4px 10px 12px}
+.dlg .sfnd{display:flex;align-items:center;gap:8px;height:34px;margin:0 2px 10px;padding:0 4px 0 10px;border-radius:var(--r1);background:var(--menu);box-shadow:0 0 0 1px var(--line2);color:var(--faint)}.dlg .sfnd:focus-within{box-shadow:0 0 0 1.5px var(--acc)}.sfnd svg{width:16px;height:16px;flex:none;display:block}.sfnd input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:13px;color:var(--text)}.sfnd input::placeholder{color:var(--faint)}
+.dlg .dtabs .sfnd button{width:26px;height:26px;padding:0;justify-content:center;flex:none}.dlg .dtabs .sfnd button[hidden]{display:none}
+.dlg #stabs button span{flex:1;min-width:0}.dlg #stabs button small{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.dlg #stabs button.mut{opacity:.5}
+#spage .sfh{display:flex;align-items:center;gap:9px}#spage .sfh svg{width:16px;height:16px;flex:none}#spage .sfgo{display:block;max-width:100%;text-align:left;font:inherit;color:inherit}#spage .sfgo:hover{text-decoration:underline;text-underline-offset:3px}#spage mark{background:var(--sel);color:inherit;border-radius:3px;box-shadow:0 0 0 1px var(--sel)}
+#spage .sffl{animation:sffl 1.8s}@keyframes sffl{0%,60%{background:var(--sel)}}
 .dlg .dtabs button{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:var(--r1);font-size:14px}.dlg .dtabs button svg{width:16px;height:16px;flex:none}
 .dlg .dtabs button:hover{background:var(--hov);color:var(--text)}.dlg .dtabs button.on{background:var(--sel);color:var(--text);font-weight:500}.dlg .dtabs button.on svg{color:var(--acc)}
 .dlg .dtabs .nsep{margin:8px 10px}

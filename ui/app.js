@@ -2204,7 +2204,7 @@ async function needSkills(){
   V.sk={key,list:null,err:null};const [cwd,profile]=key.split('|');
   try{const d=await api(`skills?cwd=${encodeURIComponent(cwd)}&profile=${encodeURIComponent(profile)}`);if(V.sk.key!==key)return;V.sk.list=d.skills}
   catch(e){if(V.sk.key!==key)return;V.sk.list=[];V.sk.err=e.message}
-  renderSlash();if(!$('sdim').hidden&&stab===2)renderSettings();   // the Skills tab may be showing that it is loading
+  renderSlash();if(!$('sdim').hidden&&(stab===2||sfWords().length))renderSettings();   // the Skills tab may be showing that it is loading
 }
 let slSel=0,slHits=[];
 const slashOpen=()=>!$('slash').hidden&&slHits.length>0;
@@ -2428,23 +2428,26 @@ function speechRow(){
   return `<div class="srow"><span>Better dictation<small>${say}</small></span>${right}</div>`;
 }
 // Look: the theme, and a background for the Wall, Home, a session and the sidebar.
-function renderLook(pg){
-  const ed=V.lookEdit||'wall',b=bgOf(ed),k=b.kind,th=themePref(),who=ed==='session'?'this session':'an agent',wl=ed==='wall';
-  const pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`;
-  const key=[ed,k,b.motion,b.limits,th,root.dataset.theme,pref('ww.wallclock'),pref('ww.wallsound'),pref('ww.wallchime')].join('|');
-  if(pg.dataset.look===key&&pg.querySelector('.hbgs'))return;
-  pg.dataset.look=key;
-  const seg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
-  pg.innerHTML=`<div class="pgh">Look</div>
-    <div class="srow"><span>Theme${th==='auto'?'<small>Follows your system.</small>':''}</span>${seg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>
-    <div class="lgrp lhead"><span>Background</span>${seg(BGPLACES,ed,'bgp')}</div>
-    <div class="setcd lbg"><div class="hbgs">${BGKINDS[ed].map(([v,n])=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="bgth" data-bgpv="${v}"></span><b>${n}</b></button>`).join('')}</div><div class="bgsay">${esc(BGSAY[k]||'')}</div></div>
-    `+(wl?`<div class="srow"><span>Motion<small>${b.motion==='never'?'Holds still.':'It holds still when this window is hidden.'}</small></span>${sw('wallmotion',b.motion!=='never')}</div>
+const lookSeg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
+const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Theme${th==='auto'?'<small>Follows your system.</small>':''}</span>${lookSeg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>`};
+function lookRows(ed){
+  const b=bgOf(ed),k=b.kind,who=ed==='session'?'this session':'an agent',pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`;
+  return ed==='wall'?`<div class="srow"><span>Motion<small>${b.motion==='never'?'Holds still.':'It holds still when this window is hidden.'}</small></span>${sw('wallmotion',b.motion!=='never')}</div>
     <div class="srow"><span>Clock<small>Shown while no session is open there.</small></span>${sw('wallclock',pref('ww.wallclock')!=='never')}</div>
     <div class="srow"><span>Chime<small>A soft one, when a session needs you while the Wall shows.</small></span>${sw('wallchime',pref('ww.wallchime')!=='off')}</div>
     <div class="srow"><span>Scene sounds<small>Notes as you play with the background.</small></span>${sw('wallsound',pref('ww.wallsound')==='on')}</div>`
-    :`<div class="srow lstack ${k==='none'?'off':''}"><span>Motion<small>${k==='none'?'Nothing to move.':b.motion==='working'?`Only while ${who} works, then it comes to rest.`:b.motion==='always'?'Slowly, all the time.':'Holds still.'}</small></span>${seg([['always','Always'],['working','While working'],['never','Never']],b.motion,'bgm')}</div>
-    <div class="srow"><span>Warn at limits<small>Warm near ${ed==='session'?'this session’s':'a'} limit, red at it. Even when still or None.</small></span>${sw('bglim',b.limits)}</div>`);
+    :`<div class="srow lstack ${k==='none'?'off':''}"><span>Motion<small>${k==='none'?'Nothing to move.':b.motion==='working'?`Only while ${who} works, then it comes to rest.`:b.motion==='always'?'Slowly, all the time.':'Holds still.'}</small></span>${lookSeg([['always','Always'],['working','While working'],['never','Never']],b.motion,'bgm')}</div>
+    <div class="srow"><span>Warn at limits<small>Warm near ${ed==='session'?'this session’s':'a'} limit, red at it. Even when still or None.</small></span>${sw('bglim',b.limits)}</div>`}
+function renderLook(pg){
+  const ed=V.lookEdit||'wall',b=bgOf(ed),k=b.kind,th=themePref(),wl=ed==='wall',pref=k=>localStorage.getItem(k);
+  const key=[ed,k,b.motion,b.limits,th,root.dataset.theme,pref('ww.wallclock'),pref('ww.wallsound'),pref('ww.wallchime')].join('|');
+  if(pg.dataset.look===key&&pg.querySelector('.hbgs'))return;
+  pg.dataset.look=key;
+  pg.innerHTML=`<div class="pgh">Look</div>
+    ${lookTheme()}
+    <div class="lgrp lhead"><span>Background</span>${lookSeg(BGPLACES,ed,'bgp')}</div>
+    <div class="setcd lbg"><div class="hbgs">${BGKINDS[ed].map(([v,n])=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="bgth" data-bgpv="${v}"></span><b>${n}</b></button>`).join('')}</div><div class="bgsay">${esc(BGSAY[k]||'')}</div></div>
+    `+lookRows(ed);
   // the small pictures come in where they belong once the scenes are read: building the page anew would take it from under a click
   if(window.Scenes)lookThumbs(pg,wl);else scenes().then(()=>{if(pg.dataset.look===key)lookThumbs(pg,wl)},()=>{})
 }
@@ -2461,15 +2464,21 @@ function rowCards(pg){
 }
 function renderSettings(){
   if($('sdim').hidden)return;
-  $('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${i===stab?'on':''}">${svg(SETIC[i])}${STABS[i]}</button>`).join('');
-  if(L&&stab===1)return;                                     // the sign-in terminal is showing; leave it be
-  if([0,5,6].includes(stab)&&$('spage').contains(document.activeElement)&&document.activeElement.tagName==='SELECT')return; // a menu is open
-  const cd=svg('chev-d'),pf=A.prefs||{},pg=$('spage');
-  if(stab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}
+  const pg=$('spage'),find=sfWords().length;$('sfX').hidden=!$('sfQ').value;if(!find)settingTabs();
+  if(L&&stab===1&&!find)return;                              // the sign-in terminal is showing; leave it be
+  if((find||[0,5,6].includes(stab))&&$('spage').contains(document.activeElement)&&document.activeElement.tagName==='SELECT')return; // a menu is open
+  if(find)renderFind(pg);else fillTab(stab,pg);
+  rowCards(pg);
+}
+// With a search, a tab says how many of its settings match; one with none fades.
+const settingTabs=n=>{$('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${n?n[i]?'':'mut':i===stab?'on':''}">${svg(SETIC[i])}<span>${STABS[i]}</span>${n?.[i]?`<small>${n[i]}</small>`:''}</button>`).join('')};
+function fillTab(tab,pg){
+  const pf=A.prefs||{};
+  if(tab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}
     <div class="lgrp">Project folders</div>${(A.folders||[]).map(f=>`<div class="srow"><span class="mono">${esc(short(f))}</span>${pf.folders?.length?`<button class="ib" data-fdel="${esc(f)}" data-tip="Take it off the list" data-tip-d="Nothing on the disk is touched.">${svg('x')}</button>`:'<span class="sstate">Default</span>'}</div>`).join('')}
     <div class="srow"><input class="sval sin mono" id="sFolders" spellcheck="false" autocomplete="off" aria-label="Add a folder" placeholder="Add a folder, like ~/code"><button class="sval" id="sFadd">Add</button>${window.workwood?.pickFolder?'<button class="sval" id="sBrowse">Browse…</button>':''}</div>
     <div class="cap2">Every folder inside these shows as a project.</div>`;
-  else if(stab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
+  else if(tab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
     <div class="srow"><span>Clear quiet sessions<small>One untouched for this long leaves the sidebar. Search still finds it.</small></span><select class="sval" id="sDays">${[[1,'After a day'],[3,'After 3 days'],[7,'After 7 days'],[14,'After 14 days'],[30,'After 30 days'],[0,'Never']].map(([v,n])=>`<option value="${v}" ${(pf.doneDays??7)===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="srow"><span>Offer Bypass mode<small>A permission mode that never asks before edits or commands. Only for work you fully trust.</small></span><i class="stog ${pf.bypass?'on':''}" data-set="bypass"></i></div>
     <div class="lgrp">Conversation</div><div class="srow"><span>Finished work<small>One line for the whole turn, or a line for each thing it did.</small></span><div class="seg2">${[['line','One line'],['chapters','Chapters']].map(([k,n])=>`<button data-wlook="${k}" class="${(pf.workLook||'line')===k?'on':''}">${n}</button>`).join('')}</div></div>
@@ -2477,14 +2486,14 @@ function renderSettings(){
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="lgrp">Handoff</div><div class="srow"><span>Offer a handoff at<small>A strip above the message box offers it from here, or at ¾ of a smaller window.</small></span><select class="sval" id="sHOffer">${[100000,200000,300000,400000,600000].map(v=>`<option value="${v}" ${(pf.handoff?.offer||400000)===v?'selected':''}>${v/1000}k tokens</option>`).join('')}</select></div>
     <div class="srow"><span>Handoff written by<small>Auto picks Haiku, Sonnet or Opus by how much went on.</small></span><select class="sval" id="sHModel">${[['auto','Auto'],['haiku','Haiku'],['sonnet','Sonnet'],['opus','Opus']].map(([v,n])=>`<option value="${v}" ${(pf.handoff?.model||'auto')===v?'selected':''}>${n}</option>`).join('')}</select><select class="sval" id="sHEffort">${['low','medium','high'].map(v=>`<option value="${v}" ${(pf.handoff?.effort||'medium')===v?'selected':''}>${cap(v)}</option>`).join('')}</select></div>`;
-  else if(stab===6)pg.innerHTML=`<div class="pgh">Speech</div>
+  else if(tab===6)pg.innerHTML=`<div class="pgh">Speech</div>
     <div class="lgrp">Dictation</div><div class="srow"><span>Language<small>What the mic expects to hear.</small></span><select class="sval" id="sLang">${LANGS.map(l=>`<option value="${l}" ${(pf.language||'english')===l?'selected':''}>${cap(l)}</option>`).join('')}</select></div>${speechRow()}${readRows(pf)}`;
-  else if(stab===1)renderProfilePage(pg);
-  else if(stab===7)renderPhonePage(pg);
-  else if(stab===8)renderNotifyPage(pg);
-  else if(stab===4)renderLook(pg);
-  else if(stab===9)renderReports(pg);
-  else if(stab===2){needSkills();const all=skillList(),by=['Yours','Project','Plugin','Built in'];pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`
+  else if(tab===1)renderProfilePage(pg);
+  else if(tab===7)renderPhonePage(pg);
+  else if(tab===8)renderNotifyPage(pg);
+  else if(tab===4)renderLook(pg);
+  else if(tab===9)renderReports(pg);
+  else if(tab===2){needSkills();const all=skillList(),by=['Yours','Project','Plugin','Built in'];pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`
     :by.map(k=>{const l=all.filter(x=>x.from===k);return l.length?`<div class="lgrp">${{Project:'This project’s',Plugin:'From plugins'}[k]||k}</div>`+l.map(x=>`<div class="srow"><span><b class="mono">/${esc(x.name)}</b>${x.about?`<small class="sk2" data-tip="${esc(x.about)}">${esc(x.about)}</small>`:''}</span></div>`).join(''):''}).join('')+`<div class="cap2">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
   else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`${updRow()}
     ${ccRows()}
@@ -2493,8 +2502,58 @@ function renderSettings(){
     <div class="srow"><span>Service<small>Node ${esc(about.node)}</small></span><span class="sstate">Running</span></div>
     ${PHONE?'':'<div class="srow"><span>Report a problem<small>Saves a file with what Workwood did, for you to pass on.</small></span><button class="sval" data-report="app">Report</button></div>'}`:'<div class="cap2">Loading…</div>');
     if(!about)api('about').then(a=>{about=a;renderSettings()}).catch(()=>{})}
-  rowCards(pg);
 }
+/* ---------- find a setting (design/round120.html) ----------
+   What it finds are the tabs' own rows, built as their tab builds them, so each works right there. Every word must begin a
+   word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
+const SFMORE={'Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
+  'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
+  'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
+  'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
+  'Theme':'dark mode light colour color appearance','Background':'wallpaper scene image colour color appearance','Motion':'animation background still','Clock':'time','Chime':'sound audio','Scene sounds':'audio music','Warn at limits':'usage background',
+  'Hours of work':'time stretches usage statistics charts','Workwood':'version update upgrade release','Claude Code':'version update upgrade release','Agent SDK':'version','Speech model':'dictation whisper','Service':'node version'};
+const sfSplit=t=>t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),sfWords=()=>sfSplit($('sfQ').value);
+const sfName=r=>{const s=r.querySelector(':scope>span:first-child,.pfn b');return s?[...s.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join('').trim():r.querySelector('[aria-label]')?.getAttribute('aria-label')||''};
+let sfPhone=false;   // the phone's state was asked for this search
+function sfFill(tab,d){
+  const go=(name,say,btn,ed)=>`<div class="srow"${ed?` data-ed="${ed}"`:''}><span>${name}<small>${say}</small></span><button class="sval" data-sgo="${tab}">${btn}</button></div>`;
+  if(tab===1)d.innerHTML=A.profiles.map(profileRow).join('')+(A.plain?'':'<div class="srow"><span>Add a profile<small>Another Claude account, in a folder of its own.</small></span><button class="sval" data-padd>Add</button></div>');
+  else if(tab===9)d.innerHTML=go('Hours of work','By day, week or 30 days, per project or profile.','Open');
+  else if(tab===4)d.innerHTML=lookTheme()+BGPLACES.map(([ed,n])=>`<div class="lgrp">${n}</div>`+go('Background',esc(BGKINDS[ed].find(x=>x[0]===bgOf(ed).kind)?.[1]||'None'),'Change',ed)+lookRows(ed).replaceAll('<div class="srow',`<div data-ed="${ed}" class="srow`)).join('');
+  else if(tab===7&&!PH){if(!sfPhone){sfPhone=true;api('phone').then(p=>{PH=p;renderSettings()}).catch(()=>{})}}
+  else fillTab(tab,d)}
+function renderFind(pg){
+  const W=sfWords(),n={},out=document.createDocumentFragment(),re=new RegExp('(?<![\\p{L}\\p{N}])(?:'+[...W].sort((a,b)=>b.length-a.length).join('|')+')','giu');let all=0;
+  const mark=e=>{const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),l=[];while(w.nextNode())l.push(w.currentNode);
+    for(const t of l){const p=[];let at=0;for(const m of t.data.matchAll(re)){const k=document.createElement('mark');k.textContent=m[0];p.push(t.data.slice(at,m.index),k);at=m.index+m[0].length}if(at)t.replaceWith(...p,t.data.slice(at))}};
+  for(const i of SORDER){if(i<0)continue;const d=document.createElement('div');sfFill(i,d);let g='',shown=null,list=null;
+    for(const r of [...d.children]){
+      if(r.matches('.lgrp')){g=r.textContent.trim();continue}
+      const pf=r.matches('.pfr');if(!pf&&!r.matches('.srow:not(.off,.phs)'))continue;
+      const name=sfName(r),more=pf?'account sign in out login limits usage model effort permissions rename remove':SFMORE[name]||(r.querySelector('[data-fdel],.mono:first-child')?SFMORE['Add a folder']:'');
+      // a skill goes by its name: what it is for has words of every kind
+      const has=sfSplit(i===2?`${name} skills commands`:[STABS[i],g,name,more,...[...r.querySelectorAll('small,option,button,b,.sstate')].map(e=>e.textContent)].join(' '));
+      if(!W.every(w=>has.some(h=>h.startsWith(w))))continue;
+      all++;n[i]=(n[i]||0)+1;
+      if(shown!==g){shown=g;list=null;const h=document.createElement('div');h.className='lgrp sfh';h.innerHTML=`${svg(SETIC[i])}<span>${STABS[i]}${g&&i!==2?' · '+esc(g):''}</span>`;out.append(h)}
+      const s=r.querySelector(':scope>span:first-child');
+      if(!pf&&s){const b=document.createElement('button');b.className='sfgo';b.dataset.sgo=i;b.dataset.name=name;b.dataset.tip='Show it in '+STABS[i];b.append(...[...s.childNodes].filter(x=>x.nodeName!=='SMALL'));s.prepend(b)}
+      if(pf){if(!list){list=document.createElement('div');list.className='pfls';out.append(list)}mark(r.querySelector('.pfn'));list.append(r)}else{if(s)mark(s);out.append(r)}
+    }}
+  const h=document.createElement('div');h.className='pgh';h.textContent=all?plural(all,'setting'):'No settings found';out.prepend(h);
+  if(!all){const c=document.createElement('div');c.className='cap2';c.textContent=`Nothing matches “${$('sfQ').value.trim()}”. Try another word, like “sound” or “limit”.`;out.append(c)}
+  delete pg.dataset.look;pg.replaceChildren(out);settingTabs(n)}
+const sfClear=()=>{$('sfQ').value='';sfPhone=false};
+// From a result to its own tab, where it lights up for a moment.
+function sfOpen(tab,name){
+  sfClear();stab=tab;PSel=null;renderSettings();$('spage').parentElement.scrollTop=0;
+  const r=name&&[...$('spage').querySelectorAll('.srow')].find(x=>sfName(x)===name);if(r){r.scrollIntoView({block:'center'});r.classList.add('sffl')}}
+$('sfQ').oninput=()=>{if(L)dropLogin(true);PE=null;PAdd=PM=false;renderSettings();$('spage').parentElement.scrollTop=0};
+$('sfX').onclick=e=>{e.preventDefault();sfClear();renderSettings();$('sfQ').focus()};
+addEventListener('keydown',e=>{
+  if($('sdim').hidden||!$('dim').hidden||e.target.closest?.('#xt,#lgx'))return;const take=()=>{e.preventDefault();e.stopImmediatePropagation()};
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='f'){take();$('sfQ').focus();$('sfQ').select()}
+  else if(e.key==='Escape'&&$('sfQ').value){take();sfClear();renderSettings();$('sfQ').focus()}},true);
 // A QR code (byte mode, error correction M, versions 1-10) as a grid of booleans, for the pairing code. Null if too long.
 function qrGrid(text){
   const data=[...new TextEncoder().encode(text)],ECC=[0,10,16,26,18,24,16,18,22,22,26],NB=[0,1,1,1,2,2,4,4,4,5,5];
@@ -2767,6 +2826,8 @@ function problems(p){
   return out;
 }
 const worst=ps=>ps.find(x=>x.lv==='bad')||ps.find(x=>x.lv==='warn');
+const profileRow=x=>{const w=worst(problems(x)),mini=k=>`<span>${k==='h5'?'5h':'7d'}</span><span class="bar ${lvl(x[k]??0)}"><i style="width:${Math.min(100,x[k]||0)}%"></i></span><em>${x[k]??'–'}%</em>`;
+  return `<button class="pfr" data-psel="${esc(x.name)}">${avatar(x.name)}<span class="pfn"><span><b>${esc(x.name)}</b>${isDefault(x)?'<span class="ptag" data-tip="New sessions start here">Default</span>':''}</span><small class="${w?w.lv:''}">${esc(w?w.t:x.email||cap(x.plan||''))}</small></span><span class="pmini">${mini('h5')}${mini('d7')}</span>${svg('chev-r')}</button>`};
 function renderProfilePage(pg){
   const ed=!A.plain,top=pg.querySelector('.pmm')?.scrollTop||0;
   const p=PAdd?null:profile(PSel)||(A.plain?A.profiles[0]:null);   // a profile just added may not be listed yet: the list until it is
@@ -2777,9 +2838,7 @@ function renderProfilePage(pg){
     <div class="pacts"><button class="sval q" data-pcancel>Cancel</button><span class="gap"></span><button class="sval pri" data-add>Sign in</button></div>`;
   else if(p)pg.innerHTML=`<div class="pgh">${back}</div>`+profileDetail(p,ed);
   else{
-    const mini=(x,k)=>`<span>${k==='h5'?'5h':'7d'}</span><span class="bar ${lvl(x[k]??0)}"><i style="width:${Math.min(100,x[k]||0)}%"></i></span><em>${x[k]??'–'}%</em>`;
-    pg.innerHTML=`<div class="pgh">Profiles</div><div class="pfls">${A.profiles.map(x=>{const w=worst(problems(x));
-      return `<button class="pfr" data-psel="${esc(x.name)}">${avatar(x.name)}<span class="pfn"><span><b>${esc(x.name)}</b>${isDefault(x)?'<span class="ptag" data-tip="New sessions start here">Default</span>':''}</span><small class="${w?w.lv:''}">${esc(w?w.t:x.email||cap(x.plan||''))}</small></span><span class="pmini">${mini(x,'h5')}${mini(x,'d7')}</span>${svg('chev-r')}</button>`}).join('')}
+    pg.innerHTML=`<div class="pgh">Profiles</div><div class="pfls">${A.profiles.map(profileRow).join('')}
 </div>${ed?`<button class="sval padd" data-padd>${svg('plus')}Add profile</button>`:''}`;
   }
   rowCards(pg);
@@ -2809,7 +2868,7 @@ function profileDetail(p,ed){
 async function saveFolders(list){
   try{A.prefs=await api('settings',{folders:list});if(A.prefs.folders.length)A.folders=A.prefs.folders;renderSettings();return true}catch(err){oops(err.message);return false}}
 async function addFolder(f){if(await saveFolders([...new Set([...(A.folders||[]),f])]))$('sFolders')?.focus()}
-function openSettings(tab=0,prof){if(PANE)return UP.settings(tab,prof);closePops();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;$('sdim').hidden=false;renderSettings()}
+function openSettings(tab=0,prof){if(PANE)return UP.settings(tab,prof);closePops();sfClear();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;$('sdim').hidden=false;renderSettings()}
 function closeSettings(){dropLogin(true);$('sdim').hidden=true}
 // Links in a terminal open in your browser. xterm's own way opens an empty window and then sends it to the link,
 // so the window was handed about:blank to open, and Windows could not.
@@ -2844,9 +2903,13 @@ async function startLogin(name,add){
 }
 $('dClose').onclick=closeSettings;
 $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettings()});
-$('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
+$('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);sfClear();PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
 $('spage').onclick=async e=>{
-  if(stab===9&&reportClick(e.target))return;
+  if(sfWords().length){
+    const ed=e.target.closest('[data-ed]'),g=e.target.closest('[data-sgo]');if(ed)V.lookEdit=ed.dataset.ed;
+    if(g){hideTip();return sfOpen(+g.dataset.sgo,g.dataset.name)}
+    if(e.target.closest('[data-psel],[data-padd]')){sfClear();stab=1}   // it opens in Profiles
+  }else if(stab===9&&reportClick(e.target))return;
   const s=e.target.closest('[data-set]'),l=e.target.closest('[data-login]');
   const rp=e.target.closest('[data-rplace]'),rs=e.target.closest('[data-rspd]');
   try{

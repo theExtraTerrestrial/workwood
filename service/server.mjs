@@ -23,6 +23,7 @@ import * as prof from './profiles.mjs';
 import * as update from './update.mjs';
 import * as cc from './claude-code.mjs';
 import * as ho from './handoff.mjs';
+import * as act from './activity.mjs';
 import * as rw from './rewind.mjs';
 import * as phone from './phone.mjs';
 import * as pc from './presence.mjs';
@@ -139,10 +140,20 @@ const counted = new Map();  // session -> { mt, out }: what fills its context, a
 function knownWork(id) { let w = workPaths.get(id); if (!w) workPaths.set(id, w = new Set()); return w; }
 // Every event is numbered, and a session read says the number it was taken at, so a window can tell which is newer.
 let evSeq = 0;
+// A line in the log, with its time: how a handoff went, and what the page says went wrong in it.
+const noteLog = (text, id = null) => { console.error(`${new Date().toISOString()} [workwood] ${act.tidy(text)}`); act.record(text, id); };
+const turnWas = new Map();   // session -> how its turn stood when last written down
+function noteTurn(id, run) {
+  const s = run?.status; if (!s || turnWas.get(id) === s) return;
+  turnWas.set(id, s); act.record(`turn ${s}${run.stopped?.reason ? ': ' + run.stopped.reason : ''}${s === 'working' && run.model ? ' · ' + [run.model, run.effort].filter(Boolean).join(', ') : ''}`, id);
+}
 const emit = (type, data) => {
   const msg = `event: ${type}\ndata: ${JSON.stringify({ ...data, seq: ++evSeq })}\n\n`;
   for (const c of clients) c.write(msg);
   if (type === 'item' && data.item.kind === 'work') for (const f of data.item.files) knownWork(data.sessionId).add(f.path);
+  if (type === 'handoff') noteLog(`handoff ${data.state} for ${String(data.sessionId).slice(0, 8)}${data.error ? ': ' + data.error : ''}`, data.sessionId);
+  if (type === 'run') noteTurn(data.sessionId, data.run);
+  if (type === 'bg-failed') act.record('something left running failed', data.sessionId);
   if (type === 'run') pushState();                                   // the sidebar follows every change of a live turn
   if (type === 'turn-end') { unread.add(data.sessionId); keep(); }   // until a window says it was seen
   if (type === 'bg-failed') { unread.add(data.sessionId); keep(); pushState(); }   // something left running failed after the turn
@@ -630,7 +641,26 @@ async function lastPic(s) {
 }
 
 const body = req => new Promise((res, rej) => { let s = ''; req.on('data', d => { s += d; if (s.length > 3e8) req.destroy(); }); req.on('end', () => { try { res(s ? JSON.parse(s) : {}); } catch (e) { rej(e); } }); });
-const send = (res, code, data) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+const send = (res, code, data) => { if (code >= 400 && res.asked) act.record(`refused ${res.asked[0]}, ${code}: ${data?.error || ''}`, res.asked[1]); res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+
+// Report a problem: what Workwood did around it, in a file for the user to pass on. With `look`, only its text.
+async function report(res, b) {
+  const s = b.sessionId ? state.sessions.find(x => x.id === b.sessionId) : null;
+  if (b.sessionId && !s) return send(res, 404, { error: 'No such session.' });
+  const pics = [], EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+  for (const p of Array.isArray(b.pictures) ? b.pictures : []) {
+    const data = Buffer.from(String(p?.data || ''), 'base64');
+    if (!EXT[p?.type] || !data.length) return send(res, 400, { error: 'A screenshot has to be a picture: PNG, JPEG, WebP or GIF.' });
+    if (pics.length >= 10 || data.length > 20e6) return send(res, 400, { error: 'At most 10 screenshots, each up to 20 MB.' });
+    pics.push([`screenshot-${pics.length + 1}.${EXT[p.type]}`, data]);
+  }
+  const { version: v } = lib('../package.json');
+  const text = act.reportText({ about: ['Workwood ' + v, 'Claude Code ' + (await version().catch(() => null) || 'unknown'), 'Node ' + process.version, process.platform + (process.env.WSL_DISTRO_NAME ? ', WSL' : '')],
+    said: String(b.text || ''), thread: s ? chainOf(s.id).slice().reverse() : [], pictures: pics.map(p => p[0]), conversation: b.conversation && s ? (await ho.collect(s.file, s.cwd)).digest : null });
+  if (b.look) return send(res, 200, { text });
+  const name = 'workwood-report-' + (s ? s.id.slice(0, 8) : new Date().toISOString().slice(0, 10)), file = Buffer.from(text);
+  return send(res, 200, pics.length ? { name: name + '.zip', type: 'application/zip', data: act.zip([['report.txt', file], ...pics]).toString('base64') } : { name: name + '.txt', type: 'text/plain', data: file.toString('base64') });
+}
 
 const skills = new Map();   // folder|profile -> { at, list }, kept for two minutes
 // The models Claude Code offers each profile's account, as its /model menu has them; asked again after an hour, or at
@@ -649,6 +679,8 @@ async function api(req, res, url, who = null) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // after "api"
   if (who && phoneMayNot(req.method, parts)) return send(res, 403, { error: 'Not from the phone. Use Workwood on the PC for this.' });
   if (parts[0] === 'phone') return phoneApi(req, res, parts, who);
+  if (parts[0] === 'note' && req.method === 'POST') { const b = await body(req); noteLog((who ? 'phone: ' : 'page: ') + (b.text || ''), typeof b.sid === 'string' ? b.sid : null); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'report' && req.method === 'POST') return report(res, await body(req));
   if (parts[0] === 'presence' && req.method === 'POST') {   // a page on this PC: how long since the last input, or Away now / I'm here
     const b = await body(req);
     if ('away' in b) pc.setAway(b.away === true); else pc.report(b.page || 'page', b);
@@ -1363,7 +1395,7 @@ function phoneMayNot(method, parts) {
   if (parts[0] === 'sessions' && ['term', 'terminal', 'delete', 'rewind', 'unrewind'].includes(parts[2])) return true;
   if (parts[0] === 'profiles') return parts[2] === 'login' || (method !== 'GET' && parts[2] !== 'dismiss');
   if (parts[0] === 'voice' && parts[1] === 'better') return true;
-  return ['open-editor', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
+  return ['open-editor', 'report', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
 }
 function endPhone(id) { for (const [res, pid] of phoneClients) if (pid === id) try { res.end(); } catch {} viewing.delete(id); }
 async function phoneApi(req, res, parts, who) {
@@ -1628,6 +1660,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       const given = req.headers['x-workwood-token'] || url.searchParams.get('token');
       if (given !== TOKEN) return send(res, 403, { error: 'Missing or wrong token.' });
+      const [, a, id, what] = url.pathname.split('/').filter(Boolean); res.asked = [[a, a === 'sessions' ? what : ''].filter(Boolean).join(' '), a === 'sessions' ? id : null];
       return await api(req, res, url);
     }
     if (url.pathname === '/') {
@@ -1686,6 +1719,7 @@ export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
   await new Promise(r => previews.listen(0, '127.0.0.1', r));
   previewBase = `http://127.0.0.1:${previews.address().port}/${PREVIEW_KEY}`;
   const address = `http://127.0.0.1:${server.address().port}/?token=${TOKEN}`;
+  act.record('Workwood started · ' + lib('../package.json').version);
   refreshAll().then(() => readings.add(state.profiles)); refreshLive();
   setInterval(refreshLive, 5000).unref();
   setInterval(refreshAll, +process.env.WORKWOOD_REFRESH_MS || 30000).unref();   // the tests look sooner

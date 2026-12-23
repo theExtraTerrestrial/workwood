@@ -534,6 +534,38 @@ test('rewind: a prompt and all after it leave the history, files they wrote go b
   fs.rmSync(note, { force: true });
 });
 
+test('report: what Workwood did, by session, without what was written; the conversation and screenshots only when given', async () => {
+  const id = await newSession('a SECRETWORD message'), other = await newSession('someone else'); await idle(id); await idle(other);
+  assert.equal((await svc.call(`sessions/${id}/handoff`, { drop: true })).status, 200);
+  assert.equal((await svc.call(`sessions/${id}/rename`, { title: '' })).status >= 400, true);                    // refused: it is in the log
+  await svc.call('note', { text: `error: broke in ${sb.home}/x ?token=abc`, sid: id });
+  const get = async b => (await svc.call('report', { sessionId: id, ...b })).body, t = (await get({ look: true })).text;
+  assert.ok(t.includes('Session ' + id)); assert.match(t, /^Workwood \d+\.\d+\.\d+ · Claude Code /);
+  for (const re of [/turn working/, /turn idle/, /handoff dropped/, /refused sessions rename, 4\d\d: /, /page: error: broke in ~\/x \?token=…/, /  -         Workwood started/]) assert.match(t, re);
+  assert.ok(!t.includes('SECRETWORD') && !t.includes(sb.home) && !t.includes(other.slice(0, 8)));                // only this session, nothing you wrote
+  assert.ok((await svc.call('report', { look: true })).body.text.includes(other.slice(0, 8)));                   // of Workwood as a whole: every session
+  assert.match((await get({ look: true, conversation: true })).text, /== The conversation ==\nYou: a SECRETWORD message/);
+  const f = await get({ text: 'Hand off did nothing' }); assert.equal(f.name, `workwood-report-${id.slice(0, 8)}.txt`);
+  assert.ok(Buffer.from(f.data, 'base64').toString().includes('== What happened ==\nHand off did nothing'));
+  // with pictures it is a zip any program opens
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const z = await get({ pictures: [{ type: 'image/png', data: png.toString('base64') }, { type: 'image/jpeg', data: png.toString('base64') }] }); assert.equal(z.name, `workwood-report-${id.slice(0, 8)}.zip`);
+  const at = path.join(sb.home, 'report.zip'); fs.writeFileSync(at, Buffer.from(z.data, 'base64'));
+  const out = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps([z.testzip(),z.namelist(),z.read("screenshot-1.png").hex(),z.read("report.txt").decode()]))', at], { encoding: 'utf8' }));
+  assert.deepEqual(out.slice(0, 3), [null, ['report.txt', 'screenshot-1.png', 'screenshot-2.jpg'], png.toString('hex')]); assert.match(out[3], /== Screenshots ==\nscreenshot-1\.png\nscreenshot-2\.jpg/);
+  assert.equal((await svc.call('report', { sessionId: id, pictures: [{ type: 'text/html', data: 'eA==' }] })).status, 400);
+  assert.equal((await svc.call('report', { sessionId: 'nope' })).status, 404);
+});
+
+test('report: the activity log keeps a week', () => {
+  const run = `import fs from 'node:fs'; const a = await import(${JSON.stringify(new URL('../service/activity.mjs', import.meta.url).href)});
+    fs.mkdirSync(a.ACTIVITY_ROOT, { recursive: true }); for (const d of ['2026-01-01', '2026-01-03', '2026-01-04', '2026-01-09']) fs.writeFileSync(a.ACTIVITY_ROOT + '/' + d + '.log', 'x\\n');
+    a.record('one\\ntwo', 'abcdef0123', new Date('2026-01-10T00:00:00Z')); console.log(JSON.stringify([fs.readdirSync(a.ACTIVITY_ROOT).sort(), a.lines(['abcdef0123'])]));`;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-activity-'));
+  try { assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', run], { env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: 'utf8' })),
+    [['2026-01-04.log', '2026-01-09.log', '2026-01-10.log'], ['2026-01-10T00:00:00.000Z  abcdef01  one two']]); } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('handoff: Auto picks the writer by how much went on; the facts are kept word for word', async () => {
   const ho = await import('../service/handoff.mjs');
   assert.equal(ho.pickModel('auto', { messages: 3, failed: 0, corrections: 0, chars: 9000 }), 'haiku');
@@ -3211,7 +3243,7 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   await page.click(row, { button: 'right' });
-  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Pin', 'Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Markdone', 'Delete']);
+  assert.deepEqual((await page.locator('#smenu button').allInnerTexts()).map(t => t.replace(/\s+/g, '')), ['Pin', 'Rename', 'OpeninVSCode', 'Openinterminal', 'CopysessionID' + id.slice(0, 8), 'Reportaproblem…', 'Markdone', 'Delete']);
   await page.click('#smenu [data-do=rename]');
   assert.equal(await page.inputValue('#renIn'), 'Tidy the alpha readme');
   await page.keyboard.press('Escape');                                   // Escape leaves the name alone
@@ -4310,6 +4342,34 @@ ui('window: the context figure opens what fills it, and can compact the conversa
   await page.waitForSelector('#mCtx', { state: 'hidden' });
 });
 
+ui('window: an update that changes nothing here replaces no control, and a press a redraw swallowed is noticed and still counts', async () => {
+  const id = await newSession('steady controls'); await idle(id);
+  await page.evaluate(id => openSession(id), id); await page.waitForSelector('.ai:has-text("Echo: steady controls")');
+  await page.evaluate(() => { V.context = { used: 160000, window: 200000 }; render(); }); await page.waitForSelector('#hstrip [data-hgo]');
+  // every control on the page is the same one after a redraw
+  const gone = await page.evaluate(() => { render();   /* what the clock changed meanwhile is in */ const all = [...document.querySelectorAll('button,a,[data-tip],[role=button],[role=switch]')].filter(e => e.getClientRects().length); render(); render();
+    return { n: all.length, gone: all.filter(e => !e.isConnected).map(e => (e.closest('[id]')?.id || '') + ' ' + e.outerHTML.slice(0, 90)) }; });
+  assert.ok(gone.n > 20); assert.deepEqual(gone.gone, []);
+  // held while the strip is drawn anew: the browser gives no click, the page does
+  const hold = async (sel, during) => { const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.evaluate(during); await page.mouse.up(); await sleep(60); };
+  const was = await page.evaluate(() => ({ lost: PRESS.lost, saved: PRESS.saved }));
+  await hold('#hstrip [data-hx]', () => { const e = document.getElementById('hstrip'); e.innerHTML = e.innerHTML; });
+  await page.waitForSelector('#hstrip', { state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => ({ lost: PRESS.lost, saved: PRESS.saved })), { lost: was.lost + 1, saved: was.saved + 1 });
+  await until(() => /page: press lost to a redraw: hstrip hx, delivered after all/.test(svc.stderr()), 'the lost press in the log');
+  // something else now in its place gets nothing
+  await page.evaluate(() => { window.__hit = 0; const d = document.createElement('div'); d.id = 'tprobe'; d.style.cssText = 'position:fixed;left:300px;top:300px;z-index:9999'; d.innerHTML = '<button data-a="1">One</button>'; document.body.append(d); d.onclick = e => { if (e.target.closest('button')) window.__hit++; }; });
+  await hold('#tprobe button', () => { document.getElementById('tprobe').innerHTML = '<button data-a="2">Two</button>'; });
+  assert.deepEqual(await page.evaluate(() => [window.__hit, PRESS.lost, PRESS.saved]), [0, was.lost + 2, was.saved + 1]);
+  await hold('#tprobe button', () => {}); assert.equal(await page.evaluate(() => window.__hit), 1);   // an ordinary press counts once
+  await page.evaluate(() => document.getElementById('tprobe').remove());
+  // a handoff that is refused says why until you close it, and the log has it
+  await page.route('**/api/sessions/*/handoff', r => r.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"This session is open in a terminal."}' }));
+  try { await send('/handoff go on'); await page.waitForSelector('#oops.keep:has-text("Not handed off: This session is open in a terminal.")'); } finally { await page.unroute('**/api/sessions/*/handoff'); }
+  await until(() => /page: handoff refused for \w{8}: This session is open/.test(svc.stderr()), 'the refusal in the log');
+  await page.click('#oops .ib'); await page.waitForSelector('#oops', { state: 'hidden' }); await page.fill('#input', '');
+});
+
 ui('window: hand off from the context menu or with /handoff; the thread reads as one, its outline grouped by session', async () => {
   await startNew('a HANDOFF_SLOW test');
   await page.waitForSelector('.ai:has-text("Echo: a HANDOFF_SLOW test")');
@@ -4351,7 +4411,8 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   assert.ok(await page.evaluate(() => { const o = document.getElementById('oll'), g = o.querySelector('.sg.here'); return g && getComputedStyle(g).display === 'block' && o.scrollWidth <= o.clientWidth; }), 'the group of the session you are in fits the outline');
   // past the offer, a strip above the message box; dismissed, it stays away for this session
   await page.evaluate(() => { V.context = { used: 160000, window: 200000 }; renderComposer(); });
-  await page.waitForSelector('#hstrip:has-text("Context 160k")'); await page.click('#hstrip [data-hx]');
+  await page.waitForSelector('#hstrip:has-text("Context 160k")');
+  await page.click('#hstrip [data-hx]');
   await page.waitForSelector('#hstrip', { state: 'hidden' });
   await page.evaluate(() => { renderComposer(); }); assert.equal(await page.locator('#hstrip').isVisible(), false);
   // /handoff is offered first, and what follows it is the new session's first message
@@ -4374,6 +4435,71 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.waitForSelector('.tstub:has-text("continues in Session 2")'); await page.click('.tstub [data-tgo]');
   await page.waitForSelector('.chain:has-text("2 sessions")');
   const third = await page.evaluate(() => A.sessions.find(s => s.thread === 3).id); await idle(third);
+});
+
+ui('window: a part that cannot be drawn is written to the log, and a new session still starts', async () => {
+  await page.click('#newSess');
+  await page.evaluate(() => { window.__q = renderQueue; renderQueue = () => { throw new Error('queue broke'); }; });
+  try {
+    await send('start all the same'); await page.waitForSelector('.ai:has-text("Echo: start all the same")');
+    assert.equal(await page.evaluate(() => V.busy), false);
+    await until(() => /page: error: queue broke .*drawn app\.js:\d+/.test(svc.stderr()), 'the error in the log, and where it was');
+  } finally { await page.evaluate(() => { renderQueue = window.__q; delete window.__q; render(); }); }
+  await idle(await page.locator('.sess.sel').getAttribute('data-id'));
+});
+
+ui('window: Report a problem: from the session menu with pasted and chosen screenshots, beside an error, and in Settings, About', async () => {
+  const id = await newSession('something to report'); await idle(id); await page.evaluate(id => openSession(id), id); await page.waitForSelector('.ai:has-text("Echo: something to report")');
+  await more('report'); await page.waitForSelector('#rdlg #rpText:focus');
+  await page.keyboard.type('Hand off did nothing');
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await page.evaluate(b => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'a.png', { type: 'image/png' })); document.getElementById('rpText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, png);
+  await page.waitForSelector('.rppics img'); assert.equal(await page.inputValue('#rpText'), 'Hand off did nothing');            // what you wrote stays
+  await page.setInputFiles('#rpPick', [{ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }, { name: 'c.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }]);
+  await page.waitForFunction(() => document.querySelectorAll('.rppics img').length === 3); await page.click('[data-rprm="2"]');
+  await page.waitForFunction(() => document.querySelectorAll('.rppics img').length === 2); assert.equal(await page.evaluate(() => V.att.length), 0);   // not in the message box
+  await page.click('[data-rplook]'); await page.waitForSelector('#rdlg pre:has-text("turn idle")'); assert.ok(!(await page.locator('#rdlg pre').innerText()).includes('something to report'));
+  if (process.env.WORKWOOD_SHOTS) for (const t of ['dark', 'light']) { await page.evaluate(t => { document.documentElement.dataset.was ??= document.documentElement.dataset.theme || ''; document.documentElement.dataset.theme = t; }, t); await page.screenshot({ path: path.join(process.env.WORKWOOD_SHOTS, `report-${t}.png`) }); }
+  await page.evaluate(() => { const d = document.documentElement; if (d.dataset.was != null) { d.dataset.theme = d.dataset.was; delete d.dataset.was; } });
+  await page.click('[data-rpconv]'); await page.waitForSelector('#rdlg pre:has-text("something to report")');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-rpsave]')]);
+  assert.equal(dl.suggestedFilename(), `workwood-report-${id.slice(0, 8)}.zip`); await page.waitForSelector('.rpok:has-text("workwood-report-")');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#rdim', { state: 'hidden' });
+  // beside an error that stays, and for Workwood as a whole
+  await page.evaluate(() => oops('Not handed off: a test', true)); await page.click('#oops [data-report]'); await page.waitForSelector('#rdlg [data-rpconv]'); await page.click('#rdlg [data-rpx]'); await page.click('#oops .ib');
+  await page.evaluate(() => openSettings(3)); await page.click('#spage [data-report]'); await page.waitForSelector('#rdlg:has-text("All sessions")'); assert.equal(await page.locator('#rdlg [data-rpconv]').count(), 0); await page.click('#rdlg [data-rpx]');
+  // the row's own menu has it too
+  await page.evaluate(id => sessAct('report', A.sessions.find(s => s.id === id)), id); await page.waitForSelector('#rdim:not([hidden])'); await page.click('#rdlg [data-rpx]');
+});
+
+ui('window: a session that goes on from another opens at its own end, not at the top of the one unfolded above it, and follows what comes', async () => {
+  await startNew('long CHATTER before the thread goes on'); const old = await page.locator('.sess.sel').getAttribute('data-id'); await idle(old);
+  const atEnd = () => page.evaluate(() => { const s = document.getElementById('scroll'); return s.scrollHeight - s.clientHeight > 100 && s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
+  const opened = async () => { await page.waitForSelector('.pst .psh'); await sleep(500); };
+  await send('/handoff a short one'); await page.waitForSelector('.chain:has-text("2 sessions")', { timeout: 12000 });
+  await page.waitForSelector('#thread>.ai:has-text("Echo: a short one")'); await opened();
+  assert.ok(await atEnd(), 'after the first message');
+  const next = await page.locator('.sess.sel').getAttribute('data-id'); await idle(next);
+  await page.evaluate(id => openSession(id), old); await page.waitForSelector('.tstub');
+  await page.evaluate(id => openSession(id), next); await page.waitForSelector('.chain:has-text("2 sessions")'); await opened();
+  assert.ok(await atEnd(), 'opened again');
+  await send('and one more'); await page.waitForSelector('#thread>.ai:has-text("Echo: and one more")'); await idle(next); await sleep(300);
+  assert.ok(await atEnd(), 'after another message');
+  // folded and opened by hand, its name stays where you clicked it
+  await page.click('.psh [data-eo]'); await page.waitForSelector('.ess .esr');
+  const y = (await page.locator('.ess .esr').boundingBox()).y; await page.click('.ess .esr'); await opened();
+  assert.ok(Math.abs((await page.locator('.pst').boundingBox()).y - y) < 40, 'opened by hand');
+  // gone to from elsewhere while it is folded (the outline, the recap), it opens at its start
+  await page.click('.psh [data-eo]'); await page.waitForSelector('.ess .esr'); await page.evaluate(id => openEarlier(id, true), old); await opened();
+  // an earlier session that made the same page twice shows it once, and the thread is still drawn: Hand off once did nothing there
+  await page.evaluate(id => { const it = V.older.get(id).items, f = { path: '/x/again.html', name: 'again.html', kind: 'page', v: 1, sid: id }, n = it.at(-1).n;
+    it.push({ kind: 'user', n: n + 1, text: 'draw it', sid: id }, { kind: 'assistant', n: n + 2, text: 'Drawn.', sid: id }, { kind: 'work', n: n + 3, files: [f], sid: id }, { kind: 'done', n: n + 4, ms: 1, sid: id },
+      { kind: 'user', n: n + 5, text: 'again', sid: id }, { kind: 'assistant', n: n + 6, text: 'Drawn again.', sid: id }, { kind: 'work', n: n + 7, files: [{ ...f, pic: true }], sid: id }, { kind: 'done', n: n + 8, ms: 1, sid: id });
+    renderThread(); }, old);
+  await page.waitForSelector('.pst .ai:has-text("Drawn again.")'); assert.equal(await page.locator('.pst [data-open="/x/again.html"]').count(), 1);
+  await page.evaluate(() => { V.context = { used: 160000, window: 200000 }; render(); }); await page.click('#hstrip [data-hgo]');
+  await page.waitForSelector('.rcc:has-text("The parser is two parts now.")', { timeout: 12000 });
+  await page.click('.rcc [data-rstay]'); await page.waitForSelector('.rcc', { state: 'detached' });
 });
 
 ui('window: an earlier session of a thread shows its files from where it may: a picture it made outside the project loads, and opens', async () => {

@@ -116,7 +116,7 @@ test('a phone may look and answer, not change Workwood or open a terminal; its k
   const me = await api(key, 'phone/me');
   assert.equal(me.status, 200); assert.equal(me.body.pc, 'TESTPC'); assert.match(me.body.vapid, /^[\w-]{80,}$/);
   assert.deepEqual(me.body.kinds, { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false });
-  for (const [p, b] of [['phone', null], ['phone/on', { on: false }], ['settings', { bypass: true }], ['sessions/' + sb.sessions.alphaLive + '/term', {}], ['open-editor', { sessionId: sb.sessions.alphaLive }], ['profiles/live/login', {}]])
+  for (const [p, b] of [['phone', null], ['phone/on', { on: false }], ['settings', { bypass: true }], ['report', {}], ['sessions/' + sb.sessions.alphaLive + '/term', {}], ['open-editor', { sessionId: sb.sessions.alphaLive }], ['profiles/live/login', {}]])
     assert.equal((await api(key, p, b)).status, 403, p);
   // of the settings, only a session's pin, and nothing along with it
   assert.equal((await api(key, 'settings', { pin: sb.sessions.alphaLive, on: true, bypass: true })).status, 403);

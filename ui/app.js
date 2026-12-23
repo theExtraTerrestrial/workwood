@@ -214,7 +214,20 @@ const selSession=()=>A.sessions.find(s=>s.id===V.sel)||null;
 const profile=n=>A.profiles.find(p=>p.name===n);
 const startProfile=()=>A.profiles.find(p=>p.name===A.prefs?.defaultProfile)||globalProfile();
 const globalProfile=()=>A.profiles.find(p=>p.global)||A.profiles[0];
-function oops(msg){if(msg&&inWall())return wallSay(msg);const o=$('oops');o.textContent=msg||'';o.hidden=!msg;if(msg)setTimeout(()=>{if(o.textContent===msg)o.hidden=true},8000)}
+// Draws a part again only when it would come out different (or something changed it since). Every update from any session
+// redraws the page: a button replaced by an equal one between press and release never gets its click.
+function fill(el,h){if(el._in===h&&el._out===el.innerHTML)return;el.innerHTML=h;el._in=h;el._out=el.innerHTML}
+// The line under the box that says what went wrong: gone after a moment, or, with `keep`, when you close it.
+function oops(msg,keep){if(msg&&inWall())return wallSay(msg);const o=$('oops');o.textContent=msg||'';o.hidden=!msg;o.classList.toggle('keep',!!(msg&&keep));if(!msg)return;
+  if(keep){o.insertAdjacentHTML('beforeend',`${PHONE?'':'<button class="rpl" data-report>Report</button>'}<button class="ib" aria-label="Close" data-tip="Close">${svg('x')}</button>`);o.lastChild.onclick=()=>{hideTip();oops('')}}
+  else setTimeout(()=>{if(o.textContent===msg&&!o.classList.contains('keep'))o.hidden=true},8000)}
+// What went wrong in the page, for the log (~/.cache/workwood/workwood.log): names of controls and errors, never what you wrote.
+let noteN=0;setInterval(()=>{noteN=0},60000);
+const pageNote=t=>{if(++noteN<=20)api('note',{text:String(t).slice(0,400),sid:V.isNew?null:V.sel}).catch(()=>{})};
+// Where it happened: the innermost functions, with their lines.
+const errAt=e=>[...String(e?.stack||'').matchAll(/at (?:async )?([\w$.<>]+) \((?:[^)]*\/)?([\w.-]+?)(?:\?[^:)]*)?:(\d+):\d+\)/g)].slice(0,5).map(m=>`${m[1]} ${m[2]}:${m[3]}`).join(' < ');
+addEventListener('error',e=>{if(e.message&&!/^ResizeObserver/.test(e.message))pageNote(`error: ${e.message} (${String(e.filename||'').split(/[/?]/).at(-1)||'page'}:${e.lineno}) ${errAt(e.error)}`)});
+addEventListener('unhandledrejection',e=>pageNote(`error: ${e.reason?.message||e.reason} ${errAt(e.reason)}`));
 
 // A path to a page, picture, video or PDF, as an answer writes it in code or a link: one you can open in the preview.
 const PVPATH=/^(?:~?\/|\.{1,2}\/)?[^\s:`'"<>|*?]+\.(?:html?|svg|png|jpe?g|gif|webp|avif|mp4|webm|mov|m4v|pdf)$/i;
@@ -406,6 +419,28 @@ function whenOf(s){
 // Where it works, when that is not the project's own folder on its main branch: the worktree, else the branch.
 const treeOf=s=>s.tree||(s.top&&s.root&&s.top!==s.root?s.top.split(/[\\/]/).pop():null);
 const whereOf=s=>{const t=treeOf(s);return t?['tree',t]:s.branch&&!/^(main|master)$/.test(s.branch)?['branch',s.branch]:null};
+/* ---------- presses that a redraw swallowed ----------
+   The browser gives no click when what you pressed was replaced before you let go. Such a press is noticed here and
+   written to the log; when the same control stands there again, it gets its click after all. Not on a request's card:
+   another request may have taken its place, and that one nobody has read. */
+const CTRL='button,a,summary,label,[role=button],[role=switch],[role=tab],[data-gnew],[data-done],[data-spin],[data-grp],[data-hpick]';
+const ctrlKey=c=>{const out=[c.dataset.tip||'',c.getAttribute('aria-label')||''];
+  for(let e=c;e&&e!==document.body;e=e.parentElement){const d=Object.entries(e.dataset).filter(([k])=>!k.startsWith('tip')).map(x=>x.join('=')).sort().join('&');out.push(e.tagName+(e.id?'#'+e.id:'')+(d?'?'+d:''))}
+  return out.join(' ')};
+const ctrlName=c=>(c.closest('[id]')?.id||'page')+' '+(Object.keys(c.dataset).filter(k=>!k.startsWith('tip'))[0]||c.className||c.tagName);
+const PRESS={down:null,hit:null,lost:0,saved:0};
+addEventListener('pointerdown',e=>{const c=e.button===0&&e.isPrimary&&e.target.closest?.(CTRL);PRESS.hit=null;
+  PRESS.down=c?{c,key:ctrlKey(c),name:ctrlName(c),ask:!!c.closest('#qcard,#scard,.phneed,.wlcard'),x:e.clientX,y:e.clientY}:null},true);
+addEventListener('pointercancel',()=>{PRESS.down=null},true);
+addEventListener('click',e=>{PRESS.hit=e.target.closest?.(CTRL)||null},true);
+addEventListener('pointerup',e=>{const p=PRESS.down;PRESS.down=null;
+  if(!p||p.c.isConnected||Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)return;
+  setTimeout(()=>{   // after the browser's own click, if there is one
+    if(PRESS.hit)return;
+    const c=document.elementFromPoint(e.clientX,e.clientY)?.closest(CTRL),same=!p.ask&&c&&!c.disabled&&ctrlKey(c)===p.key;
+    PRESS.lost++;if(same)PRESS.saved++;pageNote(`press lost to a redraw: ${p.name}${same?', delivered after all':''}`);
+    if(same)c.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,detail:1,clientX:e.clientX,clientY:e.clientY,ctrlKey:e.ctrlKey,metaKey:e.metaKey,shiftKey:e.shiftKey,altKey:e.altKey}))})},true);
+
 let drawing=false;
 function renderList(){if(PANE)return;drawing=true;try{drawList()}finally{drawing=false}renderBgs()
   const r=$('renIn');if(r){r.value=V.renameText;r.focus();r.setSelectionRange(V.caret,V.caret)}}
@@ -446,19 +481,19 @@ function drawList(){
   if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
   const need=waiting(),groups=projGroups();
   if(V.compact){drawStrip(need,groups);return}
-  if(PHONE&&phQ){$('list').innerHTML=phFound();return}
-  $('list').innerHTML=((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
+  if(PHONE&&phQ){fill($('list'),phFound());return}
+  fill($('list'),((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
     const shut=!!V.shut[k],mk=g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':'';
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
-  }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`;
+  }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
 }
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
-  $('list').innerHTML=(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
-    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,0,g.name)).join('');
+  fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
+    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,0,g.name)).join(''));
   drawFly(need,groups);
 }
 function drawFly(need,groups){
@@ -542,7 +577,7 @@ function openMenu(id,x,y){
   const s=A.sessions.find(z=>z.id===id);if(!s)return;
   closePops();V.menuFor=id;
   const m=$('smenu');
-  cardOff();m.innerHTML=`<button data-do="pin">${svg('pin')}${pinned(s)?'Unpin':'Pin'}</button><button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
+  cardOff();m.innerHTML=`<button data-do="pin">${svg('pin')}${pinned(s)?'Unpin':'Pin'}</button><button data-do="rename">${svg('pencil')}Rename</button><button data-do="code">${svg('code')}Open in VS Code</button><button data-do="term">${svg('term')}Open in terminal</button>${s.id===V.sel&&srvHere()?.conf?.names?.length?`<button data-do="serve">${svg('server')}Start servers</button>`:''}<button data-do="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-do="report">${svg('flag')}Report a problem…</button><hr><button data-do="done">${svg(s.done?'refresh':'check')}${s.done?'Reopen':'Mark done'}</button><button class="hot" data-do="delete">${svg('trash')}Delete</button>`;
   m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px';
   document.querySelector(`.sess[data-id="${id}"]`)?.classList.add('mopen');
 }
@@ -558,6 +593,7 @@ $('smenu').onclick=e=>{
 function copyId(b,s){hideTip();Promise.resolve(copyText(s.id)).then(()=>{b.innerHTML=svg('check')+'Copied'+`<span class="k">${s.id.slice(0,8)}</span>`;b.classList.add('ok');setTimeout(closePops,700)}).catch(()=>oops("Couldn't copy the session ID"))}
 function sessAct(d,s){
   const fail=err=>oops(err.message);
+  if(d==='report')return openReport(s.id);
   if(d==='rename'){flyOff();if(V.compact)setSide('full');V.renaming=s.id;V.renameText=s.title;V.caret=s.title.length;renderList();$('renIn')?.select()}
   else if(d==='code')api('open-editor',{sessionId:s.id}).catch(fail);
   else if(d==='term')api(`sessions/${s.id}/terminal`,{}).catch(fail);
@@ -692,7 +728,7 @@ async function openSession(id,sending){
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
-  if(V.sel===id&&V.thread){const x=V.thread.sessions[V.thread.sessions.length-1];if(x&&!V.openE.has(x.id))openEarlier(x.id)}   // the session before is open above this one
+  if(V.sel===id&&V.thread){const x=V.thread.sessions[V.thread.sessions.length-1];if(x&&!V.openE.has(x.id))openEarlier(x.id,undefined,true)}   // the session before is open above this one
 }
 
 /* ---------- conversation ---------- */
@@ -817,12 +853,13 @@ function patch(root,parts){
     const el=root.children[i];
     if(inner){let sec=el;if(!(el&&el.dataset.k===k)){sec=document.createElement('section');sec.className='pst';sec.dataset.k=k;root.insertBefore(sec,el||null)}patch(sec,inner);i++;continue}
     if(!(el&&el.dataset.k===k&&el._h===h)){
-      const t=document.createElement('template');t.innerHTML=h.trim();const neu=t.content.firstElementChild;neu.dataset.k=k;neu._h=h;
+      const t=document.createElement('template');t.innerHTML=h.trim();const neu=t.content.firstElementChild;if(!neu)continue;   // nothing to show: the rest is drawn all the same
+      neu.dataset.k=k;neu._h=h;
       if(el&&el.dataset.k===k)root.replaceChild(neu,el);else root.insertBefore(neu,el||null);
     }
     i++;
   }
-  while(root.children.length>parts.length)root.lastElementChild.remove();
+  while(root.children.length>i)root.lastElementChild.remove();
 }
 const KIND={page:'Page',image:'Image',video:'Video',pdf:'PDF'};
 const RANK={page:0,video:1,image:2,pdf:3};
@@ -920,7 +957,7 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
       flush(false);
       if(it.kind==='assistant'&&k===last&&!live)ans=out.length;
       // what it made stands above the words about it
-      if(it.kind==='work'&&!live&&ans!=null&&A.preview){out.splice(ans,0,{n:it.n,it,h:itemPart(it,k,since,latest)});ans++;continue}
+      if(it.kind==='work'&&!live&&ans!=null&&A.preview){const h=itemPart(it,k,since,latest);if(h){out.splice(ans,0,{n:it.n,it,h});ans++}continue}   // none when all of it was made again later
       put(it,itemPart(it,k,since,latest))}
     flush(true);
     for(const l of lines)l.html=groupHtml(l.g,l.way||(chapLook()?'chapters':'line'),groups===1?ms:0);
@@ -1259,12 +1296,14 @@ function loadOlder(id){
   olderReq.set(id,p);return p;
 }
 // Opens or folds an earlier session, keeping what you were reading where it was. `go`: a message in it to go to, or true for its start.
-async function openEarlier(id,go){
+// `own`: Workwood unfolds it as the session opens, with nobody pointing at its row: the view stays at the end of this session.
+async function openEarlier(id,go,own){
   const T=V.thread,sel=V.sel,x=T?.sessions.find(x=>x.id===id);if(!x||!x.here)return;
   if(!V.older.has(id)){V.opening=id;renderThread();await loadOlder(id);V.opening=null;if(V.sel!==sel)return;if(!V.older.has(id)){renderThread();return}}
   // opened from its row, it unfolds downward from there: its name stays under the pointer
-  const sc=$('scroll'),row=!go&&$('thread').querySelector(`.ess [data-eo="${CSS.escape(id)}"]`),at=row?.getBoundingClientRect().top,seen=row&&at>=0&&at<innerHeight;
-  V.openE.add(id);keepPlace(renderThread,go||seen);
+  const sc=$('scroll'),row=go||own?null:$('thread').querySelector(`.ess [data-eo="${CSS.escape(id)}"]`),at=row?.getBoundingClientRect().top,seen=row&&at>=0&&at<innerHeight;
+  const end=own&&!awayNow();if(!own)landing=null;
+  V.openE.add(id);keepPlace(renderThread,go||seen);if(end&&!landing)landing={n:null,until:performance.now()+4000};   // and stays there while its pictures come in
   if(seen){const el=$('thread').querySelector(`:scope>[data-k="pst${CSS.escape(id)}"]`);if(el)sc.scrollTop+=el.getBoundingClientRect().top-at}
   renderPanel();   // its files join what the preview steps through
   if(typeof go==='number')requestAnimationFrame(()=>goTurn(go));
@@ -1293,9 +1332,9 @@ function renderThreadOutline(){
   const T=V.thread,E=T.sessions,q=lower($('olQ').value.trim()),cur=turnsOf();
   const groups=[...E.map(x=>({x,items:V.older.get(x.id)?.items})),{x:{id:V.sel,n:T.n,turns:cur.length,now:true},items:V.items}];
   if(q){const miss=E.filter(x=>!V.older.has(x.id));if(miss.length&&olWant!==q){olWant=q;Promise.all(miss.map(x=>loadOlder(x.id))).then(()=>{olWant=null;renderOutline()})}}
-  const rec=V.olTab==='recap';$('olT').innerHTML=`<span class="seg2"><button data-olt="msgs" class="${rec?'':'on'}">Messages</button><button data-olt="recap" class="${rec?'on':''}">Recap</button></span>`;$('olQ').placeholder='Find in this thread';$('olF').hidden=rec;
+  const rec=V.olTab==='recap';fill($('olT'),`<span class="seg2"><button data-olt="msgs" class="${rec?'':'on'}">Messages</button><button data-olt="recap" class="${rec?'on':''}">Recap</button></span>`);$('olQ').placeholder='Find in this thread';$('olF').hidden=rec;
   $('bOutline').classList.toggle('on',V.side==='outline'&&!V.pv);
-  if(rec){$('oll').innerHTML=recapList(T);return}
+  if(rec){fill($('oll'),recapList(T));return}
   const html=groups.map(({x,items})=>{
     const ts=items?turnsOf(items):null,hits=q&&items?olHits(items,x.now?T.handoff:V.older.get(x.id)?.handoff,q):ts;
     if(q&&ts&&!hits.length)return '';
@@ -1303,7 +1342,7 @@ function renderThreadOutline(){
     const head=`<button class="sgh" data-sg="${esc(x.id)}"><span class="cv">${svg('chev-r')}</span><span class="tx"><b>${esc(x.now?`Session ${x.n}`:sessName(x))}<time>${x.now?'now':esc(sessDay(x))}</time>${x.now?'<i class="nowdot"></i>':''}</b><small>${q&&hits?`<em>${plural(hits.length,'match')}</em> · `:''}${x.now?'':`Session ${x.n} · `}${plural(n,'turn')}</small></span></button>`;
     const rows=!open?'':!ts?'<div class="skl" style="padding:6px 10px">Loading…</div>':hits.map(t=>q?olHit(t,q,x.id):`<div class="olw"><button class="olrow ${t.n===curTurn?'cur':''}" data-turn="${t.n}" data-sid="${esc(x.id)}"><time>${t.ts?clock(t.ts):''}</time><span class="tx2"><b>${esc(t.text.split('\n')[0])}</b><span class="mt">${turnMeta(t,true)}</span></span></button><button class="olk" data-olk="${t.n}" data-sid="${esc(x.id)}" data-tip="More">${svg('kebab')}</button></div>`).join('');
     return `<div class="sg ${open?'open':''} ${x.now?'here':''} ${!x.now&&V.openE.has(x.id)?'look':''}">${head}${open?`<div class="sgr">${rows}</div>`:''}</div>`}).join('');
-  $('oll').innerHTML=html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':olNone('thread')}</div>`;
+  fill($('oll'),html||`<div class="skl" style="padding:14px 10px">${q&&olWant?'Looking…':olNone('thread')}</div>`);
 }
 // Every recap of the thread in one place: what it is for, then each session, the newest first.
 function recapList(T){const k=T.handoff?.recap,q=T.waiting&&k?.question;
@@ -1340,10 +1379,10 @@ $('mCtx').onclick=e=>{e.stopPropagation();
 
 /* ---------- handing off: a new session goes on from a handoff, and the old one stays to look back at ---------- */
 async function handOff(text='',at=null){
-  const id=V.sel,p=hPick();if(!id||V.isNew)return false;V.rewound=null;
-  V.handing={model:p.model,effort:p.effort};renderThread();toBottom(true);renderComposer();
+  const id=V.sel,p=hPick();if(!id||V.isNew)return false;V.rewound=null;pageNote('handoff asked for '+id.slice(0,8));
+  V.handing={model:p.model,effort:p.effort};drawn(renderThread);toBottom(true);drawn(renderComposer);
   try{await api(`sessions/${id}/handoff`,{model:p.model,effort:p.effort,text,...(at?{at}:{}),use:{model:curModel()||undefined,effort:curEffort()||undefined,mode:V.pick[id]?.mode||undefined}});delete V.hpick[id];return true}
-  catch(e){if(V.sel===id){V.handing=null;render()}oops(e.message);return false}
+  catch(e){pageNote(`handoff refused for ${id.slice(0,8)}: ${e.message}`);if(V.sel===id){V.handing=null;render()}oops('Not handed off: '+e.message,true);return false}
 }
 // A message kept for the new session goes back to the box when the handoff fails.
 const nextBack=()=>{const m=V.nextMsg;V.nextMsg=null;if(m)backToBox([m])};
@@ -1500,13 +1539,13 @@ function renderStrip(){
   const L=stripList(),[f,...rest]=L;if(!rest.length)V.deckOpen=false;
   const open=!!V.deckOpen;
   if(!f){el.hidden=true;el.className='hstrip';dk.hidden=true;raLift();return}
-  el.className='hstrip '+f.cls+(open?' dopen':'');el.dataset.k=f.k;el.style.cssText=f.style||'';el.innerHTML=f.html;el.hidden=false;
+  el.className='hstrip '+f.cls+(open?' dopen':'');el.dataset.k=f.k;el.style.cssText=f.style||'';fill(el,f.html);el.hidden=false;
   dk.hidden=!rest.length;
   if(rest.length){dk.className='hdeck'+(open?' open':'');
-    dk.innerHTML=(open?rest.slice().reverse().map(s=>`<div class="hstrip up ${s.cls}" data-k="${s.k}" style="${s.style||''}">${s.html}</div>`).join('')
+    fill(dk,(open?rest.slice().reverse().map(s=>`<div class="hstrip up ${s.cls}" data-k="${s.k}" style="${s.style||''}">${s.html}</div>`).join('')
       :(rest.length>1?'<i class="lip l2"></i>':'')+'<i class="lip"></i>')
       +(open?`<span class="htab open"><button data-hall-x>Close all</button><button class="fold" data-hall-fold data-tip="Fold them back">${svg('chev-d')}</button></span>`
-      :`<button class="htab" data-hall data-tip="Show all">${svg('layers')}${L.length}</button>`)}
+      :`<button class="htab" data-hall data-tip="Show all">${svg('layers')}${L.length}</button>`))}
   raLift();
 }
 // A strip's ×, also what Close all does to each.
@@ -2273,7 +2312,7 @@ $('input').addEventListener('paste',e=>{const f=e.clipboardData?.files;if(f?.len
 const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
 document.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();$('box').classList.add('drop')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('box').classList.remove('drop')});
-document.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();$('box').classList.remove('drop');addFiles(e.dataTransfer.files)});
+document.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();$('box').classList.remove('drop');if(!$('rdim').hidden)return rpAdd(e.dataTransfer.files);addFiles(e.dataTransfer.files)});
 
 /* ---------- dictation: record here, turn into text on this machine, put it in the message box or a card's answer field ---------- */
 let R=null; // the recording under way: {target, stream, ctx, chunks, n, t0, base, timer, preview}
@@ -2446,7 +2485,8 @@ function renderSettings(){
     ${ccRows()}
     <div class="lgrp">Running on this computer</div>
     <div class="srow"><span>Speech model<small>${esc(about.speech.model)}, on ${about.speech.device==='cuda'?'the graphics card':'the processor'}.</small></span><span class="sstate ${about.speech.state==='failed'?'bad':''}">${{idle:'Loads when you dictate',loading:'Loading…',ready:'Ready',failed:'Could not be loaded'}[about.speech.state]}</span></div>
-    <div class="srow"><span>Service<small>Node ${esc(about.node)}</small></span><span class="sstate">Running</span></div>`:'<div class="cap2">Loading…</div>');
+    <div class="srow"><span>Service<small>Node ${esc(about.node)}</small></span><span class="sstate">Running</span></div>
+    ${PHONE?'':'<div class="srow"><span>Report a problem<small>Saves a file with what Workwood did, for you to pass on.</small></span><button class="sval" data-report="app">Report</button></div>'}`:'<div class="cap2">Loading…</div>');
     if(!about)api('about').then(a=>{about=a;renderSettings()}).catch(()=>{})}
   rowCards(pg);
 }
@@ -2600,7 +2640,7 @@ function renderUpd(){
     :v.k==='done'?(canRestart()?`<button class="ubtn" data-u="restart">Restart</button>`:'')+`<button class="ubtn ghost" data-u="later">Later</button>`
     :`<button class="ubtn" data-u="go">${v.k==='busy'?go+' anyway':go}</button><button class="ubtn ghost" data-u="later">Later</button>`;
   const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-u="later" data-tip="Later">${svg('x')}</button>`}</div><div class="ud"${v.k==='ready'&&titles?` data-tip="${esc(titles)}"`:''}>${esc(v.d)}</div><div class="ub">${btns}</div>`;
-  if(el.innerHTML!==html)el.innerHTML=html;el.dataset.k=v.k;
+  fill(el,html);el.dataset.k=v.k;
 }
 // The same card for Claude Code: a newer one Workwood will not put in by itself (its own updates are off, or updating it
 // failed), it being updated, and once it was updated by itself. "Later" hides it until the next version.
@@ -2619,7 +2659,7 @@ function renderCcUpd(){
   const btns=v.k==='going'?'<div class="ubar"><i></i></div>':v.k==='done'?'<button class="ubtn ghost" data-c="later">OK</button>'
     :`<button class="ubtn" data-c="go">Update</button>${v.k==='fail'?'<button class="ubtn ghost" data-c="show">Show</button>':''}<button class="ubtn ghost" data-c="later">Later</button>`;
   const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-c="later" data-tip="${v.k==='done'?'Close':'Later'}">${svg('x')}</button>`}</div><div class="ud">${esc(v.d)}</div><div class="ub">${btns}</div>`;
-  if(el.innerHTML!==html)el.innerHTML=html;el.dataset.k=v.k;el.dataset.v=v.v||'';
+  fill(el,html);el.dataset.k=v.k;el.dataset.v=v.v||'';
 }
 $('ccupd').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;
   if(k==='go')ccUpdate();else if(k==='show')openSettings(3);
@@ -3239,7 +3279,7 @@ function renderComposer(){
   const meter=(k,v,tip)=>v==null?'':`<span class="m ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="mtk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
   // Both limits always, unless you turned that off (in the profile menu or Settings): then only one that is near.
   const lims=v=>A.prefs?.showLimits||v>=80;
-  $('lim').innerHTML=cur?(lims(cur.h5)?meter('5h',cur.h5,took):'')+(lims(cur.d7)?meter('7d',cur.d7):''):'';
+  fill($('lim'),cur?(lims(cur.h5)?meter('5h',cur.h5,took):'')+(lims(cur.d7)?meter('7d',cur.d7):''):'');
   $('lcost').hidden=!took||!lims(cur.h5);$('lcost').textContent=took?`+${took}%`:'';
   // The note speaks for the window that sets its colour: a full 7d one, else a full 5h one, else whichever is higher.
   const h5=cur?.h5||0,d7=cur?.d7||0,full7=d7>=100||(h5<100&&d7>=h5),top=Math.max(h5,d7),rs=cur&&(full7?cur.r7:cur.r5);
@@ -3252,7 +3292,7 @@ function renderComposer(){
   $('pModel').classList.toggle('last',last);
   $('pModel').dataset.tip=last?"The last session's here. Your default is "+defName():'Model and effort for your next message';
   $('mFrom').hidden=!last;
-  if(last){$('mFrom').innerHTML=`<span>Last session's</span><button data-usedef>Use default</button>`;$('mFrom').dataset.tip='Your default: '+defName()}
+  if(last){fill($('mFrom'),`<span>Last session's</span><button data-usedef>Use default</button>`);$('mFrom').dataset.tip='Your default: '+defName()}
   const md=shownMode();
   $('pMode').className='pick mode k-'+md+($('mMode').hidden?'':' open');
   $('pMode').innerHTML=`${svg('shield')}<span class="lbl">${esc(modeName(md))}</span>`;
@@ -4310,15 +4350,18 @@ function renderHead(){
   // its project's tile, then where it works when that is not the project's main branch: the worktree, else the branch
   const pn=pl.project||s.project,wt=pl.worktree,br=pl.branch&&pl.branch!==wt&&(wt||!/^(main|master)$/.test(pl.branch))?pl.branch:null;
   $('hTile').innerHTML=tile(pn);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd);
-  w.innerHTML=(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
+  fill(w,(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
     +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:'')
-    +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:'');
+    +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:''));
   const d=$('bDone');d.innerHTML=`${svg(s.done?'refresh':'check')}<span>${s.done?'Reopen':'Done'}</span>`;d.dataset.tip=s.done?'Bring this session back into the sidebar':'Mark done';d.dataset.tipD=s.done?'':'It leaves the sidebar, and search still finds it.';d.dataset.tipK=s.done?'':'Ctrl D';
 }
+// One part that cannot be drawn must not take the rest with it, nor what called for it (sending, handing off): it is
+// written to the log, and the other parts go on.
+function drawn(f){try{f()}catch(e){console.error(e);pageNote(`error: ${e.message} ${errAt(e)}`)}}
 function render(){
   const nw=V.isNew,s=selSession();
   if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
-  renderList();if(!PANE){renderUpd();renderCcUpd()}renderThread();renderHome();renderCard();renderQueue();renderComposer();renderPanel();renderTerm();renderHead();raSeen();
+  for(const f of [renderList,...(PANE?[]:[renderUpd,renderCcUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';
   $('main').classList.toggle('newmode',nw&&!V.pend);
   if(PHONE)phRender();
@@ -4371,7 +4414,7 @@ function hMenuPaint(){
     +row('view',t?'chat':'term',t?'Back to the chat':'Terminal view')
     +row('code','code','Open in VS Code')+row('oterm','ext','Open in a terminal window')
     +row('done',s.done?'refresh':'check',s.done?'Reopen':'Done',s.done?'':'Ctrl D')
-    +`<hr><button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
+    +`<hr><button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="report">${svg('flag')}Report a problem…</button><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
 }
 $('bMore').onclick=e=>{
   e.stopPropagation();const m=$('hmenu');if(!m.hidden){closePops();return}
@@ -4384,6 +4427,7 @@ $('hmenu').onclick=e=>{
   const b=e.target.closest('[data-h]'),s=selSession();if(!b||!s)return;const k=b.dataset.h;
   if(k==='copyid')return copyId(b,s);
   closePops();
+  if(k==='report')return openReport(s.id);
   if(k==='changes')$('bChanges').click();
   else if(k==='find')$('bCFind').click();
   else if(k==='outline')$('bOutline').click();
@@ -4447,6 +4491,44 @@ function renderNotifyPage(pg){
     ${DESK?'<div class="srow"><span>Send a test<small>Shows one now, as a session would.</small></span><button class="sval" data-dktest>Send</button></div>':''}`;
 }
 
+/* ---------- Report a problem (design/round121.html): a file with what Workwood did, your words and your screenshots ---------- */
+const RP={id:null,pics:[],conv:false,look:null,text:'',done:null,err:'',busy:false};
+function openReport(id){closePops();hideTip();for(const p of RP.pics)URL.revokeObjectURL(p.url);Object.assign(RP,{id:id||null,pics:[],conv:false,look:null,text:'',done:null,err:'',busy:false});$('rdim').hidden=false;drawReport();$('rpText').focus()}
+function closeReport(){$('rdim').hidden=true}
+const rpBody=()=>({sessionId:RP.id,text:RP.text,conversation:RP.conv,pictures:RP.pics.map(p=>({type:p.type,data:p.data}))});
+function drawReport(){
+  const s=A.sessions.find(x=>x.id===RP.id),el=$('rdlg'),head=t=>`<header><h2>${t}</h2><button class="ib" data-rpx aria-label="Close">${svg('x')}</button></header>`;
+  if(RP.done){el.innerHTML=head('Report ready')+`<div class="rpok">${svg('check')}<div><b>${esc(RP.done)}</b><small>Pass it on to whoever looks after your Workwood.</small></div></div><footer><p></p><button class="sval pri" data-rpx>Done</button></footer>`;return}
+  el.innerHTML=head('Report a problem')+`<textarea id="rpText" placeholder="What did you do, and what happened instead?">${esc(RP.text)}</textarea>
+    <div class="rppics">${RP.pics.map((p,i)=>`<span><img src="${p.url}" alt="Screenshot ${i+1}"><button class="ib" data-rprm="${i}" aria-label="Remove screenshot ${i+1}">${svg('x')}</button></span>`).join('')}<button class="rpadd" data-rpadd>${svg('image')}<span>${RP.pics.length?'Add another':'Add screenshots<small>Paste, drop or choose</small>'}</span></button></div>
+    <div class="rprows"><div class="rprow"><div>What Workwood did<small>${s?`“${esc(s.title||'This session')}”, up to 7 days back`:'All sessions, up to 7 days back'}</small></div><button class="rpl" data-rplook>${RP.look==null?'Look inside':'Hide'}</button></div>
+    ${s?`<button class="rprow" role="switch" aria-checked="${RP.conv}" data-rpconv><div>Include the conversation<small>What you and the agent wrote, and its commands</small></div><i class="stog ${RP.conv?'on':''}"></i></button>`:''}</div>
+    ${RP.look==null?'':`<pre tabindex="0">${esc(RP.look)}</pre>`}${RP.err?`<p class="rperr" role="alert">${esc(RP.err)}</p>`:''}
+    <footer><p>Nothing is sent. You get a file to pass on.</p><button class="sval pri" data-rpsave ${RP.busy?'disabled':''}>Save report</button></footer>`}
+async function rpAdd(files){RP.err='';
+  for(const f of [...files]){if(!PICS.includes(f.type)){RP.err=`${f.name||'That'} is not a picture.`;continue}
+    if(RP.pics.length>=10||f.size>20e6){RP.err='At most 10 screenshots, each up to 20 MB.';break}
+    try{RP.pics.push({type:f.type,data:await b64(f),url:URL.createObjectURL(f)})}catch{RP.err='That picture could not be read.'}}
+  if(!$('rdim').hidden)drawReport()}
+async function rpLook(){try{RP.look=(await api('report',{...rpBody(),pictures:[],look:true})).text}catch(e){RP.err=e.message}drawReport()}
+async function rpSave(){RP.busy=true;RP.err='';drawReport();
+  try{const r=await api('report',rpBody()),u=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data),c=>c.charCodeAt(0))],{type:r.type})),a=document.createElement('a');
+    a.href=u;a.download=r.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);RP.done=r.name}
+  catch(e){RP.err='Not saved: '+e.message}
+  RP.busy=false;drawReport()}
+$('rdlg').addEventListener('input',e=>{if(e.target.id==='rpText')RP.text=e.target.value});
+$('rdim').addEventListener('pointerdown',e=>{if(e.target===$('rdim')&&!RP.text&&!RP.pics.length)closeReport()});   // what you wrote is not lost to a stray click
+$('rdlg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if('rpx' in d)closeReport();else if('rpadd' in d)$('rpPick').click();else if('rpsave' in d)rpSave();
+  else if('rprm' in d){URL.revokeObjectURL(RP.pics.splice(+d.rprm,1)[0].url);drawReport()}
+  else if('rplook' in d){if(RP.look==null)rpLook();else{RP.look=null;drawReport()}}
+  else if('rpconv' in d){RP.conv=!RP.conv;RP.look==null?drawReport():rpLook()}});
+$('rpPick').onchange=e=>{rpAdd(e.target.files);e.target.value=''};
+document.addEventListener('paste',e=>{const f=e.clipboardData?.files;if($('rdim').hidden||!f?.length)return;e.preventDefault();e.stopPropagation();rpAdd(f)},true);
+// While it is open the keys are its own: no shortcut of the window behind it.
+addEventListener('keydown',e=>{if($('rdim').hidden)return;e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();closeReport()}},true);
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-report]');if(!b)return;e.stopPropagation();const app=b.dataset.report==='app';if(app)closeSettings();openReport(app||V.isNew?null:V.sel)},true);
+
 /* ---------- live updates from the service ---------- */
 let first=true;
 function connect(){
@@ -4476,7 +4558,7 @@ function connect(){
     if(d.state==='writing'){V.handing={model:d.model,effort:d.effort,auto:d.auto};renderThread();renderComposer()}
     else if(d.state==='done'){V.handing=null;openSession(d.to)}
     else if(d.state==='ready'||d.state==='dropped'){V.handing=null;const m=V.nextMsg;V.nextMsg=null;openSession(d.sessionId).then(()=>{if(m&&V.sel===d.sessionId)sendText(m.text,undefined,m.attachments)})}
-    else{V.handing=null;nextBack();render();oops('The handoff was not written: '+(d.error||'something went wrong'))}}));
+    else{V.handing=null;nextBack();render();oops('The handoff was not written: '+(d.error||'something went wrong'),true)}}));
   es.onerror=()=>{};
 }
 /* ---------- the phone: the same app, laid out for one hand (design/round113.html). Only a paired phone gets it, from

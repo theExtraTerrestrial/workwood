@@ -682,6 +682,7 @@
   .qbtn.pri{color:var(--btn-ink)}
   .planbody{margin-bottom:10px;font-size:13px;line-height:1.55}
   .oops{max-width:700px;margin:8px auto 0;padding:0 6px;font-size:12px;color:var(--hot)}
+  .oops.keep{display:flex;align-items:center;justify-content:space-between;gap:8px}.oops.keep[hidden]{display:none}.oops.keep .ib{width:22px;height:22px;flex:none}.oops.keep .ib svg{width:12px;height:12px}
   /* marked done: the servers it leaves that no other session uses, with Stop */
   .dtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:min(620px,calc(100vw - 32px));padding:9px 10px 9px 12px;background:var(--pop);border:1px solid var(--line2);border-radius:11px;box-shadow:var(--shadow);font-size:13px;color:var(--dim)}
   .dtoast[hidden]{display:none}
@@ -2160,3 +2161,16 @@ html.ph[data-pt=home] .phstrip:not([hidden]){display:flex;align-items:center;gap
 html.ph .dtoast{left:12px;right:12px;bottom:calc(var(--tabh) + 12px);transform:none;width:auto;max-width:none;flex-wrap:wrap;font-size:14px;padding:8px 8px 8px 14px}html.ph .dtoast .mini{min-height:36px;padding:0 10px;font-size:14px}html.ph .dtoast .tx{flex:1;min-width:0}
 html.ph #vCancel{width:36px;height:36px;margin:0 0 0 4px}html.ph #vCancel svg{width:18px;height:18px}
 html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){background:none}
+/* Report a problem */
+.rpl{color:var(--dim);font-size:13px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.rpl:hover{color:var(--text)}.oops.keep .rpl{margin-left:auto;font-size:12px}
+.rdlg{width:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;background:var(--page);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line),var(--sh2);padding:20px 24px;font-size:14px}
+.rdlg header{display:flex;align-items:center;margin-bottom:12px}.rdlg h2{flex:1;margin:0;font-size:18px;font-weight:600}
+.rdlg textarea{display:block;width:100%;height:84px;resize:none;background:var(--card);border:1px solid var(--line2);border-radius:var(--r2);padding:10px 14px;font:inherit;color:inherit}
+.rppics{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rppics>span{position:relative}.rppics img{display:block;width:88px;height:60px;object-fit:cover;border-radius:var(--r1)}.rppics .ib{position:absolute;right:3px;top:3px;width:22px;height:22px;background:var(--page)}.rppics .ib svg{width:12px;height:12px}
+.rpadd{display:flex;align-items:center;gap:10px;flex:1;min-width:150px;height:60px;padding:0 14px;border:1px dashed var(--line2);border-radius:var(--r2);color:var(--dim);text-align:left}.rpadd:hover{background:var(--hov);color:var(--text)}.rpadd svg{width:18px;height:18px;flex:none}
+.rdlg small{display:block;font-size:12px;color:var(--faint);overflow-wrap:anywhere}.rprows{background:var(--card);border-radius:var(--r2);padding:2px 14px;margin-bottom:12px}
+.rprow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;text-align:left}.rprow+.rprow{border-top:1px solid var(--line)}.rprow>div,.rpok>div{flex:1;min-width:0}
+.rprow .stog{background:rgb(var(--ln)/.28)}.rprow .stog::after{right:auto;left:2px;transition:left .12s}.rprow .stog.on{background:var(--acc)}.rprow .stog.on::after{left:15px}
+.rdlg pre{margin:0 0 12px;max-height:210px;overflow:auto;background:var(--card);border-radius:var(--r2);padding:12px 14px;font:12px/1.6 var(--mono,ui-monospace,monospace);color:var(--dim)}
+.rperr{margin:0 0 12px;font-size:12px;color:var(--hot)}.rdlg footer{display:flex;align-items:center;gap:12px}.rdlg footer p{flex:1;margin:0;font-size:12px;color:var(--faint)}
+.rpok{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r2);padding:14px;margin-bottom:12px}.rpok svg{width:20px;height:20px;color:var(--go);flex:none}.rpok b{font-weight:600;overflow-wrap:anywhere}

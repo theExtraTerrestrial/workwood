@@ -1,0 +1,65 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round 121 · Report a problem</title>
+<style>
+:root{--side:#dfe5ec;--page:#ebeff4;--card:#f7f9fb;--menu:#fdfeff;--well:#e3e8ee;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--ln:28 40 56;--acc:#5449c4;--on:#fff;--bad:#b3362f;--ok:#10623d}
+[data-theme=dark]{--side:#11151a;--page:#191e25;--card:#232a33;--menu:#2e3641;--well:#141920;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--ln:200 220 245;--acc:#aaa2ff;--on:#17142f;--bad:#f28b84;--ok:#62cb99}
+:root{--line:rgb(var(--ln)/.12);--line2:rgb(var(--ln)/.24);--hov:rgb(var(--ln)/.07);--sh:0 2px 6px rgb(0 0 0/.25),0 18px 50px rgb(0 0 0/.4)}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--side);color:var(--text);font:14px/1.5 Geist,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,textarea{font:inherit;color:inherit;background:none;border:0;padding:0}button{cursor:pointer;text-align:left}h2,p{margin:0}b,h2{font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bar{display:flex;gap:16px;align-items:center;padding:8px 16px;background:var(--menu);border-bottom:1px solid var(--line2);font-size:13px}.bar i{flex:1}
+.sg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--well)}.sg button{padding:4px 11px;border-radius:6px;color:var(--dim)}.sg .on{background:rgb(var(--ln)/.16);color:var(--text)}
+.app{flex:1;min-height:0;position:relative;padding:8px}.main{height:100%;background:var(--page);border-radius:16px;display:flex;flex-direction:column}
+.head{height:52px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line)}.head i{flex:1}.t{width:18px;height:18px;border-radius:5px;background:#1b6a94;color:#fff;font:600 11px/18px system-ui;text-align:center}
+.ib{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}.ib:hover,.ib.on{background:var(--hov);color:var(--text)}
+.th{flex:1;width:100%;max-width:700px;margin:0 auto;padding:36px 0}.me{margin-left:auto;width:fit-content;background:var(--card);padding:10px 16px;border-radius:16px 16px 4px;margin-bottom:28px}
+.box{width:calc(100% - 40px);max-width:700px;margin:0 auto;background:var(--card);border:1px solid var(--line2);border-radius:16px;height:92px;padding:14px 16px;color:var(--faint)}
+.oops{width:calc(100% - 40px);max-width:700px;margin:0 auto;padding:8px 6px 14px;font-size:12px;color:var(--bad);display:flex;gap:12px;align-items:center}.oops i{flex:1}.oops button{color:var(--text);font-weight:500}
+.menu{position:absolute;right:26px;top:58px;width:264px;padding:6px;background:var(--menu);border-radius:12px;box-shadow:var(--sh);font-size:13px;z-index:3}
+.menu button{display:flex;width:100%;gap:10px;align-items:center;padding:7px 10px;border-radius:8px}.menu button:hover,.menu .new{background:var(--hov)}.menu span{margin-left:auto;color:var(--faint);font-size:12px}.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}.menu .hot{color:var(--bad)}
+.dim{position:absolute;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.dlg{width:520px;max-width:100%;max-height:100%;overflow:auto;background:var(--page);border-radius:16px;box-shadow:var(--sh);padding:22px 24px}
+.dlg header{display:flex;align-items:center;margin-bottom:14px}.dlg h2{font-size:18px;flex:1}
+textarea{width:100%;height:84px;resize:none;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:10px 14px;display:block}textarea::placeholder{color:var(--faint)}
+.rows{background:var(--card);border-radius:12px;margin:14px 0;padding:2px 14px}.row{display:flex;align-items:center;gap:12px;padding:10px 0;width:100%}.row+.row{border-top:1px solid var(--line)}.row div{flex:1}.row small{display:block;font-size:12px;color:var(--faint)}
+.sw{width:34px;height:20px;border-radius:10px;background:rgb(var(--ln)/.25);position:relative;flex:none}.sw::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}[aria-checked=true] .sw{background:var(--acc)}[aria-checked=true] .sw::after{left:17px;background:var(--on)}
+.lk{color:var(--dim);font-size:13px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+pre{margin:0 0 14px;background:var(--well);border-radius:12px;padding:12px 14px;font:12px/1.65 "Geist Mono","Cascadia Code",ui-monospace,monospace;overflow:auto;max-height:210px;color:var(--dim)}pre b{color:var(--bad);font-weight:500}pre u{color:var(--text);text-decoration:none}
+footer{display:flex;align-items:center;gap:8px}footer p{flex:1;font-size:12px;color:var(--faint)}.btn{padding:7px 14px;border-radius:8px;background:var(--hov);font-weight:500}.btn.p{background:var(--acc);color:var(--on)}
+.ok{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:14px;margin-bottom:14px}.ok svg{color:var(--ok);width:20px;height:20px}.ok div{flex:1;min-width:0}.ok small{display:block;color:var(--faint);font-size:12px;overflow-wrap:anywhere}
+.add{width:100%;margin-top:12px;padding:10px 14px;border:1px dashed var(--line2);border-radius:12px;color:var(--dim)}.add small{display:block;font-size:12px;color:var(--faint)}
+</style></head><body>
+<div class="bar"><b>Report a problem</b><div class="sg" id="st"><button data-s="menu">In the menu</button><button data-s="ask">The report</button><button data-s="saved">Saved</button></div><i></i><button class="lk" id="thm">Light</button></div>
+<div class="app"><div class="main">
+<div class="head"><span class="t">B</span><b>Tidy the changelog</b><i></i><button class="ib" id="more" aria-label="More"><svg viewBox="0 0 24 24"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button></div>
+<div class="th"><div class="me">Tidy the changelog</div><p>The changelog is tidied.</p></div>
+<div class="box">Message the agent…</div>
+<div class="oops">Not handed off: This session is open in a terminal.<i></i><button data-go="ask">Report</button></div></div>
+<div class="menu" id="menu"><button><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy session ID<span>4f1c9a27</span></button><button class="new" data-go="ask"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>Report a problem…</button><button><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Rename</button><hr><button class="hot"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete…</button></div>
+<div class="dim" id="dim"><section class="dlg" role="dialog" aria-label="Report a problem">
+<header><h2 id="h">Report a problem</h2><button class="ib" data-go="menu" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<div id="ask"><textarea placeholder="What did you do, and what happened instead?"></textarea>
+<button class="add">Add screenshots<small>Paste, drop or choose</small></button>
+<div class="rows"><div class="row"><div>What Workwood did<small>“Tidy the changelog”, up to 7 days back</small></div><button class="lk" id="look">Look inside</button></div>
+<button class="row" role="switch" aria-checked="false" id="conv"><div>Include the conversation<small>Everything you and the agent wrote, and its commands</small></div><span class="sw"></span></button></div>
+<pre id="in" hidden>Workwood 0.27.0 · Claude Code 2.9.1 · Windows, WSL
+Session <u>4f1c9a27-5d0e-4b7e-9c11-2a86d0f3b915</u>
+
+12:26:09.114  4f1c9a27  opened on the Wall
+12:26:11.870  4f1c9a27  handoff asked for
+12:26:11.902  4f1c9a27  <b>handoff refused: open in a terminal</b>
+12:26:14.031  page      press lost to a redraw: Hand off
+12:26:20.480  4f1c9a27  turn started · Opus 5.6, medium
+12:26:52.007  4f1c9a27  <b>Claude Code ended by itself, code 1</b></pre>
+<footer><p>Nothing is sent. You get a file to pass on.</p><button class="btn p" data-go="saved">Save report</button></footer></div>
+<div id="saved"><div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><div><b>workwood-report-4f1c9a27.zip</b><small>Pass it on to whoever looks after your Workwood.</small></div></div><footer><p></p><button class="btn" data-go="menu">Done</button></footer></div>
+</section></div></div>
+<script>
+const $=i=>document.getElementById(i);function go(s){$('menu').hidden=s!=='menu';$('more').classList.toggle('on',s==='menu');$('dim').hidden=s==='menu';$('ask').hidden=s!=='ask';$('saved').hidden=s!=='saved';$('h').textContent=s==='saved'?'Report saved':'Report a problem';for(const b of $('st').children)b.classList.toggle('on',b.dataset.s===s);location.hash=s}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-s]');if(b)go(b.dataset.go||b.dataset.s)});
+$('look').onclick=()=>{$('in').hidden=!$('in').hidden;$('look').textContent=$('in').hidden?'Look inside':'Hide'};
+$('conv').onclick=()=>$('conv').setAttribute('aria-checked',$('conv').getAttribute('aria-checked')!=='true');
+$('thm').onclick=()=>{const d=document.documentElement,l=d.dataset.theme==='dark';d.dataset.theme=l?'light':'dark';$('thm').textContent=l?'Dark':'Light'};
+go(['menu','ask','saved'].includes(location.hash.slice(1))?location.hash.slice(1):'ask');
+</script></body></html>

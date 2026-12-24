@@ -593,11 +593,14 @@ function drawList(){
   if(phSw.id)phSwOpen(phSw.id);
 }
 const groupMark=(k,g)=>g.list.some(s=>s.status==='work')?dots('work','g:'+k):g.list.some(s=>s.unread)?dots('done','g:'+k):'';
+// The strip's own mark, calmer than the nine dots: one that breathes while a session works, a ring once finished (design/round135.html).
+const stripMark=g=>g.list.some(s=>s.status==='work')?'<i class="pdot w"></i>':g.list.some(s=>s.unread)?'<i class="pdot d"></i>':'';
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
   fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
-    `${tile(g.name)}</span>${groupMark(k,g)}`,0,g.name)).join(''));
+    `${tile(g.name)}</span>${stripMark(g)}`,0,g.name)).join(''));
+  for(const a of $('list').getAnimations({subtree:true}))if(a.animationName==='pdot')a.startTime=0;   // all breathe as one, and a list drawn anew goes on where it was
   drawFly(need,groups);
 }
 function drawFly(need,groups){
@@ -2556,7 +2559,8 @@ function speechRow(){
 }
 // Look: the theme, and a background for the Wall, Home, a session and the sidebar.
 const lookSeg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
-const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Light or dark${th==='auto'?'<small>Follows your system.</small>':''}</span>${lookSeg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>`};
+const thSeg=()=>lookSeg([['dark','Dark'],['light','Light'],['auto','Auto']],themePref(),'th');
+const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Light or dark${th==='auto'?'<small>Follows your system.</small>':''}</span>${thSeg()}</div>`};
 function lookRows(){
   const pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`,row=(k,n,say,on)=>`<div class="srow"><span>${n}<small>${say}</small></span>${sw(k,on)}</div>`;
   return row('lookmotion','Motion',lookMoves()?'Slow, and it rests while this window is hidden.':'The theme holds still.',lookMoves())
@@ -4584,7 +4588,7 @@ const wlFish=(c,b='')=>`<svg class="fsh" viewBox="0 0 40 22"><path d="M38 11C32 
 function wallOver(){
   const O=$('wlOver');let h='';const Sc=window.Scenes,free=!WL.panes.length;
   if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
-  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
+  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2><div class="wlr"><span>Light or dark</span>${thSeg()}</div>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
   else if(WL.book&&Sc?.kind==='sky'&&free){const H1=Sc.sc.hints(),n=Sc.sc.mine().length,K=Sc.SKY;
     h=`<div class="wllk bk"><h2>Star book</h2><div class="sum"><span><b>${K.book.length}</b>found</span><span><b>${K.pts.toLocaleString()}</b>points</span></div><h3>Hiding tonight</h3>${H1.length?H1.map(c=>`<div class="hn">“${esc(c.hint)}”</div>`).join(''):'<div class="hn">That is all I will say about tonight.</div>'}<div class="ro">${H1.length?`<button class="wlb" data-wblink ${K.pts<10||K.blink?'disabled':''}>Show a star · 10 points</button>`:''}<button class="wlb q" data-wclear ${n?'':'disabled'}>Clear sky</button></div>`
       +(K.book.length?`<div class="fnd">${[...K.book].reverse().map(k=>{const c=Sc.HID[k],q=i=>[(50+c.a[i][0]*26).toFixed(1),(28+c.a[i][1]*26).toFixed(1)];return `<div><svg viewBox="0 0 100 56">${c.e.map(([a,b])=>`<path d="M${q(a)}L${q(b)}"/>`).join('')}${c.a.map((_,i)=>`<circle cx="${q(i)[0]}" cy="${q(i)[1]}" r="2.2"/>`).join('')}</svg>${esc(c.n)}</div>`}).join('')}</div>`:'')+'</div>'}
@@ -4610,6 +4614,7 @@ $('wall').addEventListener('click',e=>{
   if(q('[data-wstop]'))return Sc.sc.stop();
   if(q('.bctl'))return;
   if(q('[data-knock]'))return void lookKnock();
+  if(b=q('[data-th]')){setTheme(b.dataset.th);return wallOver()}
   if(b=q('[data-look]'))return setLook(b.dataset.look);
   if(q('[data-wmotion]'))return lookSet('motion',!lookMoves());
   if(q('[data-wblink]'))return Sc.blink();

@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 135 · Status in the compact sidebar</title><style>
+.dk{--side:#11151a;--page:#191e25;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--sel:#2a2b45;--need:#f0b45a;--need-s:#33291b;--ok:#62cb99}
+.lt{--side:#dfe5ec;--page:#ebeff4;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--sel:#cbcde6;--need:#744800;--need-s:#efe3cc;--ok:#10623d}
+*{box-sizing:border-box}body{margin:0;background:#191e25;color:#e9edf2;font:15px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:36px 24px 56px}h1{margin:0 0 4px;font-size:24px;font-weight:600}main>p{margin:0 0 32px;color:#bac3cf}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:40px 32px}h2{margin:0;font-size:17px;font-weight:600}h2 small{margin-left:8px;font-size:13px;font-weight:500;color:#aaa2ff}.o>p{margin:2px 0 14px;min-height:46px;color:#bac3cf;font-size:14px}
+.pair{display:flex;gap:12px}.strip{width:56px;padding:10px 0;border-radius:12px;background:var(--side);display:flex;flex-direction:column;align-items:center;gap:4px}
+.big{flex:1;border-radius:12px;background:var(--side);color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;font-size:13px;text-align:center}.big .p{zoom:2.2;margin:0 auto}
+.p{position:relative;width:36px;height:36px;border-radius:8px;display:grid;place-items:center}.p.sel{background:var(--sel)}.p b{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--c)}
+.p.nd{background:var(--need-s);color:var(--need)}.p.nd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.p.nd u{position:absolute;right:-3px;top:-4px;min-width:16px;border-radius:8px;font:600 11px/16px system-ui;text-align:center;text-decoration:none;background:var(--need);color:var(--page)}
+.p i{position:absolute}
+/* A */.A i{right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--side)}.A .w i{background:var(--ok)}.A .w i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--side);opacity:0;animation:br 2.8s ease-in-out infinite}.A .d i{background:var(--side);border:2px solid var(--ok)}@keyframes br{50%{opacity:.6}}
+/* B */.B i{left:8px;right:8px;bottom:1px;height:2.5px;border-radius:2px;overflow:hidden}.B .w i{background:rgb(var(--ln)/.2)}.B .w i::after{content:"";position:absolute;inset:0 50% 0 0;border-radius:2px;background:var(--ok);animation:sl 2.8s ease-in-out infinite alternate}.B .d i{background:var(--ok)}@keyframes sl{to{transform:translateX(100%)}}
+/* C */.C i{right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--side)}.C .w i{background:var(--ok)}.C .d i{background:var(--side);border:2px solid var(--ok)}
+@media(prefers-reduced-motion:reduce){i::after{animation:none!important}}
+</style><main><h1>Status in the compact sidebar</h1><p>One small mark per project, in place of the nine moving dots. The full sidebar keeps those.</p><div class="opts" id="o"></div></main><script>
+const p=(l,c,k='')=>`<div class="p ${k}"><b style="--c:${c}">${l}</b>${/[wd]/.test(k.split(' ')[0])?'<i></i>':''}</div>`,bell='<div class="p nd"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg><u>2</u></div>';
+const strip=t=>`<div class="strip ${t}">${bell}${p('W','#a5603f','w sel')}${p('S','#8a4a5c','w')}${p('D','#4d6fa8','d')}${p('B','#5d7f52')}${p('M','#7a5ca8','w')}</div>`;
+const big=t=>`<div class="big ${t}"><div>${p('S','#8a4a5c','w')}Working</div><div>${p('D','#4d6fa8','d')}Finished</div></div>`;
+o.innerHTML=[['A','Breathing dot','Recommended','A dot that slowly dims and returns. It becomes a ring when finished.'],['B','Line','','A line under the project, with a slow slide. It is full when finished.'],['C','Still dot','','The dot and the ring of A, with no motion at all.']].map(([k,n,r,s])=>`<section class="o ${k}"><h2>${k}. ${n}${r?`<small>${r}</small>`:''}</h2><p>${s}</p><div class="pair">${strip('dk')}${big('dk')}${strip('lt')}</div></section>`).join('')
+</script></html>

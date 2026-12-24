@@ -3194,6 +3194,13 @@ ui('window: preview cards open at full width, the header button beside the conve
   await startNew('please build a MOCKUP');
   await page.waitForSelector('.hero.n3'); assert.equal(await page.locator('.hero .hc').count(), 3);
   assert.match(await page.locator('.hero .hc').first().innerText(), /light\.html\s+Page · mockups/);
+  // wider than the words, but with the theme behind the session no wider than the page it lies on
+  { const size = page.viewportSize(), wide = () => page.evaluate(() => document.querySelector('.wmade').getBoundingClientRect().width);
+    try {
+      await page.setViewportSize({ width: 1500, height: size.height }); assert.equal(Math.round(await wide()), 960);
+      await page.evaluate(() => { localStorage.setItem('ww.look', 'neb'); localStorage.setItem('ww.behind', 'on'); renderBgs(); });
+      await page.waitForSelector('.main.bgpage'); assert.equal(Math.round(await wide()), 756);
+    } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.behind']) localStorage.removeItem(k); renderBgs(); }); await page.setViewportSize(size); } }
   assert.equal(await page.locator('#panel').isHidden(), true);
   await page.click('.hc:has-text("light.html")');
   assert.equal(await page.locator('#pName').innerText(), 'light.html'); assert.equal(await page.locator('#pCnt').innerText(), '1 of 3');
@@ -4769,6 +4776,11 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
     assert.equal(await page.locator('#list .sess').count(), 0);
     const tile = page.locator('#list [data-fly$="/beta"]'), n = await page.evaluate(k => A.sessions.filter(s => !s.done && s.status !== 'wait' && s.root === k).length, sb.projects.beta);
     assert.equal(await tile.locator('u').count(), 0);
+    // one calm mark: a dot while a session works, a ring once finished; a list drawn anew does not start it over
+    const marks = await page.evaluate(k => { const l = A.sessions.filter(s => !s.done && s.root === k), was = l.map(s => [s.status, s.unread]), at = () => { renderList(); const t = document.querySelector(`[data-fly="${k}"]`); return [t.querySelector('.pdot')?.className, t.querySelectorAll('ww-dots').length, t.getAnimations({ subtree: true }).map(a => a.startTime).join()]; };
+      const set = (st, un) => l.forEach(s => { s.status = st; s.unread = un; }), out = []; set('work', false); out.push(at(), at()); set('idle', true); out.push(at()); set('idle', false); out.push(at());
+      l.forEach((s, i) => { [s.status, s.unread] = was[i]; }); renderList(); return out; }, sb.projects.beta);
+    assert.deepEqual(marks, [['pdot w', 0, '0'], ['pdot w', 0, '0'], ['pdot d', 0, ''], [undefined, 0, '']]);
     await tile.click(); await page.waitForSelector('#cfly:visible'); assert.equal(await page.locator('#cfly .sess').count(), n);
     await page.keyboard.press('Escape'); assert.equal(await page.locator('#cfly').isHidden(), true);
     await tile.click(); await page.click(`#cfly .sess[data-id="${sb.sessions.betaOther}"]`);
@@ -5387,7 +5399,9 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
       for (const k of ['neb', 'sky', 'silk']) { const d = Scenes.thumb(k).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[k] = n / (d.length / 4); }
       setTheme(was); return r; });
     assert.ok(sky.neb < 90 && sky.sky < 90 && sky.silk > 180, JSON.stringify(sky));
-    await page.click('[data-wlook]'); await page.click('#wlOver [data-look="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
+    await page.click('[data-wlook]');
+    for (const t of ['light', 'dark']) { await page.click(`#wlOver [data-th="${t}"]`); await page.waitForSelector(`html[data-theme="${t}"] #wlOver [data-th="${t}"].on`); }   // light or dark, in the picker too
+    await page.click('#wlOver [data-look="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
     await page.waitForSelector('.wllk', { state: 'detached' });
     // a line can be taken back
     const drag = async pts => { await page.mouse.move(...pts[0]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
@@ -5500,6 +5514,10 @@ ui('window: the page says you are at this PC, and while a phone has notification
   try {
     await fake({});
     await page.waitForSelector('#pcb.here:has-text("Here")');
+    // in the compact sidebar it is an icon like the others, inside the strip
+    await page.click('#bSide'); await page.waitForSelector('.app.compact'); assert.equal(await page.locator('#pcb span').isVisible(), false);
+    const [mark, gear] = await page.evaluate(() => ['pcb', 'bGear'].map(i => { const r = $(i).getBoundingClientRect(); return [r.left, r.width]; })); assert.deepEqual(mark, gear);
+    await page.click('#bSide'); await page.waitForSelector('.app:not(.compact)');
     await page.click('#pcb'); await page.waitForSelector('#pcpop:has-text("At this PC") [data-pcset="away"]');
     await page.click('#pcpop [data-pcset="away"]');
     await until(async () => (await state()).pc?.why === 'manual', 'Away now to reach the service');

@@ -19,7 +19,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K finds any session by its name or project; History, at the
   foot of the sidebar, lists the ones that are done, each with Reopen. The compact sidebar has a
-  bell for what needs you and a tile per project with its count; a click lists the sessions.
+  bell for what needs you and a tile per project; a click lists the sessions. A dot on a tile breathes
+  slowly while a session there works, and is a ring once one has finished.
   While a session is working in the app, a faint second line under its name says
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made
@@ -127,7 +128,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the rule it adds. A plan has Approve and Keep planning, and "Approve, but ask before each edit" under More.
 - Compact sidebar: in a window narrower than about 1000 pixels, or when a side
   panel would squeeze the conversation, the sidebar becomes a strip of project
-  tiles; hovering a tile shows the session's name. The button at the top of
+  tiles; hovering a tile shows the project's name. The button at the top of
   the sidebar, or B, switches between the two at any width.
 - Writing while the agent works: a message sent mid-turn waits in a queue on
   top of the message box until the agent finishes the step it is on. Then the

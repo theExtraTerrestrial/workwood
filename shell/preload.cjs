@@ -2,6 +2,7 @@
 // and, in the Windows window, which place sessions run in (Windows or WSL) and to switch between them.
 const { contextBridge, webUtils, ipcRenderer } = require('electron');
 let env = null; try { env = ipcRenderer.sendSync('env:get'); } catch {}
+let bar = null; try { bar = ipcRenderer.sendSync('bar:get'); } catch {}   // the system, in a window without a title bar
 let login = null; try { login = ipcRenderer.sendSync('login:get'); } catch {}   // null where the window cannot arrange it
 
 // What the page saves for itself outlives a new port (see page-store.cjs): put it back before the page runs, then send
@@ -21,6 +22,7 @@ let login = null; try { login = ipcRenderer.sendSync('login:get'); } catch {}   
 contextBridge.exposeInMainWorld('workwood', {
   pathFor: file => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
   env: env && env.list ? env : null,
+  bar: typeof bar === 'string' ? { on: bar, dark: d => ipcRenderer.send('bar:dark', !!d) } : null,
   pickFolder: () => ipcRenderer.invoke('folder:pick'),
   restart: () => ipcRenderer.invoke('app:restart'),
   login: typeof login === 'boolean' ? { on: login, set: on => ipcRenderer.invoke('login:set', !!on) } : null,

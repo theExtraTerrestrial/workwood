@@ -28,11 +28,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   terminal open it at the worktree's top, until the worktree is removed.
 - The header's actions: Preview and Running (background work) are always there,
   muted when there is nothing to show, so nothing moves; Serve comes in at their
-  left in a project that lists or runs servers. The rest is in ⋮: Changes,
+  left in a project that lists or runs servers. The rest is in ⋮, right after the title: Changes,
   Outline, the chat / terminal switch, Open in VS Code, Open in a terminal
   window, Done (Ctrl+D), Rename and Delete. A pin beside one keeps it in the
   header; Done is pinned to start with.
-- Home: Workwood opens on it, and the Home button at the top of the sidebar brings it back. The message box
+- The window has no title bar of its own: Minimise, Maximise and Close stand at the end of the top row (on a Mac,
+  above the sidebar), and the empty part of that row moves the window. At its start a switch goes between Home and
+  the Wall, in the same spot on both.
+- Home: Workwood opens on it, and the switch at the top of the sidebar brings it back. The message box
   stays under it, so a new session starts there. "Pick up" shows the newest sessions, those waiting for you
   first. A command to approve or a short question is answered on its card; a command too long for the card, or an
   edit, has Review instead, which opens the session. Below are a row per profile with its 5-hour and 7-day limits
@@ -43,7 +46,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   can step back through, or the last 30 days as a heatmap of your messages, where a day opens that day. Home opens
   with what it showed last time and updates it in place; only the very first time does it draw placeholders. A
   profile's row opens its settings. One theme is behind Home and
-  the Wall, chosen with the button beside the view switch or in Settings, Look: Dawn, Contour, Silk, Mist and
+  the Wall, chosen with the picture at the top right or in Settings, Look: Dawn, Contour, Silk, Mist and
   Grid are calm, Plain is nothing at all, and Nebula, Constellation and Pond have your sessions in them. On the
   Wall it answers your pointer. Sessions stay plain unless you turn on "Behind sessions", and near a limit a
   soft light rises from the lower edge. A few times a year another theme may come by for some days; Home says

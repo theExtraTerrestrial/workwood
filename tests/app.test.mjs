@@ -4240,7 +4240,7 @@ ui('window: Home says what is going on: the day by project, what happened since 
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
   const painted = sel => page.waitForFunction(sel => { const c = document.querySelector(sel); if (!c?.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((v, i) => i % 4 === 3 && v > 0); }, sel);
   await painted('#hbgCv');                                                         // the theme, Nebula unless you chose another
-  await page.click('#hset'); await page.waitForSelector('#spage [data-look="neb"].on');   // the quiet button beside the Wall: Settings, Look
+  await page.click('#hset'); await page.waitForSelector('#spage [data-look="neb"].on');   // the picture at the top right: Settings, Look
   await page.click('#spage [data-look="silk"]'); await page.waitForSelector('#spage [data-look="silk"].on');
   await page.keyboard.press('Escape'); await painted('#hbgCv'); assert.equal(await page.evaluate(() => Scenes.place + Scenes.kind), 'homesilk');
   await page.click('#hset'); await page.click('#spage [data-look="none"]'); await page.keyboard.press('Escape');
@@ -4248,7 +4248,7 @@ ui('window: Home says what is going on: the day by project, what happened since 
   await page.evaluate(() => localStorage.removeItem('ww.look'));
   await page.click(`#dash .hr[data-sid="${seen}"]`); await page.waitForSelector(`.sess.sel[data-id="${seen}"]`);
   assert.equal(await page.locator('#dash').isHidden(), true);
-  assert.equal(await page.locator('#dseg').isHidden(), true);
+  assert.equal(await page.locator('#hbar').isHidden(), true);
   assert.equal(await page.locator('#hbgCv').isHidden(), true);                       // a conversation starts with a plain background
 });
 
@@ -4992,7 +4992,7 @@ ui('window: a session that waits is answered on the card its row opens, or revie
   await page.click('#qcard [data-act="deny"]'); await idle(edit);
 });
 
-const toWall = async () => { if (!await page.locator('#wall').isVisible()) { await page.click('#newBtn'); await page.click('#dseg [data-hv="wall"]'); } await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); };
+const toWall = async () => { if (!await page.locator('#wall').isVisible()) { await page.click('#wallBtn'); } await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); };
 const offWall = async () => { await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
   await page.evaluate(() => { for (const k of ['ww.look', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.sky', 'ww.pond']) localStorage.removeItem(k); }); };
 const open = () => page.evaluate(() => WL.panes.map(p => p.id));
@@ -5023,7 +5023,6 @@ ui('window: the Wall has a card for every session, answered from the card, and c
     await f.click('#qcard [data-act=stop]'); await idle(two);
     await page.click(`${card(two)} .hit`); assert.deepEqual(await open(), []);             // its card closes it again
     await page.waitForSelector('#wlClk:not([hidden])');
-    await page.waitForSelector('#wlTop .lims .full[data-wprof="full"]:has-text("back")');  // a profile at its limit says when it is back
     for (const id of [perm, deny, two]) await svc.call(`sessions/${id}/done`, {});
     await page.waitForSelector(card(two), { state: 'detached' });
   } finally { await offWall(); }
@@ -5170,13 +5169,44 @@ ui('window: the sidebar has Home and the Wall side by side, and a foot whose but
   await page.click('#newSess'); const box = q => page.locator(q).boundingBox(), h = await box('#newBtn'), w = await box('#wallBtn');
   assert.ok(h.y === w.y && Math.abs(h.width - w.width) < 1 && w.x >= h.x + h.width);
   assert.ok(await page.evaluate(() => ['newBtn', 'wallBtn'].every(i => { const x = document.querySelector('#' + i + ' span'); return x.scrollWidth <= x.clientWidth; })), 'both names fit');
-  await page.evaluate(() => { document.getElementById('pcb').hidden = false; });
-  const mid = [], tall = []; for (const q of ['#fLim', '#pcb', '#bGear']) { const b = await box(q); mid.push(b.y + b.height / 2); tall.push(b.height); }
+  await page.waitForSelector('#fLim:not([hidden])');                                    // the profile's limits have come
+  const [mid, tall] = await page.evaluate(() => { document.getElementById('pcb').hidden = false;          // in one go: the page's next redraw hides it again
+    const b = ['fLim', 'pcb', 'bGear'].map(i => document.getElementById(i).getBoundingClientRect()); return [b.map(r => r.y + r.height / 2), b.map(r => r.height)]; });
   assert.deepEqual(tall, [44, 44, 44]); assert.equal(new Set(mid).size, 1);
   const foot = await box('.side-foot'), end = page.viewportSize().height; assert.ok(Math.abs((foot.y + end) / 2 - mid[0]) <= 1, 'in the middle, between the line and the window\'s edge');
   await page.click('#wallBtn'); await page.waitForSelector('#wall:not([hidden])'); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
   await page.click('#bServers'); await page.waitForSelector('#srvpg:not([hidden])'); await page.click('#wallBtn'); await page.waitForSelector('#wall:not([hidden])');   // from the Servers page too
   await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' }); assert.equal(await page.locator('#srvpg').isVisible(), false);
+});
+
+ui('window: with no title bar, the top row moves the window and nothing pressed lies under the system\'s own buttons', async () => {
+  const p = await browser.newPage({ viewport: { width: 1400, height: 880 } }); p.setDefaultTimeout(8000);
+  try {
+    await p.addInitScript(() => { localStorage.setItem('ww.day', '2026-08-01'); window.told = []; window.workwood = { bar: { on: 'win32', dark: d => window.told.push(d) } }; });   // what shell/preload.cjs gives the page
+    await p.goto(svc.address); await p.waitForSelector('#dash .hcd');
+    await p.evaluate(() => document.documentElement.style.setProperty('--wb', '138px'));                 // the buttons' width, which Windows says
+    const under = () => p.evaluate(() => { const out = new Set();                                         // what a press there would reach
+      for (let x = innerWidth - 136; x < innerWidth; x += 6) for (let y = 2; y < 50; y += 6) { const e = document.elementFromPoint(x, y)?.closest('button,a,input,textarea'); if (e) out.add(e.id || e.className); } return [...out]; });
+    const region = q => p.evaluate(q => getComputedStyle(document.querySelector(q)).getPropertyValue('-webkit-app-region') || getComputedStyle(document.querySelector(q)).getPropertyValue('app-region'), q);
+    const spot = q => p.locator(q).boundingBox();
+    for (const size of [{ width: 1400, height: 880 }, { width: 900, height: 600 }]) {
+      await p.setViewportSize(size);
+      await p.click('#newBtn'); await p.waitForSelector('#dash .hcd'); assert.deepEqual(await under(), [], 'Home'); assert.equal(await p.evaluate(() => document.getElementById('scroll').scrollTop), 0, 'Home opens at its top');
+      await p.click('#hGear'); await p.waitForSelector('#dlg'); assert.deepEqual(await under(), [], 'Settings'); await p.keyboard.press('Escape'); await p.waitForSelector('#sdim', { state: 'hidden' });
+      await p.click('#hFind'); await p.waitForSelector('#fdim:not([hidden])'); await p.keyboard.press('Escape');
+      const home = await spot('.side .hsw'); await p.click('#wallBtn'); await p.waitForSelector('#wall:not([hidden])'); assert.deepEqual(await under(), [], 'the Wall');
+      if (size.width > 1000) { const wall = await spot('#wlTop .hsw'); assert.ok(Math.abs(wall.x - home.x) <= 1 && Math.abs(wall.y - home.y) <= 1, 'the switch stays where it is'); }
+      await p.click('#wlTop [data-whome]'); await p.waitForSelector('#wall', { state: 'hidden' });
+      await p.click('#newSess'); assert.deepEqual(await under(), [], 'New session');
+      await p.evaluate(id => openSession(id), sb.sessions.alphaLive); await p.waitForSelector('#bMore:not([hidden])'); assert.deepEqual(await under(), [], 'a session');
+      const t = await spot('#title'), m = await spot('#bMore'); assert.ok(m.x - t.x - t.width >= 0 && m.x - t.x - t.width < 12, '⋮ right after the title');
+      await p.click('#bServers'); await p.waitForSelector('#srvpg:not([hidden])'); assert.deepEqual(await under(), [], 'Servers');
+    }
+    assert.equal(await region('#grab'), 'drag'); assert.equal(await region('#bMore'), 'no-drag');
+    assert.equal(await p.evaluate(() => told.at(-1)), true); await p.evaluate(() => setTheme('light')); assert.equal(await p.evaluate(() => told.at(-1)), false);
+    await p.click('#newBtn'); await p.waitForFunction(() => told.at(-1) === true);                       // Nebula, behind Home, is dark in the light theme too
+    assert.equal(await page.locator('#grab').isVisible(), false);                                       // a browser has its own
+  } finally { await p.evaluate(() => { setTheme('dark'); localStorage.removeItem('ww.home'); }).catch(() => {}); await p.close(); }
 });
 
 ui('window: a new session in a short window: the projects scroll under the question and the message box, which stay', async () => {

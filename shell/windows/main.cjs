@@ -73,17 +73,18 @@ async function show(id, chosen = false) {
 
 async function open() {
   Menu.setApplicationMenu(null);
-  const size = { width: 1400, height: 900, minWidth: 900, minHeight: 600 }, place = require('./window-state.cjs')(size);
+  const size = { width: 1400, height: 900, minWidth: 900, minHeight: 600 }, place = require('./window-state.cjs')(size), bar = require('./title-bar.cjs');
   win = new BrowserWindow({
     ...size, ...place.options, show: false,
     title: 'Workwood', backgroundColor: '#18191c', autoHideMenuBar: true, icon: path.join(__dirname, 'workwood.ico'),
+    ...bar.options,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   // What a pin to the taskbar starts: this program with this folder, not electron.exe on its own.
   win.setAppDetails({ appId: 'Workwood', appIconPath: path.join(__dirname, 'workwood.ico'), relaunchDisplayName: 'Workwood', relaunchCommand: `"${process.execPath}" "${__dirname}"` });
   win.once('ready-to-show', () => { if (place.maximized) win.maximize(); win.show(); });
   place.track(win);
-  require('./zoom.cjs')(win);
+  require('./zoom.cjs')(win, bar.track(win).zoomed);
   win.on('closed', () => { win = null; });
   // the other place, when it was started, may have background work of its own
   const elsewhere = async () => { let n = 0; for (const id of Object.keys(started)) { if (id === current) continue;

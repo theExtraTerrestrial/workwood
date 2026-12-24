@@ -48,15 +48,16 @@ async function open() {
   const { address } = await start();
   // macOS keeps its menu bar: without one there is no Cmd+C, Cmd+V or Cmd+Q.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
-  const size = { width: 1400, height: 900, minWidth: 900, minHeight: 600 }, place = require('./window-state.cjs')(size);
+  const size = { width: 1400, height: 900, minWidth: 900, minHeight: 600 }, place = require('./window-state.cjs')(size), bar = require('./title-bar.cjs');
   win = new BrowserWindow({
     ...size, ...place.options,
     title: 'Workwood', backgroundColor: '#18191c', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    ...bar.options,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   if (place.maximized) win.maximize();
   place.track(win);
-  require('./zoom.cjs')(win);
+  require('./zoom.cjs')(win, bar.track(win).zoomed);
   // The microphone, for dictation, and nothing else.
   win.webContents.session.setPermissionRequestHandler((wc, what, done, d) => {
     if (!(what === 'media' && !(d.mediaTypes || []).includes('video'))) return done(false);

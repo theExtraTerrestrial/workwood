@@ -24,12 +24,13 @@ function keyDir(input) {
   return null;
 }
 
-module.exports = function zoom(win) {
+/** `changed` hears the size each time it is applied. */
+module.exports = function zoom(win, changed = () => {}) {
   const file = path.join(app.getPath('userData'), 'workwood-zoom.json');
   let factor = 1;
   try { const f = JSON.parse(fs.readFileSync(file, 'utf8')).factor; if (STEPS.includes(f)) factor = f; } catch {}
   const wc = win.webContents;
-  const apply = () => { if (!wc.isDestroyed()) wc.setZoomFactor(factor); };
+  const apply = () => { if (!wc.isDestroyed()) { wc.setZoomFactor(factor); changed(factor); } };
   const set = dir => {
     factor = step(factor, dir); apply();
     try { fs.writeFileSync(file, JSON.stringify({ factor })); } catch {}

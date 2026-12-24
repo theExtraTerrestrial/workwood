@@ -237,7 +237,7 @@ await shot('wall', async () => {
   const two = await newSession('mobile-app', 'ASK', 'Plan the onboarding screens');
   await newSession('billing-api', 'Summarise the refund flow', 'Summarise the refund flow');
   for (const id of [perm, q, two]) await until(async () => (await session(id)).run?.pending, 'a card');
-  await page.click('#newBtn'); await page.click('#dseg [data-hv="wall"]'); await page.waitForSelector('#main.wall');
+  await page.click('#wallBtn'); await page.waitForSelector('#main.wall');
   await page.waitForSelector(`#now .nc.ask[data-nid="${perm}"]`);
   await page.mouse.move(900, 600); await sleep(1500);
   await both('wall-full');                                                            // the README's opening picture

@@ -394,6 +394,85 @@ function md(src){
   flush();return out.join('');
 }
 
+/* ---------- nine dots: what a session is doing, as a shape ----------
+   <ww-dots st="work|wait|done" k="session" s="14">. Working, they keep forming up in new shapes with a pause between;
+   a square is "needs you", a ring "finished". Design: design/round143.html.
+   Marks with the same `k` are one session seen in several places: they share a player, and a list drawn anew finds it
+   where it was. Those seen working from the start move as one, so a full sidebar stays calm and costs one calculation. */
+const Dots=(()=>{
+  const TAU=Math.PI*2,lerp=(a,b,u)=>a+(b-a)*u,clip=u=>Math.max(0,Math.min(1,u)),rot=([x,y],a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
+  const ring=(n,r,o=0)=>Array.from({length:n},(_,i)=>rot([r,0],o+TAU*i/n)),grid=s=>[-1,0,1].flatMap(y=>[-1,0,1].map(x=>[x*s,y*s]));
+  const up=-Math.PI/2,corner=ring(3,.45);
+  const WORK={
+    columns:grid(.28).map(([x,y])=>[x*1.08,y+(x?-.08:.08)]),
+    play:[0,1,2].flatMap(i=>{const a=corner[i],b=corner[(i+1)%3];return [0,1,2].map(j=>[lerp(a[0],b[0],j/3)-.06,lerp(a[1],b[1],j/3)])}),
+    clover:ring(3,.28,up).flatMap(c=>ring(3,.127,-up).map(p=>[p[0]+c[0],p[1]+c[1]+.04])),
+    slant:grid(.26).map(([x,y])=>[x+y*.5,y*1.1]),
+    stairs:[2,3,4].flatMap((n,i)=>Array.from({length:n},(_,j)=>[(i-1)*.27,.375-j*.25]))};
+  const REST={wait:grid(.262),done:ring(9,.37,up)},R={work:[.108,.118],wait:[.122,.131],done:[.112,.122]},KEYS=Object.keys(WORK);   // a dot's size, large and small
+  // Three ways to go round: all together, the inner dots against the outer, or one after another. `d` seconds a move, `p` a shape.
+  const WAYS={turn:{d:.84,p:1.29,a:[2.35,2.05,2.65]},counter:{d:.84,p:1.29,a:[1.9,2.2,1.6,2.4]},trail:{d:.74,p:1.4,a:[2.35,2.05,2.65]}},LAG=.025;
+  const ease=u=>{if(u<=0)return 0;if(u>=1)return 1;const v=u**.86,a=v**2.2,b=(1-v)**2.2;return a/(a+b)};   // arrives exactly, never past its place
+  // A dot's place on its way round; one that would swing outside the mark is drawn in.
+  const at=(a,b,g,u)=>{const k=ease(u),r=rot(b,-g),p=[lerp(a[0],r[0],k),lerp(a[1],r[1],k)],l=Math.hypot(...p),f=l>.4?lerp(1,.4/l,Math.min(1,3.2*Math.sin(Math.PI*k))):1;return rot([p[0]*f,p[1]*f],g*k)};
+  const far=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
+  function pair(from,to,g){const n=from.length,p=from.map((_,i)=>i),f=from.map((q,i)=>rot(q,g[i]));
+    for(let r=0,more=true;more&&r<12;r++){more=false;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(far(f[i],to[p[j]])+far(f[j],to[p[i]])<far(f[i],to[p[i]])+far(f[j],to[p[j]])-1e-9){[p[i],p[j]]=[p[j],p[i]];more=true}}
+    return p.map(j=>to[j])}
+  // One move: of a few angles, both ways round, the one where the dots stay clearest of each other.
+  function plan(w,to){
+    const ways=Object.keys(WAYS).filter(k=>k!==w.way),way=ways[Math.random()*ways.length|0],W=WAYS[way],n=9,size=w.from.map(p=>Math.hypot(...p)),near=size.map((_,i)=>i).sort((a,b)=>size[a]-size[b]);let best=null;
+    for(const dir of [w.dir,-w.dir])for(const A of W.a){
+      const g=Array(n).fill(dir*A),lag=Array(n).fill(0);if(way==='counter')near.slice(0,4).forEach(i=>{g[i]=-dir*A*.8});
+      if(way==='trail'){const an=w.from.map(p=>((Math.atan2(p[1],p[0])*-dir%TAU)+TAU)%TAU);an.map((_,i)=>i).sort((a,b)=>an[a]-an[b]).forEach((i,j)=>{lag[i]=j*LAG})}
+      const t=pair(w.from,to,g),all=W.d+Math.max(...lag);let bad=dir===w.dir?0:.02;
+      for(let s=.05;s<1;s+=.05){const P=w.from.map((a,i)=>at(a,t[i],g[i],(s*all-lag[i])/W.d));for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)bad+=Math.max(0,.17-Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]))}
+      if(!best||bad<best.bad)best={bad,t,g,lag,dir,all}}
+    Object.assign(w,{way,to:best.t,g:best.g,lag:best.lag,dir:-best.dir,all:best.all})}
+  const pick=w=>{let k;do k=KEYS[Math.random()*KEYS.length|0];while(w.last.includes(k));w.last=[k,...w.last].slice(0,2);return WORK[k]};
+  const still=(T,kind)=>({s:0,all:0,rest:true,last:['columns'],dir:1,way:'turn',was:kind,kind,from:T,to:T,g:Array(9).fill(0),lag:Array(9).fill(0)});
+  const go=(w,st)=>{w.s=0;w.rest=false;w.was=w.kind;w.kind=st;w.from=w.to;plan(w,st==='work'?pick(w):REST[st])};
+  // A move under way is finished first, then the next one starts.
+  function step(w,st,dt){
+    if(w.rest&&w.kind===st&&st!=='work')return;
+    w.s+=dt;if(w.kind!==st||w.rest){if(w.s>=w.all)go(w,st)}else if(st==='work'){if(w.s>=Math.max(WAYS[w.way].p,w.all))go(w,st)}else if(w.s>=w.all){w.rest=true;w.from=w.to}}
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)'),shared=still(WORK.columns,'work'),PL=new Map(),live=new Set();let ink=null,raf=0,last=0;
+  // The theme's colours, as the numbers a mix needs.
+  function inks(){const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d',{willReadFrequently:true}),cs=getComputedStyle(document.documentElement);
+    ink=Object.fromEntries(['text','dim','ok','need'].map(k=>{x.clearRect(0,0,1,1);x.fillStyle=cs.getPropertyValue('--'+k).trim()||'#888';x.fillRect(0,0,1,1);return [k,[...x.getImageData(0,0,1,1).data].slice(0,3)]}))}
+  const col=(kind,i,small)=>kind==='wait'?ink.need:kind==='done'?ink.ok:i===4?ink.ok:i%2&&!small?ink.dim:ink.text;
+  function paint(el){
+    const w=el.w,S=el.size,D=Math.max(2,devicePixelRatio||1),px=Math.round(S*D),c=el.cv,x=el.cx,small=S<26,j=small?1:0,key=w.rest||w.s>=w.all?w.kind+px:'';
+    if(key&&el.key===key&&el.to===w.to)return;el.key=key;el.to=w.to;
+    if(c.width!==px)c.width=c.height=px;else x.clearRect(0,0,px,px);
+    for(const i of [0,1,2,3,5,6,7,8,4]){const u=w.rest?1:clip((w.s-w.lag[i])/WAYS[w.way].d),k=ease(u),[a,b]=u===1?w.to[i]:at(w.from[i],w.to[i],w.g[i],u),A=col(w.was,i,small),B=col(w.kind,i,small);
+      x.fillStyle=`rgb(${A===B?B:A.map((v,n)=>Math.round(lerp(v,B[n],k)))})`;x.beginPath();x.arc(px/2+a*px*.98,px/2+b*px*.98,lerp(R[w.was][j],R[w.kind][j],k)*(1-.26*Math.sin(Math.PI*u))*px*.98,0,TAU);x.fill()}}
+  function frame(now){
+    raf=0;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(!ink)inks();let more=false,seen=new Set();
+    if(quiet.matches){for(const el of live)paint(el);return}   // less motion asked for: the shapes alone
+    for(const el of live){const w=el.w;if(!seen.has(w)){seen.add(w);step(w,w===shared?'work':el.st,dt)}paint(el);more||=w===shared||!w.rest||el.st==='work'}
+    if(more)raf=requestAnimationFrame(frame)}
+  const wake=()=>{if(!raf&&live.size){last=performance.now();raf=requestAnimationFrame(frame)}};
+  function join(el){
+    const st=['wait','done'].includes(el.getAttribute('st'))?el.getAttribute('st'):'work',k=el.getAttribute('k');el.st=st;el.size=+el.getAttribute('s')||14;el.key=null;
+    if(quiet.matches){el.w=still(st==='work'?WORK.columns:REST[st],st);return}
+    if(!k){el.w=st==='work'?shared:still(REST[st],st);return}
+    let p=PL.get(k);
+    if(!p){if(PL.size>200)for(const q of PL.keys())if(![...live].some(e=>e.getAttribute('k')===q))PL.delete(q);PL.set(k,p={w:st==='work'?shared:still(REST[st],st)})}   // first seen: as it is, nothing to play
+    else if(p.w===shared&&st!=='work')p.w={...shared,last:[...shared.last]};                       // it leaves the others, from where they are
+    el.w=p.w;for(const e of live)if(e.getAttribute('k')===k){e.w=p.w;e.st=st}}
+  customElements.define('ww-dots',class extends HTMLElement{
+    static observedAttributes=['st','k','s'];
+    connectedCallback(){if(!this.cv){this.cv=document.createElement('canvas');this.cv.style.cssText='display:block;width:100%;height:100%';this.cx=this.cv.getContext('2d');this.attachShadow({mode:'closed'}).append(this.cv)}   // out of innerHTML, which fill() compares
+      this.setAttribute('aria-hidden','true');join(this);this.style.width=this.style.height=this.size+'px';live.add(this);if(!ink)inks();paint(this);wake()}
+    disconnectedCallback(){live.delete(this)}
+    attributeChangedCallback(){if(live.has(this)){join(this);wake()}}});
+  const again=()=>{ink=null;for(const e of live)e.key=null;wake()};
+  new MutationObserver(again).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','class']});
+  quiet.addEventListener('change',()=>{PL.clear();for(const e of live)join(e);again()});addEventListener('resize',again);
+  return {live,players:PL,shapes:{...WORK,...REST}}})();
+const dots=(st,k='',s=14)=>`<ww-dots st="${st}"${k?` k="${esc(k)}"`:''} s="${s}"></ww-dots>`;
+
 /* ---------- sidebar ---------- */
 // The sidebar is an inbox: sessions that still need something, under the project they belong to. A done session
 // is listed only while it is the one you are looking at.
@@ -404,8 +483,8 @@ const askLabel=l=>{const m=/^(\d+) question/.exec(l);return m?m[1]+' question'+(
 const leftOver=s=>s.status==='idle'?(s.bg||0)+(s.srv||0):0;
 const leftTip=s=>{const n=leftOver(s),k=s.nets?.length||0;return k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`};
 // The mark before a name: working, something still running, or finished and not read yet.
-const markOf=s=>s.status==='work'?'<i class="spin"></i>':leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?'<i class="dot"></i>':'';
-const stateOf=s=>s.status==='wait'?`<span class="askl">${esc(askLabel(s.line))}</span>`:s.status==='work'?'<i class="spin"></i>':`${s.unread?'<i class="dot"></i>':''}<time>${ago(s.mts)}</time>`;
+const markOf=s=>s.status==='work'?dots('work',s.id):leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?dots('done',s.id):'';
+const stateOf=s=>s.status==='wait'?`${dots('wait',s.id)}<span class="askl">${esc(askLabel(s.line))}</span>`:s.status==='work'?dots('work',s.id):`${s.unread?dots('done',s.id):''}<time>${ago(s.mts)}</time>`;
 // The prompt cache: kept for a while after each reply (an hour on a subscription), then the next message reads the
 // whole conversation again, at full price against your limits. Settings sets how long; a reply that wrote a shorter
 // cache (five minutes, once usage runs into overage) counts that. In the list too, the last reply counts, not the file's time: opening a session adds lines to it.
@@ -465,7 +544,7 @@ function sessRow(s){
   const sel=!V.isNew&&!V.page&&s.id===V.sel,need=s.status==='wait';
   if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}"><span class="sm"></span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
   const dft=!sel&&DRAFTS.has(s.id),n=leftOver(s),w=whereOf(s),pin=pinned(s),here=s.outside||s.term;
-  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`<em class="askl">${esc(askLabel(s.line))}</em>`
+  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${dots('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
   return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
@@ -490,17 +569,18 @@ function drawList(){
   if(V.compact){drawStrip(need,groups);return}
   if(PHONE&&phQ){fill($('list'),phFound());return}
   fill($('list'),((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
-    const shut=!!V.shut[k],mk=g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':'';
+    const shut=!!V.shut[k],mk=groupMark(k,g);
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
   }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
 }
+const groupMark=(k,g)=>g.list.some(s=>s.status==='work')?dots('work','g:'+k):g.list.some(s=>s.unread)?dots('done','g:'+k):'';
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
   fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
-    `${tile(g.name)}</span>${g.list.some(s=>s.status==='work')?'<i class="spin"></i>':g.list.some(s=>s.unread)?'<i class="dot"></i>':''}`,0,g.name)).join(''));
+    `${tile(g.name)}</span>${groupMark(k,g)}`,0,g.name)).join(''));
   drawFly(need,groups);
 }
 function drawFly(need,groups){
@@ -1015,7 +1095,7 @@ function itemPart(it,ix,since,latest){
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
     else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
-    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot"><span>${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time> · `:''}${dur(it.ms)}${costTxt(it)}</span>${raBtn(it)}${cpTurn(it)}</div>`;
+    else if(it.kind==='done')h=raIs(it)&&raPlace()==='answer'?`<div class="tfoot ply">${raHtml('answer')}</div>`:`<div class="tfoot">${V.items[ix]===it&&ix===V.items.length-1&&!busy()?dots('done',V.sel,18):''}<span>${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time> · `:''}${dur(it.ms)}${costTxt(it)}</span>${raBtn(it)}${cpTurn(it)}</div>`;
     else if(it.kind==='work'&&A.preview)h=workCards(it,latest);
     return h;
 }
@@ -1053,10 +1133,10 @@ function renderThread(){linkLook();WK.clear();
   const nw=V.isNew,t=$('thread');
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
-  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw','<div class="w1"><i class="spin"></i><span class="shim">Starting</span></div>']]):[];
+  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw',`<div class="w1">${dots('work','',18)}<span class="shim">Starting</span></div>`]]):[];
   t.hidden=nw&&!pd;$('hello').hidden=!nw||!!pd||isHome();renderPick0();
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
-  if(nw||V.loading){patch(t,pd?pend:[['loading','<div class="loading">Opening…</div>']]);renderRail();return}
+  if(nw||V.loading){patch(t,pd?pend:[['loading',`<div class="loading">${dots('work','',56)}<span>Opening the session</span></div>`]]);renderRail();return}
   const parts=[],latest=new Map();
   for(const it of V.items)if(it.kind==='work')for(const f of it.files)latest.set(f.path,it.n);
   if(V.thread)parts.push(...threadParts());
@@ -1074,13 +1154,14 @@ function renderThread(){linkLook();WK.clear();
     if(sv!=null&&g?.items.has(sv))parts.push(['srvd','<section class="sv-card" data-keep hidden></section>']);
   }
   if(V.cont&&!V.handing)parts.push(['cont',`<div class="tstub"><span>Handed off · <b>continues in Session ${V.cont.n}</b></span><span class="gap"></span><button data-tgo="${esc(V.cont.id)}">Open</button></div>`]);
-  if(V.handing)parts.push(['handing',`<div class="wtg" role="status"><i class="spin"></i><span>Writing the recap for a new session<small>${V.nextMsg?'What you wrote goes with it.':'You can already write what comes next.'} ${esc(hLabel(V.handing))}</small></span></div>`]);
+  if(V.handing)parts.push(['handing',`<div class="wtg" role="status">${dots('work','',18)}<span>Writing the recap for a new session<small>${V.nextMsg?'What you wrote goes with it.':'You can already write what comes next.'} ${esc(hLabel(V.handing))}</small></span></div>`]);
   if(V.handing&&V.nextMsg)parts.push(['nextmsg',`<div class="me later">${esc(V.nextMsg.text)}</div>`]);
   parts.push(...pend);
   // a Stop Claude Code did not answer: it may have hung, and only closing it ends the turn
   if(V.run?.stuck)parts.push(['working',`<div class="w1 stuck">${svg('alert')}<span>Claude Code is not answering Stop</span><button class="mini stop" data-force data-tip="Force stop" data-tip-k="Esc" data-tip-d="Closes Claude Code and everything it started: commands, agents and language servers. The conversation is kept, and your next message carries on from it.">${svg('stop')}Force stop</button></div>`]);
-  else if(answered())parts.push(['working','<div class="w1"><i class="spin"></i><span class="shim">Working</span></div>']);
-  else if(V.run?.status==='working')parts.push(['working',`<div class="w1"><i class="spin"></i><span class="shim">${esc(/^(A|\d+) helpers? (is )?working$/.test(V.run.activity||'')?(V.run.activity[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
+  else if(answered())parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">Working</span></div>`]);
+  else if(V.run?.status==='working')parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">${esc(/^(A|\d+) helpers? (is )?working$/.test(V.run.activity||'')?(V.run.activity[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
+  else if(V.run?.status==='waiting')parts.push(['working',`<div class="w1 ask1">${dots('wait',V.sel,18)}<span>Needs your answer</span></div>`]);
   if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
   patch(t,parts);srvCardPaint();drawLanes();fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
@@ -4389,7 +4470,7 @@ const wallBr=s=>s.branch&&!/^(main|master)$/.test(s.branch)?`<span class="wlbr">
 function wallCard(s){
   const st=wallSt(s),on=!!wallPane(s.id),away=s.outside||s.term,a=st==='wait'&&!on&&!away?s.ask:null,perm=a?.kind==='permission'&&!a.cut,busy=NOW.busy.has(s.id)?' disabled':'';
   const cmd=perm&&a.what?askWhat(s):'',line=away&&st!=='wait'?'In a terminal':cmd||(a?.q&&a.opts?a.q:st==='wait'||st==='work'?s.line:s.say||H.d?.words?.[s.id]?.text||(st==='done'?'Finished':'Quiet'));
-  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='work'?'<i class="spin"></i>':st==='done'?'<i class="dot"></i>':''}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
+  return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='idle'?'':dots(st,s.id)}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
     +`<span class="f">${a?perm?`<button class="wlb p" data-nact="allow"${busy}>Allow once</button><button class="wlb" data-nact="deny"${busy}>Deny</button>`:`<button class="wlb" data-wc="${esc(s.id)}">${a.opts||a.kind!=='permission'?'Answer':'Review'}</button>`:wallBr(s)}<time>${ago(s.mts)}</time></span></div>`}
 function wallRow(){
   const l=A.sessions.filter(s=>!s.done),ids=new Set(l.map(s=>s.id)),rank=s=>({wait:0,work:1,done:2,idle:3})[wallSt(s)];
@@ -4738,6 +4819,7 @@ function connect(){
     Object.assign(A,JSON.parse(e.data));renderPc();deskCalm();
     if(mine&&!A.projects.some(p=>p.cwd===mine.cwd))A.projects.push(mine);   // a folder just picked: a list that was already on its way does not know it yet
     if(PHONE&&A.preview)A.preview=location.origin+'/preview'+new URL(A.preview).pathname;   // the phone reaches previews through the app's own address
+    if(A.ready)$('boot')?.remove();
     if(first&&A.ready){first=false;if(PANE){if(PANE==='new')newSession(null,true);else if(A.sessions.some(x=>x.id===PANE))openSession(PANE);else UP.close(window);return}const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else
     if(V.isNew){if(!V.profile)V.profile=startProfile()?.name;if(!V.project)V.project=A.projects[0]?.cwd||null}
@@ -5019,8 +5101,8 @@ function phHome(){
     ...(l.length?[sec('was','As it was at '+clock(phOff.at),[...need,...work,...fresh].slice(0,8).map(s=>row(s,s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||'',`<time>${ago(s.mts)}</time>`).replace('data-sid','data-was')).join('')||'<div class="phr">Nothing was going on.</div>')]:[])];
   for(const s of need.slice(0,3))P.push(['n:'+s.id,phNeed(s)]);
   if(need.length>3)P.push(['nmore',`<button class="phmore" data-phg="sessions">${need.length-3} more need${need.length===4?'s':''} you${svg('chev-r')}</button>`]);
-  if(work.length)P.push(sec('work','Working',work.slice(0,5).map(s=>row(s,s.line||'Working','<i class="spin"></i>').replace('<small>','<small class="w">')).join('')));
-  if(fresh.length)P.push(sec('since','Since you looked',fresh.map(s=>row(s,s.say||'Finished',(s.unread?'<i class="dot"></i>':'')+`<time>${ago(s.mts)}</time>`)).join('')));
+  if(work.length)P.push(sec('work','Working',work.slice(0,5).map(s=>row(s,s.line||'Working',dots('work',s.id,18)).replace('<small>','<small class="w">')).join('')));
+  if(fresh.length)P.push(sec('since','Since you looked',fresh.map(s=>row(s,s.say||'Finished',(s.unread?dots('done',s.id,16):'')+`<time>${ago(s.mts)}</time>`)).join('')));
   if(A.profiles.length)P.push(['lim',`<section class="phs s-lim"><h2>Limits</h2><button class="phlst phrings" data-phg="lims">${A.profiles.map(p=>{const wk=(p.d7||0)>=80&&(p.d7||0)>(p.h5||0),v=wk?p.d7:p.h5,r=wk?p.r7:p.r5,why=p.failed&&WHY[p.failed];
     return `<span class="${lvl(v??0)}"><span class="o"><svg viewBox="0 0 24 24" class="rg2" aria-hidden="true"><circle cx="12" cy="12" r="10"/>${v?`<circle cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="${Math.min(100,v)} 100"/>`:''}</svg><b>${v==null?'–':v+'%'}</b></span><b class="nm">${esc(p.name)}</b><small>${why?esc(why.split(' · ')[0]):(wk?'of the week':'of 5 hours')}</small><small>${why||!r?'':(v>=100?'clears':'resets')+' in '+until(r)}</small></span>`}).join('')}</button></section>`]);
   const n=srvEvery().filter(x=>x.st==='run').length,p=A.pc;

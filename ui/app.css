@@ -505,7 +505,7 @@
   .shim{background:linear-gradient(90deg,var(--dim) 30%,var(--text) 50%,var(--dim) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 2s linear infinite}
   .w1{display:flex;align-items:center;gap:10px;margin:0 0 12px}
   .w1.stuck{color:var(--warn)}.w1.stuck>svg{width:14px;height:14px;flex:none}.w1.stuck .mini{margin-left:4px}
-  .w1>.shim{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w1>.el,.w1>.spin{flex:none}.w1>.el{font-variant-numeric:tabular-nums}   /* a long step shortens; the clock stays in view */
+  .w1>.shim{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w1>.el{flex:none}.w1>.el{font-variant-numeric:tabular-nums}   /* a long step shortens; the clock stays in view */
   .w1 .ib{width:22px;height:22px;margin-left:-4px}.w1 .ib svg{width:13px;height:13px;transition:transform .15s}
   .w1.open .ib svg{transform:rotate(180deg)}
   .w2{border-radius:13px;box-shadow:0 0 0 1px var(--line);padding:9px 14px;margin:0 0 16px}
@@ -682,7 +682,7 @@
   .dtoast .tx{min-width:0;line-height:1.4}.dtoast .tx b{color:var(--text);font-weight:600}.dtoast .pt{font-variant-numeric:tabular-nums;color:var(--text)}
   .dtoast .mini{flex:none}.dtoast .ib{flex:none;width:24px;height:24px}
   .empty{color:var(--faint);font-size:13px;text-align:center;margin-top:18vh}
-  .loading{color:var(--faint);font-size:13px}
+  .loading{display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:22vh;color:var(--faint);font-size:13px;animation:late .3s .25s both}@keyframes late{from{opacity:0}}   /* most open at once: nothing flashes */
   .pop{max-height:60vh;overflow:auto}
   .ctx{cursor:default}.ctx:hover{background:none;color:var(--faint)}
   /* new replies while you are scrolled up: a quiet arrow over the foot of the thread, a solid pill with the count once a reply lands */
@@ -1624,9 +1624,10 @@ html:not(.ph) .newmode:not(.home) .scroll{flex-direction:column;align-items:cent
 .sess .xb{position:static;width:auto;height:auto;background:none;box-shadow:none;display:grid;place-items:center;flex:none;color:var(--faint)}.sess .xb svg{width:13px;height:13px}
 /* warm: how much of its cache's hour is left, draining; the last ten minutes are said in words instead */
 .wb{display:block;flex:none;width:4px;height:14px;margin-left:-1px;border-radius:2px;background:linear-gradient(to top,var(--warm) var(--w),rgb(var(--ln)/.16) var(--w))}.wb.no{background:none}
-.bgc{display:block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ok)}
-:is(.sess,.grp) .sm .spin,.ptile .spin{width:12px;height:12px;border:2px solid rgb(var(--ln)/.16);border-top-color:var(--ok);border-radius:50%}
-.sess .sm .dot,.grp .dot{width:7px;height:7px}
+ww-dots{display:inline-block;flex:none}.w1.ask1{color:var(--need)}.tfoot>ww-dots{margin-right:9px;vertical-align:-4px}
+.boot{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:var(--dim);background:var(--page);animation:late .3s .25s both}
+/* work left running after the turn: three small dots, so it is not taken for the ring of a finished one */
+.bgc{display:block;width:14px;height:4px;background:radial-gradient(circle closest-side,var(--ok) 90%,transparent) 0 0/5px 4px round}
 .sact{position:absolute;right:4px;top:2px;display:none;border-radius:var(--r1);background:var(--side)}
 .sact span{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r1);color:var(--dim)}.sact svg{width:15px;height:15px}.sact span:hover{background:var(--hov);color:var(--text)}.sact .on{color:var(--acc)}
 .sess:hover .sact,.sess.mopen .sact{display:flex}.sess:hover :is(.l1 time,.wb),.sess.mopen :is(.l1 time,.wb){visibility:hidden}
@@ -1657,7 +1658,7 @@ section.nd .sess{padding-left:9px;padding-right:9px;border-radius:0}section.nd :
 .app.compact .side-foot{flex-direction:column;padding-top:4px;border:0}
 .ptile{position:relative;flex:none;width:36px;height:36px;border-radius:var(--r1);display:grid;place-items:center;color:var(--dim)}.ptile:hover{background:var(--hov)}.ptile.here,.ptile.open{background:var(--sel)}
 .ptile .tile{width:22px;height:22px;border-radius:5px;font-size:12px}
-.ptile>:is(.dot,.spin){position:absolute;right:3px;bottom:3px;box-shadow:0 0 0 2px var(--side);background-color:var(--side)}.ptile>.dot{background:var(--acc)}
+.ptile>ww-dots{position:absolute;right:1px;bottom:1px;border-radius:5px;box-shadow:0 0 0 1.5px var(--side);background:var(--side)}
 .ptile.nd{margin:0;padding:0;overflow:visible;color:var(--need);background:color-mix(in srgb,var(--need-s) 60%,var(--card))}.ptile.nd svg{width:18px;height:18px}
 .ptile u{position:absolute;right:-3px;top:-4px;min-width:16px;border-radius:8px;font:600 11px/16px var(--f);text-align:center;text-decoration:none;background:var(--need);color:var(--page)}
 .cfly{position:fixed;z-index:29;width:296px;max-height:70vh;overflow:auto;padding:6px;background:var(--menu);border:0;border-radius:var(--r2);box-shadow:0 0 0 1px var(--line),var(--sh2);font-size:14px;line-height:1.45;scrollbar-width:thin}

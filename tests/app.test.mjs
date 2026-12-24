@@ -2365,7 +2365,7 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   assert.ok(!readLog(sb).some(l => l.includes(`resume=${sb.sessions.alphaLive}`)), readLog(sb).join('|'));
   await page.waitForSelector('.sess .xb');
   assert.equal(await page.locator('.sess .xb').count(), 1);
-  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .spin`).count(), 1);
+  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] ww-dots[st=work]`).count(), 1);
 });
 
 ui('window: the message box keeps a draft per session: it never follows you to another session, and comes back with the one it was written in', async () => {
@@ -5103,6 +5103,27 @@ ui('window: news about no session is on Home with its buttons, and marks Home on
   } finally { await page.evaluate(() => { [updView, ccView, window.workwood, updAct] = window.was; ENV.list = []; ENV.st = {}; closeSettings(); localStorage.removeItem('ww.homeSeen'); render(); }); await page.setViewportSize({ width: 1440, height: 900 }); await toWall(); await offWall(); }
 }));
 
+ui('window: nine dots say what a session does: they go on where they were when a list is drawn anew, and end in a square or a ring', async () => {
+  const put = st => page.evaluate(st => { let d = document.getElementById('dotsT'); if (!d) { d = document.createElement('div'); d.id = 'dotsT'; document.body.append(d); } d.innerHTML = dots(st, 'test'); }, st);
+  const at = () => page.evaluate(() => { const w = Dots.players.get('test').w; return { rest: w.rest, kind: w.kind, dots: w.to.length, end: JSON.stringify([...w.to].sort()) }; });
+  const shape = k => page.evaluate(k => JSON.stringify([...Dots.shapes[k]].sort()), k);
+  try {
+    await put('work'); assert.equal((await at()).kind, 'work');
+    await put('wait'); await page.waitForTimeout(60); await put('wait');   // drawn anew mid-way: the same player
+    assert.equal((await at()).rest, false);
+    await page.waitForFunction(() => { const w = Dots.players.get('test').w; return w.rest && w.kind === 'wait'; });
+    assert.equal((await at()).end, await shape('wait')); assert.equal((await at()).dots, 9);
+    await put('done'); await page.waitForFunction(() => { const w = Dots.players.get('test').w; return w.rest && w.kind === 'done'; });
+    assert.equal((await at()).end, await shape('done'));
+    // the ring and the square are kept for what they mean
+    assert.deepEqual(await page.evaluate(() => Object.keys(Dots.shapes).filter(k => k !== 'wait' && k !== 'done')), ['columns', 'play', 'clover', 'slant', 'stairs']);
+    // with less motion asked for, the shapes stand still
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await put('work'); await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => { const w = [...Dots.live].find(e => e.getAttribute('k') === 'test').w; return [w.rest, w.s]; }), [true, 0]);
+    assert.equal(await page.locator('#boot').count(), 0);
+  } finally { await page.emulateMedia({ reducedMotion: null }); await page.evaluate(() => document.getElementById('dotsT')?.remove()); }
+});
+
 ui('window: the sidebar has Home and the Wall side by side, and a foot whose buttons are as tall as each other', async () => {
   await page.click('#newSess'); const box = q => page.locator(q).boundingBox(), h = await box('#newBtn'), w = await box('#wallBtn');
   assert.ok(h.y === w.y && Math.abs(h.width - w.width) < 1 && w.x >= h.x + h.width);
@@ -5166,6 +5187,11 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
   await toWall();
   try {
     assert.equal(await page.evaluate(() => Scenes.kind), 'neb');
+    // the night sky is as dark in the light theme as in the dark one
+    const sky = await page.evaluate(() => { const was = themePref(), r = {}; setTheme('light');
+      for (const k of ['neb', 'sky', 'orbits']) { const d = Scenes.thumb(k).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[k] = n / (d.length / 4); }
+      setTheme(was); return r; });
+    assert.ok(sky.neb < 90 && sky.sky < 90 && sky.orbits > 180, JSON.stringify(sky));
     await page.click('[data-wlook]'); await page.click('[data-wbg="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
     await page.waitForSelector('.wllk', { state: 'detached' });
     // a line can be taken back

@@ -5,7 +5,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 ## What works in this first version
 
 - The sidebar has two parts. "Needs you" is on top: sessions with a question, a plan or a
-  command to approve, or that stopped, the longest waiting first. Once answered, a session
+  command to approve, or that stopped, the longest waiting first. Its title and count stay when you
+  scroll the list, and a click on it goes back to the top. Once answered, a session
   goes back to its project. Below are the projects, each with its sessions that are working,
   finished but not yet looked at (a dot), or still open. Projects keep their place; drag a
   heading to move one, and a new project joins at the top. A session leaves the sidebar
@@ -99,15 +100,15 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the session last ran on (read from its history, wherever it was run) and the
   next message uses the same unless you pick another; the choice is per session.
   Your default, taken from your Claude Code settings (the project's settings win over the profile's), wears a
-  "default" tag, and the default effort a dot. A new session in a project starts on the model and effort the
+  "Default" tag, and so does the default effort, on the line under the efforts that says what each does. A new session in a project starts on the model and effort the
   project's last session ran on: the model picker wears a dot, and a "Last session's · Use default" chip beside it (and
   the same at the top of the menu) goes back to your default.
   The context meter uses that model's window size.
   The model menu lists the models your Claude Code offers, as its own `/model` menu does: a row per family (Opus,
-  Sonnet, Fable, Haiku) with its current version, always the newest, and the other versions under "Older versions".
+  Sonnet, Fable, Haiku) with its current version, always the newest, and the other versions a step further, under "Older versions"; picking one comes back, to set the effort.
   A new model shows up once Claude Code is updated (Settings, About). The star on a row makes it the profile's
   default: a family is saved as its alias (`"model": "opus"`), so the default follows new versions; an older version
-  is saved as its id (`claude-opus-5-5`) and marked "pinned". When what you picked differs from your default, "Make …
+  is saved as its id (`claude-opus-5-5`) and marked "Pinned". When what you picked differs from your default, "Make …
   the default" at the bottom of the menu saves the model and effort together. A default of `opus[1m]` is shown as
   plain Opus: a Claude 5 model has the million-token window anyway.
   On a profile's page in Settings, Model sets the same default: a family, which moves to each new version, or a

@@ -2352,7 +2352,10 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   // near one, only that one
   // read in the same step: a state that arrives in between would put the real number back
   assert.match(await page.evaluate(() => { const p = A.profiles.find(x => x.name === 'live'), was = p.h5; p.h5 = 86; renderComposer(); const t = document.querySelector('#lim').innerText; p.h5 = was; renderComposer(); return t.replace(/\s+/g, ' ').trim(); }), /^5h ?86%$/);
-  await page.click('#pProfile'); await page.click('#mProfile [data-showlim]');
+  await page.click('#pProfile');
+  await page.mouse.move(5, 5); await page.click('#mProfile [data-liminfo]');            // the mark says what the setting does, and changes nothing
+  await page.waitForSelector('#tip:has-text("On by default")'); assert.equal((await state()).prefs.showLimits, false);
+  await page.click('#mProfile [role=switch]');
   await page.waitForSelector('#mProfile [data-showlim][aria-checked=true]'); await page.keyboard.press('Escape');
   assert.match(await lim(), /5h ?34% ?7d ?41%/);
   // the last reply's size; opening a session does not start Claude Code to count it (that waits for the breakdown)
@@ -2743,12 +2746,12 @@ ui('window: the profile menu is a table of 5h and 7d limits, most room first, an
   const rows = page.locator('#mProfile .prow');
   assert.equal(await rows.count(), 3);
   assert.deepEqual(await rows.evaluateAll(r => r.map(x => x.dataset.prof)), ['other', 'live', 'full']);   // most room first
-  assert.deepEqual(await page.locator('#mProfile .phd span').allInnerTexts(), ['', 'Account', '5h', '7d']);
+  assert.deepEqual(await page.locator('#mProfile .phd span').allInnerTexts(), ['Profile', '5 hours', '7 days', '']);
   const full = page.locator('#mProfile .prow[data-prof="full"]');
   assert.deepEqual(await full.locator('.pc .v').allInnerTexts(), ['100%', '72%']);
   assert.equal(await full.locator('.pc.hot').count(), 1);
   assert.equal(await page.locator('#mProfile .prow[data-prof="live"] .pc .bar b').count(), 2);   // how far each window has run
-  await page.waitForSelector('#mProfile .pft .pread:has-text("Updated")');        // next to the refresh button, once a reading an earlier turn started is in
+  await page.waitForSelector('#mProfile .mft .pread:has-text("Updated")');        // next to the refresh button, once a reading an earlier turn started is in
   sb.usage.other = [44, 20]; const from = sb.usageReads.length;
   try {
     await page.click('#mProfile [data-refresh]');
@@ -3339,12 +3342,20 @@ ui('window: Done can be undone, and Find has what is done, with Reopen', async (
 ui('window: what needs you is on top, the longest waiting first, and goes back to its project once answered; projects stay where you drag them', async () => {
   const a = await newSession('please ASK first'); await pending(a);
   const b = await newSession('please ASK second'); await pending(b);
-  const top = () => page.evaluate(() => { const out = []; let el = document.querySelector('#list .grp.needs'); while ((el = el?.nextElementSibling) && !el.classList.contains('grp')) out.push(el.dataset.id); return out; });
+  const top = () => page.evaluate(() => { const out = []; let el = document.querySelector('#list .grp.needs'); for (const s of el?.nextElementSibling?.matches('section.nd') ? el.nextElementSibling.children : []) out.push(s.dataset.id); return out; });
   try {
     await page.waitForSelector(`.sess.need[data-id="${b}"]`);
     const l = await top(); assert.ok(l.indexOf(a) >= 0 && l.indexOf(a) < l.indexOf(b), l.join());
     assert.equal(await page.locator('.grp.needs .nn').innerText(), String(l.length));
     assert.equal(await page.locator(`.sess[data-id="${a}"]`).count(), 1);                                  // not in its project too
+    // its title stays when the list scrolls, the sessions go under it, and a click on it goes back to the top
+    const at = () => page.evaluate(() => { const l = $('list'), t = l.querySelector('.grp.needs').getBoundingClientRect().top - l.getBoundingClientRect().top; return { top: Math.round(l.scrollTop), t: Math.round(t), up: l.classList.contains('up') }; });
+    const rest = await at(); assert.equal(rest.up, false);
+    await page.evaluate(() => { $('list').style.flex = '0 0 150px'; $('list').scrollTop = 120; });
+    await page.waitForFunction(() => $('list').classList.contains('up'));
+    const down = await at(); assert.ok(down.top > 60 && down.t >= 0 && down.t <= rest.t, JSON.stringify([rest, down]));
+    await page.click('[data-needtop]'); await page.waitForFunction(() => $('list').scrollTop === 0 && !$('list').classList.contains('up'));
+    await page.evaluate(() => { $('list').style.flex = ''; });
   } finally { for (const id of [a, b]) { await svc.call(`sessions/${id}/stop`, {}); await idle(id); } }
   await page.waitForFunction(ids => ids.every(i => document.querySelector(`.sess[data-id="${i}"]:not(.need)`)), [a, b]);
   const order = () => page.locator('#list .grp[data-grp]').evaluateAll(l => l.map(g => g.dataset.grp));
@@ -3453,10 +3464,10 @@ ui('window: a new session shows the real default model and effort, marked as the
   if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // the project's last session ran on another
   await page.waitForFunction(() => document.querySelector('#pModel').innerText === 'Sonnet 5.5 · High');
   await page.click('#pModel');
-  const names = await page.locator('#mModel .item.mrw b').allInnerTexts();
+  const names = await page.locator('#mModel .mp1 .item.mrw b').allInnerTexts();
   assert.deepEqual(names, ['Opus', 'Sonnet', 'Fable', 'Haiku']);   // a row per family, its version beside it
   assert.deepEqual(await page.locator('#mModel .item:has(small.mdef) b').allInnerTexts(), ['Sonnet']);
-  assert.equal(await page.locator('#mModel small.mdef').innerText(), 'default');
+  assert.equal(await page.locator('#mModel small.mdef').innerText(), 'Default');
   assert.equal(await page.locator('#mModel .eseg .d').innerText(), 'High');   // the default effort
   await page.click('#mModel [data-v="claude-haiku-5-5"]');
   assert.equal(await page.locator('#pModel').innerText(), 'Haiku 5.5 · High');
@@ -3484,13 +3495,14 @@ ui('window: a new session in a project starts on its last session\'s model and e
     await page.click('#pModel'); await page.click('#mModel [data-e=low]');
     await page.click('#mModel [data-mkdefm]');
     await until(() => { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j.model === 'haiku' && j.effortLevel === 'low'; }, 'Haiku and Low to be the default');
-    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-haiku-5-5"] small.mdef:has-text("default")');
+    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-haiku-5-5"] small.mdef:has-text("Default")');
     assert.equal(await page.locator('#mModel [data-mkdefm]').count(), 0);
     // the star on an older version pins it
     await page.click('#mModel [data-mmore]');
     await page.hover('#mModel .item[data-v="claude-opus-4-8"]'); await page.click('#mModel .item[data-v="claude-opus-4-8"] [data-star]');
     await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).model === 'claude-opus-4-8', 'Opus 4.8 to be pinned');
-    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-opus-4-8"] small.mdef.pin');
+    await page.click('#pModel'); await page.waitForSelector('#mModel .item[data-v="claude-opus-4-8"] small.mdef.pin', { state: 'attached' });
+    assert.match(await page.locator('#mModel [data-mmore]').innerText(), /Opus 4\.8/);                      // named on the first step too
     await page.keyboard.press('Escape');
   } finally { fs.writeFileSync(file, had); }
   await page.click('#newBtn');
@@ -3529,13 +3541,18 @@ ui('window: the model menu lists Claude Code\'s models, older ones under More mo
   if (await page.locator('#mFrom').isVisible()) await page.click('#mFrom [data-usedef]');   // not the last session's model, which would show among them
   await page.click('#pModel');
   await page.waitForSelector('#mModel [data-mmore]');
-  if (await page.locator('#mModel .item.mrw.old').count()) await page.click('#mModel [data-mmore]');   // left open before
-  assert.deepEqual(await page.locator('#mModel .item[data-v] b').allInnerTexts(), ['Opus', 'Sonnet', 'Fable', 'Haiku']);
-  assert.deepEqual(await page.locator('#mModel .item[data-v] .mv').allInnerTexts(), ['5.5', '5.5', '5.2', '5.5']);
-  assert.match(await page.locator('#mModel [data-mmore]').innerText(), /Older versions\s*2/);
-  await page.click('#mModel [data-mmore]');
-  assert.deepEqual((await page.locator('#mModel .item[data-v] b').allInnerTexts()).slice(-2), ['Fable 5.1', 'Opus 4.8']);
-  await page.click('#mModel [data-v="claude-fable-5-1"]');
+  assert.deepEqual(await page.locator('#mModel .mp1 .item[data-v] b').allInnerTexts(), ['Opus', 'Sonnet', 'Fable', 'Haiku']);
+  assert.deepEqual(await page.locator('#mModel .mp1 .item[data-v] .mv').allInnerTexts(), ['5.5', '5.5', '5.2', '5.5']);
+  assert.equal((await page.locator('#mModel [data-mmore]').innerText()).trim(), 'Older versions');
+  // pointing at an effort says what it does; the older versions slide in as a second step of the same size, and picking one goes back
+  await page.hover('#mModel [data-e=max]'); assert.match(await page.locator('#mModel .edl').innerText(), /^Slowest/);
+  const tall = () => page.evaluate(() => $('mModel').offsetHeight), was = await tall();
+  await page.click('#mModel [data-mmore]'); await page.waitForSelector('#mModel .mp1', { state: 'hidden' });
+  assert.equal(await tall(), was);
+  assert.deepEqual(await page.locator('#mModel .mp2 .item[data-v] .nm').evaluateAll(l => l.map(x => [...x.children].map(c => c.textContent).join(' '))), ['Fable 5.1', 'Opus 4.8']);
+  await page.click('#mModel [data-v="claude-fable-5-1"]'); await page.waitForSelector('#mModel .mp2', { state: 'hidden' });
+  assert.match(await page.locator('#mModel [data-mmore].on').innerText(), /Fable 5\.1/); assert.equal(await tall(), was);
+  await page.keyboard.press('Escape');
   assert.match(await page.locator('#pModel').innerText(), /^Fable 5\.1/);
   // A newer Claude Code with its own updates off: the cog shows a dot even with the sidebar open, and opens Settings on
   // About, which says where they are off.
@@ -4503,8 +4520,8 @@ ui('window: an update that changes nothing here replaces no control, and a press
   await page.evaluate(id => openSession(id), id); await page.waitForSelector('.ai:has-text("Echo: steady controls")');
   await page.evaluate(() => { V.context = { used: 160000, window: 200000 }; render(); }); await page.waitForSelector('#hstrip [data-hgo]');
   // every control on the page is the same one after a redraw
-  const gone = await page.evaluate(() => { render();   /* what the clock changed meanwhile is in */ const all = [...document.querySelectorAll('button,a,[data-tip],[role=button],[role=switch]')].filter(e => e.getClientRects().length); render(); render();
-    return { n: all.length, gone: all.filter(e => !e.isConnected).map(e => (e.closest('[id]')?.id || '') + ' ' + e.outerHTML.slice(0, 90)) }; });
+  const gone = await page.evaluate(() => { const real = Date.now, t = real(); Date.now = () => t; try { render();   /* what the clock changed meanwhile is in; it stands still from here, or a warm bar's percent may tick over in between */ const all = [...document.querySelectorAll('button,a,[data-tip],[role=button],[role=switch]')].filter(e => e.getClientRects().length); render(); render();
+    return { n: all.length, gone: all.filter(e => !e.isConnected).map(e => (e.closest('[id]')?.id || '') + ' ' + e.outerHTML.slice(0, 90)) }; } finally { Date.now = real; } });
   assert.ok(gone.n > 20); assert.deepEqual(gone.gone, []);
   // held while the strip is drawn anew: the browser gives no click, the page does
   const hold = async (sel, during) => { const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.evaluate(during); await page.mouse.up(); await sleep(60); };

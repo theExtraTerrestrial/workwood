@@ -48,6 +48,7 @@ const P={
   'chev-r':'<path d="m9 18 6-6-6-6"/>',
   star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
   'chev-l':'<path d="m15 18-6-6 6-6"/>',
   play:'<path d="M6 4l14 8-14 8z"/>',
   globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
@@ -148,7 +149,7 @@ const mrowOf=m=>[m.id,m.name,m.about,m.alias||null,m.family||m.name,m.version||'
 const FAMHUE={fable:28,opus:262,sonnet:205,haiku:150};
 const famOf=id=>{const r=[...MODELS,...MORE].find(m=>m[0]===id);return (r?.[4]||modelName(id||'').split(' ')[0]||'?')};
 const glyph=(id,c='')=>{const f=famOf(id),h=FAMHUE[f.toLowerCase()]??hueOf(f);return `<span class="mgl ${c}" style="--h:${h}" data-l="${esc(f[0]||'?')}"></span>`};   // the letter from CSS, so it is no part of the row's text
-const ML={key:null,busy:null,more:false};   // which profile and Claude Code the lists are for; More models shown
+const ML={key:null,busy:null};   // which profile and Claude Code the lists are for
 function loadModels(){
   const prof=curProfile()||startProfile()?.name||'',key=prof+'|'+(A.claudeCode?.installed||'');
   if(ML.key===key||ML.busy===key)return;ML.busy=key;
@@ -159,7 +160,7 @@ function loadModels(){
   }).catch(()=>{}).finally(()=>{if(ML.busy===key)ML.busy=null});
 }
 // Permission modes, in the order Shift+Tab goes through them. Bypass only once it is turned on in Settings.
-const MODES=[['default','Ask','Asks before edits and commands'],['acceptEdits','Accept edits','Edits files without asking; asks before commands'],['plan','Plan','Reads and plans; changes nothing until you approve'],['auto','Auto','Approves what is safe, asks about the rest'],['bypassPermissions','Bypass','Never asks. Turned on in Settings']];
+const MODES=[['default','Ask','Asks before edits and commands'],['acceptEdits','Accept edits','Edits freely, asks before commands'],['plan','Plan','Changes nothing until you approve'],['auto','Auto','Approves what is safe, asks otherwise'],['bypassPermissions','Bypass','Never asks. Turned on in Settings']];
 const EFFORTS=[['','Default','Whatever Claude Code picks'],['low','Low','Quick answers, least of your limit'],['medium','Medium','A balance for routine work'],['high','High','Thinks longer on each step'],['xhigh','Extra','For hard problems'],['max','Max','Slowest, uses the most of your limit']];
 
 /* ---------- small helpers ---------- */
@@ -567,6 +568,12 @@ function groupRows(k,l){
   const vis=l.filter((s,i)=>i<RESTING||s.status!=='idle'||s.unread||leftOver(s)||pinned(s)||DRAFTS.has(s.id)||s.id===V.renaming||(!V.isNew&&s.id===V.sel)),m=l.length-vis.length;
   return (V.more[k]?l:vis).map(sessRow).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
 }
+// Its title is beside its rows, not around them, so it stays on top of the list while they and the projects scroll away under it.
+function needsYouPart(need){
+  const head=`${svg('need')}<b>Needs you</b>`,n=`<span class="nn">${need.length}</span>`,rows=need.map(sessRow).join('');
+  return PHONE?`<section class="nd"><div class="grp needs">${head}${n}</div>${rows}</section>`:`<button class="grp needs" data-needtop>${head}${svg('up','upa')}${n}</button><section class="nd">${rows}</section>`}
+const listUp=()=>$('list').classList.toggle('up',$('list').scrollTop>6);
+$('list').addEventListener('scroll',listUp,{passive:true});
 function drawList(){
   if(phSw.row){phSw.late=true;return}                         // a row is under a finger
   if(V.dragP)return;                                        // a heading is being dragged: drawing now would take it from under the pointer
@@ -577,10 +584,11 @@ function drawList(){
   const need=waiting(),groups=projGroups();
   if(V.compact){drawStrip(need,groups);return}
   if(PHONE&&phQ){fill($('list'),phFound());return}
-  fill($('list'),((need.length?`<section class="nd"><div class="grp needs">${svg('need')}<b>Needs you</b><span class="nn">${need.length}</span></div>${need.map(sessRow).join('')}</section>`:'')+groups.map(([k,g])=>{
+  fill($('list'),((need.length?needsYouPart(need):'')+groups.map(([k,g])=>{
     const shut=!!V.shut[k],mk=groupMark(k,g);
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
   }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
+  listUp();
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
 }
@@ -603,6 +611,7 @@ document.addEventListener('pointerdown',e=>{if(V.fly&&!e.target.closest('#cfly,#
 document.addEventListener('keydown',e=>{if(e.key==='Escape')flyOff()});
 const listClick=e=>{
   const fl=e.target.closest('[data-fly]');if(fl){hideTip();const k=fl.dataset.fly;if(V.fly===k)flyOff();else{V.fly=k;renderList()}return}
+  if(e.target.closest('[data-needtop]'))return $('list').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   const g=e.target.closest('[data-grp]'),b=e.target.closest('[data-id]');
   if(e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();const k=g?g.dataset.grp:V.fly;flyOff();startSession(k)}
   else if(e.target.closest('[data-smore]')){const k=e.target.closest('[data-smore]').dataset.smore;if(V.more[k])delete V.more[k];else V.more[k]=1;localStorage.setItem('ww.more',JSON.stringify(V.more));renderList()}
@@ -3492,14 +3501,17 @@ function renderProfiles(){
   const newest=Math.max(0,...A.profiles.map(p=>p.at||0));
   const cell=(p,k)=>{const v=p[k],r=p[WIN[k][1]],run=r?Math.min(100,Math.max(0,(1-(r-now)/WIN[k][0])*100)):null;
     return `<span class="pc ${lvl(v??0)}" data-k="${k}" ${r?`data-tip="${k==='h5'?'5-hour':'7-day'} limit ${v>=100?'clears':'resets'} in ${until(r)} · ${fullAt(r)}"`:''}><span class="t"><span class="v">${v??'–'}%</span><small class="rs">${r?until(r):''}</small></span><span class="bar"><i style="width:${Math.min(100,v||0)}%"></i>${run!=null&&v<100?`<b style="left:${run}%"></b>`:''}</span></span>`};
-  $('mProfile').innerHTML=`<div class="lab">${V.isNew?'Start this session on':'Continue this conversation on'}</div>`
-    +`<div class="phd"><span></span><span>Account</span><span>5h</span><span>7d</span></div>`
-    +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100;
-      return `<button class="prow ${p.reading?'reading':''} ${full?'full':''} ${p.name===curProfile()?'cur':''}" data-prof="${esc(p.name)}">${p.name===curProfile()?svg('check','ck'):'<span></span>'}
-      <span class="pn"><b>${esc(p.name)}</b><small class="age">${p.reading?'<i class="spin"></i>':why?esc(why)+(p.at?' '+ago(p.at):''):old?ago(p.at)+' ago':''}</small></span>${cell(p,'h5')}${cell(p,'d7')}</button>`}).join('')
-    +`<button class="plim" data-showlim role="switch" aria-checked="${!!A.prefs?.showLimits}"><span>Always show limits</span><i class="stog ${A.prefs?.showLimits?'on':''}"></i></button>`
-    +`<div class="pft"><button class="pman" data-manage data-tip="Settings for each profile, and what to do when one has a problem">Manage…</button><span>${V.isNew?'':'Applies from your next message.'}</span><span class="pread">${busy?'Reading…':newest?'Updated '+(ago(newest)==='now'?'just now':ago(newest)+' ago'):''}</span><button class="ib rf ${busy?'busy':''}" data-refresh data-tip="Read every profile's limits again, one after another. Nothing is sent to Claude.">${svg('refresh')}</button></div>`;
+  $('mProfile').innerHTML=`<div class="phd"><span data-tip="${V.isNew?'Start this session on':'Continue this conversation on'}"${V.isNew?'':' data-tip-d="From your next message."'}>Profile</span><span>5 hours</span><span>7 days</span><span></span></div>`
+    +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100,cur=p.name===curProfile();
+      return `<button class="prow ${p.reading?'reading':''} ${full?'full':''} ${cur?'cur':''}" data-prof="${esc(p.name)}">
+      <span class="pn"><b>${esc(p.name)}</b><small class="age">${p.reading?'<i class="spin"></i>':why?esc(why)+(p.at?' '+ago(p.at):''):old?ago(p.at)+' ago':''}</small></span>${cell(p,'h5')}${cell(p,'d7')}${cur?svg('check','ck'):'<span></span>'}</button>`}).join('')
+    +`<div class="lsw"><button class="lsl" data-showlim tabindex="-1" aria-hidden="true">Always show limits</button><button class="inf" data-liminfo aria-label="About this setting" data-tip="Always show limits" data-tip-d="On: both limits always stand under the message box. Off: a limit shows there only once 80% of it is used. On by default.">${svg('info')}</button><span class="gap"></span><button data-showlim role="switch" aria-label="Always show limits" aria-checked="${!!A.prefs?.showLimits}"><i class="stog ${A.prefs?.showLimits?'on':''}"></i></button></div>`
+    +`<div class="mft"><button class="mfa" data-manage data-tip="Settings for each profile, and what to do when one has a problem">Manage profiles</button><span class="gap"></span><span class="pread">${busy?'Reading…':newest?'Updated '+(ago(newest)==='now'?'just now':ago(newest)+' ago'):''}</span><button class="ib rf ${busy?'busy':''}" data-refresh aria-label="Read the limits again" data-tip="Read every profile's limits again, one after another. Nothing is sent to Claude.">${svg('refresh')}</button></div>`;
 }
+// The foot of the Permissions and Model menus: always there, so a choice never changes the menu's height.
+const defFoot=(attr,what,who)=>`<div class="mft">${attr?`<button class="mfa" ${attr} data-tip="For new sessions on ${esc(who)}">${svg('star')}<span>Make ${esc(what)} the default</span></button>`:`<span class="mfd">${what}</span>`}</div>`;
+const YOURDEF=()=>svg('star')+'Your default';
+const effLine=v=>{const e=EFFORTS.find(x=>x[0]===v);return e&&v?`<span>${esc(e[2])}</span>${v===V.def.effort?'<small>Default</small>':''}`:''};
 function renderMenus(){
   const f=V.find.toLowerCase(),list=A.projects.filter(p=>!f||p.name.toLowerCase().includes(f)||p.cwd.toLowerCase().includes(f));
   const row=p=>`<button class="item" data-proj="${esc(p.cwd)}">${tile(p.name)}</span><span class="nm"><b>${esc(p.name)}</b><span class="mono">${esc(p.cwd.replace(/^\/home\/[^/]+/,'~'))}</span></span>${p.cwd===V.project?svg('check','ck'):''}</button>`;
@@ -3509,29 +3521,29 @@ function renderMenus(){
     ${PHONE?'':`<div class="sep"></div>${window.workwood?.pickFolder?`<button class="item" data-browse>${svg('folder')}<span class="nm"><b>Browse…</b></span></button>`:''}${V.mk?`<div class="mk"><span class="mono">${esc(short((A.folders||[])[0]||'')+(/\\/.test((A.folders||[])[0]||'')?'\\':'/'))}</span><input id="mkName" placeholder="folder-name" autocomplete="off"><button data-create>Create</button></div>`:`<button class="item" data-mk>${svg('folder-plus')}<span class="nm"><b>New folder…</b></span></button>`}`}`;
   renderProfiles();
   const md=shownMode(),dmo=V.def.mode||'default',who=curProfile();
-  $('mMode').innerHTML=`<div class="lab">Permission mode <span class="kbd">Shift+Tab</span></div>`+modeList().map(([v,n,d])=>`<button class="item k-${v} ${v===md?'on':''}" data-mode="${v}"><i class="dot"></i><span class="nm"><b>${n}</b><span>${d}</span></span>${v===dmo?'<small class="def">default</small>':''}${v===md?svg('check','ck'):''}</button>`).join('')
-    +(md!==dmo&&who?`<div class="sep"></div><button class="item" data-mkdef><span class="nm"><b>Make ${esc(modeName(md))} the default</b><span>For new sessions on ${esc(who)}, here and in Claude Code</span></span></button>`:'')
-    +`<div class="cap2" style="padding-top:6px">${V.isNew?'New sessions start in it.':'Changes right away, even mid-turn. A card already waiting stays until you answer it.'}</div>`;
+  $('mMode').innerHTML=`<div class="lab" data-tip="${V.isNew?'New sessions start in it.':'Changes right away, even mid-turn'}"${V.isNew?'':' data-tip-d="A card already waiting stays until you answer it."'}><span>Permissions</span><span>Shift Tab</span></div>`+modeList().map(([v,n,d])=>`<button class="item k-${v} ${v===md?'on':''}" data-mode="${v}"><span class="nm"><b>${n}</b><span>${d}</span></span>${v===md?svg('check','ck'):''}</button>`).join('')
+    +defFoot(md!==dmo&&who?'data-mkdef':'',md!==dmo&&who?modeName(md):md===dmo?YOURDEF():'',who);
   // Model and effort are one decision, so they share one menu. A row per family, always its newest; older versions
-  // below, open when one of them is in use. The star makes a row your default (a family's follows its newest, an older
-  // version is pinned); the button at the bottom makes the model and effort you picked the default together.
+  // are a second step that slides in, as large as the first. The star makes a row your default (a family's follows its newest, an older
+  // version is pinned); the foot makes the model and effort you picked the default together.
   const dm=V.def.model,de=V.def.effort,sm=shownModel(),se=shownEffort();
   const pinned=!V.def.follows&&!!dm;
   const isDef=r=>r[3]?(V.def.follows?V.def.follows===r[3]:dm===r[0]):dm===r[0];
   const star=`<span class="mstar" data-star data-tip="Make default">${svg('star')}</span>`;
-  const mrow=(r,old)=>{const [v,n,,al,fam,ver]=r,on=v===sm,d=isDef(r);
-    return `<button class="item mrw ${old?'old':''} ${on?'on':''}" data-v="${esc(v)}" data-al="${esc(al||'')}">${glyph(v,old?'s':'')}<span class="nm"><b>${esc(old?n:fam)}</b>${!old&&ver?`<span class="mv">${esc(ver)}</span>`:''}</span>`
-      +(d?`<small class="mdef ${pinned?'pin':''}" data-tip="${pinned?'Your default, pinned to this version':'Your default: always the newest '+esc(fam)}">${pinned?'pinned':'default'}</small>`:who?star:'')+(on?svg('check','ck'):'')+'</button>'};
+  const mrow=(r,old)=>{const [v,n,,al,fam,ver]=r,on=v===sm,d=isDef(r),cut=n.lastIndexOf(' '),[nm,vr]=!old?[fam,ver]:cut>0?[n.slice(0,cut),n.slice(cut+1)]:[n,''];
+    return `<button class="item mrw ${old?'old':''} ${on?'on':''}" data-v="${esc(v)}" data-al="${esc(al||'')}">${glyph(v)}<span class="nm"><b>${esc(nm)}</b>${vr?`<span class="mv">${esc(vr)}</span>`:''}</span>`
+      +(d?`<small class="mdef ${pinned?'pin':''}" data-tip="${pinned?'Your default, pinned to this version':'Your default: always the newest '+esc(fam)}">${pinned?'Pinned':'Default'}</small>`:who?star:'')+(on?svg('check','ck'):'<i class="nock"></i>')+'</button>'};
   const fams=MODELS.slice(1),olds=[...MORE];
   for(const m of [V.used.model,dm,sm])if(m&&![...fams,...olds].some(r=>r[0]===m))olds.unshift([m,modelName(m),'',null,modelName(m).split(' ')[0],'']);
-  const open=ML.more||olds.some(r=>r[0]===sm);
+  const oldOn=olds.find(r=>r[0]===sm),oldDef=olds.find(isDef);
   const lastTop=fromLast()?`<div class="msrc"><span>From <b>the last session</b> here</span><span class="gap"></span><button data-usedef>Use default</button></div>`:'';
   const pickDiff=who&&V.def.from!=='project'&&((sm&&!isDef([...fams,...olds].find(r=>r[0]===sm)||[sm]))||(se&&se!==de));
-  const mk=pickDiff?`<button class="item mmk" data-mkdefm>${svg('star')}<span class="nm"><b>Make ${esc(sm?(fams.find(r=>r[0]===sm)?.[4]||modelName(sm)):'Default')}${se?' · '+esc(EFFORTS.find(x=>x[0]===se)?.[1]||se):''} the default</b><span>For new sessions on ${esc(who)}</span></span></button>`:'';
-  $('mModel').innerHTML=lastTop+'<div class="lab">Model</div>'+fams.map(r=>mrow(r)).join('')
-    +(olds.length?`<button class="item mmore" data-mmore>${svg(open?'chev-d':'chev-r')}<span class="nm">Older versions</span><small>${open?'':olds.length}</small></button>`+(open?olds.map(r=>mrow(r,true)).join(''):''):'')
-    +'<div class="sep"></div><div class="lab">Effort</div><div class="eseg">'+EFFORTS.filter(x=>x[0]).map(([v,n,d])=>`<button class="${v===se?'on':''} ${v&&v===de?'d':''}" data-e="${esc(v)}" data-tip="${esc(d+(v&&v===de?'. Your default.':''))}">${n}</button>`).join('')+'</div>'
-    +mk+(V.def.from==='project'?'<div class="cap2" style="padding:6px 8px 2px">This project\'s settings choose its model.</div>':'');
+  const mkName=sm?(fams.find(r=>r[0]===sm)?.[4]||modelName(sm)):'Default',effName=EFFORTS.find(x=>x[0]===se)?.[1]||se;
+  $('mModel').innerHTML='<div class="mp1">'+lastTop+'<div class="lab">Model</div>'+fams.map(r=>mrow(r)).join('')
+    +(olds.length?`<button class="item mmore ${oldOn?'on':''}" data-mmore><span class="nm">Older versions</span><small>${oldOn?esc(oldOn[1]):oldDef?(pinned?'Pinned':'Default'):''}</small>${svg('chev-r')}</button>`:'')
+    +'<div class="sep"></div><div class="lab">Effort</div><div class="eseg">'+EFFORTS.filter(x=>x[0]).map(([v,n])=>`<button class="${v===se?'on':''} ${v&&v===de?'d':''}" data-e="${esc(v)}" aria-pressed="${v===se}">${n}</button>`).join('')+`</div><div class="edl">${effLine(se)}</div>`
+    +defFoot(pickDiff?'data-mkdefm':'',pickDiff?mkName+(se?' · '+effName:''):V.def.from==='project'?'This project\'s settings choose its model.':who?YOURDEF():'',who)
+    +`</div><div class="mp2"><button class="mbk" data-mback>${svg('chev-l')}Older versions</button>${olds.map(r=>mrow(r,true)).join('')}</div>`;
 }
 // The default model as Claude Code's settings keep it: a family's alias follows its newest, an older version is pinned.
 const defValue=(v,al)=>al||([...MODELS].find(r=>r[0]===v)?.[3])||v;
@@ -3550,7 +3562,7 @@ function closePops(){nameBoxOff(true);document.querySelectorAll('.pop').forEach(
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
-$('pModel').onclick=toggle('pModel','mModel',loadModels);
+$('pModel').onclick=toggle('pModel','mModel',()=>{$('mModel').classList.remove('st2');loadModels()});
 $('pMode').onclick=toggle('pMode','mMode');
 $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data-mode]');if(t)return pickMode(t.dataset.mode);
   if(e.target.closest('[data-mkdef]')){const m=shownMode(),who=curProfile();closePops();
@@ -3573,13 +3585,21 @@ $('mProject').onclick=async e=>{
   else if('create' in t.dataset){try{const p=await api('projects',{name:$('mkName').value.trim()});if(!A.projects.some(x=>x.cwd===p.cwd))A.projects.push(p);V.project=p.cwd;closePops();render()}catch(err){oops(err.message)}}
 };
 const flipLimits=async()=>{try{A.prefs=await api('settings',{showLimits:!A.prefs?.showLimits})}catch(err){oops(err.message)}renderComposer();renderProfiles();renderSettings()};
-$('mProfile').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
-$('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]')){ML.more=!ML.more;renderMenus();return}
+// The information mark says its note on a press and from the keyboard too, not only under the pointer.
+const infTip=e=>{const b=e.target.closest('[data-liminfo]');if(b&&(e.type==='click'||b.matches(':focus-visible'))){hideTip();tipFor=b;showTip(b)}return !!b};
+$('mProfile').addEventListener('focusin',infTip);$('mProfile').addEventListener('focusout',e=>{if(e.target.closest('[data-liminfo]'))hideTip()});
+$('mProfile').onclick=e=>{e.stopPropagation();if(infTip(e))return;if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
+// The model menu's second step. What had the focus is out of sight then, so it goes to the step that came in.
+const modelStep=on=>{const m=$('mModel');hideTip();m.offsetWidth;m.classList.toggle('st2',on);m.querySelector(on?'[data-mback]':'[data-mmore]')?.focus({preventScroll:true})};
+// Pointing at an effort says what it does before you choose it.
+{const say=v=>{const l=$('mModel').querySelector('.edl');if(l)l.innerHTML=effLine(v)},on=e=>{const b=e.target.closest('[data-e]');if(b)say(b.dataset.e)},off=e=>{if(e.target.closest('[data-e]'))say(shownEffort())};
+  for(const [ev,f] of [['mouseover',on],['focusin',on],['mouseout',off],['focusout',off]])$('mModel').addEventListener(ev,f)}
+$('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]'))return modelStep(true);if(e.target.closest('[data-mback]'))return modelStep(false);
   if(e.target.closest('[data-usedef]'))return useDefault();
   if(e.target.closest('[data-mkdefm]')){const sm=shownModel(),se=shownEffort();return makeDefault({...(sm?{model:defValue(sm)}:{}),...(se?{effort:se}:{})})}
   const t=e.target.closest('[data-v]'),f=e.target.closest('[data-e]');
   if(t&&e.target.closest('[data-star]')){hideTip();return makeDefault({model:defValue(t.dataset.v,t.dataset.al)})}
-  if(t){choose('model',t.dataset.v);closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
+  if(t){choose('model',t.dataset.v);if(t.classList.contains('old')){renderMenus();modelStep(false)}else closePops();renderComposer()}else if(f){choose('effort',f.dataset.e);hideTip();renderMenus();renderComposer()}};
 $('mFrom').onclick=e=>{if(e.target.closest('[data-usedef]'))useDefault()};
 
 const input=$('input');

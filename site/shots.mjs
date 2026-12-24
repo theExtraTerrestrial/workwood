@@ -135,7 +135,7 @@ const shot = async (name, fn) => { if (ONLY.length && !ONLY.includes(name)) retu
 await until(async () => (await state()).fresh, 'the first full load');
 await page.goto(svc.address + '#' + S.grid);
 await page.waitForSelector('.me');
-await page.evaluate(() => localStorage.setItem('ww.bg.home', 'constel'));
+await page.evaluate(() => { localStorage.setItem('ww.look', 'sky'); localStorage.setItem('ww.day', '2026-08-01'); });   // and no seasonal theme, whenever they are taken
 console.log('Taking shots into ' + path.relative(ROOT, OUT));
 
 await shot('previews', async () => {

@@ -2276,6 +2276,7 @@ const ui = (name, fn) => nodeTest(name, { skip: chrome ? false : 'no Chromium fo
     page = await browser.newPage({ viewport: { width: 1400, height: 880 } });
     page.setDefaultTimeout(8000);
     await page.addInitScript(more => { if (!localStorage.getItem('ww.more')) localStorage.setItem('ww.more', more); }, JSON.stringify(Object.fromEntries([sb.projects.alpha, sb.projects.beta].map(k => [k, 1]))));   // every session in the list, not a project's newest three
+    await page.addInitScript(() => { if (!localStorage.getItem('ww.day')) localStorage.setItem('ww.day', '2026-08-01'); });   // a day without a seasonal theme, whenever the tests run
     await page.context().tracing.start({ screenshots: true, snapshots: true });
     await page.goto(svc.address + '#' + sb.sessions.alphaLive);
   }
@@ -2320,10 +2321,6 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   const box = await page.locator('#upd').boundingBox(), foot = await page.locator('.side-foot').boundingBox();
   const list = await page.locator('#list').boundingBox();
   assert.ok(box.y + box.height <= foot.y && list.y + list.height <= box.y, 'the card sits above the footer, below the list');
-  // with a background the list is only as tall as its rows; the card stays at the footer
-  const gap = await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), rows = [...$('list').children]; setBg('side', 'bg', 'hills'); rows.forEach(e => { e.style.display = 'none'; });
-    const g = [document.querySelector('.side').classList.contains('bgside'), r('.side-foot').top - r('#upd').bottom, r('#upd').top - r('#list').bottom]; rows.forEach(e => { e.style.display = ''; }); localStorage.removeItem('ww.bg.side'); renderBgs(); return g; });
-  assert.ok(gap[0] && gap[1] >= 0 && gap[1] < 20 && gap[2] > 100, gap.join());
   // no window around the page (a browser tab), so it updates and then asks for a restart by hand
   await page.click('#upd [data-u=go]');
   await page.waitForSelector('#upd .ut:has-text("Updated")');
@@ -4242,17 +4239,17 @@ ui('window: Home says what is going on: the day by project, what happened since 
   await page.waitForSelector('#spage .pfd[data-p="other"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
   const painted = sel => page.waitForFunction(sel => { const c = document.querySelector(sel); if (!c?.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((v, i) => i % 4 === 3 && v > 0); }, sel);
-  await painted('#hbg canvas');                                                    // the background, Horizon unless you chose another
-  await page.click('#hset'); await page.waitForSelector('#spage [data-bgk="horizon"].on');   // the quiet button beside the Wall: Settings, Look
-  await page.click('#spage [data-bgk="river"]'); await page.waitForSelector('#spage [data-bgk="river"].on');
-  await page.keyboard.press('Escape'); await painted('#hbg canvas');
-  await page.click('#hset'); await page.click('#spage [data-bgk="none"]'); await page.keyboard.press('Escape');
-  await page.waitForSelector('#hbg', { state: 'hidden' });
-  await page.evaluate(() => localStorage.removeItem('ww.bg.home'));
+  await painted('#hbgCv');                                                         // the theme, Nebula unless you chose another
+  await page.click('#hset'); await page.waitForSelector('#spage [data-look="neb"].on');   // the quiet button beside the Wall: Settings, Look
+  await page.click('#spage [data-look="silk"]'); await page.waitForSelector('#spage [data-look="silk"].on');
+  await page.keyboard.press('Escape'); await painted('#hbgCv'); assert.equal(await page.evaluate(() => Scenes.place + Scenes.kind), 'homesilk');
+  await page.click('#hset'); await page.click('#spage [data-look="none"]'); await page.keyboard.press('Escape');
+  await page.waitForFunction(() => $('hbgCv').hidden && !Scenes.on);
+  await page.evaluate(() => localStorage.removeItem('ww.look'));
   await page.click(`#dash .hr[data-sid="${seen}"]`); await page.waitForSelector(`.sess.sel[data-id="${seen}"]`);
   assert.equal(await page.locator('#dash').isHidden(), true);
   assert.equal(await page.locator('#dseg').isHidden(), true);
-  assert.equal(await page.locator('#hbg').isHidden(), true);                         // a conversation starts with a plain background
+  assert.equal(await page.locator('#hbgCv').isHidden(), true);                       // a conversation starts with a plain background
 });
 
 ui('window: Settings, Reports shows when you worked, by day, week or 30 days, per project or profile', async () => {
@@ -4301,25 +4298,71 @@ ui('window: a project shows its three newest quiet sessions, "n more" the rest; 
   }
 });
 
-ui('window: Look sets the theme, and a background for a session and the sidebar with their own motion', async () => {
+ui('window: Look sets light or dark and one theme, behind a session only when asked, and it moves only while that session works', async () => {
   await page.click('.sess >> nth=0'); await page.waitForSelector('.sess.sel');
-  await page.click('#bGear'); await page.click('#stabs [data-st="4"]');
-  await page.click('#spage [data-th="auto"]');
+  const look = async () => { await page.click('#bGear'); await page.click('#stabs [data-st="4"]'); };
+  await look(); await page.click('#spage [data-th="auto"]');
   assert.equal(await page.evaluate(() => localStorage.getItem('ww.theme')), 'auto');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   await page.click('#spage [data-th="dark"]');
-  await page.click('#spage [data-bgp="session"]'); await page.waitForSelector('#spage [data-bgp="session"].on');
-  await page.waitForSelector('#spage [data-bgk="none"].on');                            // calm where you work: none, until you choose
-  assert.equal(await page.locator('#spage [data-bgk="neb"]').count(), 0);               // the scenes are the Wall's
-  await page.click('#spage [data-bgk="leaf"]'); await page.click('#spage [data-bgm="never"]');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#hbg canvas'); assert.equal(await page.locator('#hbg').isHidden(), false);
-  await page.click('#bGear'); await page.click('#stabs [data-st="4"]');
-  await page.click('#spage [data-bgp="side"]'); await page.click('#spage [data-bgk="hills"]'); await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('#sbg canvas')?.width > 0);
-  await page.evaluate(() => { for (const k of ['ww.bg.session', 'ww.motion.session', 'ww.bg.side']) localStorage.removeItem(k); });
-  await page.reload(); await page.waitForSelector('.sess');
-  assert.equal(await page.locator('#sbg').isHidden(), true);
+  assert.deepEqual(await page.locator('#spage [data-look]').evaluateAll(l => l.map(e => e.dataset.look)), ['dawn', 'contour', 'silk', 'mist', 'grid', 'none', 'neb', 'sky', 'pond']);
+  await page.click('#spage [data-look="contour"]'); assert.equal(await page.locator('#hbgCv').isHidden(), true);   // calm where you work, until you ask
+  await page.click('#spage [data-set="lookbehind"]'); await page.waitForSelector('#spage [data-set="lookbehind"].on'); await page.keyboard.press('Escape');
+  await page.waitForFunction(() => Scenes.on && Scenes.place === 'session' && Scenes.kind === 'contour' && $('hbgCv').width > 0);
+  const idleOne = await newSession('a quiet one'); await idle(idleOne); await page.click(`.sess[data-id="${idleOne}"]`); await page.waitForFunction(id => V.sel === id && selSession().status === 'idle', idleOne);
+  await page.waitForTimeout(300); const shot = () => page.evaluate(() => $('hbgCv').toDataURL()), was = await shot(); await page.waitForTimeout(400); assert.ok(await shot() === was);
+  await page.evaluate(() => { for (const k of ['ww.look', 'ww.behind']) localStorage.removeItem(k); });
+  await page.reload(); await page.waitForSelector('.sess'); assert.equal(await page.locator('#hbgCv').isHidden(), true);
+});
+
+ui('window: the backgrounds of before become one theme', async () => {
+  try {
+    await page.evaluate(() => { const L = localStorage; L.removeItem('ww.look'); L.setItem('ww.bg.wall', 'orbits'); L.setItem('ww.bg.session', 'leaf'); L.setItem('ww.bg.side', 'tide'); L.setItem('ww.motion.wall', 'never'); });
+    await page.reload(); await page.waitForSelector('.sess');
+    assert.deepEqual(await page.evaluate(() => [lookOf().kind, lookBehind(), lookMoves(), Object.keys(localStorage).filter(k => /^ww\.(bg|motion|limits)\./.test(k)).length]), ['neb', true, false, 0]);
+    await page.evaluate(() => { localStorage.removeItem('ww.look'); localStorage.setItem('ww.bg.wall', 'pond'); }); await page.reload(); await page.waitForSelector('.sess');
+    assert.equal(await page.evaluate(() => lookOf().kind), 'pond');
+  } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.behind', 'ww.motion', 'ww.limits']) localStorage.removeItem(k); }); await page.reload(); await page.waitForSelector('.sess'); }
+});
+
+ui('window: a seasonal theme comes on its days and leaves, says so on Home, and stays away when you keep your own', async () => {
+  const on = (day, zone) => page.evaluate(([day, zone]) => { const was = Intl.DateTimeFormat, d0 = localStorage.getItem('ww.day'); Intl.DateTimeFormat = () => ({ resolvedOptions: () => ({ timeZone: zone }) }); localStorage.setItem('ww.day', day);
+    try { return season()?.k || ''; } finally { Intl.DateTimeFormat = was; localStorage.setItem('ww.day', d0); } }, [day, zone]);
+  for (const [day, k, all] of [['2026-11-30', ''], ['2026-12-01', 'snow', 1], ['2027-01-06', 'snow', 1], ['2027-01-07', ''], ['2026-04-23', ''], ['2026-04-24', 'belt'], ['2026-05-07', 'belt'], ['2026-05-08', ''], ['2026-06-17', 'jani'], ['2026-06-25', 'jani'], ['2026-06-26', ''],
+    ['2026-10-25', 'hallow', 1], ['2026-11-01', 'hallow', 1], ['2026-11-02', ''], ['2026-11-11', 'belt'], ['2026-11-25', 'belt'], ['2026-11-26', '']]) {
+    assert.equal(await on(day, 'Europe/Riga'), k, day); assert.equal(await on(day, 'Europe/Berlin'), all ? k : '', day + ' elsewhere'); }
+  const day = d => page.evaluate(d => { localStorage.setItem('ww.day', d); renderHome(); }, d), kind = k => page.waitForFunction(k => window.Scenes?.on && Scenes.kind === k, k);
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  try {
+    assert.equal(await page.locator('#dash .hsea').count(), 0);
+    await day('2026-12-24'); await kind('snow'); await page.waitForSelector('#dash .hsea:has-text("Snow is here until 6 January.")');
+    await page.waitForFunction(() => { const c = $('hbgTop'); return !c.hidden && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); });   // it lies on the cards
+    await page.click('#dash [data-seaok]'); await page.waitForSelector('#dash .hsea', { state: 'detached' }); await kind('snow');
+    await page.evaluate(() => localStorage.removeItem('ww.season')); await day('2026-12-24');
+    await page.click('#dash [data-seaoff]'); await page.waitForSelector('#dash .hsea', { state: 'detached' }); await kind('neb');
+    await day('2027-01-02'); await kind('neb');                                           // the same winter
+    await page.click('#hset'); await page.click('#spage [data-look="snow"]'); await page.keyboard.press('Escape'); await kind('snow');   // taken back in Settings
+    await page.click('#hset'); await page.click('#spage [data-look="grid"]'); await page.keyboard.press('Escape'); await kind('grid');
+    await day('2027-12-01'); await kind('snow'); await page.waitForSelector('#dash .hsea');  // and the next one
+    await day('2027-08-01'); await kind('grid'); await page.waitForSelector('#dash .hsea', { state: 'detached' });
+    await page.click('#hset'); await page.waitForSelector('#spage [data-look="grid"].on'); assert.equal(await page.locator('#spage [data-look="snow"]').count(), 0); await page.keyboard.press('Escape');
+  } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.season']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); renderHome(); }); }
+});
+
+ui('window: five quick clicks on the heading open the seasonal themes to choose on any day, five more hide them again', async () => {
+  const knock = async sel => { for (let i = 0; i < 5; i++) await page.click(sel); }, kind = k => page.waitForFunction(k => window.Scenes?.on && Scenes.kind === k, k);
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  try {
+    await page.click('#hset'); await page.click('#spage [data-look="silk"]'); await page.waitForSelector('#spage [data-look="silk"].on');
+    for (let i = 0; i < 4; i++) await page.click('#spage .pgh'); await page.waitForTimeout(800); await page.click('#spage .pgh');   // not quick enough
+    assert.equal(await page.locator('#spage [data-look="jani"]').count(), 0); await page.waitForTimeout(800);
+    await knock('#spage .pgh'); await page.waitForSelector('#spage [data-look="jani"]');
+    assert.deepEqual(await page.locator('#spage [data-look]').evaluateAll(l => l.slice(0, 4).map(e => e.dataset.look)), ['snow', 'belt', 'jani', 'hallow']);
+    await page.click('#spage [data-look="jani"]'); await page.waitForSelector('#spage [data-look="jani"].on'); await kind('jani');
+    await page.reload(); await page.waitForSelector('.sess'); await page.click('#newBtn'); await kind('jani'); assert.equal(await page.locator('#dash .hsea').count(), 0);
+    await toWall(); await kind('jani'); await page.click('[data-wlook]'); await knock('.wllk h2');
+    await page.waitForSelector('.wllk [data-look="jani"]', { state: 'detached' }); await kind('silk'); await page.keyboard.press('Escape'); await offWall();
+  } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.lookWas', 'ww.seasons']) localStorage.removeItem(k); renderHome(); }); }
 });
 
 ui('window: scrolled up, a mark counts the replies that arrive below, and a click lands on the first of them', async () => {
@@ -4705,23 +4748,22 @@ ui('window: the sidebar and the side panel are as wide as you drag their edges; 
 ui('window: Settings finds a setting across its tabs, by other names too, and it is changed where it is found', async () => {
   const find = async q => { await page.fill('#sfQ', q); }, rows = () => page.evaluate(() => [...document.querySelectorAll('#spage .srow')].map(sfName));
   const theme = await page.evaluate(() => themePref()), days = (await state()).prefs?.bypass;
-  await page.evaluate(() => { V.lookEdit = null; openSettings(0); });
+  await page.evaluate(() => openSettings(0));
   try {
     await page.keyboard.press('Control+f'); assert.equal(await page.evaluate(() => document.activeElement.id), 'sfQ');
     assert.equal(await page.locator('#cfBar').isVisible(), false);                          // not the conversation's
-    await page.keyboard.type('sound'); await page.waitForSelector('#spage .sfh:has-text("Look · Wall")');
-    assert.ok((await rows()).includes('Chime') && (await rows()).includes('Scene sounds') && !(await rows()).includes('Theme'));
+    await page.keyboard.type('sound'); await page.waitForSelector('#spage .sfh:has-text("Look")');
+    assert.ok((await rows()).includes('Chime') && (await rows()).includes('Scene sounds') && !(await rows()).includes('Light or dark'));
     assert.equal(await page.locator('#spage mark').first().innerText(), 'sound');
     assert.equal(await page.locator('#stabs [data-st="4"] small').innerText(), '2'); await page.waitForSelector('#stabs [data-st="0"].mut');
-    // the Wall's own, whichever background Look was last on
-    await page.evaluate(() => { V.lookEdit = 'home'; });
     const chime = page.locator('#spage .srow:has-text("Chime") .stog'), on = await chime.evaluate(e => e.classList.contains('on'));
     await chime.click(); await page.waitForFunction(on => [...document.querySelectorAll('#spage .srow')].find(r => sfName(r) === 'Chime').querySelector('.stog').classList.contains('on') !== on, on); await chime.click();
     // other names, more than one word, a choice's name; a word begins where a word begins
     await find('approve'); assert.deepEqual(await rows(), ['Offer Bypass mode']);
     await page.click('#spage [data-set="bypass"]'); await until(async () => (await state()).prefs?.bypass !== days, 'Bypass to change'); assert.equal(await page.inputValue('#sfQ'), 'approve');
     await page.click('#spage [data-set="bypass"]'); await until(async () => !(await state()).prefs?.bypass === !days, 'Bypass to be back');
-    await find('dark MODE'); assert.deepEqual(await rows(), ['Theme']);
+    await find('dark MODE'); assert.deepEqual(await rows(), ['Light or dark']);
+    await find('wallpaper'); assert.deepEqual(await rows(), ['Theme']);
     await find('latvian'); assert.deepEqual(await rows(), ['Language']);
     await find('ypass'); await page.waitForSelector('#spage .pgh:has-text("No settings found")');
     await find('<b>zzz'); await page.waitForSelector('#spage .cap2:has-text("<b>")');
@@ -4732,7 +4774,7 @@ ui('window: Settings finds a setting across its tabs, by other names too, and it
     await find('theme'); await page.keyboard.press('Escape'); assert.equal(await page.inputValue('#sfQ'), ''); assert.equal(await page.isVisible('#sdim'), true);
     await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
     assert.equal(await page.evaluate(() => themePref()), theme);
-  } finally { await page.evaluate(() => { V.lookEdit = null; closeSettings(); }); }
+  } finally { await page.evaluate(() => closeSettings()); }
 });
 
 ui('window: Settings is one size on every tab, Profiles too', async () => {
@@ -4952,7 +4994,7 @@ ui('window: a session that waits is answered on the card its row opens, or revie
 
 const toWall = async () => { if (!await page.locator('#wall').isVisible()) { await page.click('#newBtn'); await page.click('#dseg [data-hv="wall"]'); } await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); };
 const offWall = async () => { await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
-  await page.evaluate(() => { for (const k of ['ww.bg.wall', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.sky', 'ww.pond']) localStorage.removeItem(k); }); };
+  await page.evaluate(() => { for (const k of ['ww.look', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.sky', 'ww.pond']) localStorage.removeItem(k); }); };
 const open = () => page.evaluate(() => WL.panes.map(p => p.id));
 const pane = async id => { await page.waitForFunction(id => WL.panes.find(p => p.id === id)?.ready, id); return page.frames()[(await Promise.all(page.frames().map(f => f.evaluate(id => window !== top && (id === 'new' ? V.isNew : V.sel === id), id).catch(() => false)))).indexOf(true)]; };
 const wide = async f => { const size = page.viewportSize(); await page.setViewportSize({ width: 1440, height: 900 }); try { await f(); } finally { await page.setViewportSize(size); } };
@@ -5189,10 +5231,10 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
     assert.equal(await page.evaluate(() => Scenes.kind), 'neb');
     // the night sky is as dark in the light theme as in the dark one
     const sky = await page.evaluate(() => { const was = themePref(), r = {}; setTheme('light');
-      for (const k of ['neb', 'sky', 'orbits']) { const d = Scenes.thumb(k).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[k] = n / (d.length / 4); }
+      for (const k of ['neb', 'sky', 'silk']) { const d = Scenes.thumb(k).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[k] = n / (d.length / 4); }
       setTheme(was); return r; });
-    assert.ok(sky.neb < 90 && sky.sky < 90 && sky.orbits > 180, JSON.stringify(sky));
-    await page.click('[data-wlook]'); await page.click('[data-wbg="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
+    assert.ok(sky.neb < 90 && sky.sky < 90 && sky.silk > 180, JSON.stringify(sky));
+    await page.click('[data-wlook]'); await page.click('#wlOver [data-look="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
     await page.waitForSelector('.wllk', { state: 'detached' });
     // a line can be taken back
     const drag = async pts => { await page.mouse.move(...pts[0]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
@@ -5206,7 +5248,7 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
     await page.click('[data-wbook]'); await page.waitForSelector(`.wllk.bk .fnd:has-text("${con.n}")`);
     assert.equal(await page.evaluate(() => Scenes.SKY.pts), con.pts); await page.keyboard.press('Escape');
     // the pond's game: played, ended with Esc, scored
-    await page.click('[data-wlook]'); await page.click('[data-wbg="pond"]'); await page.waitForFunction(() => Scenes.kind === 'pond'); await page.keyboard.press('Escape');
+    await page.click('[data-wlook]'); await page.click('#wlOver [data-look="pond"]'); await page.waitForFunction(() => Scenes.kind === 'pond'); await page.keyboard.press('Escape');
     await page.click('[data-wgame]'); await page.click('[data-wbegin]'); await page.waitForFunction(() => Scenes.sc.playing()); await page.waitForSelector('#wlScore');
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !Scenes.sc.playing()); await page.waitForSelector('.wlgame .pts');
     await page.keyboard.press('Escape'); await page.waitForSelector('.wlgame', { state: 'detached' });
@@ -5214,7 +5256,20 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
     await page.click('[data-wlook]'); await page.click('[data-wmotion]'); await page.mouse.move(700, 500); await page.waitForTimeout(200);
     const shot = () => page.evaluate(() => document.getElementById('wlCv').toDataURL()); const a = await shot(); await page.waitForTimeout(300); assert.equal(await shot() === a, true);
     await page.click('[data-wmotion]');
-  } finally { await page.evaluate(() => localStorage.removeItem('ww.motion.wall')); await offWall(); }
+  } finally { await page.evaluate(() => localStorage.removeItem('ww.motion')); await offWall(); }
+}));
+
+ui('window: on the Wall, pointing at a session\'s planet or its card opens the card the sidebar has', () => wide(async () => {
+  await toWall();
+  try {
+    const at = await page.evaluate(() => { for (let y = 60; y < 760; y += 4) for (let x = 10; x < innerWidth - 10; x += 4) { const s = Scenes.sc.at(x, y)?.s; if (s) return [x, y, s.sid]; } });
+    assert.ok(at); await page.mouse.move(at[0], at[1]); await page.waitForSelector('#scard:not([hidden])'); assert.equal(await page.locator('#wlTip').isVisible(), false);
+    assert.ok(await page.evaluate(() => A.sessions.some(s => s.id === $('scard').dataset.sid)));
+    await page.mouse.move(720, 700); await page.waitForSelector('#scard', { state: 'hidden' });
+    const c = page.locator('#wlDock .wlcard[data-id]').first(), id = await c.getAttribute('data-id'); await c.hover(); await page.waitForSelector(`#scard[data-sid="${id}"]:not([hidden])`);
+    const [card, dock] = [await page.locator('#scard').boundingBox(), await c.boundingBox()]; assert.ok(card.y + card.height <= dock.y);
+    await page.mouse.move(720, 400); await page.waitForSelector('#scard', { state: 'hidden' });
+  } finally { await offWall(); }
 }));
 
 test('sandbox containment', () => {

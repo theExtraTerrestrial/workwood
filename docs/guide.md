@@ -42,9 +42,12 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   this month. "Time" shows when you worked, per project or per profile: a day or a week as stretches of work you
   can step back through, or the last 30 days as a heatmap of your messages, where a day opens that day. Home opens
   with what it showed last time and updates it in place; only the very first time does it draw placeholders. A
-  profile's row opens its settings. Behind Home runs a slow background (Aurora, Caustics, Orbits or
-  Constellation, or none) in the colours of your projects, livelier while an agent works and warm when the
-  profile for the next session is near a limit; the button beside the view switch picks it (Settings, Home).
+  profile's row opens its settings. One theme is behind Home and
+  the Wall, chosen with the button beside the view switch or in Settings, Look: Dawn, Contour, Silk, Mist and
+  Grid are calm, Plain is nothing at all, and Nebula, Constellation and Pond have your sessions in them. On the
+  Wall it answers your pointer. Sessions stay plain unless you turn on "Behind sessions", and near a limit a
+  soft light rises from the lower edge. A few times a year another theme may come by for some days; Home says
+  so, and lets you keep your own.
 - Under the message box: the profile the conversation runs on, its 5-hour or 7-day limit once that
   is 80% used (or both all the time: "Always show limits", in the profile menu and in Settings, Sessions), then model and effort, and how full the context is. Pressing the
   profile continues the conversation on another one from your next message.

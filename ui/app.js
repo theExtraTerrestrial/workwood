@@ -396,7 +396,7 @@ function md(src){
 
 /* ---------- nine dots: what a session is doing, as a shape ----------
    <ww-dots st="work|wait|done" k="session" s="14">. Working, they keep forming up in new shapes with a pause between;
-   a square is "needs you", a ring "finished". Design: design/round143.html.
+   a square is "needs you", a ring "finished". Design: design/round128.html.
    Marks with the same `k` are one session seen in several places: they share a player, and a list drawn anew finds it
    where it was. Those seen working from the start move as one, so a full sidebar stays calm and costs one calculation. */
 const Dots=(()=>{
@@ -528,7 +528,7 @@ addEventListener('pointerup',e=>{const p=PRESS.down;PRESS.down=null;
     if(same)c.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,detail:1,clientX:e.clientX,clientY:e.clientY,ctrlKey:e.ctrlKey,metaKey:e.metaKey,shiftKey:e.shiftKey,altKey:e.altKey}))})},true);
 
 let drawing=false;
-function renderList(){if(PANE)return;drawing=true;try{drawList()}finally{drawing=false}renderBgs()
+function renderList(){if(PANE)return renderBgs();drawing=true;try{drawList()}finally{drawing=false}renderBgs()
   const r=$('renIn');if(r){r.value=V.renameText;r.focus();r.setSelectionRange(V.caret,V.caret)}}
 // Two parts: "Needs you" on top, the longest waiting first so a new one joins at the bottom and nothing moves; then each
 // project in its own place (the service keeps the order; drag a heading to change it). Design: design/round93.html.
@@ -632,10 +632,10 @@ function renderFoot(){
   el.dataset.tip=`5 hours ${p.h5==null?'not read yet':p.h5+'%'} · 7 days ${p.d7==null?'not read yet':p.d7+'%'}`;el.dataset.tipD='Opens the profiles.'}
 $('fLim').onclick=()=>{hideTip();openSettings(STABS.indexOf('Profiles'))};
 
-// The card beside a session you point at, in the sidebar or on Home: what it said or wants, where it works, and what is not
+// The card beside a session you point at, in the sidebar, on Home or the Wall: what it said or wants, where it works, and what is not
 // committed there. A command, or one question with a few answers, is answered right here.
-const CARD={id:null,on:0,off:0};
-function cardOff(){clearTimeout(CARD.on);clearTimeout(CARD.off);if(!CARD.id)return;CARD.id=null;$('scard').hidden=true}
+const CARD={id:null,want:null,on:0,off:0};
+function cardOff(){clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.want=null;if(!CARD.id)return;CARD.id=null;$('scard').hidden=true}
 function cardPaint(){
   const s=A.sessions.find(x=>x.id===CARD.id);if(!s)return cardOff();
   const [a,acts]=askBits(s,true),w=H.d?.words?.[s.id],u=(H.d?.uncommitted||[]).find(u=>u.sessionId===s.id||(treeOf(s)?u.worktree===treeOf(s)&&u.root===s.root:u.cwd===s.top)),t=treeOf(s);
@@ -647,17 +647,18 @@ function cardOn(id,el){
   if(PHONE||V.renaming||V.menuFor||V.dragP)return;CARD.id=id;hideTip();if(!(Date.now()-H.at<60000))loadHome();cardPaint();if(!CARD.id)return;
   const c=$('scard'),b=el.getBoundingClientRect();c.hidden=false;
   const x=b.right+10+c.offsetWidth<=innerWidth-8?b.right+10:Math.max(8,b.left-c.offsetWidth-10);
+  if(el.classList?.contains('wlcard')){c.style.left=Math.max(8,Math.min(b.left,innerWidth-c.offsetWidth-8))+'px';c.style.top=Math.max(8,b.top-c.offsetHeight-8)+'px';return}
   c.style.left=x+'px';c.style.top=Math.max(8,Math.min(b.top,innerHeight-c.offsetHeight-8))+'px'}
-{const at=e=>{const el=e.target.closest?.('.sess[data-id]:not(.ren),.hr[data-sid]');return el&&[el.dataset.id||el.dataset.sid,el]};
-  for(const el of [$('list'),$('cfly'),$('dash')]){
+{const at=e=>{const el=e.target.closest?.('.sess[data-id]:not(.ren),.hr[data-sid],.wlcard[data-id]');return el&&[el.dataset.id||el.dataset.sid,el]};
+  for(const el of [$('list'),$('cfly'),$('dash'),$('wlDock')]){
     el.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||e.buttons)return;const h=at(e);clearTimeout(CARD.on);
       if(!h||e.target.closest('.sact,[data-tip]')){if(CARD.id)CARD.off=setTimeout(cardOff,120);return}
-      clearTimeout(CARD.off);if(CARD.id===h[0])return;CARD.on=setTimeout(()=>{const now=[...document.querySelectorAll(`.sess[data-id="${h[0]}"],.hr[data-sid="${h[0]}"]`)].find(x=>x.matches(':hover'));if(now)cardOn(h[0],now)},CARD.id?60:450)});
+      clearTimeout(CARD.off);if(CARD.id===h[0])return;CARD.on=setTimeout(()=>{const now=[...document.querySelectorAll(`.sess[data-id="${h[0]}"],.hr[data-sid="${h[0]}"],.wlcard[data-id="${h[0]}"]`)].find(x=>x.matches(':hover'));if(now)cardOn(h[0],now)},CARD.id?60:450)});
     el.addEventListener('pointerleave',()=>{clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.off=setTimeout(cardOff,160)})}
   $('scard').addEventListener('pointerenter',()=>{clearTimeout(CARD.off);clearTimeout(CARD.on)});$('scard').addEventListener('pointerleave',()=>{CARD.off=setTimeout(cardOff,160)});
   $('list').addEventListener('scroll',cardOff,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')cardOff()});
   $('scard').onclick=e=>{const s=A.sessions.find(x=>x.id===CARD.id);if(!s)return;const b=e.target.closest('[data-nact],[data-nopt]');
-    if(b){answerHere(s,b).finally(cardOff);cardPaint()}else if(e.target.closest('[data-nopen]')){cardOff();openSession(s.id)}}}
+    if(b){answerHere(s,b).finally(cardOff);cardPaint()}else if(e.target.closest('[data-nopen]')){cardOff();inWall()?wallShow(s.id):openSession(s.id)}}}
 
 /* ---------- session actions: rename, open elsewhere, archive, delete ---------- */
 function openMenu(id,x,y){
@@ -2537,34 +2538,32 @@ function speechRow(){
 }
 // Look: the theme, and a background for the Wall, Home, a session and the sidebar.
 const lookSeg=(items,cur,attr)=>`<div class="lseg">${items.map(([v,n])=>`<button data-${attr}="${v}" class="${v===cur?'on':''}">${n}</button>`).join('')}</div>`;
-const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Theme${th==='auto'?'<small>Follows your system.</small>':''}</span>${lookSeg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>`};
-function lookRows(ed){
-  const b=bgOf(ed),k=b.kind,who=ed==='session'?'this session':'an agent',pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`;
-  return ed==='wall'?`<div class="srow"><span>Motion<small>${b.motion==='never'?'Holds still.':'It holds still when this window is hidden.'}</small></span>${sw('wallmotion',b.motion!=='never')}</div>
-    <div class="srow"><span>Clock<small>Shown while no session is open there.</small></span>${sw('wallclock',pref('ww.wallclock')!=='never')}</div>
-    <div class="srow"><span>Chime<small>A soft one, when a session needs you while the Wall shows.</small></span>${sw('wallchime',pref('ww.wallchime')!=='off')}</div>
-    <div class="srow"><span>Scene sounds<small>Notes as you play with the background.</small></span>${sw('wallsound',pref('ww.wallsound')==='on')}</div>`
-    :`<div class="srow lstack ${k==='none'?'off':''}"><span>Motion<small>${k==='none'?'Nothing to move.':b.motion==='working'?`Only while ${who} works, then it comes to rest.`:b.motion==='always'?'Slowly, all the time.':'Holds still.'}</small></span>${lookSeg([['always','Always'],['working','While working'],['never','Never']],b.motion,'bgm')}</div>
-    <div class="srow"><span>Warn at limits<small>Warm near ${ed==='session'?'this session’s':'a'} limit, red at it. Even when still or None.</small></span>${sw('bglim',b.limits)}</div>`}
+const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Light or dark${th==='auto'?'<small>Follows your system.</small>':''}</span>${lookSeg([['dark','Dark'],['light','Light'],['auto','Auto']],th,'th')}</div>`};
+function lookRows(){
+  const pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`,row=(k,n,say,on)=>`<div class="srow"><span>${n}<small>${say}</small></span>${sw(k,on)}</div>`;
+  return row('lookmotion','Motion',lookMoves()?'Slow, and it rests while this window is hidden.':'The theme holds still.',lookMoves())
+    +row('lookbehind','Behind sessions','The theme in the margins of a session. It moves only while that session works.',lookBehind())
+    +row('looklimits','Warn at limits','A soft light at the lower edge: amber from 80%, red at the limit.',lookLimits())
+    +row('wallclock','Clock on the Wall','Shown while no session is open there.',pref('ww.wallclock')!=='never')
+    +row('wallchime','Chime','A soft one, when a session needs you while the Wall shows.',pref('ww.wallchime')!=='off')
+    +row('wallsound','Scene sounds','Notes as you play with the theme on the Wall.',pref('ww.wallsound')==='on')}
 function renderLook(pg){
-  const ed=V.lookEdit||'wall',b=bgOf(ed),k=b.kind,th=themePref(),wl=ed==='wall',pref=k=>localStorage.getItem(k);
-  const key=[ed,k,b.motion,b.limits,th,root.dataset.theme,pref('ww.wallclock'),pref('ww.wallsound'),pref('ww.wallchime')].join('|');
-  if(pg.dataset.look===key&&pg.querySelector('.hbgs'))return;
-  pg.dataset.look=key;
-  pg.innerHTML=`<div class="pgh">Look</div>
+  const {kind:k,sea}=lookOf(),pref=k=>localStorage.getItem(k);
+  const key=[k,sea?.key,themePref(),root.dataset.theme,...['ww.motion','ww.behind','ww.limits','ww.wallclock','ww.wallsound','ww.wallchime','ww.seasons'].map(pref)].join('|');
+  if(pg.dataset.lkey===key&&pg.querySelector('.hbgs'))return;
+  pg.dataset.lkey=key;
+  pg.innerHTML=`<div class="pgh" data-knock>Look</div>
     ${lookTheme()}
-    <div class="lgrp lhead"><span>Background</span>${lookSeg(BGPLACES,ed,'bgp')}</div>
-    <div class="setcd lbg"><div class="hbgs">${BGKINDS[ed].map(([v,n])=>`<button class="hbgt ${v===k?'on':''}" data-bgk="${v}"><span class="bgth" data-bgpv="${v}"></span><b>${n}</b></button>`).join('')}</div><div class="bgsay">${esc(BGSAY[k]||'')}</div></div>
-    `+lookRows(ed);
+    <div class="setcd lbg">${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="hbgs">${l.map(v=>`<button class="hbgt ${v===k?'on':''}" data-look="${v}" aria-pressed="${v===k}"><span class="bgth" data-bgpv="${v}"></span><b>${LOOKN[v]}</b></button>`).join('')}</div>`).join('')}<div class="bgsay">${esc(LOOKSAY[k])}</div></div>
+    `+lookRows();
   // the small pictures come in where they belong once the scenes are read: building the page anew would take it from under a click
-  if(window.Scenes)lookThumbs(pg,wl);else scenes().then(()=>{if(pg.dataset.look===key)lookThumbs(pg,wl)},()=>{})
+  const pics=()=>{if(pg.dataset.lkey===key){sceneFeed();lookPics(pg,'bgpv')}};
+  if(window.Scenes)pics();else scenes().then(pics,()=>{})
 }
-function lookThumbs(pg,wl){
-  sceneFeed();const s=selSession(),h=hueOf(s?.project||A.projects[0]?.name||'');
-  for(const t of pg.querySelectorAll('[data-bgpv]')){const v=t.dataset.bgpv;if(v==='none'||t.firstChild)continue;const c=document.createElement('canvas');t.append(c);
-    if(wl){const m=Scenes.thumb(v);c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0)}
-    else Scenes.draw(c,v,t.clientWidth,t.clientHeight,20,{h,seed:7,work:true,small:true,pf:0,rows:Object.values(Scenes.projects).slice(0,4).map((p,i)=>({h:p[1],st:i?'idle':'work'}))})}
-}
+// One picture at a time, so that a click is answered in between.
+function lookPics(el,attr){
+  const next=()=>{const t=[...el.querySelectorAll(`[data-${attr}]`)].find(t=>t.dataset[attr]!=='none'&&!t.firstChild);if(!t||!t.isConnected)return;
+    const m=Scenes.thumb(t.dataset[attr]),c=document.createElement('canvas');c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0);t.append(c);setTimeout(next)};next()}
 // Rows that follow one another stand on one card. Called before anything in the page takes the focus: a row that moves loses it.
 function rowCards(pg){
   for(const x of [...pg.querySelectorAll('.srow,.phq')]){if(x.closest('.setcd'))continue;
@@ -2618,16 +2617,16 @@ const SFMORE={'Where sessions run':'windows wsl linux switch side environment','
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
-  'Theme':'dark mode light colour color appearance','Background':'wallpaper scene image colour color appearance','Motion':'animation background still','Clock':'time','Chime':'sound audio','Scene sounds':'audio music','Warn at limits':'usage background',
+  'Light or dark':'mode theme colour color appearance','Theme':'wallpaper background scene image colour color appearance','Motion':'animation background still','Behind sessions':'theme background conversation','Clock on the Wall':'time','Chime':'sound audio','Scene sounds':'audio music','Warn at limits':'usage background',
   'Hours of work':'time stretches usage statistics charts','Workwood':'version update upgrade release','Claude Code':'version update upgrade release','Agent SDK':'version','Speech model':'dictation whisper','Service':'node version'};
 const sfSplit=t=>t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),sfWords=()=>sfSplit($('sfQ').value);
 const sfName=r=>{const s=r.querySelector(':scope>span:first-child,.pfn b');return s?[...s.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join('').trim():r.querySelector('[aria-label]')?.getAttribute('aria-label')||''};
 let sfPhone=false;   // the phone's state was asked for this search
 function sfFill(tab,d){
-  const go=(name,say,btn,ed)=>`<div class="srow"${ed?` data-ed="${ed}"`:''}><span>${name}<small>${say}</small></span><button class="sval" data-sgo="${tab}">${btn}</button></div>`;
+  const go=(name,say,btn)=>`<div class="srow"><span>${name}<small>${say}</small></span><button class="sval" data-sgo="${tab}">${btn}</button></div>`;
   if(tab===1)d.innerHTML=A.profiles.map(profileRow).join('')+(A.plain?'':'<div class="srow"><span>Add a profile<small>Another Claude account, in a folder of its own.</small></span><button class="sval" data-padd>Add</button></div>');
   else if(tab===9)d.innerHTML=go('Hours of work','By day, week or 30 days, per project or profile.','Open');
-  else if(tab===4)d.innerHTML=lookTheme()+BGPLACES.map(([ed,n])=>`<div class="lgrp">${n}</div>`+go('Background',esc(BGKINDS[ed].find(x=>x[0]===bgOf(ed).kind)?.[1]||'None'),'Change',ed)+lookRows(ed).replaceAll('<div class="srow',`<div data-ed="${ed}" class="srow`)).join('');
+  else if(tab===4)d.innerHTML=lookTheme()+go('Theme',esc(LOOKN[lookOf().kind]),'Change')+lookRows();
   else if(tab===7&&!PH){if(!sfPhone){sfPhone=true;api('phone').then(p=>{PH=p;renderSettings()}).catch(()=>{})}}
   else fillTab(tab,d)}
 function renderFind(pg){
@@ -2650,7 +2649,7 @@ function renderFind(pg){
     }}
   const h=document.createElement('div');h.className='pgh';h.textContent=all?plural(all,'setting'):'No settings found';out.prepend(h);
   if(!all){const c=document.createElement('div');c.className='cap2';c.textContent=`Nothing matches “${$('sfQ').value.trim()}”. Try another word, like “sound” or “limit”.`;out.append(c)}
-  delete pg.dataset.look;pg.replaceChildren(out);settingTabs(n)}
+  delete pg.dataset.lkey;pg.replaceChildren(out);settingTabs(n)}
 const sfClear=()=>{$('sfQ').value='';sfPhone=false};
 // From a result to its own tab, where it lights up for a moment.
 function sfOpen(tab,name){
@@ -3017,7 +3016,7 @@ $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettin
 $('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);sfClear();PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
 $('spage').onclick=async e=>{
   if(sfWords().length){
-    const ed=e.target.closest('[data-ed]'),g=e.target.closest('[data-sgo]');if(ed)V.lookEdit=ed.dataset.ed;
+    const g=e.target.closest('[data-sgo]');
     if(g){hideTip();return sfOpen(+g.dataset.sgo,g.dataset.name)}
     if(e.target.closest('[data-psel],[data-padd]')){sfClear();stab=1}   // it opens in Profiles
   }else if(stab===9&&reportClick(e.target))return;
@@ -3030,16 +3029,14 @@ $('spage').onclick=async e=>{
     if(s?.dataset.set==='hearvoice'){raSample();return}
   }catch(err){oops(err.message);return}
   if(e.target.closest('#lgBack')){dropLogin(true);renderSettings();return}
-  const lk=e.target.closest('[data-bgk],[data-bgp],[data-bgm],[data-th]');
-  if(lk){const ed=V.lookEdit||'wall',d=lk.dataset;
-    if(d.th)setTheme(d.th);else if(d.bgp)V.lookEdit=d.bgp;else if(d.bgk)setBg(ed,'bg',d.bgk);else if(d.bgm)setBg(ed,'motion',d.bgm);
-    renderSettings();return}
+  if(e.target.closest('[data-knock]')){if(lookKnock())renderSettings();return}
+  const lk=e.target.closest('[data-look],[data-th]');
+  if(lk){if(lk.dataset.th)setTheme(lk.dataset.th);else setLook(lk.dataset.look);renderSettings();return}
   const dk=e.target.closest('[data-dk]');if(dk){try{A.prefs=await api('settings',{deskKinds:{[dk.dataset.dk]:!deskOn(dk.dataset.dk)}});renderSettings()}catch(err){oops(err.message)}return}
   if(e.target.closest('[data-dktest]')){DESK.notify({kind:'test',title:'Workwood',body:'Notifications on this PC are working. A click brings Workwood to the front.',tag:'test'});return}
   const pcs=e.target.closest('[data-pch],[data-pcm]');if(pcs){try{A.prefs=await api('settings',pcs.dataset.pch?{pcHold:pcs.dataset.pch}:{awayMin:+pcs.dataset.pcm});renderSettings()}catch(err){oops(err.message)}return}
-  if(s?.dataset.set==='wallmotion'){setBg('wall','motion',bgOf('wall').motion==='never'?'always':'never');renderSettings();return}
+  if(s?.dataset.set?.startsWith('look')){lookSet(s.dataset.set.slice(4),!s.classList.contains('on'));renderSettings();return}
   if(s?.dataset.set==='wallclock'||s?.dataset.set==='wallchime'||s?.dataset.set==='wallsound'){const k='ww.'+s.dataset.set,off=s.classList.contains('on');localStorage.setItem(k,s.dataset.set==='wallclock'?(off?'never':'quiet'):off?'off':'on');wallLook();renderSettings();return}
-  if(s?.dataset.set==='bglim'){const ed=V.lookEdit||'wall';setBg(ed,'limits',bgOf(ed).limits?'off':'on');renderSettings();return}
   if(e.target.closest('#lgOpen')&&L?.url){openLink(e,L.url);return}
   if(e.target.closest('#lgCopy')&&L?.url){const b=$('lgCopy');try{await copyText(L.url);b.textContent='Copied'}catch{b.textContent='Select it in the terminal'}setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},1500);return}
   if(l){PE=null;startLogin(l.dataset.login);return}
@@ -4221,8 +4218,8 @@ function renderHome(){
   d.hidden=!on;$('dseg').hidden=$('hset').hidden=!on;$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
   if(!on||inWall()||PHONE&&phScreen()!=='home')return;
   $('dseg').innerHTML=PHONE?'':`<button data-hv="wall" data-tip="Wall" data-tip-d="Sessions side by side, over a scene.">${svg('panes')}Wall</button>`;
-  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
-  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();
+  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(seasonCard()?[['season',seasonCard()]]:[]),...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();window.Scenes?.fit();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
   if(!PHONE&&!PANE&&!document.hidden)newsSeen(true);
@@ -4230,6 +4227,8 @@ function renderHome(){
 $('dseg').onclick=e=>{const b=e.target.closest('[data-hv]');if(!b)return;setHome(b.dataset.hv)};
 $('dash').onclick=async e=>{
   const t=e.target;
+  if(t.closest('[data-seaoff]')){setLook();return}
+  if(t.closest('[data-seaok]')){setLook(season()?.k);return}
   const nw=t.closest('.h-news');if(nw){const b=t.closest('button');if(!b)return;hideTip();const d=b.dataset;
     if(d.u)updAct(d.u);else if(d.c)ccAct(d.c);else if(d.env)envGo(d.env);else if(d.signin){openSettings(1,d.signin);startLogin(d.signin)}return}
   if(t.closest('[data-limrefresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderHome();return}
@@ -4247,22 +4246,46 @@ function reportClick(t){
   else{TV.scale='day';TV.back=+td.dataset.tday}
   hideTip();renderSettings();return true}
 
-// Backgrounds (ui/scenes.js draws them): the Wall's can be played with; Home's, a session's and the sidebar's are quiet,
-// each chosen under Settings, Look and kept in this window. Motion says when one may move (always, only while an agent
-// works, never) and Warn at limits adds a glow near a limit: two settings, so any mix works. The file is read only where
-// there is something to draw: not on a phone, nor in the Wall's panes.
-const BGDEF={home:{kind:'horizon',motion:'always',limits:true},session:{kind:'none',motion:'working',limits:true},side:{kind:'none',motion:'working',limits:false},wall:{kind:'neb',motion:'always',limits:false}};
-const BGPLACES=[['wall','Wall'],['home','Home'],['session','Sessions'],['side','Sidebar']];
-const BGKINDS={wall:[['neb','Nebula'],['sky','Constellation'],['orbits','Orbits'],['pond','Pond'],['none','None']],home:[['horizon','Horizon'],['river','River'],['garden','Garden'],['none','None']],
-  session:[['contour','Contours'],['leaf','Leaf shade'],['silk','Silk'],['none','None']],side:[['tide','Tide'],['hills','Hills'],['weave','Belt'],['none','None']]};
-const BGSAY={neb:'Limits are black holes, projects are systems, sessions planets. Scroll to fly in.',sky:'Projects are figures, sessions their stars. Drag from star to star; some constellations hide among them.',orbits:'Projects are rings, sessions planets. Pull back and let go to launch a comet.',pond:'Sessions are the koi. Click to feed them, or play.',
-  horizon:'Your sunrise and sunset, and tonight’s moon.',river:'Your day: a stream per project, as wide as its work.',garden:'A plant per session. It blooms when the session is done.',contour:'A map of its own for each session.',leaf:'Light through leaves.',silk:'Slow folds in the project’s colours.',tide:'Rises as the 5-hour limit fills.',hills:'Smoke where work goes on, a flag where you’re needed.',weave:'The Lielvārde belt, woven through the day, a new part each day.'};
-const BGFPS={horizon:8,river:14,garden:16,contour:12,leaf:20,silk:12,tide:18,hills:14,weave:14};
-{for(const k of ['ww.hbg','ww.hlive','ww.wall','ww.skylabels'])localStorage.removeItem(k)}
-function bgOf(place){
-  const d=BGDEF[place],k=localStorage.getItem('ww.bg.'+place),m=localStorage.getItem('ww.motion.'+place),l=localStorage.getItem('ww.limits.'+place);
-  return {kind:BGKINDS[place].some(x=>x[0]===k)?k:d.kind,motion:['always','working','never'].includes(m)?m:d.motion,limits:l==null?d.limits:l==='on'}}
-const setBg=(place,what,v)=>{localStorage.setItem(`ww.${what}.${place}`,v);if(place==='wall')wallLook();else renderBgs()};
+// The theme (ui/scenes.js draws it; design/round127.html, round129.html): one choice, seen on the Wall and Home, and behind a
+// session when asked. Kept in this window. A seasonal theme comes by itself on its days and leaves again; choosing another
+// while it is here keeps it away until its next time. Those from Latvia come only where the clock is Latvia's.
+// The file is read only where there is something to draw: not on a phone, nor in the Wall's panes.
+const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Jāņi',belt:'Lielvārde',hallow:'Halloween'};
+const LOOKSAY={dawn:'Soft light that shifts slowly, and leans to your pointer.',contour:'Lines of a map. A low hill rises under your pointer.',silk:'Folds of cloth. They ease as you pass.',mist:'Ridges in fog, with a little depth.',grid:'Fine dots that make room for your pointer. Click for a ripple, or hold to gather them.',none:'No background.',
+  neb:'Limits are black holes, projects are systems, sessions planets. Scroll to fly in, drag to stir the gas.',sky:'Projects are figures, sessions their stars. Drag from star to star; some constellations hide among them.',pond:'Sessions are the koi. Click to feed them, or play.',
+  snow:'Flakes open near your pointer, and snow gathers on what lies still. Brush it off.',jani:'People round the fire, and a couple that leaps over it. Click the fire.',belt:'The Lielvārde belt, a new part each day. Pull it along, or scroll.',hallow:'Point at the moon, click a lantern.'};
+const LOOKS=[['Calm',['dawn','contour','silk','mist','grid','none']],['With your sessions in it',['neb','sky','pond']]];
+// month and day, first and last; 1: only on Latvian time
+const SEASONS=[['snow',1201,106],['belt',424,507,1],['jani',617,625,1],['hallow',1025,1101],['belt',1111,1125,1]];
+const dayNow=()=>new Date(localStorage.getItem('ww.day')||Date.now());   // ww.day: another day, to see a season early
+function season(){
+  const d=dayNow(),n=(d.getMonth()+1)*100+d.getDate(),lv=Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Riga';
+  for(const [k,a,b,own] of SEASONS)if((lv||!own)&&(a<=b?n>=a&&n<=b:n>=a||n<=b))
+    return {k,key:`${k}-${d.getFullYear()-(a>b&&n<=b?1:0)}-${a}`,till:new Date(2026,(b/100|0)-1,b%100).toLocaleDateString('en-GB',{day:'numeric',month:'long'})};
+  return null}
+// Not told anywhere: five quick clicks on the heading over the themes, in Settings or on the Wall, and the seasonal ones can be
+// chosen on any day; five more and they are a secret again, and the everyday theme from before is back.
+const SEASONAL=['snow','belt','jani','hallow'],lookAll=()=>localStorage.getItem('ww.seasons')==='all',KNOCK={n:0,t:0};
+function lookKnock(){
+  const t=performance.now();KNOCK.n=t-KNOCK.t<700?KNOCK.n+1:1;KNOCK.t=t;if(KNOCK.n<5)return false;
+  KNOCK.n=0;if(lookAll())localStorage.removeItem('ww.seasons');else localStorage.setItem('ww.seasons','all');lookNow();return true}
+const seaKept=()=>{try{return JSON.parse(localStorage.getItem('ww.season'))||{}}catch{return {}}};
+function lookOf(){
+  const fits=k=>LOOKS.some(g=>g[1].includes(k))||lookAll()&&SEASONAL.includes(k),base=['ww.look','ww.lookWas'].map(k=>localStorage.getItem(k)).find(fits)||'neb',sea=season(),m=sea&&seaKept(),off=!!m&&m.key===sea.key&&m.off;
+  return {kind:sea&&!off?sea.k:base,base,sea,note:sea&&base!==sea.k&&!(m.key===sea.key&&(m.off||m.seen))}}
+const lookGroups=()=>{const {sea}=lookOf();return [...(sea?[[`Until ${sea.till}`,[sea.k]]]:[]),...(lookAll()?[['Seasonal',SEASONAL.filter(k=>k!==sea?.k)]]:[]),...LOOKS]};
+function setLook(k){
+  const {sea}=lookOf();if(k===sea?.k)localStorage.setItem('ww.season',JSON.stringify({key:sea.key,seen:true}));
+  else{if(k){const was=localStorage.getItem('ww.look');if(SEASONAL.includes(k)&&was&&!SEASONAL.includes(was))localStorage.setItem('ww.lookWas',was);localStorage.setItem('ww.look',k)}if(sea)localStorage.setItem('ww.season',JSON.stringify({key:sea.key,off:true}))}
+  lookNow()}
+const lookMoves=()=>localStorage.getItem('ww.motion')!=='off',lookBehind=()=>localStorage.getItem('ww.behind')==='on',lookLimits=()=>localStorage.getItem('ww.limits')!=='off';
+const lookSet=(what,on)=>{localStorage.setItem('ww.'+what,on?'on':'off');lookNow()};
+const lookNow=()=>{if(WL.on)wallLook();else renderHome()};
+// Before 0.32 the Wall, Home, sessions and the sidebar each had a background of their own: the Wall's is the theme now.
+{const L=localStorage,w=L.getItem('ww.bg.wall'),se=L.getItem('ww.bg.session');
+  if(!L.getItem('ww.look')&&w)L.setItem('ww.look',LOOKN[w]?w:'neb');if(se&&se!=='none'&&!L.getItem('ww.behind'))L.setItem('ww.behind','on');
+  if(L.getItem('ww.motion.wall')==='never')L.setItem('ww.motion','off');if(L.getItem('ww.limits.session')==='off')L.setItem('ww.limits','off');
+  for(const k of ['ww.hbg','ww.hlive','ww.wall','ww.skylabels',...['wall','home','session','side'].flatMap(p=>['bg','motion','limits'].map(x=>`ww.${x}.${p}`))])L.removeItem(k)}
 const inbox=()=>A.sessions.filter(s=>!s.done).sort((a,b)=>b.mts-a.mts);
 let scP=null;
 const scenes=()=>scP||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='scenes.js';s.onload=()=>{sceneInit();ok()};s.onerror=()=>{scP=null;no(new Error('The background could not be read.'))};document.body.append(s)});
@@ -4277,47 +4300,44 @@ function sceneFeed(){
     if(!ps.includes(s.project)){if(ps.length>=most)continue;ps.push(s.project)}
     if((n[s.project]=(n[s.project]||0)+1)>7)continue;
     ss.push({sid:s.id,id:numOf(s.id),p:s.project,t:s.title.length>44?s.title.slice(0,43)+'…':s.title,st:wallSt(s),h:hueOf(s.project),pf:A.profiles.findIndex(p=>p.name===s.profile)})}
-  const t0=dayStart(),now=Date.now()/1000,river={},acts=(H.act?.projects||[]).map(p=>({n:p.name,b:p.blocks.filter(b=>b[1]>t0)})).filter(p=>p.b.length&&ps.includes(p.n)),from=Math.min(t0+8*3600,...acts.map(p=>p.b[0][0])),len=Math.max(now,from+3600)-from;
-  for(const p of acts)river[p.n]=p.b.map(b=>[((Math.max(b[0],t0)+b[1])/2-from)/len,Math.max(.03,(b[1]-Math.max(b[0],t0))/len/1.6),Math.min(1,.45+(b[1]-b[0])/14400)]);
-  Scenes.set({sessions:ss,projects:ps.map(p=>({n:p,l:monogram(p),h:hueOf(p)})),river,
+  Scenes.set({sessions:ss,projects:ps.map(p=>({n:p,l:monogram(p),h:hueOf(p)})),
     profiles:A.profiles.map(p=>({n:p.name,u:lpOut(p)?1:Math.min(1,(p.h5||0)/100),d:Math.min(1,(p.d7||0)/100),h:hueOf(p.name),r:lpOut(p)?(lpBack(p)?'back '+lpBack(p):'at its limit'):p.r5?'resets in '+until(p.r5):''}))})}
 const lpOut=p=>Math.max(p.h5||0,p.d7||0)>=100;
 const lpBack=p=>{const r=p[WIN[(p.d7||0)>=100?'d7':'h5'][1]];return r?clock(r*1000):''};
 
-/* ---- the quiet layers: one behind the page, one behind the sidebar ---- */
-const BGL={hbg:null,sbg:null};let bgT=0,bgAt=0;
-function paintBg(id,place,s){
-  const el=$(id);if(!place){el.hidden=true;BGL[id]=null;return ''}
-  const b=bgOf(place),k=b.kind,mine=place==='session'?[s]:A.sessions,working=mine.some(x=>x?.status==='work');
-  const p=profile(place==='session'?(s.profile||V.run?.profile):V.profile),use=p?Math.max(p.h5||0,p.d7||0):0,warn=!b.limits?'':use>=100?'hot':use>=80?'warm':'';
-  const on=k!=='none';el.hidden=!on&&!warn;if(el.hidden){BGL[id]=null;return ''}
-  if(!el.firstChild)el.innerHTML='<canvas></canvas><span class="glow"></span>';
-  el.firstChild.hidden=!on;el.dataset.bg=k;el.className='hbg '+({home:'athome',session:'insession',side:'inside'}[place])+(warn?' '+warn:'');
-  const st=l=>l.some(x=>x.status==='wait')?'wait':l.some(x=>x.status==='work')?'work':'idle',by=new Map();for(const x of inbox()){if(!by.has(x.project))by.set(x.project,[]);by.get(x.project).push(x)}
-  const o={h:hueOf(place==='session'?s.project:A.projects[0]?.name||''),seed:place==='session'?numOf(s.id):7,work:working,rows:[...by].slice(0,4).map(([p,l])=>({h:hueOf(p),st:st(l)})),pf:A.profiles.findIndex(x=>x===p)};
-  const l=BGL[id]||={t:20,key:''};l.k=on?k:null;l.o=o;l.moves=on&&(b.motion==='always'||b.motion==='working'&&working)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(on&&!window.Scenes)scenes().then(renderBgs,()=>{});else bgTick();
-  return on?k:''}
-function bgDraw(id,dt){
-  const l=BGL[id],el=$(id);if(!l?.k||el.hidden||!window.Scenes)return false;
-  const c=el.firstChild,a=c.clientWidth,b=c.clientHeight;if(a<2||b<2)return false;
-  if(l.moves)l.t+=dt;const key=[l.k,a,b,root.dataset.theme,JSON.stringify(l.o),l.k==='river'||l.k==='garden'?Scenes.sessions.map(s=>s.sid+s.st).join()+(H.actAt||0):'',Math.floor(Date.now()/60000),l.moves?l.t:0].join('|');
-  if(key!==l.key){l.key=key;Scenes.draw(c,l.k,a,b,l.t,l.o)}
-  return l.moves}
-function bgTick(){
-  clearTimeout(bgT);if(document.hidden||inWall())return;
-  const n=performance.now(),dt=Math.min(.25,(n-bgAt)/1000);bgAt=n;
-  const go=['hbg','sbg'].filter(id=>bgDraw(id,dt));bgT=setTimeout(bgTick,go.length?1000/Math.max(...go.map(id=>BGFPS[BGL[id].k]||12)):60000)}   // still: once a minute, for the hour
+/* ---- behind Home and a session ---- */
 function renderBgs(){
-  if(PHONE||PANE)return;
-  const s=selSession(),place=inWall()?null:isHome()?'home':!V.isNew&&s?'session':null;
-  if(window.Scenes&&!inWall())sceneFeed();
-  const k=paintBg('hbg',place,s),k2=paintBg('sbg',inWall()?null:'side',null);
-  $('main').classList.toggle('bgpage',place==='session'&&!!k);document.querySelector('.side').classList.toggle('bgside',!!k2)}
-document.addEventListener('visibilitychange',()=>{if(!PHONE&&!PANE)bgTick()});   // a hidden window holds still
-new ResizeObserver(()=>{if(BGL.hbg||BGL.sbg)bgTick()}).observe($('main'));
-$('hset').onclick=()=>openLook('home');
-const openLook=place=>{V.lookEdit=place;openSettings(STABS.indexOf('Look'))};
+  if(PHONE)return;
+  const s=selSession(),place=inWall()?null:isHome()?'home':!V.isNew&&s?'session':null,{kind}=lookOf(),el=$('hbg'),Sc=window.Scenes;
+  const p=place&&profile(place==='session'?(s.profile||V.run?.profile):V.profile),use=p?Math.max(p.h5||0,p.d7||0):0,warn=!lookLimits()?'':use>=100?'hot':use>=80?'warm':'';
+  const on=!PANE&&kind!=='none'&&(place==='home'||place==='session'&&lookBehind());
+  el.hidden=!on&&!warn;el.className='hbg'+(warn?' '+warn:'');$('hbgCv').hidden=!on;
+  $('main').classList.toggle('bgpage',on&&place==='session');$('main').classList.toggle('nightbg',on&&place==='home'&&['neb','sky','hallow'].includes(kind));
+  if(!on){if(Sc?.on&&Sc.place!=='wall')Sc.stop();return}
+  if(!Sc){scenes().then(renderBgs,()=>{});return}
+  sceneFeed();Sc.opt({quiet:true,moving:lookMoves()&&(place==='home'||s.status==='work')});
+  if(!Sc.on||Sc.place!==place||Sc.kind!==kind)Sc.start({place,el,canvas:$('hbgCv'),top:place==='home'?$('hbgTop'):null,kind})}
+/* What a scene is told of the window: where the cards lie that snow falls on, and where a fire or a lantern may stand. */
+const lookR={};
+function lookRects(place){
+  const o=$(place==='wall'?'wall':'main').getBoundingClientRect(),n={},out=[];
+  for(const e of document.querySelectorAll(place==='wall'?'#wlDock .wlcard,#wlPanes .wlpane,#wlTop .wlpill':'#dash .hcd,#dash .hpf')){const q=e.getBoundingClientRect();if(!q.width||q.top<o.top)continue;
+    const c=e.classList[0],k=e.dataset.id||e.dataset.prof||c+(n[c]=(n[c]||0)+1);out.push({k,id:numOf(k)%97,c,x:q.left-o.left,y:q.top-o.top,w:q.width,h:q.height,r:lookR[c]??=parseFloat(getComputedStyle(e).borderTopLeftRadius)||0})}
+  return out}
+function lookEnv(place,w,h){
+  const R=lookRects(place),i=Math.round;
+  if(place==='session')return {ground:h-40,fs:.6,band:h-150,fire:w-120,over:false,perch:[],moon:[w-90,120,100]};
+  if(place==='home'){const c=R.filter(q=>q.c==='hcd').sort((a,b)=>i(a.y-b.y)||b.x-a.x)[0],end=Math.max(0,...R.map(q=>q.y+q.h)),y=c&&i(c.y),x=c&&i(c.x+c.w);
+    return {ground:h-46,fire:i(w/2),fs:Math.max(.55,Math.min(1.05,i((h-end-60)/12.5)/10)),band:h-150,over:true,moon:[w-90,120,i(Math.min(170,h*.24))],perch:c?[{x:x-96,y:y+4,R:19,f:1,t:-.5},{x:x-48,y:y+4,R:27,f:0,t:-.25}]:[]}}
+  const d=R.filter(q=>q.c==='wlcard'),g=i(d[0]?.y??h-110),o=!!WL.panes.length,ck=$('wlClk'),c=!ck.hidden&&ck.offsetHeight?ck.offsetTop+ck.offsetHeight/2:0,at=(q,u,R,f,t)=>q&&{x:i(q.x+q.w*u),y:g+5,R,f,t},z=d.at(-1);
+  return {ground:o?g-6:g-26,fs:o?.8:1.1,band:i(o?h*.5:g*.56),over:!o,wr:c&&!o?{x:i(w/2),y:i(c),r:i(Math.max(Math.min(124,h*.185),(ck.offsetWidth/2-24)*1.5))}:null,perch:o?[]:[at(d[0],.5,26,2,.5),d.length>2&&at(d.at(-2),.7,30,1,.35),z!==d[0]&&at(z,.72,36,2,-.55),z!==d[0]&&at(z,.34,54,0,-.12)].filter(Boolean)}}
+{let t=0;new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(()=>{if(window.Scenes?.on&&Scenes.place!=='wall')Scenes.resize()},120)}).observe($('main'))}
+$('main').addEventListener('pointermove',e=>{const S=window.Scenes;if(!S?.on||S.place!=='home')return;const r=$('main').getBoundingClientRect();S.brush(e.clientX-r.left,e.clientY-r.top)},{passive:true});
+$('main').addEventListener('pointerleave',()=>window.Scenes?.brush());
+$('scroll').addEventListener('scroll',()=>{if(window.Scenes?.on&&Scenes.place==='home')Scenes.fit()},{passive:true});
+const seasonCard=()=>{const {sea,note}=lookOf();return !note||PHONE?'':`<div class="hcd hsea"><span>${LOOKN[sea.k]} is here until ${sea.till}.</span><button class="hbt" data-seaoff>Keep my usual theme</button><button class="ib" data-seaok aria-label="Close">${svg('x')}</button></div>`};
+$('hset').onclick=()=>openLook();
+const openLook=()=>openSettings(STABS.indexOf('Look'));
 
 /* ---------- the Wall (design/round108.html to round111.html): the whole window, over a scene ----------
    Up to three sessions stand side by side, by the window's width; one more takes the place of the one opened longest ago,
@@ -4334,10 +4354,16 @@ const wallKeep=()=>localStorage.setItem('ww.wallOpen',JSON.stringify({ids:WL.pan
 const tellPane=(p,f)=>{if(p.ready)try{f(p.fr.contentWindow.WW)}catch(e){console.error(e)}};
 function sceneInit(){
   Object.assign(Scenes.host,{open:id=>wallShow(id),prof:n=>openSettings(STABS.indexOf('Profiles'),n),say:wallSay,ui:()=>{wallTop();wallOver()},game:on=>{WL.game=on;wallTop();wallOver()},
-    tip(t,x,y){const e=$('wlTip');e.hidden=!t;if(!t)return;e.innerHTML=`<b>${esc(t.b)}</b><span>${esc(t.s)}</span>`;e.style.left=Math.min(innerWidth-e.offsetWidth-10,x+16)+'px';e.style.top=Math.min(innerHeight-e.offsetHeight-10,y+16)+'px'}});
+    env:lookEnv,rects:lookRects,
+    // a session, wherever a scene shows it, has the same card as in the sidebar; anything else a line
+    tip(t,x,y){const e=$('wlTip');e.hidden=!t||!!t.id;
+      if(t?.id){clearTimeout(CARD.off);if(CARD.id===t.id||CARD.want===t.id)return;CARD.want=t.id;clearTimeout(CARD.on);CARD.on=setTimeout(()=>{CARD.want=null;cardOn(t.id,{getBoundingClientRect:()=>({left:x-12,right:x+12,top:y-20})})},CARD.id?60:280);return}
+      if(CARD.want||CARD.id){CARD.want=null;clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.off=setTimeout(cardOff,160)}
+      if(!t)return;e.innerHTML=`<b>${esc(t.b)}</b><span>${esc(t.s)}</span>`;e.style.left=Math.min(innerWidth-e.offsetWidth-10,x+16)+'px';e.style.top=Math.min(innerHeight-e.offsetHeight-10,y+16)+'px'}});
   Scenes.mount($('wall'),$('wlCv'));
   let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(WL.on){Scenes.resize();renderWall()}},120)})}
-function wallLook(){if(!window.Scenes||!WL.on)return;const b=bgOf('wall');Scenes.opt({moving:b.motion!=='never',sound:localStorage.getItem('ww.wallsound')==='on',quiet:!!WL.panes.length});if(Scenes.kind!==b.kind){WL.book=WL.game=false;Scenes.go(b.kind)}renderWall()}
+const wallOpt=()=>({moving:lookMoves(),sound:localStorage.getItem('ww.wallsound')==='on',quiet:!!WL.panes.length});
+function wallLook(){if(!window.Scenes||!WL.on)return;const {kind}=lookOf();Scenes.opt(wallOpt());if(Scenes.kind!==kind){WL.book=WL.game=false;Scenes.go(kind)}renderWall()}
 // What changed since the last reading: a turn that ended keeps its session marked a minute.
 function nowTrack(){
   const t=performance.now();
@@ -4353,15 +4379,15 @@ function renderWall(){
   const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);
   if(!on){if(WL.on)wallLeave();return}
   if(WL.drag){if(WL.drag.id!=='new'&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
-  if(!WL.on){WL.on=true;clearTimeout(bgT);
+  if(!WL.on){WL.on=true;
     try{const o=JSON.parse(localStorage.getItem('ww.wallOpen')||'{}');for(const id of o.pins||[])WL.pins.add(id);for(const id of (o.ids||[]).slice(-wallSlots()))if(A.sessions.some(s=>s.id===id&&!s.done))wallPut(id)}catch{}
-    scenes().then(()=>{if(!inWall())return;sceneFeed();const b=bgOf('wall');Scenes.opt({quiet:!!WL.panes.length,moving:b.motion!=='never',sound:localStorage.getItem('ww.wallsound')==='on'});Scenes.start(b.kind);renderWall()},e=>wallSay(e.message));
-    WL.t=setInterval(()=>{if(WL.on)renderWall()},20000)}
+    scenes().then(()=>{if(!inWall())return;sceneFeed();Scenes.opt(wallOpt());Scenes.start({place:'wall',el:$('wall'),canvas:$('wlCv'),top:$('wlTopCv'),kind:lookOf().kind});renderWall()},e=>wallSay(e.message));
+    WL.t=setInterval(()=>{if(WL.on)window.Scenes?.on?wallLook():renderWall()},20000)}
   if(window.Scenes)sceneFeed();
-  wallDock();wallPanes();wallTop();wallClock();if(WL.all||WL.look)wallOver()}
+  wallDock();wallTop();wallClock();wallPanes();if(WL.all||WL.look)wallOver()}
 function wallLeave(){
   if(WL.drag){WL.drag=null;wallUnheld()}
-  WL.on=false;WL.order=WL.sig='';clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
+  cardOff();WL.on=false;WL.order=WL.sig='';clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
   WL.big=WL.over=WL.foc=null;WL.all=WL.look=WL.book=WL.game=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
 /* ---- panes ---- */
 function wallPut(id,at){
@@ -4425,7 +4451,7 @@ function wallAim(){
   const k=Math.floor((D.x-$('wlDock').getBoundingClientRect().left-c.offsetLeft+$('wlDock').offsetLeft+4)/(c.offsetWidth+8)),L=rest.filter(p=>p.id!=='new'),i=mine?Math.max(0,Math.min(L.length,k)):k;
   if(i>=0&&i<L.length)put(rest.indexOf(L[i]));else if(mine)put(L.length?rest.indexOf(L.at(-1))+1:0)}
 function wallLift(id,x,y){
-  if(WL.over||WL.drag)return false;hideTip();
+  if(WL.over||WL.drag)return false;hideTip();cardOff();
   const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=WL.book=false;wallOver();wallPanes();
   if(p){p.el.style.setProperty('--l',p.el.offsetLeft+'px');p.el.style.setProperty('--w',p.el.offsetWidth+'px')}   // out of the way it keeps its size, and its place: its header still has the pointer
   const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
@@ -4494,7 +4520,7 @@ function wallTop(){
     +(k==='sky'&&free?`<div class="wlpill"><button class="ib" data-wundo data-tip="Undo last drawing" data-tip-k="Ctrl Z"${sc?.mine?.().length?'':' disabled'}>${svg('undo')}</button><button class="wlt ${WL.book?'on':''}" data-wbook data-tip="Star book">${svg('sparkles')}<b>${Scenes.SKY.book.length}</b><span class="wd">found</span></button></div>`:'')
     +(k==='pond'&&free?`<div class="wlpill">${play?`<span class="wlsc"><b id="wlScore">${sc.score().toLocaleString()}</b><span class="wd"> points</span></span><button class="wlt" data-wstop>End</button>`:`<button class="wlt ${WL.game?'on':''}" data-wgame>${svg('fish')}Play</button>`}</div>`:'')
     +(free?'':`<div class="wlpill"><button class="wlt" data-wnone data-tip="Close all" data-tip-d="They keep running" aria-label="Close all">${svg('x')}<span class="wd">Close all</span></button></div>`)
-    +`<div class="wlpill"><button class="ib" data-wfind data-tip="Find a session" data-tip-k="Ctrl K">${svg('search')}</button><button class="ib ${WL.look?'on':''}" data-wlook data-tip="Background">${svg('image')}</button><button class="ib" data-wset data-tip="Settings">${svg('cog')}</button></div>`;
+    +`<div class="wlpill"><button class="ib" data-wfind data-tip="Find a session" data-tip-k="Ctrl K">${svg('search')}</button><button class="ib ${WL.look?'on':''}" data-wlook data-tip="Theme">${svg('image')}</button><button class="ib" data-wset data-tip="Settings">${svg('cog')}</button></div>`;
   if($('wlTop').dataset.h!==h){$('wlTop').dataset.h=h;$('wlTop').innerHTML=h}}
 function wallClock(){
   const e=$('wlClk'),off=!!WL.panes.length||localStorage.getItem('ww.wallclock')==='never';e.hidden=off;if(off)return;
@@ -4504,7 +4530,7 @@ const wlFish=(c,b='')=>`<svg class="fsh" viewBox="0 0 40 22"><path d="M38 11C32 
 function wallOver(){
   const O=$('wlOver');let h='';const Sc=window.Scenes,free=!WL.panes.length;
   if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
-  else if(WL.look&&Sc){const b=bgOf('wall');h=`<div class="wllk"><h2>Background</h2><div class="wlths">${Sc.KS.map(([k,n])=>`<button data-wbg="${k}" class="${k===b.kind?'on':''}" aria-pressed="${k===b.kind}"><i data-th="${k}"></i>${n}</button>`).join('')}</div><div class="wlr"><span>Motion</span><i class="stog ${b.motion!=='never'?'on':''}" data-wmotion role="switch" aria-checked="${b.motion!=='never'}" tabindex="0"></i></div></div>`}
+  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
   else if(WL.book&&Sc?.kind==='sky'&&free){const H1=Sc.sc.hints(),n=Sc.sc.mine().length,K=Sc.SKY;
     h=`<div class="wllk bk"><h2>Star book</h2><div class="sum"><span><b>${K.book.length}</b>found</span><span><b>${K.pts.toLocaleString()}</b>points</span></div><h3>Hiding tonight</h3>${H1.length?H1.map(c=>`<div class="hn">“${esc(c.hint)}”</div>`).join(''):'<div class="hn">That is all I will say about tonight.</div>'}<div class="ro">${H1.length?`<button class="wlb" data-wblink ${K.pts<10||K.blink?'disabled':''}>Show a star · 10 points</button>`:''}<button class="wlb q" data-wclear ${n?'':'disabled'}>Clear sky</button></div>`
       +(K.book.length?`<div class="fnd">${[...K.book].reverse().map(k=>{const c=Sc.HID[k],q=i=>[(50+c.a[i][0]*26).toFixed(1),(28+c.a[i][1]*26).toFixed(1)];return `<div><svg viewBox="0 0 100 56">${c.e.map(([a,b])=>`<path d="M${q(a)}L${q(b)}"/>`).join('')}${c.a.map((_,i)=>`<circle cx="${q(i)[0]}" cy="${q(i)[1]}" r="2.2"/>`).join('')}</svg>${esc(c.n)}</div>`}).join('')}</div>`:'')+'</div>'}
@@ -4512,9 +4538,10 @@ function wallOver(){
     h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="pts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
   if(O.dataset.h===h&&O.innerHTML)return;O.dataset.h=h;O.innerHTML=h;
-  if(WL.look&&Sc)for(const e of O.querySelectorAll('[data-th]'))if(e.dataset.th!=='none'){const t=Sc.thumb(e.dataset.th),c=document.createElement('canvas');c.width=t.width;c.height=t.height;c.getContext('2d').drawImage(t,0,0);e.append(c)}}
+  if(WL.look&&Sc)lookPics(O,'lkth')}
 function wallSay(t,undo){const y=$('wlSay');y.hidden=false;y.innerHTML=`<span>${esc(t)}</span>${undo?'<button>Undo</button>':''}`;if(undo)y.querySelector('button').onclick=()=>{undo();y.hidden=true};clearTimeout(WL.sayT);WL.sayT=setTimeout(()=>{y.hidden=true},undo||t.length>60?7000:2400)}
 $('wall').addEventListener('click',e=>{
+  cardOff();
   const q=s=>e.target.closest(s),Sc=window.Scenes;let b;hideTip();
   const c=q('.wlcard[data-id]'),an=q('[data-nact]');
   if(c&&an){const s=A.sessions.find(x=>x.id===c.dataset.id);if(s)answerHere(s,an);return}
@@ -4528,8 +4555,9 @@ $('wall').addEventListener('click',e=>{
   if(q('[data-wset]'))return $('bGear').click();
   if(q('[data-wundo]'))return Sc.sc.undo();
   if(q('[data-wstop]'))return Sc.sc.stop();
-  if(b=q('[data-wbg]'))return setBg('wall','bg',b.dataset.wbg);
-  if(q('[data-wmotion]'))return setBg('wall','motion',bgOf('wall').motion==='never'?'always':'never');
+  if(q('[data-knock]'))return void lookKnock();
+  if(b=q('[data-look]'))return setLook(b.dataset.look);
+  if(q('[data-wmotion]'))return lookSet('motion',!lookMoves());
   if(q('[data-wblink]'))return Sc.blink();
   if(q('[data-wclear]')){const back=Sc.clear();return wallSay('Sky cleared',back)}
   if(q('[data-wbegin]')){WL.game=false;return Sc.sc.begin()}
@@ -4721,7 +4749,7 @@ const root=document.documentElement;
 const themePref=()=>{const t=localStorage.getItem('ww.theme');return ['dark','light','auto'].includes(t)?t:'dark'};
 const sysDark=matchMedia('(prefers-color-scheme: dark)');
 const setTheme=t=>{localStorage.setItem('ww.theme',t);if(PHONE)requestAnimationFrame(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor});root.dataset.theme=t==='auto'?(sysDark.matches?'dark':'light'):t;
-  if(T?.term)T.term.options.theme=termTheme();if(!PHONE&&!PANE&&typeof WL!=='undefined'){for(const p of WL.panes)tellPane(p,w=>w.theme());if(window.Scenes&&WL.on)Scenes.go(Scenes.kind);bgTick()}};
+  if(T?.term)T.term.options.theme=termTheme();if(!PHONE&&!PANE&&typeof WL!=='undefined'){for(const p of WL.panes)tellPane(p,w=>w.theme());if(window.Scenes?.on)Scenes.go(Scenes.kind)}};
 sysDark.addEventListener('change',()=>{if(themePref()==='auto'){setTheme('auto');renderSettings()}});
 let gearAt=-1e9;
 // The cog opens Settings itself: on About while an update waits there (the cog's dot), else on General.

@@ -1,4 +1,4 @@
-// Puts the website together in _site/: the page (site/index.html) and, under app/, the app's own page from ui/
+// Puts the website together in _site/: its two pages (site/index.html, site/features.html) and, under app/, the app's own page from ui/
 // with the scripted stand-in for the service (site/demo.js) loaded before it. Nothing in ui/ is changed, so the
 // window on the page is always the app as it is.     npm run site
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const lib = createRequire(import.meta.url);
 const VENDOR = { 'xterm.js': '@xterm/xterm/lib/xterm.js', 'xterm.css': '@xterm/xterm/css/xterm.css', 'addon-fit.js': '@xterm/addon-fit/lib/addon-fit.js' };   // as in service/server.mjs
 
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(app, 'vendor'), { recursive: true });
-for (const f of ['index.html', 'icon.svg']) if (fs.existsSync(path.join(root, 'site', f))) fs.copyFileSync(path.join(root, 'site', f), path.join(out, f));
+for (const f of ['index.html', 'features.html', 'site.css']) if (fs.existsSync(path.join(root, 'site', f))) fs.copyFileSync(path.join(root, 'site', f), path.join(out, f));
 fs.copyFileSync(path.join(root, 'shell', 'icon.svg'), path.join(out, 'icon.svg'));
 for (const f of ['app.js', 'app.css']) fs.copyFileSync(path.join(root, 'ui', f), path.join(app, f));
 for (const [name, from] of Object.entries(VENDOR)) fs.copyFileSync(lib.resolve(from), path.join(app, 'vendor', name));

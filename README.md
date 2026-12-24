@@ -3,13 +3,13 @@
 Run many Claude Code sessions at once. Workwood shows which are working and which are waiting for you:
 an inbox of the work that still needs something, across your Claude accounts.
 
-<picture><source media="(prefers-color-scheme: light)" srcset="site/shots/wall-full-light.jpg"><img src="site/shots/wall-full-dark.jpg" alt="Workwood’s Home, with sessions waiting for an answer"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="site/shots/wall-light.jpg"><img src="site/shots/wall-dark.jpg" alt="The Wall: three sessions side by side, two waiting for an answer"></picture>
 
 ## Features
 
 <table>
 <tr>
-<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="site/shots/wall-light.jpg"><img src="site/shots/wall-dark.jpg" alt="The Wall"></picture><br><b>The Wall</b><br>Answer permissions and short questions from a dock.</td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="site/shots/answer-light.jpg"><img src="site/shots/answer-dark.jpg" alt="Pictures as answers"></picture><br><b>Pictures as answers</b><br>Pick from what the agent made.</td>
 <td width="33%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="site/shots/phones-light.jpg"><img src="site/shots/phones-dark.jpg" alt="On your phone"></picture><br><b>On your phone</b><br>Over your home Wi-Fi, no outside server.</td>
 <td width="33%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="site/shots/read-light.jpg"><img src="site/shots/read-dark.jpg" alt="Read aloud"></picture><br><b>Read aloud</b><br>Answers read to you, on your computer.</td>
 </tr>

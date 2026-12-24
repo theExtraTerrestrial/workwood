@@ -1,7 +1,7 @@
 // The website's stand-in for the Workwood service. The window on the page is the app's own page (ui/),
 // unchanged; this file answers its calls and sends it events the way service/server.mjs does, playing
 // a scripted morning. Nothing here talks to a server. It is loaded before ui/app.js.
-//   ?scene=hero (default) | answer | limit | terminal     which part of the story the window opens on
+//   ?scene=hero (default) | answer | limit     which part of the story the window opens on
 (() => {
   const HOME = '/home/you', WS = HOME + '/workspace';
   const scene = new URLSearchParams(location.search).get('scene') || 'hero';
@@ -23,9 +23,9 @@
     else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
   };
 
-  // Only the basics answer a visitor: opening a session, answering its card, looking at what it made, and the
-  // chat / terminal switch. Everything else (typing, menus, settings, new sessions) is left out of the demo.
-  const OPEN = '.sess, #qcard .qopt, #qcard .qbtn, #qcard [data-act], #qcard button, #cmw button, #vChat, #vTerm';
+  // Only the basics answer a visitor: opening a session, answering its card and looking at
+  // what it made. Everything else (typing, menus, settings, new sessions) is left out of the demo.
+  const OPEN = '.sess, #qcard .qopt, #qcard .qbtn, #qcard [data-act], #qcard button, #cmw button';
   const SHUT = '[data-done], [data-dots], .sact';
   const allowed = t => t instanceof Element && !!t.closest(OPEN) && !t.closest(SHUT);
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'])
@@ -67,7 +67,7 @@
     script: [['say', 'I will build two versions of the header so you can look at both.'], ['tool', read('checkout.html'), 1100], ['tool', write('compact.html'), 1500], ['tool', write('tall.html'), 1500],
       ['work', [page('shop/mockups', 'compact.html'), page('shop/mockups', 'tall.html')]],
       ['ask', { kind: 'question', toolName: 'AskUserQuestion', choices: [], input: { questions: [{ question: 'Which header do you want?', header: 'Header', multiSelect: false,
-        options: [{ label: 'Compact', description: 'One row: logo, steps and the total.' }, { label: 'Tall', description: 'Two rows, with the order summary on top.' }] }] } }],
+        options: [{ label: 'Compact', description: 'One row: logo, steps and the total.', preview: 'mockups/compact.html' }, { label: 'Tall', description: 'Two rows, with the order summary on top.', preview: 'mockups/tall.html' }] }] } }],
       ['tool', edit('checkout.html'), 1700], ['tool', edit('checkout.css'), 1700], ['tool', cmd('Run the checkout tests', 'npm test -- checkout'), 2600],
       ['say', a => `The **${a.toLowerCase()}** header is now in \`checkout.html\`, and all 14 checkout tests pass.`], ['done']] });
   session('parser', 'api', 'Refactor the parser', { age: 90, outside: true });
@@ -227,13 +227,11 @@
       if (press(`.sess[data-id="login"]`)) { await sleep(3200); press([...document.querySelectorAll('#qcard .qbtn')].find(b => b.textContent.includes('Allow this session'))); }
       await until(() => S.get('login').run?.status === 'idle', 12000); await sleep(6000);
     } else if (scene === 'answer') {
-      for (let i = 0; i < 4 && await until(() => option('Tall')); i++) { await sleep(2400); press(option(i % 2 ? 'Compact' : 'Tall')); if (i === 1) { await sleep(1500); press(option('Compact')?.querySelector('.big')); } }
+      for (let i = 0; i < 4 && await until(() => option('Tall')); i++) { await sleep(2400); press(option(i % 2 ? 'Compact' : 'Tall')); }
       await sleep(2600);
     } else if (scene === 'limit') {
       await until(() => el('#qcard .qbtn')); await sleep(4200); press([...document.querySelectorAll('#qcard .qbtn')].find(b => b.textContent.includes('Continue on side')));
       await until(() => S.get('node24').run?.status === 'idle', 15000); await sleep(5000);
-    } else if (scene === 'terminal') {
-      await until(() => el('.me')); await sleep(2200); press('#vTerm'); await sleep(6500); press('#vChat'); await sleep(2500);
     }
     if (!touched) location.reload();   // and round again
   });

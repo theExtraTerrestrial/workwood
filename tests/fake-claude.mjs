@@ -436,6 +436,19 @@ async function turn(prompt, said = prompt, uuid) {
     out({ type: 'assistant', error: 'rate_limit', message: { id: 'm', type: 'message', role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'You have reached your 5-hour limit.' }] }, parent_tool_use_id: null, session_id: sessionId });
     return finish('You have reached your 5-hour limit.', { is_error: true });
   }
+  const scene = process.env.FAKE_CLAUDE_SCENES && JSON.parse(fs.readFileSync(process.env.FAKE_CLAUDE_SCENES, 'utf8'))[prompt.trim()];
+  if (scene) {   // the website's pictures (site/shots.mjs): a turn told step by step, by the message that starts it
+    let n = 0;
+    for (const [kind, a, b, c] of scene) {
+      const id = `toolu_sc${++n}`;
+      if (kind === 'say') text(a);
+      else if (kind === 'write') { const f = path.join(cwd, a); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); say([{ type: 'tool_use', id, name: 'Write', input: { file_path: f, content: b } }]); result(id, 'ok'); }
+      else if (kind === 'tool') { say([{ type: 'tool_use', id, name: a, input: b }]); result(id, c || 'ok'); }
+      else if (kind === 'ask') await ask(a, b, c || []);
+      else if (kind === 'hold') return say([{ type: 'tool_use', id, name: a, input: b }]);   // still at it
+    }
+    return finish('ok');
+  }
   if (/\bBREAK\b/.test(prompt)) {
     out({ type: 'assistant', error: 'server_error', message: { id: 'm', type: 'message', role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 500 Internal server error' }] }, parent_tool_use_id: null, session_id: sessionId });
     return finish('API Error: 500 Internal server error', { is_error: true });

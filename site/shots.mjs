@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, startService, removeSandbox } from '../tests/sandbox.mjs';
 
@@ -34,12 +35,40 @@ const { chromium } = await import('playwright-core');
 const sb = makeSandbox();
 fs.rmSync(path.join(sb.home, '.claude', 'projects'), { recursive: true, force: true });   // not the tests' own sessions
 fs.writeFileSync(sb.agents, '[]');
+{ const P = path.join(sb.home, '.claude-profiles');   // the accounts under names people use
+  for (const [from, to] of [['live', 'work'], ['full', 'personal'], ['other', 'side']]) fs.renameSync(path.join(P, from), path.join(P, to));
+  fs.writeFileSync(path.join(P, '.active_profile'), 'work'); }
 for (const p of ['storefront', 'docs-site', 'billing-api', 'mobile-app']) { sb.projects[p] = path.join(sb.home, 'workspace', p); fs.mkdirSync(sb.projects[p], { recursive: true }); }
 // dictation hears a sentence, a little more of it the longer you speak
 const stt = path.join(sb.root, 'stt.mjs');
 fs.writeFileSync(stt, `const W = 'also make the sort dropdown remember the last choice for each collection'.split(' ');
 export default async audio => W.slice(0, Math.min(W.length, 3 + Math.floor(audio.length / 9000))).join(' ');\n`);
 sb.env.WORKWOOD_STT = stt;
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=You', '-c', 'user.email=you@example.invalid', '-c', 'commit.gpgsign=false', ...args], { env: { ...process.env, HOME: sb.home, GIT_CONFIG_NOSYSTEM: '1' }, stdio: 'ignore' });
+const front = (name, color, line) => `<!doctype html><meta charset=utf-8><title>${name}</title><body style="margin:0;height:100vh;font:600 44px system-ui;display:grid;place-content:center;text-align:center;color:#fff;background:${color}">${name}<small style="font:22px system-ui;opacity:.8">${line}</small>`;
+for (const [p, name, color, line] of [['storefront', 'Fieldgoods', 'linear-gradient(135deg,#b85c38,#d9a066)', 'Autumn collection'], ['docs-site', 'Docs', 'linear-gradient(135deg,#21584d,#4aa58c)', 'Getting started'],
+  ['billing-api', 'Billing', 'linear-gradient(135deg,#3b3566,#7a6fc4)', 'Status: ok'], ['mobile-app', 'Mobile', '#345', 'Preview']]) {
+  const d = sb.projects[p]; fs.writeFileSync(path.join(d, 'index.html'), front(name, color, line)); fs.writeFileSync(path.join(d, '.gitignore'), '.claude/\ndesign/\n');
+  fs.writeFileSync(path.join(d, 'Procfile.dev'), `web: python3 -m http.server $PORT --bind 127.0.0.1\n${p === 'storefront' ? 'worker: sleep 600\n' : ''}`);
+  git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'start');
+}
+const tree = (p, name) => { const d = path.join(sb.projects[p], '.claude', 'worktrees', name); git(sb.projects[p], 'worktree', 'add', '-q', '-b', name, d); return sb.projects[`${p}/${name}`] = d; };
+tree('storefront', 'checkout-v2'); tree('billing-api', 'refunds');
+
+// what the stand-in agent does when it gets one of these messages (tests/fake-claude.mjs plays them)
+const head = (tall) => `<!doctype html><meta charset=utf-8><title>${tall ? 'Tall' : 'Compact'} header</title><style>body{margin:0;font:17px system-ui;background:#f6f4ef;color:#29251f}header{background:#fff;padding:${tall ? '30px 44px 34px' : '18px 44px'};display:flex;${tall ? 'flex-direction:column;gap:26px' : 'align-items:center;justify-content:space-between'}}b{font-size:${tall ? 34 : 24}px}ol{display:flex;gap:12px;list-style:none;margin:0;padding:0}li{padding:9px 18px;border-radius:99px;background:#eee7db}li:first-child{background:#b85c38;color:#fff}.s{display:flex;justify-content:space-between;background:#f3e6d8;border-radius:14px;padding:20px 24px;font-size:20px}main{padding:34px 44px;display:grid;gap:16px}main i{height:62px;border-radius:12px;background:#fff}main i:last-child{width:40%;background:#b85c38}</style><header><b>Fieldgoods</b><ol><li>Address</li><li>Payment</li><li>Review</li></ol>${tall ? '<div class=s><span>3 items, delivered Thursday</span><b style="font-size:20px">€227</b></div>' : '<b style="font-size:20px">€227</b>'}</header><main><i></i><i></i><i></i></main>`;
+const SAY = { header: 'Redesign the checkout header. Make two versions I can compare.', tests: 'Move the orders screen to the new list component and keep the tests green', refund: 'Add partial refunds to the billing API', onboard: 'Write the onboarding guide for new teammates' };
+const scenes = path.join(sb.root, 'scenes.json');
+fs.writeFileSync(scenes, JSON.stringify({
+  [SAY.header]: [['say', 'I will build two versions of the header so you can look at both.'], ['write', 'mockups/compact.html', head(false)], ['write', 'mockups/tall.html', head(true)],
+    ['ask', 'AskUserQuestion', { questions: [{ question: 'Which header do you want?', header: 'Header', multiSelect: false, options: [{ label: 'Compact', description: 'One row: logo, steps and the total.', preview: 'mockups/compact.html' }, { label: 'Tall', description: 'Two rows, with the order summary on top.', preview: 'mockups/tall.html' }] }] }], ['say', 'The header is in.']],
+  [SAY.tests]: [['say', 'The orders screen still uses the old list. I will move it over, then run the tests.'], ['tool', 'Read', { file_path: 'src/screens/Orders.tsx' }], ['tool', 'Edit', { file_path: 'src/screens/Orders.tsx', old_string: 'OldList', new_string: 'List' }],
+    ['say', 'The screen now uses `List`, with pull to refresh and the empty state kept as they were. Running the tests.'], ['hold', 'Bash', { command: 'npm test -- orders', description: 'Run the orders tests' }]],
+  [SAY.refund]: [['say', 'Partial refunds need a new `amount` column on refunds. The model, the endpoint and nine tests are written.'], ['say', 'Next is the migration on the development database.'],
+    ['ask', 'Bash', { command: 'bin/rails db:migrate', description: 'Add the refund amount column' }, [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'bin/rails db:migrate' }], behavior: 'allow', destination: 'localSettings' }]], ['say', 'Migrated.']],
+  [SAY.onboard]: [['say', 'The guide is in `docs/onboarding.md`: the first day, the first week, and who to ask.']],
+}));
+sb.env.FAKE_CLAUDE_SCENES = scenes;
 
 const ACC = { live: '11111111-1111-4111-8111-111111111111', other: '22222222-2222-4222-8222-222222222222' };
 let counter = 0;
@@ -49,7 +78,7 @@ function conv(project, turns, ageSeconds, owner = 'live') {
   const lines = [{ type: 'session-owner', accountUuid: ACC[owner], sessionId: id }];
   let parent = null;
   turns.forEach(([prompt, reply], i) => {
-    const base = { cwd, sessionId: id, timestamp: new Date(Date.now() - (ageSeconds + (turns.length - i) * 240) * 1000).toISOString(), version: '2.1.322', gitBranch: 'main', isSidechain: false, userType: 'external' };
+    const base = { cwd, sessionId: id, timestamp: new Date(Date.now() - (ageSeconds + (turns.length - i) * 240) * 1000).toISOString(), version: '2.1.322', gitBranch: project.split('/')[1] || 'main', isSidechain: false, userType: 'external' };
     lines.push({ ...base, type: 'user', uuid: `${id}-u${i}`, parentUuid: parent, message: { role: 'user', content: prompt } },
       { ...base, type: 'assistant', uuid: `${id}-a${i}`, parentUuid: `${id}-u${i}`, message: { role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: reply }], usage: { input_tokens: 52000 + i * 9000, output_tokens: 1800 } } },
       { ...base, type: 'system', subtype: 'turn_duration', durationMs: 60000 + i * 47000, uuid: `${id}-s${i}` });
@@ -77,7 +106,8 @@ const S = {
   docs: conv('docs-site', [['Write a getting-started page for the CLI', 'The page is at `docs/getting-started.md`. It covers install, first login and the three commands people need on day one.']], 5400),
   billing: conv('billing-api', [['Why do some invoices round to the wrong cent?', 'Taxes were rounded per line and then summed. They now round once on the total, as the tax office expects. I added tests for the three invoices from the bug report.']], 9000, 'other'),
   mobile: conv('mobile-app', [['Add pull to refresh on the orders screen', 'Pull to refresh is in. It reuses the existing orders query and shows the native spinner on both platforms.']], 20000),
-  export: conv('billing-api', [['Add an endpoint to export invoices as CSV', 'GET /invoices/export streams a CSV with one row per invoice line. It takes the same filters as the list endpoint.']], 30000, 'other'),
+  pr: conv('storefront/checkout-v2', [['Make the checkout remember the delivery address', 'The address is saved with the customer and filled in on the next order. All 14 checkout tests pass.\n\nThe pull request is open: https://github.com/fieldgoods/storefront/pull/128']], 3000),
+  export: conv('billing-api/refunds', [['Add an endpoint to export invoices as CSV', 'GET /invoices/export streams a CSV with one row per invoice line. It takes the same filters as the list endpoint.']], 30000, 'other'),
 };
 
 const PORT = 47000 + Math.floor(Math.random() * 900), INNER = PORT + 1000;
@@ -99,12 +129,12 @@ const state = () => new Promise((resolve, reject) => {
 });
 const session = id => call('sessions/' + id).then(r => r.body);
 async function newSession(project, text, title) {
-  const r = await call('sessions', { cwd: sb.projects[project], profile: 'live', text });
+  const r = await call('sessions', { cwd: sb.projects[project], profile: 'work', text, model: 'claude-opus-5-5' });
   if (r.status !== 200) throw new Error(JSON.stringify(r.body));
   await until(async () => (await call(`sessions/${r.body.sessionId}/rename`, { title })).status === 200, 'the session to be saved');
   return r.body.sessionId;
 }
-const open = async id => { await page.click(`.sess[data-id="${id}"]`); await page.waitForFunction(id => V.sel === id && !V.loading, id); };
+const open = async id => { await page.click(`.sess[data-id="${id}"]`); await page.mouse.move(1330, 300); await page.waitForFunction(id => V.sel === id && !V.loading, id); };
 // the sandbox's folder reads as ~ in a hover note's path
 const tidy = p => p.evaluate(h => { for (const d of document.querySelectorAll('#tip .dir')) if (d.textContent.includes(h)) d.textContent = d.textContent.split(h).join('~'); }, sb.home);
 
@@ -122,10 +152,10 @@ async function around(p, sels, { pad = 40, ratio = 1.6, min = 0 } = {}) {
   return { x, y, width: w, height: h };
 }
 // Each picture twice, in the dark and the light theme, the same moment.
-async function both(name, clip, p = page) {
+async function both(name, clip, p = page, scale = 'device') {
   for (const t of ['dark', 'light']) {
     await p.evaluate(t => setTheme(t), t); await sleep(700);
-    await p.screenshot({ path: path.join(OUT, `${name}-${t}.jpg`), type: 'jpeg', quality: 86, ...(clip ? { clip: typeof clip === 'function' ? await clip() : clip } : {}) });
+    await p.screenshot({ path: path.join(OUT, `${name}-${t}.jpg`), type: 'jpeg', quality: 86, scale, ...(clip ? { clip: typeof clip === 'function' ? await clip() : clip } : {}) });
   }
   await p.evaluate(() => setTheme('dark'));
   console.log('  ' + name);
@@ -140,13 +170,11 @@ console.log('Taking shots into ' + path.relative(ROOT, OUT));
 
 await shot('previews', async () => {
   await open(S.grid);
-  const link = page.locator('.ai :text("design/product-grid.png")').first();
+  const link = page.locator('.ai :text("design/product-grid.html")').first();
   await link.scrollIntoViewIfNeeded(); await link.click();
-  await page.waitForSelector('#pvw:not([hidden]), #stage img', { state: 'attached' }); await sleep(1200);
+  await page.waitForSelector('#pvw:not([hidden])', { state: 'attached' }); await sleep(1200);
   await both('previews', { x: 560, y: 0, width: 880, height: 550 });
   await page.keyboard.press('Escape'); await sleep(300);
-  await page.locator('.ai :text("design/product-grid.png")').first().hover(); await sleep(1200); await tidy(page);
-  await both('paths', () => around(page, ['.ai :text("design/product-grid.png")', '#tip'], { pad: 30 }));
   await page.mouse.move(1300, 120);
 });
 
@@ -200,6 +228,9 @@ await shot('dictation', async () => {
 });
 
 await shot('phone', async () => {
+  const ask = await newSession('billing-api', SAY.refund, 'Partial refunds');
+  await newSession('mobile-app', SAY.tests, 'New list on the orders screen');
+  await until(async () => (await session(ask)).run?.pending, 'a card');
   await call('phone/on', { on: true });
   // as the Windows window does: it reports the PC's address and keeps the port open, again and again
   await until(async () => { await call('phone/relay', { ips: ['192.168.1.24'], name: 'DESKTOP-HOME', listening: true });
@@ -210,8 +241,10 @@ await shot('phone', async () => {
   try {
     await pp.goto(`https://127.0.0.1:${INNER}/?pair=${code}`);
     await pp.waitForSelector('html.ph[data-pt=home]'); await sleep(1200);
+    const later = pp.getByText('Not now', { exact: true }); if (await later.count()) { await later.click(); await sleep(600); }
+    const strip = pp.locator('[data-padd-later]:visible'); if (await strip.count()) { await strip.first().click(); await sleep(400); }
     await both('phone', null, pp);
-    await pp.click('[data-pt=sessions]'); await pp.click(`.sess[data-id="${S.grid}"]`);
+    await pp.click('#ptabs [data-pt=sessions]'); await pp.click(`.sess[data-id="${S.grid}"]`);
     await pp.waitForSelector('html[data-pt=session]'); await pp.waitForFunction(() => !V.loading && V.items.length); await sleep(1000);
     await both('phone-session', null, pp);
   } finally { await pctx.close(); }
@@ -232,17 +265,66 @@ await shot('phone', async () => {
 });
 
 await shot('wall', async () => {
-  const perm = await newSession('storefront', 'PERMISSION', 'Clear the image cache before the deploy');
-  const q = await newSession('docs-site', 'POINTED', 'Pick a landing page direction');
-  const two = await newSession('mobile-app', 'ASK', 'Plan the onboarding screens');
-  await newSession('billing-api', 'Summarise the refund flow', 'Summarise the refund flow');
-  for (const id of [perm, q, two]) await until(async () => (await session(id)).run?.pending, 'a card');
-  await page.click('#wallBtn'); await page.waitForSelector('#main.wall');
-  await page.waitForSelector(`#now .nc.ask[data-nid="${perm}"]`);
-  await page.mouse.move(900, 600); await sleep(1500);
-  await both('wall-full');                                                            // the README's opening picture
-  const m = await page.locator('#main').boundingBox();
-  await both('wall', { x: m.x, y: m.y + m.height - m.width / 2.6, width: m.width, height: m.width / 2.6 });
+  const q = await newSession('storefront/checkout-v2', SAY.header, 'Checkout header');
+  const run = await newSession('mobile-app', SAY.tests, 'New list on the orders screen');
+  const perm = await newSession('billing-api/refunds', SAY.refund, 'Partial refunds');
+  await newSession('docs-site', SAY.onboard, 'Onboarding guide');
+  for (const id of [q, perm]) await until(async () => (await session(id)).run?.pending, 'a card');
+  await page.setViewportSize({ width: 1720, height: 968 });
+  await page.evaluate(() => localStorage.setItem('ww.look', 'dawn')); await page.reload(); await page.waitForSelector('.sess');
+  await page.click('#wallBtn'); await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind);
+  for (const id of [q, run, perm]) { await page.evaluate(id => wallShow(id), id); await sleep(900); }
+  await page.mouse.move(860, 30); await sleep(2500);
+  await both('wall');
+  await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await sleep(600);
+  for (const look of ['dawn', 'contour', 'mist', 'sky', 'pond']) {
+    await page.evaluate(l => localStorage.setItem('ww.look', l), look); await page.reload(); await page.waitForSelector('.sess');
+    if (!await page.locator('#wall').isVisible()) await page.click('#wallBtn');
+    await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); await page.mouse.move(700, 420); await sleep(1500);
+    await both('theme-' + look, null, page, 'css');
+  }
+  await page.evaluate(() => localStorage.setItem('ww.look', 'sky')); await page.click('#wlTop [data-whome]'); await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+await shot('answer', async () => {
+  const q = await newSession('storefront/checkout-v2', SAY.header, 'Checkout header');
+  await until(async () => (await session(q)).run?.pending, 'a card');
+  await open(q); await page.waitForSelector('#qcard .qopt'); await sleep(1500);
+  await both('answer', { x: 280, y: 0, width: 1160, height: 900 });
+});
+
+await shot('home', async () => {
+  const perm = await newSession('billing-api/refunds', SAY.refund, 'Partial refunds'); await newSession('mobile-app', SAY.tests, 'New list on the orders screen');
+  await until(async () => (await session(perm)).run?.pending, 'a card');
+  await page.evaluate(() => localStorage.setItem('ww.look', 'dawn')); await page.reload(); await page.waitForSelector('.sess');
+  await page.click('#newBtn'); await sleep(2500);
+  await both('home');                                                                 // the README's opening picture
+});
+
+await shot('servers', async () => {
+  await open(S.pr); await sleep(800);
+  for (const top of [sb.projects['storefront/checkout-v2'], sb.projects.storefront, sb.projects['docs-site'], sb.projects['billing-api']])
+    await until(async () => { const r = await call('servers/start', { top }); return r.status === 200 || r.status === 409; }, 'the servers of ' + top, 15000);
+  await page.click('#bServers'); await page.waitForSelector('#srvpg:not([hidden])'); await sleep(6000);
+  await both('servers', { x: 280, y: 0, width: 1160, height: 725 });
+  await page.keyboard.press('Escape');
+});
+
+await shot('place', async () => {   // the worktree and the pull request under the title
+  await open(S.pr); await sleep(1500);
+  await both('place', { x: 280, y: 0, width: 640, height: 400 });
+});
+
+await shot('limits', async () => {
+  await open(S.grid); await page.click('#pProfile'); await page.mouse.move(1330, 300); await sleep(900);
+  await both('limits', { x: 420, y: 340, width: 896, height: 560 });
+  await page.keyboard.press('Escape');
+});
+
+await shot('find', async () => {
+  await open(S.grid); await page.keyboard.press('Control+f'); await sleep(300); await page.keyboard.type('filter'); await sleep(900);
+  await both('find', { x: 440, y: 0, width: 1000, height: 625 });
+  await page.keyboard.press('Escape');
 });
 
 await browser.close(); svc.stop();

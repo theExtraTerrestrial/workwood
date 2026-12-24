@@ -4349,6 +4349,19 @@ ui('window: a seasonal theme comes on its days and leaves, says so on Home, and 
   } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.season']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); renderHome(); }); }
 });
 
+ui('window: the snow on Home\'s cards stays on Home, also with the theme behind sessions', async () => {
+  const lies = () => page.waitForFunction(() => { const c = $('hbgTop'); return !c.hidden && c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); });
+  const home = async () => { await page.click('#newBtn'); await page.waitForSelector('#dash .hcd'); await lies(); }, gone = where => page.waitForFunction(() => !isHome() && $('hbgTop').hidden, null, { timeout: 3000 }).catch(() => assert.fail('snow over ' + where));
+  try {
+    for (const behind of ['off', 'on']) {
+      await page.evaluate(b => { localStorage.setItem('ww.day', '2026-12-24'); localStorage.setItem('ww.behind', b); renderHome(); }, behind);
+      await home(); await page.click('#newSess'); await gone('a new session, behind ' + behind);
+      await home(); await page.locator('.sess').first().click(); await gone('a session, behind ' + behind);
+      await page.click('#newSess'); await gone('a new session after a session, behind ' + behind); }
+    await home();                                                                       // and it is back on Home
+  } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.season', 'ww.behind']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); renderHome(); }); }
+});
+
 ui('window: five quick clicks on the heading open the seasonal themes to choose on any day, five more hide them again', async () => {
   const knock = async sel => { for (let i = 0; i < 5; i++) await page.click(sel); }, kind = k => page.waitForFunction(k => window.Scenes?.on && Scenes.kind === k, k);
   await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');

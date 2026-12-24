@@ -609,9 +609,10 @@ function set(d){
  if(k0!==JSON.stringify(PR)+PF.map(p=>p.n)&&kind!=='pond')go(kind);else if(i0!==S.map(s=>s.sid).join())sc.sync?.();
  for(const s of ch)if(s.st!=='idle')sc.ev(s,s.st==='work');still()}
 /* p: place, el what the scene is in, canvas, top the canvas over the window or null, kind */
-function start(p){if(cv&&cv!==p.canvas)rest();({place}=p);root=p.el;cv=p.canvas;cx0=cv.getContext('2d');top=p.top||null;M.on=M.down=false;on=true;go(p.kind)}
-/* what no longer shows keeps no picture */
-function rest(){if(cv)cv.width=cv.height=0;if(top){top.width=top.height=0;top.hidden=true}}
+function start(p){if(cv&&cv!==p.canvas)rest();else if(top!==p.top)restTop();({place}=p);root=p.el;cv=p.canvas;cx0=cv.getContext('2d');top=p.top||null;M.on=M.down=false;on=true;go(p.kind)}
+/* what no longer shows keeps no picture; Home and a session share a canvas, but only Home has one over its cards */
+function restTop(){if(top){top.width=top.height=0;top.hidden=true}}
+function rest(){if(cv)cv.width=cv.height=0;restTop()}
 function stop(){if(sc?.playing?.())sc.stop();cancelAnimationFrame(raf);raf=0;on=false;sc=null;M.on=M.down=false;kept.clear();rest()}
 return {host,mount,set,start,stop,go,thumb,fit,SKY,GAME,HID,season:k=>!!SEASON[k],
  get on(){return on},get place(){return place},get sc(){return sc},get kind(){return kind},get sessions(){return S},get projects(){return PR},get profiles(){return PF},cost:()=>[...cost],

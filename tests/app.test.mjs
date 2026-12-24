@@ -2365,7 +2365,7 @@ ui('window: shows the inbox by project, the opened conversation, and the limits 
   assert.ok(!readLog(sb).some(l => l.includes(`resume=${sb.sessions.alphaLive}`)), readLog(sb).join('|'));
   await page.waitForSelector('.sess .xb');
   assert.equal(await page.locator('.sess .xb').count(), 1);
-  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] ww-dots[st=work]`).count(), 1);
+  assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .pdot.w`).count(), 1);
 });
 
 ui('window: the message box keeps a draft per session: it never follows you to another session, and comes back with the one it was written in', async () => {
@@ -4825,7 +4825,7 @@ ui('window: the sidebar and the side panel are as wide as you drag their edges; 
     const tag = await page.locator('#rzTag').innerText(); if (!end) await page.mouse.up(); return tag;
   };
   try {
-    // the sidebar: 200–420 px, the strip below 150, back at your width, double-click for 296
+    // the sidebar: 240–420 px, the strip below 180, back at your width, double-click for 296
     assert.equal(await w('.side'), 296);
     assert.equal(await drag('#rszS', 60), '356 px'); assert.equal(await w('.side'), 356);
     assert.equal(await page.locator('#rzTag').isHidden(), true);
@@ -4834,6 +4834,19 @@ ui('window: the sidebar and the side panel are as wide as you drag their edges; 
     assert.equal(await drag('#rszS', -330), 'Strip'); assert.equal(await w('.side'), 56);
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'compact');
     await drag('#rszS', 250); assert.equal(await w('.side'), 306); assert.equal(await page.evaluate(() => localStorage.getItem('ww.side')), 'auto');
+    // at its narrowest everything in it still fits, and one saved narrower than that opens at it
+    assert.equal(await drag('#rszS', -100), '240 px'); assert.equal(await w('.side'), 240);
+    const fits = () => page.evaluate(() => { document.getElementById('pcb').hidden = false; document.getElementById('pcb').className = 'pcb here';
+      const s = document.querySelector('.side'), r = s.getBoundingClientRect().right - 8;
+      return ['bSide', 'newSess', 'bFind', 'bGear'].filter(i => document.getElementById(i).getBoundingClientRect().right > r + 1); });
+    assert.deepEqual(await fits(), []);
+    // the foot leaves out "resets in" where it would be cut off, and says it again with room
+    const foot = () => page.evaluate(() => { fitFoot(); const t = document.querySelector('#fLim small'); return [/ in /.test(t.innerText), t.scrollWidth <= t.clientWidth]; });
+    assert.deepEqual(await foot(), [false, true]);
+    await drag('#rszS', 180); assert.deepEqual(await foot(), [true, true]); await drag('#rszS', -180);
+    assert.equal(await page.locator('#list ww-dots').count(), 0);   // the strip's calm marks here too
+    await page.evaluate(() => localStorage.setItem('ww.sideW', 200)); await page.reload(); await page.waitForSelector('#list .row, #list [data-id]');
+    assert.equal(await w('.side'), 240);
     await page.dblclick('#rszS'); assert.equal(await w('.side'), 296);
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.sideW')), null);
 

@@ -492,8 +492,11 @@ const askLabel=l=>{const m=/^(\d+) question/.exec(l);return m?m[1]+' question'+(
 // Work left running in the background, or servers: how many, for the row's second line and its mark.
 const leftOver=s=>s.status==='idle'?(s.bg||0)+(s.srv||0):0;
 const leftTip=s=>{const n=leftOver(s),k=s.nets?.length||0;return k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`};
+// The sidebar's marks, calmer than the nine dots: one that breathes while a session works, a ring once finished, an amber one that waits for you (design/round135.html). The phone's list keeps the nine.
+const calm=(st,k,z)=>PHONE?dots(st,k,z):`<i class="pdot ${{work:'w',done:'d',wait:'n'}[st]}"></i>`;
+const breathe=el=>{for(const a of el.getAnimations({subtree:true}))if(a.animationName==='pdot')a.startTime=0};   // all as one, and a list drawn anew goes on where it was
 // The mark before a name: working, something still running, or finished and not read yet.
-const markOf=s=>s.status==='work'?dots('work',s.id):leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?dots('done',s.id):'';
+const markOf=s=>s.status==='work'?calm('work',s.id):leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?calm('done',s.id):'';
 const stateOf=s=>s.status==='wait'?`${dots('wait',s.id)}<span class="askl">${esc(askLabel(s.line))}</span>`:s.status==='work'?dots('work',s.id):`${s.unread?dots('done',s.id):''}<time>${ago(s.mts)}</time>`;
 // The prompt cache: kept for a while after each reply (an hour on a subscription), then the next message reads the
 // whole conversation again, at full price against your limits. Settings sets how long; a reply that wrote a shorter
@@ -554,7 +557,7 @@ function sessRow(s){
   const sel=!V.isNew&&!V.page&&s.id===V.sel,need=s.status==='wait';
   if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}"><span class="sm"></span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
   const dft=!sel&&DRAFTS.has(s.id),n=leftOver(s),w=whereOf(s),pin=pinned(s),here=s.outside||s.term;
-  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${dots('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
+  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${calm('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
   return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
@@ -588,19 +591,17 @@ function drawList(){
     const shut=!!V.shut[k],mk=groupMark(k,g);
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
   }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
-  listUp();
+  breathe($('list'));listUp();
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
 }
-const groupMark=(k,g)=>g.list.some(s=>s.status==='work')?dots('work','g:'+k):g.list.some(s=>s.unread)?dots('done','g:'+k):'';
-// The strip's own mark, calmer than the nine dots: one that breathes while a session works, a ring once finished (design/round135.html).
-const stripMark=g=>g.list.some(s=>s.status==='work')?'<i class="pdot w"></i>':g.list.some(s=>s.unread)?'<i class="pdot d"></i>':'';
+const groupMark=(k,g)=>g.list.some(s=>s.status==='work')?calm('work','g:'+k):g.list.some(s=>s.unread)?calm('done','g:'+k):'';
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
   fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
-    `${tile(g.name)}</span>${stripMark(g)}`,0,g.name)).join(''));
-  for(const a of $('list').getAnimations({subtree:true}))if(a.animationName==='pdot')a.startTime=0;   // all breathe as one, and a list drawn anew goes on where it was
+    `${tile(g.name)}</span>${groupMark(k,g)}`,0,g.name)).join(''));
+  breathe($('list'));
   drawFly(need,groups);
 }
 function drawFly(need,groups){
@@ -608,7 +609,7 @@ function drawFly(need,groups){
   const at=[...$('list').querySelectorAll('[data-fly]')].find(b=>b.dataset.fly===V.fly),g=groups.find(x=>x[0]===V.fly)?.[1];if(!at)return flyOff();
   const f=$('cfly'),top=f.scrollTop,plus=V.fly==='need'?'':`<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span>`;
   cardOff();f.innerHTML=`<div class="grp ${V.fly==='need'?'needs':''}" data-flyhead>${V.fly==='need'?svg('need'):tile(g.name,'s')+'</span>'}<b>${V.fly==='need'?'Needs you':esc(g.name)}</b>${plus}</div>`+(V.fly==='need'?need:g.list).map(sessRow).join('');
-  f.hidden=false;const r=at.getBoundingClientRect();f.style.left=r.right+10+'px';f.style.top=Math.max(8,Math.min(r.top-6,innerHeight-f.offsetHeight-8))+'px';f.scrollTop=top}
+  f.hidden=false;breathe(f);const r=at.getBoundingClientRect();f.style.left=r.right+10+'px';f.style.top=Math.max(8,Math.min(r.top-6,innerHeight-f.offsetHeight-8))+'px';f.scrollTop=top}
 function flyOff(){if(!V.fly)return;V.fly=null;$('cfly').hidden=true;$('list').querySelector('.ptile.open')?.classList.remove('open')}
 document.addEventListener('pointerdown',e=>{if(V.fly&&!e.target.closest('#cfly,#smenu,[data-fly]'))flyOff()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')flyOff()});
@@ -649,8 +650,11 @@ function renderFoot(){
   const el=$('fLim'),p=profile(V.isNew?V.profile||A.next:curProfile())||A.profiles[0];el.hidden=!p;if(!p)return;
   const wk=(p.d7||0)>=80&&(p.d7||0)>(p.h5||0),v=wk?p.d7:p.h5,at=wk?p.r7:p.r5,full=v>=100;
   el.className='flim '+lvl(v??0);el.dataset.prof=p.name;
-  el.innerHTML=`<svg class="rg2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/>${v?`<circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${Math.min(100,v)} 100"/>`:''}</svg><span><b>${esc(p.name)}</b><small>${v==null?'Not read yet':`${v}%${wk?' of the week':''}${at?` · ${full?'clears':'resets'} in ${until(at)}`:''}`}</small></span>`;
-  el.dataset.tip=`5 hours ${p.h5==null?'not read yet':p.h5+'%'} · 7 days ${p.d7==null?'not read yet':p.d7+'%'}`;el.dataset.tipD='Opens the profiles.'}
+  el.innerHTML=`<svg class="rg2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/>${v?`<circle cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="${Math.min(100,v)} 100"/>`:''}</svg><span><b>${esc(p.name)}</b><small>${v==null?'Not read yet':`${v}%${wk?' of the week':''}${at?` · <i>${full?'clears':'resets'} in </i>${until(at)}`:''}`}</small></span>`;
+  el.dataset.tip=`5 hours ${p.h5==null?'not read yet':p.h5+'%'} · 7 days ${p.d7==null?'not read yet':p.d7+'%'}`;el.dataset.tipD='Opens the profiles.';fitFoot()}
+// Where "resets in 2h" would be cut off, only the time stays.
+function fitFoot(){const el=$('fLim'),t=el.querySelector('small');if(!t)return;el.classList.remove('brief');el.classList.toggle('brief',t.scrollWidth>t.clientWidth)}
+new ResizeObserver(fitFoot).observe($('fLim'));
 $('fLim').onclick=()=>{hideTip();openSettings(STABS.indexOf('Profiles'))};
 
 // The card beside a session you point at, in the sidebar, on Home or the Wall: what it said or wants, where it works, and what is not
@@ -3138,7 +3142,7 @@ const envGo=id=>{if(id!==ENV.cur)window.workwood.setEnv(id)};
 if(ENV.list.length>1)window.workwood.onEnvStatus?.(now=>{if(JSON.stringify(now||{})===JSON.stringify(ENV.st))return;ENV.st=now||{};renderHome();const e=$('spage').querySelector('[data-envsay]');if(e)e.textContent=envSay()});
 
 /* ---------- sidebar width: full, or a strip of project tiles when room is short or you ask for it ---------- */
-const RZ={side:{min:200,max:420,strip:150,def:296},panel:{min:340,conv:480}};
+const RZ={side:{min:240,max:420,strip:180,def:296,snug:280},panel:{min:340,conv:480}};
 let sideW=+localStorage.getItem('ww.sideW')||0,pwKind='pv',pwCanFull=false,pwLive=0;   // sideW 0: the default; pwKind: pv (a preview) or side; pwLive: the share being dragged
 const pwKey=k=>'ww.panelW.'+k;
 const pwSaved=k=>{const f=+localStorage.getItem(pwKey(k));return f>0&&f<1?f:0};
@@ -3147,7 +3151,8 @@ const pwPx=(rest,f=pwSaved(pwKind))=>f?Math.min(f*rest,Math.max(RZ.panel.min,res
 function applyPw(f=pwLive||pwSaved(pwKind)){   // a redraw mid-drag keeps the width under your hand
   const s=$('split').style;
   if(f)s.setProperty('--pw',`min(${(f*100).toFixed(2)}%, max(${RZ.panel.min}px, calc(100% - ${RZ.panel.conv}px)))`);else s.removeProperty('--pw')}
-function applySw(){const a=document.querySelector('.app').style;if(sideW)a.setProperty('--sw',sideW+'px');else a.removeProperty('--sw')}
+if(sideW)sideW=Math.max(RZ.side.min,sideW);   // one saved when the sidebar could be narrower
+function applySw(){const a=document.querySelector('.app');if(sideW)a.style.setProperty('--sw',sideW+'px');else a.style.removeProperty('--sw');a.classList.toggle('snug',!!sideW&&sideW<RZ.side.snug)}
 let sidePref=localStorage.getItem('ww.side')||'auto';
 const autoCompact=()=>{if(innerWidth<1000)return true;
   if($('panel').hidden||$('split').classList.contains('full'))return false;
@@ -3162,7 +3167,7 @@ $('bSide').onclick=toggleSide;
 addEventListener('resize',fitSide);
 
 /* ---------- widths you set by dragging an edge (design/round85.html) ----------
-   The sidebar: 200–420 px; narrower than 150 it becomes the strip. The panel: a share of the room right of the sidebar,
+   The sidebar: 240–420 px (under 280 the foot leaves out the word Here); narrower than 180 it becomes the strip. The panel: a share of the room right of the sidebar,
    one for previews and one for the outline, Changes, compare and tasks; never under 340 px nor leaving the conversation
    under 480; pulled over the conversation, a preview or compare goes full width. Double-click an edge for its default. */
 function dragEdge(el,move,done){

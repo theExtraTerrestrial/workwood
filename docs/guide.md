@@ -19,8 +19,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K finds any session by its name or project; History, at the
   foot of the sidebar, lists the ones that are done, each with Reopen. The compact sidebar has a
-  bell for what needs you and a tile per project; a click lists the sessions. A dot on a tile breathes
-  slowly while a session there works, and is a ring once one has finished.
+  bell for what needs you and a tile per project; a click lists the sessions. In both, a dot breathes
+  slowly while a session works, and is a ring once it has finished.
   While a session is working in the app, a faint second line under its name says
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made

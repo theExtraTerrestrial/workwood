@@ -406,7 +406,7 @@ function md(src){
 
 /* ---------- nine dots: what a session is doing, as a shape ----------
    <ww-dots st="work|wait|done" k="session" s="14">. Working, they keep forming up in new shapes with a pause between;
-   a square is "needs you", a ring "finished". Design: design/round128.html.
+   a square is "needs you", a tick "finished". Design: design/round128.html.
    Marks with the same `k` are one session seen in several places: they share a player, and a list drawn anew finds it
    where it was. Those seen working from the start move as one, so a full sidebar stays calm and costs one calculation. */
 const Dots=(()=>{
@@ -419,7 +419,7 @@ const Dots=(()=>{
     clover:ring(3,.28,up).flatMap(c=>ring(3,.127,-up).map(p=>[p[0]+c[0],p[1]+c[1]+.04])),
     slant:grid(.26).map(([x,y])=>[x+y*.5,y*1.1]),
     stairs:[2,3,4].flatMap((n,i)=>Array.from({length:n},(_,j)=>[(i-1)*.27,.375-j*.25]))};
-  const REST={wait:grid(.262),done:ring(9,.37,up)},R={work:[.108,.118],wait:[.122,.131],done:[.112,.122]},KEYS=Object.keys(WORK);   // a dot's size, large and small
+  const REST={wait:grid(.262),done:[[-.23,-.23],[-.115,-.115],...Array.from({length:7},(_,i)=>[i*.104,-i*.122])].map(([x,y])=>[x-.2,y+.33])},R={work:[.108,.118],wait:[.122,.131],done:[.074,.098]},KEYS=Object.keys(WORK);   // a dot's size, large and small
   // Three ways to go round: all together, the inner dots against the outer, or one after another. `d` seconds a move, `p` a shape.
   const WAYS={turn:{d:.84,p:1.29,a:[2.35,2.05,2.65]},counter:{d:.84,p:1.29,a:[1.9,2.2,1.6,2.4]},trail:{d:.74,p:1.4,a:[2.35,2.05,2.65]}},LAG=.025;
   const ease=u=>{if(u<=0)return 0;if(u>=1)return 1;const v=u**.86,a=v**2.2,b=(1-v)**2.2;return a/(a+b)};   // arrives exactly, never past its place
@@ -492,7 +492,7 @@ const askLabel=l=>{const m=/^(\d+) question/.exec(l);return m?m[1]+' question'+(
 // Work left running in the background, or servers: how many, for the row's second line and its mark.
 const leftOver=s=>s.status==='idle'?(s.bg||0)+(s.srv||0):0;
 const leftTip=s=>{const n=leftOver(s),k=s.nets?.length||0;return k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`};
-// The sidebar's marks, calmer than the nine dots: one that breathes while a session works, a ring once finished, an amber one that waits for you (design/round135.html). The phone's list keeps the nine.
+// The sidebar's marks, calmer than the nine dots: one that breathes while a session works, a tick once finished, an amber one that waits for you (design/round135.html). The phone's list keeps the nine.
 const calm=(st,k,z)=>PHONE?dots(st,k,z):`<i class="pdot ${{work:'w',done:'d',wait:'n'}[st]}"></i>`;
 const breathe=el=>{for(const a of el.getAnimations({subtree:true}))if(a.animationName==='pdot')a.startTime=0};   // all as one, and a list drawn anew goes on where it was
 // The mark before a name: working, something still running, or finished and not read yet.
@@ -886,18 +886,20 @@ function stepsTime(tools,live){
 // While a turn runs, only its newest step shows its command and output (and any step still running, or failed);
 // the ones before it are a line each, and a click on the line shows or hides the rest. Steps you opened by hand show all.
 let lastStep=null;
+// A command without a description, in plain words (service/gist.mjs). One that waits for you, or was refused, shows itself; one that failed did not do it.
+const gistFor=(x,on)=>!x.gist||x.wait||x.state==='no'?null:on||x.state==='bad'||x.state==='stop'?[x.gist.v,x.gist.w]:[x.gist.p,x.gist.q];
 function stepHtml(x,live,inner){
   const run=live&&!x.state,bgRun=x.state==='bg'&&!x.end&&(live||bgList().some(t=>t.tool===x.id));
   const cls=x.state==='bg'?'bg':run?'run':x.state||'unk';
-  const verb=x.state==='no'?"Didn't run":run||bgRun?x.verb:x.past||x.verb;
+  const gs=gistFor(x,run||bgRun),verb=gs?gs[0]:x.state==='no'?"Didn't run":run||bgRun?x.verb:x.past||x.verb;
   const can=!inner&&!!(x.cmd||x.out),body=V.codeOpen.has(x.id)||!!FD.open?.code.has(x.id)||!V.codeShut.has(x.id)&&(!live||!x.state||x.state==='bad'||x.state==='stop'||x.id===lastStep);
-  const file=(x.group==='read'||x.group==='edit')&&x.what||(inner||can&&!body)&&!x.what&&x.cmd&&x.cmd.split('\n')[0];
+  const file=(x.group==='read'||x.group==='edit')&&x.what||!gs&&(inner||can&&!body)&&!x.what&&x.cmd&&x.cmd.split('\n')[0];
   const tags=[x.wait&&['wait','waiting for you'],x.state==='bad'&&['bad',x.code!=null?'exit '+x.code:x.why||'failed'],
     x.state==='stop'&&['stop','stopped'],x.state==='no'&&['stop','declined'],x.kind&&['n',x.kind],x.nEvents&&['mo',plural(x.nEvents,'event')],x.bg&&x.group!=='monitor'&&['bg','in background']].filter(Boolean);
   const time=x.end&&x.start?`<span class="el ${x.end-x.start>30000?'slow':''}">${sdur(x.end-x.start)}</span>`
     :(run&&!x.wait||bgRun)&&x.start?clockEl(x.start,'go'):'';
   const limit=run&&x.limit?`<span class="stl">stops after ${x.limit%60000?sdur(x.limit):x.limit/60000+'m'}</span>`:'';
-  let h=`<div class="step s-${cls} ${can&&!body?'shut':''}" data-step="${esc(x.id||'')}"><div class="sth"${can?` data-code="${esc(x.id)}" data-on="${body?1:''}" data-tip="${body?'Hide':'Show'} the command"`:''}><b>${esc(verb)}</b>${file?`<span class="stf">${esc(file)}</span>`:x.what?`<span class="std">${esc(x.what)}</span>`:'<span class="std"></span>'}`
+  let h=`<div class="step s-${cls} ${can&&!body?'shut':''}" data-step="${esc(x.id||'')}"><div class="sth"${can?` data-code="${esc(x.id)}" data-on="${body?1:''}" data-tip="${body?'Hide':'Show'} the command"`:''}><b>${esc(verb)}</b>${file?`<span class="stf">${esc(file)}</span>`:gs?`<span class="std stg">${esc(gs[1])}</span>`:x.what?`<span class="std">${esc(x.what)}</span>`:'<span class="std"></span>'}`
     +tags.map(([c,t])=>`<span class="stt ${c}">${t}</span>`).join('')+time+'</div>';
   if(inner)return h+'</div>';                     // an agent's own steps: one line each
   // what you can do with a running command has a line of its own, so what it does can be read
@@ -934,7 +936,7 @@ const helperWaits=x=>helperOn(x)&&(V.run?.pending?.helper?.id===x.id);
 function sign(x,c=''){
   const C=HSIGN[helperNth(x.id)%HSIGN.length],k=Math.ceil(C.length*(helperOn(x)?1-1/(1+(1+helperSteps(x))*.7):1));
   return `<svg class="sgn ${c}" viewBox="0 0 11 11" style="--h:${helperHue(x.id)}" aria-hidden="true">${C.map(([i,j],q)=>[...new Set([[i,j],[j,i]].flatMap(([a,b])=>[[a,b],[-a,b],[a,-b],[-a,-b]]).map(([a,b])=>(a+5)+','+(b+5)))].map(p=>{const [px,py]=p.split(',');return `<rect x="${+px+.06}" y="${+py+.06}" width=".88" height=".88"${q<k?'':' class="f0"'}/>`}).join('')).join('')}</svg>`}
-const stepWords=(s,on)=>{const v=s.state==='no'?"Didn't run":on?s.verb:s.past||s.verb;return (s.what||s.cmd?.split('\n')[0]?v+' '+(s.what||s.cmd.split('\n')[0]):v)};
+const stepWords=(s,on)=>{const g=gistFor(s,on);if(g)return g.join(' ');const v=s.state==='no'?"Didn't run":on?s.verb:s.past||s.verb;return (s.what||s.cmd?.split('\n')[0]?v+' '+(s.what||s.cmd.split('\n')[0]):v)};
 const WANT={Running:'run',Reading:'read',Editing:'edit',Writing:'write','Looking up':'look up',Searching:'search'};
 const wantsWords=s=>`Wants to ${WANT[s.verb]||'use'} ${s.what||s.cmd?.split('\n')[0]||'a tool'}`;
 const firstLine=t=>{const l=plainMd(t||'').split('\n').map(x=>x.trim()).filter(Boolean)[0]||'';return l.length>160?l.slice(0,159)+'…':l};
@@ -1107,7 +1109,7 @@ function turnCost(ix,items=V.items){for(let k=ix;k>=0;k--){const it=items[k];if(
 const costTxt=it=>{const k=V.items.indexOf(it),c=k>=0?turnCost(k):null;return c?.h5>0?` · <span data-tip="This turn took ${c.h5}% of your 5-hour limit"${c.shared?' data-tip-d="Other work on this profile ran at the same time and counts in it too."':''}>${c.h5}% of your 5 hours</span>`:''};
 const sameWatch=(a,b)=>b?.kind==='bg'&&!!b.event&&b.name===a.name&&b.task===a.task;
 // Work left running has ended: a line across, which opens what it did.
-function endedHtml(it){const x=it.tool&&stepById(it.tool),n=it.name||x?.what,st=it.bad?`failed${x?.code!=null?' with exit code '+x.code:''}`:/killed|stopped/.test(it.status||'')?'was stopped':'finished',t=x?.end&&x.start?' · '+sdur(x.end-x.start):'';
+function endedHtml(it){const x=it.tool&&stepById(it.tool),n=it.name||x?.what||(x?.cmd?'Background command':''),st=it.bad?`failed${x?.code!=null?' with exit code '+x.code:''}`:/killed|stopped/.test(it.status||'')?'was stopped':'finished',t=x?.end&&x.start?' · '+sdur(x.end-x.start):'';
   return `<div class="evt ${it.bad?'bad':''}">${x?`<button data-tk="${esc(it.tool)}">`:'<span>'}${svg(it.bad?'alert':st==='finished'?'check':'stop')}<span>${n?`${esc(n)} ${st}${t}`:esc(it.text||'')}</span>${x?'</button>':'</span>'}</div>`}
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
@@ -1931,7 +1933,7 @@ const cfStepText=x=>x.group==='agent'?'':[x.what,x.cmd,x.out,x.report].filter(Bo
 const cfItemText=(it,steps)=>it.kind==='user'?ptSplit(it.text).text:it.kind==='assistant'?plainMd(it.text):it.kind==='tools'&&steps?it.tools.map(cfStepText).join('\n'):'';
 const itemByN=n=>{for(const L of [V.items,...[...V.older.values()].map(o=>o.items)]){const it=L.find(x=>x.n===n);if(it)return it}return null};
 // What the thread shows that is not the conversation: buttons, times, the foot of a turn, the seams of a thread
-const CF_SKIP='button,svg,time,summary,.tfoot,.macts,.stm,.newline,.w1,.seam,.tstub,.stt,.el,.stl,.rwcut,.sys,.hmeta,.loading,.empty,.sth>b,[hidden]';
+const CF_SKIP='button,svg,time,summary,.tfoot,.macts,.stm,.newline,.w1,.seam,.tstub,.stt,.el,.stl,.rwcut,.sys,.hmeta,.loading,.empty,.sth>b,.stg,[hidden]';
 function cfScan(q,steps){
   const out=[],th=$('thread'),w=document.createTreeWalker(th,NodeFilter.SHOW_TEXT);
   // each block's text is joined, so a match may run across the spans in it (a bold word, a lit command)

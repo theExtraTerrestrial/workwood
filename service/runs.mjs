@@ -7,6 +7,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { gistOf } from './gist.mjs';
 import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
 import { toolsFor } from './tools.mjs';
@@ -263,7 +264,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
             if (run.builder.context) run.context = run.builder.context;
             const blocks = m.message.content || [];
             const tool = [...blocks].reverse().find(b => b.type === 'tool_use');
-            if (tool) { const d = describeTool(tool.name, tool.input); run.activity = (d.group === 'agent' && helpersWord()) || (d.what ? `${d.verb} ${d.what}` : d.verb); }
+            if (tool) { const d = describeTool(tool.name, tool.input), g = d.group === 'run' && !tool.input?.description && gistOf(tool.input?.command || ''); run.activity = (d.group === 'agent' && helpersWord()) || (g ? `${g.v} ${g.w}` : d.what ? `${d.verb} ${d.what}` : d.verb); }
             else if (blocks.some(b => b.type === 'text')) run.activity = 'Writing';
             if (run.status === 'working') sayState();
           } else if (m.type === 'assistant') {

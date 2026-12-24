@@ -2676,6 +2676,18 @@ ui('window: background work: a tray over the message box that opens to a row per
   await page.click('#tkS [data-tkx]'); assert.equal(await page.locator('#tkw').isHidden(), true);
 });
 
+test('a command without a description is said in plain words', async () => {
+  const { gistOf } = await import('../service/gist.mjs'), said = c => { const g = gistOf(c); return g && `${g.p} ${g.q}`; };
+  for (const [cmd, want] of [
+    ['cd /home/me/shop; sed -n 1,80p ui/app.js | cut -c1-900; echo ---', 'Read app.js'],
+    ['cd x && grep -nE "endedHtml|sysHtml" ui/app.js | head', 'Searched app.js for “endedHtml”, “sysHtml”'],
+    ["python3 - <<'E'\np='ui/app.css';s=open(p).read()\nopen(p,'w').write(s.replace('rm -rf /','b'))\nE\nnpm test 2>&1 | tail -5", 'Edited app.css, then ran the tests'],
+    ['git add -A && git commit -qm "$(cat <<\'EOF\'\nSay "rm -rf x"; git push (soon\nEOF\n)"', 'Committed the changes'],
+    ['cat notes.md; rm -rf src/old', 'Deleted old'], ['rm -rf $DIR/x', 'Deleted files'], ['X=$(git push origin main 2>&1); echo "$X"', 'Pushed to the remote'],
+    ['node --test tests/a.test.mjs > /tmp/a.log 2>&1', 'Ran the tests in a.test.mjs'], ['terraform apply -auto-approve', 'Ran terraform apply'], ['cd /tmp; echo hi', null], ['', null]]) assert.equal(said(cmd), want, cmd);
+  assert.deepEqual(gistOf('sed -i s/a/b/ a.css; npm test'), { v: 'Editing', w: 'a.css, then running the tests', p: 'Edited', q: 'a.css, then ran the tests' });
+});
+
 ui('window: a script in the background without a description: a short name in the tray, and a drawer that is not all script', async () => {
   const id = await newSession('leave QUIETBG NONAME running'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
@@ -2692,6 +2704,20 @@ ui('window: a script in the background without a description: a short name in th
   await page.click('#tkS [data-bgstop]'); await page.waitForSelector('#tray', { state: 'hidden' });
   assert.equal(await page.locator('#tkS h2').innerText(), 'Background command', 'the same once it is over');
   await page.click('#tkS [data-tkx]');
+  // the line it leaves is one line, without the script; as is one whose step is not known, its script escaped
+  await page.waitForSelector('#thread .evt');
+  assert.equal(await page.locator('#thread .evt').last().evaluate(e => e.querySelector('button>span,span>span').getClientRects().length), 1, 'one line');
+  assert.match(await page.locator('#thread .evt').last().innerText(), /^Background command was stopped/);
+  // its step says in plain words what it does; one that waits for you, or was refused, shows the command itself
+  const { gistOf } = await import('../service/gist.mjs'), cmds = ['cd shop; sed -n 1,80p ui/app.js | cut -c1-900', "grep -nE 'endedHtml|sysHtml' ui/app.js | head", 'sed -i s/a/b/ ui/app.css; npm test', 'git add -A && git commit -qm x'];
+  const rows = await page.evaluate(L => { const el = document.createElement('div'); el.className = 'acts'; el.id = 'gistT'; const x = (o, i) => stepHtml({ id: 'g' + i, group: 'run', verb: 'Running', past: 'Ran', what: '', start: 1, end: 900, state: 'ok', ...o }, true);
+    el.innerHTML = [...L, { ...L[3], state: 'no' }, { ...L[2], state: 'bad', code: 1 }].map(x).join(''); document.getElementById('thread').append(el); return [...el.querySelectorAll('.sth')].map(e => [...e.children].slice(0, 2).map(c => c.textContent).join(' ')); }, cmds.map(cmd => ({ cmd, gist: gistOf(cmd) })));
+  if (process.env.SHOT_ROWS) await page.screenshot({ path: process.env.SHOT_ROWS });
+  await page.evaluate(() => document.getElementById('gistT').remove());
+  assert.deepEqual(rows, ['Read app.js', 'Searched app.js for “endedHtml”, “sysHtml”', 'Edited app.css, then ran the tests', 'Committed the changes', "Didn't run git add -A && git commit -qm x", 'Editing app.css, then running the tests']);
+  const { parseNotification } = await import('../service/transcript.mjs'), said = s => parseNotification(`<task-notification><task-id>t</task-id><status>failed</status><summary>${s}</summary></task-notification>`).summary;
+  assert.equal(said('Background command "set -e\ngit rebase main 2&gt;&amp;1 | tail -1" failed with exit code 1'), 'Background command failed with exit code 1');
+  assert.equal(said('Background command "npm test 2&gt;&amp;1" completed (exit code 0)'), 'Background command "npm test 2>&1" completed (exit code 0)');
 });
 
 ui('window: helpers: a card in the turn with a sign and a bar each, a drawer with all one did, and a permission that says which helper asks', async () => {
@@ -4794,7 +4820,7 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
     assert.equal(await page.locator('#list .sess').count(), 0);
     const tile = page.locator('#list [data-fly$="/beta"]'), n = await page.evaluate(k => A.sessions.filter(s => !s.done && s.status !== 'wait' && s.root === k).length, sb.projects.beta);
     assert.equal(await tile.locator('u').count(), 0);
-    // one calm mark: a dot while a session works, a ring once finished; a list drawn anew does not start it over
+    // one calm mark: a dot while a session works, a tick once finished; a list drawn anew does not start it over
     const marks = await page.evaluate(k => { const l = A.sessions.filter(s => !s.done && s.root === k), was = l.map(s => [s.status, s.unread]), at = () => { renderList(); const t = document.querySelector(`[data-fly="${k}"]`); return [t.querySelector('.pdot')?.className, t.querySelectorAll('ww-dots').length, t.getAnimations({ subtree: true }).map(a => a.startTime).join()]; };
       const set = (st, un) => l.forEach(s => { s.status = st; s.unread = un; }), out = []; set('work', false); out.push(at(), at()); set('idle', true); out.push(at()); set('idle', false); out.push(at());
       l.forEach((s, i) => { [s.status, s.unread] = was[i]; }); renderList(); return out; }, sb.projects.beta);
@@ -5284,7 +5310,7 @@ ui('window: news about no session is on Home with its buttons, and marks Home on
   } finally { await page.evaluate(() => { [updView, ccView, window.workwood, updAct] = window.was; ENV.list = []; ENV.st = {}; closeSettings(); localStorage.removeItem('ww.homeSeen'); render(); }); await page.setViewportSize({ width: 1440, height: 900 }); await toWall(); await offWall(); }
 }));
 
-ui('window: nine dots say what a session does: they go on where they were when a list is drawn anew, and end in a square or a ring', async () => {
+ui('window: nine dots say what a session does: they go on where they were when a list is drawn anew, and end in a square or a tick', async () => {
   const put = st => page.evaluate(st => { let d = document.getElementById('dotsT'); if (!d) { d = document.createElement('div'); d.id = 'dotsT'; document.body.append(d); } d.innerHTML = dots(st, 'test'); }, st);
   const at = () => page.evaluate(() => { const w = Dots.players.get('test').w; return { rest: w.rest, kind: w.kind, dots: w.to.length, end: JSON.stringify([...w.to].sort()) }; });
   const shape = k => page.evaluate(k => JSON.stringify([...Dots.shapes[k]].sort()), k);
@@ -5296,7 +5322,7 @@ ui('window: nine dots say what a session does: they go on where they were when a
     assert.equal((await at()).end, await shape('wait')); assert.equal((await at()).dots, 9);
     await put('done'); await page.waitForFunction(() => { const w = Dots.players.get('test').w; return w.rest && w.kind === 'done'; });
     assert.equal((await at()).end, await shape('done'));
-    // the ring and the square are kept for what they mean
+    // the tick and the square are kept for what they mean
     assert.deepEqual(await page.evaluate(() => Object.keys(Dots.shapes).filter(k => k !== 'wait' && k !== 'done')), ['columns', 'play', 'clover', 'slant', 'stairs']);
     // with less motion asked for, the shapes stand still
     await page.emulateMedia({ reducedMotion: 'reduce' }); await put('work'); await page.waitForTimeout(300);

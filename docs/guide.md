@@ -20,7 +20,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   they are running or waiting. Ctrl+K finds any session by its name or project; History, at the
   foot of the sidebar, lists the ones that are done, each with Reopen. The compact sidebar has a
   bell for what needs you and a tile per project; a click lists the sessions. In both, a dot breathes
-  slowly while a session works, and is a ring once it has finished.
+  slowly while a session works, and is a tick once it has finished.
   While a session is working in the app, a faint second line under its name says
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made
@@ -171,6 +171,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the earlier ones left running. The one before shows above, dimmed; older ones wait behind a line. The outline groups the
   turns by session and searches all of them; picking an old turn shows its
   session on its own, with "Back to now".
+- A command the agent gave no description is said in a few plain words
+  ("Edited app.css, then ran the tests"); a click shows the command itself.
 - Files a shell command made (a screenshot, a page written by a script) get
   preview cards too, when the command names them.
 - New session: the project menu also takes a typed folder or "Browse…".

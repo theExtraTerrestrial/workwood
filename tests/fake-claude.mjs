@@ -390,6 +390,7 @@ async function turn(prompt, said = prompt, uuid) {
       bgAlive = false;
       sys('task_notification', { task_id: 'task_q', tool_use_id: 'toolu_q', status: 'stopped', output_file: devOut, summary: 'Background command "Start the dev server" was stopped' });
       sys('background_tasks_changed', { tasks: [] });
+      if (script) notice(`<task-id>task_q</task-id>\n<tool-use-id>toolu_q</tool-use-id>\n<status>stopped</status>\n<summary>Background command "${script.replace(/&/g, '&amp;').replace(/>/g, '&gt;')}" was stopped</summary>`);
     };
     return;
   }

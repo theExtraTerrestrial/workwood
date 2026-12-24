@@ -1,5 +1,6 @@
 // Turns Claude Code messages (from a transcript file or from a live turn) into
 // the few kinds of item the conversation view draws.
+import { gistOf } from './gist.mjs';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import path from 'node:path';
@@ -40,10 +41,13 @@ const REPORT_CHARS = 1200, ASK_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
 const cleanReport = t => String(t || '').replace(/<usage>[\s\S]*?<\/usage>/g, '').replace(/^agentId:.*$/gm, '').trim();
 const clipReport = t => { t = cleanReport(t); return t.length > REPORT_CHARS ? t.slice(0, REPORT_CHARS - 1) + '…' : t; };
 const tag = (t, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(t); return m ? m[1].trim() : null; };
+// Its summary is escaped, and names a command without a description by its whole script: then the kind of work is name enough.
+const unescape = t => t.replace(/&(lt|gt|quot|#39|amp);/g, (_, e) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[e]);
+const sayEnd = t => unescape(t).replace(/^(Background command|Monitor) "([\s\S]*)"/, (all, kind, name) => name.length > 70 || name.includes('\n') ? kind : all);
 /** A note Claude Code hands the agent when background work moves on: a command or agent finishing, a monitor's event. */
 export function parseNotification(text) {
   if (typeof text !== 'string' || !text.includes('<task-notification>')) return null;
-  const n = { task: tag(text, 'task-id'), tool: tag(text, 'tool-use-id'), status: tag(text, 'status'), summary: tag(text, 'summary') || '', event: tag(text, 'event'),
+  const n = { task: tag(text, 'task-id'), tool: tag(text, 'tool-use-id'), status: tag(text, 'status'), summary: sayEnd(tag(text, 'summary') || ''), event: tag(text, 'event'),
     result: tag(text, 'result'), file: tag(text, 'output-file') };
   const u = tag(text, 'usage');
   if (u) { n.tokens = +(tag(u, 'subagent_tokens') || tag(u, 'total_tokens') || 0) || undefined; n.count = +(tag(u, 'tool_uses') || 0) || undefined; }
@@ -68,7 +72,7 @@ function stepOf(d, b, ts) {
   }
   if (d.group === 'run' && typeof input.command === 'string') {
     d.cmd = input.command.length > 20000 ? input.command.slice(0, 20000) + '\n…' : input.command;
-    if (!input.description) d.what = '';           // the command itself says it, right under the heading
+    if (!input.description) { d.what = ''; const g = gistOf(input.command); if (g) d.gist = g; }   // said in plain words; the command itself is right under the heading
     if (input.run_in_background) d.bg = true;
     if (input.timeout > 0) d.limit = input.timeout;
   }

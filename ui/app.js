@@ -2563,8 +2563,8 @@ function renderLook(pg){
   pg.dataset.lkey=key;
   pg.innerHTML=`<div class="pgh" data-knock>Look</div>
     ${lookTheme()}
-    <div class="setcd lbg">${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="hbgs">${l.map(v=>`<button class="hbgt ${v===k?'on':''}" data-look="${v}" aria-pressed="${v===k}"><span class="bgth" data-bgpv="${v}"></span><b>${LOOKN[v]}</b></button>`).join('')}</div>`).join('')}<div class="bgsay">${esc(LOOKSAY[k])}</div></div>
-    `+lookRows();
+    <div class="setcd lbg">${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="hbgs">${l.map(v=>`<button class="hbgt ${v===k?'on':''}" data-look="${v}" aria-pressed="${v===k}"><span class="bgth" data-bgpv="${v}"></span><b>${LOOKN[v]}</b></button>`).join('')}</div>`).join('')}${beltCtl()}<div class="bgsay">${esc(LOOKSAY[k])}</div></div>
+    `+lookRows();beltSync();
   // the small pictures come in where they belong once the scenes are read: building the page anew would take it from under a click
   const pics=()=>{if(pg.dataset.lkey===key){sceneFeed();lookPics(pg,'bgpv')}};
   if(window.Scenes)pics();else scenes().then(pics,()=>{})
@@ -4226,7 +4226,7 @@ function renderHome(){
   const on=isHome(),d=$('dash');
   d.hidden=!on;$('hbar').hidden=!on||PHONE||!!PANE;$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
   if(!on||inWall()||PHONE&&phScreen()!=='home')return;
-  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(seasonCard()?[['season',seasonCard()]]:[]),...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(seasonCard()?[['season',seasonCard()]]:[]),...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${lookOf().kind==='belt'?todayCard().replace('</h2>','</h2>'+BELTRIB):todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
   patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();window.Scenes?.fit();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
@@ -4253,14 +4253,14 @@ function reportClick(t){
   else{TV.scale='day';TV.back=+td.dataset.tday}
   hideTip();renderSettings();return true}
 
-// The theme (ui/scenes.js draws it; design/round127.html, round129.html): one choice, seen on the Wall and Home, and behind a
+// The theme (ui/scenes.js draws it; design/round127.html, round129.html, round131.html): one choice, seen on the Wall and Home, and behind a
 // session when asked. Kept in this window. A seasonal theme comes by itself on its days and leaves again; choosing another
 // while it is here keeps it away until its next time. Those from Latvia come only where the clock is Latvia's.
 // The file is read only where there is something to draw: not on a phone, nor in the Wall's panes.
-const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Jāņi',belt:'Lielvārde',hallow:'Halloween'};
+const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Jāņi',belt:'The belt',hallow:'Halloween'};
 const LOOKSAY={dawn:'Soft light that shifts slowly, and leans to your pointer.',contour:'Lines of a map. A low hill rises under your pointer.',silk:'Folds of cloth. They ease as you pass.',mist:'Ridges in fog, with a little depth.',grid:'Fine dots that make room for your pointer. Click for a ripple, or hold to gather them.',none:'No background.',
   neb:'Limits are black holes, projects are systems, sessions planets. Scroll to fly in, drag to stir the gas.',sky:'Projects are figures, sessions their stars. Drag from star to star; some constellations hide among them.',pond:'Sessions are the koi. Click to feed them, or play.',
-  snow:'Flakes open near your pointer, and snow gathers on what lies still. Brush it off.',jani:'People round the fire, and a couple that leaps over it. Click the fire.',belt:'The Lielvārde belt, a new part each day. Pull it along, or scroll.',hallow:'Point at the moon, click a lantern.'};
+  snow:'Flakes open near your pointer, and snow gathers on what lies still. Brush it off.',jani:'People round the fire, and a couple that leaps over it. Click the fire.',belt:'Pull the belt along. Click a sign on it, and it spreads over the background.',hallow:'Point at the moon, click a lantern.'};
 const NIGHTS=['neb','sky','hallow'];   // dark in the light theme too
 const LOOKS=[['Calm',['dawn','contour','silk','mist','grid','none']],['With your sessions in it',['neb','sky','pond']]];
 // month and day, first and last; 1: only on Latvian time
@@ -4269,14 +4269,31 @@ const dayNow=()=>new Date(localStorage.getItem('ww.day')||Date.now());   // ww.d
 function season(){
   const d=dayNow(),n=(d.getMonth()+1)*100+d.getDate(),lv=Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Riga';
   for(const [k,a,b,own] of SEASONS)if((lv||!own)&&(a<=b?n>=a&&n<=b:n>=a||n<=b))
-    return {k,key:`${k}-${d.getFullYear()-(a>b&&n<=b?1:0)}-${a}`,till:new Date(2026,(b/100|0)-1,b%100).toLocaleDateString('en-GB',{day:'numeric',month:'long'})};
+    return {k,a,key:`${k}-${d.getFullYear()-(a>b&&n<=b?1:0)}-${a}`,till:new Date(2026,(b/100|0)-1,b%100).toLocaleDateString('en-GB',{day:'numeric',month:'long'})};
   return null}
 // Not told anywhere: five quick clicks on the heading over the themes, in Settings or on the Wall, and the seasonal ones can be
 // chosen on any day; five more and they are a secret again, and the everyday theme from before is back.
 const SEASONAL=['snow','belt','jani','hallow'],lookAll=()=>localStorage.getItem('ww.seasons')==='all',KNOCK={n:0,t:0};
 function lookKnock(){
   const t=performance.now();KNOCK.n=t-KNOCK.t<700?KNOCK.n+1:1;KNOCK.t=t;if(KNOCK.n<5)return false;
-  KNOCK.n=0;if(lookAll())localStorage.removeItem('ww.seasons');else localStorage.setItem('ww.seasons','all');lookNow();return true}
+  KNOCK.n=0;if(lookAll())for(const k of ['ww.seasons','ww.belt'])localStorage.removeItem(k);else localStorage.setItem('ww.seasons','all');lookNow();return true}
+// The belt follows the calendar: a day of its season, or whole outside of it. While the seasonal themes are unlocked the season
+// and the day can be chosen (beltCtl); during the season itself that holds until the next day.
+const BELTD={nov:[10,11,15],may:[3,24,14]};   // month from 0, first day, days
+const readKept=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+function beltNow(){
+  const t=dayNow(),n=(t.getMonth()+1)*100+t.getDate(),Y=t.getFullYear(),sea=season(),here=sea?.k==='belt',s=here?(sea.a===424?'may':'nov'):n>=1111||n<424?'nov':'may',[m,d0,len]=BELTD[s];
+  const o=lookAll()?readKept('ww.belt'):null,y=s==='nov'&&n<424?Y-1:Y;
+  if(BELTD[o?.s]&&(!here||o.on===t.toDateString()))return {s:o.s,d:Math.max(0,Math.min(BELTD[o.s][2]-1,o.d|0)),y:o.s===s?y:Y,k:'set-'+o.s,set:true};
+  return here?{s,d:Math.round((Date.UTC(Y,t.getMonth(),t.getDate())-Date.UTC(Y,m,d0))/864e5),y,k:`${s}-${y}`}:{s,d:len-1,y,k:'set-'+s,set:true}}
+const beltCtl=()=>lookAll()&&lookOf().kind==='belt'?`<div class="bctl"><span class="lseg"><button data-belts="nov">November</button><button data-belts="may">May</button></span><input type="range" min="0" data-beltd aria-label="Day"><output></output></div>`:'';
+function beltSync(){const b=beltNow(),[m,d0,len]=BELTD[b.s],day=new Date(b.y,m,d0+b.d).toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+  for(const e of document.querySelectorAll('.bctl')){for(const x of e.querySelectorAll('[data-belts]')){const on=x.dataset.belts===b.s;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}
+    const i=e.querySelector('input');i.max=len-1;if(+i.value!==b.d)i.value=b.d;i.setAttribute('aria-valuetext',day);e.querySelector('output').textContent=day}}
+function beltSet(s,d){localStorage.setItem('ww.belt',JSON.stringify({s,d,on:dayNow().toDateString()}));beltSync();lookNow()}
+document.addEventListener('input',e=>{if(e.target.matches?.('[data-beltd]'))beltSet(beltNow().s,+e.target.value)});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-belts]');if(b&&b.dataset.belts!==beltNow().s)beltSet(b.dataset.belts,BELTD[b.dataset.belts][2]-1)});
+const BELTRIB=(b=>`<svg class="rib" viewBox="0 0 48 60" aria-hidden="true"><clipPath id="ribc"><path d="M0 0H48V44L24 56 0 44Z"/></clipPath><g clip-path="url(#ribc)">${b(19,1)}${b(-19,0)}</g><circle cx="24" cy="43" r="1.9"/></svg>`)((t,f)=>`<g transform="rotate(${t} 24 50)"><path class="r" d="M18 3h12v47H18z"/><path class="w" d="M22.6 3h2.8v47h-2.8z"/>${f?'<path class="s" d="M18 3h12v47H18z"/>':''}</g>`);
 const seaKept=()=>{try{return JSON.parse(localStorage.getItem('ww.season'))||{}}catch{return {}}};
 function lookOf(){
   const fits=k=>LOOKS.some(g=>g[1].includes(k))||lookAll()&&SEASONAL.includes(k),base=['ww.look','ww.lookWas'].map(k=>localStorage.getItem(k)).find(fits)||'neb',sea=season(),m=sea&&seaKept(),off=!!m&&m.key===sea.key&&m.off;
@@ -4333,15 +4350,20 @@ function lookRects(place){
     const c=e.classList[0],k=e.dataset.id||e.dataset.prof||c+(n[c]=(n[c]||0)+1);out.push({k,id:numOf(k)%97,c,x:q.left-o.left,y:q.top-o.top,w:q.width,h:q.height,r:lookR[c]??=parseFloat(getComputedStyle(e).borderTopLeftRadius)||0})}
   return out}
 function lookEnv(place,w,h){
-  const R=lookRects(place),i=Math.round;
-  if(place==='session')return {ground:h-40,fs:.6,band:h-150,fire:w-120,over:false,perch:[],moon:[w-90,120,100]};
+  const R=lookRects(place),i=Math.round,belt=beltNow();
+  if(place==='session')return {belt,ground:h-40,fs:.6,band:h-150,fire:w-120,over:false,perch:[],moon:[w-90,120,100]};
   if(place==='home'){const c=R.filter(q=>q.c==='hcd').sort((a,b)=>i(a.y-b.y)||b.x-a.x)[0],end=Math.max(0,...R.map(q=>q.y+q.h)),y=c&&i(c.y),x=c&&i(c.x+c.w);
-    return {ground:h-46,fire:i(w/2),fs:Math.max(.55,Math.min(1.05,i((h-end-60)/12.5)/10)),band:h-150,over:true,moon:[w-90,120,i(Math.min(170,h*.24))],perch:c?[{x:x-96,y:y+4,R:19,f:1,t:-.5},{x:x-48,y:y+4,R:27,f:0,t:-.25}]:[]}}
+    return {belt,ground:h-46,fire:i(w/2),fs:Math.max(.55,Math.min(1.05,i((h-end-60)/12.5)/10)),band:h-162,over:true,moon:[w-90,120,i(Math.min(170,h*.24))],perch:c?[{x:x-96,y:y+4,R:19,f:1,t:-.5},{x:x-48,y:y+4,R:27,f:0,t:-.25}]:[]}}
   const d=R.filter(q=>q.c==='wlcard'),g=i(d[0]?.y??h-110),o=!!WL.panes.length,ck=$('wlClk'),c=!ck.hidden&&ck.offsetHeight?ck.offsetTop+ck.offsetHeight/2:0,at=(q,u,R,f,t)=>q&&{x:i(q.x+q.w*u),y:g+5,R,f,t},z=d.at(-1);
-  return {ground:o?g-6:g-26,fs:o?.8:1.1,band:i(o?h*.5:g*.56),over:!o,wr:c&&!o?{x:i(w/2),y:i(c),r:i(Math.max(Math.min(124,h*.185),(ck.offsetWidth/2-24)*1.5))}:null,perch:o?[]:[at(d[0],.5,26,2,.5),d.length>2&&at(d.at(-2),.7,30,1,.35),z!==d[0]&&at(z,.72,36,2,-.55),z!==d[0]&&at(z,.34,54,0,-.12)].filter(Boolean)}}
+  return {belt,ground:o?g-6:g-26,fs:o?.8:1.1,band:i(o?h*.5:g*.56),over:!o,wr:c&&!o?{x:i(w/2),y:i(c),r:i(Math.max(Math.min(124,h*.185),(ck.offsetWidth/2-24)*1.5))}:null,perch:o?[]:[at(d[0],.5,26,2,.5),d.length>2&&at(d.at(-2),.7,30,1,.35),z!==d[0]&&at(z,.72,36,2,-.55),z!==d[0]&&at(z,.34,54,0,-.12)].filter(Boolean)}}
 {let t=0;new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(()=>{if(window.Scenes?.on&&Scenes.place!=='wall')Scenes.resize()},120)}).observe($('main'))}
-$('main').addEventListener('pointermove',e=>{const S=window.Scenes;if(!S?.on||S.place!=='home')return;const r=$('main').getBoundingClientRect();S.brush(e.clientX-r.left,e.clientY-r.top)},{passive:true});
-$('main').addEventListener('pointerleave',()=>window.Scenes?.brush());
+// Snow is brushed wherever the pointer is; the belt is taken hold of where nothing lies over it.
+{const m=$('main'),at=e=>{const r=m.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]},free=e=>!e.target.closest('.hcd,.hbar,#hbar,button,a,input,.pop,.fmenu')&&at(e)[0]<$('scroll').offsetLeft+$('scroll').clientWidth,hold=on=>m.classList.toggle('pulls',on);
+m.addEventListener('pointermove',e=>{const S=window.Scenes;if(!S?.on||S.place!=='home')return;if(S.sc?.grab){const held=m.classList.contains('pulls');if(!held&&!free(e)){m.classList.remove('onbelt');return S.brush()}m.classList.toggle('onbelt',S.home('move',...at(e)))}else S.brush(...at(e))},{passive:true});
+m.addEventListener('pointerdown',e=>{if(!e.button&&free(e)&&window.Scenes?.home('down',...at(e))){hold(true);try{m.setPointerCapture(e.pointerId)}catch{}}});
+for(const k of ['pointerup','pointercancel'])m.addEventListener(k,e=>{if(!m.classList.contains('pulls'))return;hold(false);window.Scenes?.home(k==='pointerup'?'up':'cancel',...at(e))});
+m.addEventListener('wheel',e=>{const s=$('scroll');if(s.scrollHeight<=s.clientHeight+1&&free(e))window.Scenes?.home('wheel',...at(e),e.deltaY)},{passive:true});
+m.addEventListener('pointerleave',()=>{m.classList.remove('onbelt');window.Scenes?.brush()})}
 $('scroll').addEventListener('scroll',()=>{if(window.Scenes?.on&&Scenes.place==='home')Scenes.fit()},{passive:true});
 const seasonCard=()=>{const {sea,note}=lookOf();return !note||PHONE?'':`<div class="hcd hsea"><span>${LOOKN[sea.k]} is here until ${sea.till}.</span><button class="hbt" data-seaoff>Keep my usual theme</button><button class="ib" data-seaok aria-label="Close">${svg('x')}</button></div>`};
 $('hset').onclick=()=>openLook();$('hFind').onclick=()=>openFinder();$('hGear').onclick=e=>$('bGear').onclick(e);
@@ -4363,6 +4385,8 @@ const tellPane=(p,f)=>{if(p.ready)try{f(p.fr.contentWindow.WW)}catch(e){console.
 function sceneInit(){
   Object.assign(Scenes.host,{open:id=>wallShow(id),prof:n=>openSettings(STABS.indexOf('Profiles'),n),say:wallSay,ui:()=>{wallTop();wallOver()},game:on=>{WL.game=on;wallTop();wallOver()},
     env:lookEnv,rects:lookRects,
+    // how far the belt was when it was last seen, and the sign spread from it
+    belt:(k,v)=>{if(v)localStorage.setItem('ww.beltSeen',JSON.stringify({k,...v}));else{const o=readKept('ww.beltSeen');return o?.k===k?o:null}},
     // a session, wherever a scene shows it, has the same card as in the sidebar; anything else a line
     tip(t,x,y){const e=$('wlTip');e.hidden=!t||!!t.id;
       if(t?.id){clearTimeout(CARD.off);if(CARD.id===t.id||CARD.want===t.id)return;CARD.want=t.id;clearTimeout(CARD.on);CARD.on=setTimeout(()=>{CARD.want=null;cardOn(t.id,{getBoundingClientRect:()=>({left:x-12,right:x+12,top:y-20})})},CARD.id?60:280);return}
@@ -4537,7 +4561,7 @@ const wlFish=(c,b='')=>`<svg class="fsh" viewBox="0 0 40 22"><path d="M38 11C32 
 function wallOver(){
   const O=$('wlOver');let h='';const Sc=window.Scenes,free=!WL.panes.length;
   if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
-  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
+  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
   else if(WL.book&&Sc?.kind==='sky'&&free){const H1=Sc.sc.hints(),n=Sc.sc.mine().length,K=Sc.SKY;
     h=`<div class="wllk bk"><h2>Star book</h2><div class="sum"><span><b>${K.book.length}</b>found</span><span><b>${K.pts.toLocaleString()}</b>points</span></div><h3>Hiding tonight</h3>${H1.length?H1.map(c=>`<div class="hn">“${esc(c.hint)}”</div>`).join(''):'<div class="hn">That is all I will say about tonight.</div>'}<div class="ro">${H1.length?`<button class="wlb" data-wblink ${K.pts<10||K.blink?'disabled':''}>Show a star · 10 points</button>`:''}<button class="wlb q" data-wclear ${n?'':'disabled'}>Clear sky</button></div>`
       +(K.book.length?`<div class="fnd">${[...K.book].reverse().map(k=>{const c=Sc.HID[k],q=i=>[(50+c.a[i][0]*26).toFixed(1),(28+c.a[i][1]*26).toFixed(1)];return `<div><svg viewBox="0 0 100 56">${c.e.map(([a,b])=>`<path d="M${q(a)}L${q(b)}"/>`).join('')}${c.a.map((_,i)=>`<circle cx="${q(i)[0]}" cy="${q(i)[1]}" r="2.2"/>`).join('')}</svg>${esc(c.n)}</div>`}).join('')}</div>`:'')+'</div>'}
@@ -4545,7 +4569,7 @@ function wallOver(){
     h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="pts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
   if(O.dataset.h===h&&O.innerHTML)return;O.dataset.h=h;O.innerHTML=h;
-  if(WL.look&&Sc)lookPics(O,'lkth')}
+  if(WL.look&&Sc){beltSync();lookPics(O,'lkth')}}
 function wallSay(t,undo){const y=$('wlSay');y.hidden=false;y.innerHTML=`<span>${esc(t)}</span>${undo?'<button>Undo</button>':''}`;if(undo)y.querySelector('button').onclick=()=>{undo();y.hidden=true};clearTimeout(WL.sayT);WL.sayT=setTimeout(()=>{y.hidden=true},undo||t.length>60?7000:2400)}
 $('wall').addEventListener('click',e=>{
   cardOff();
@@ -4561,6 +4585,7 @@ $('wall').addEventListener('click',e=>{
   if(q('[data-wset]'))return $('bGear').click();
   if(q('[data-wundo]'))return Sc.sc.undo();
   if(q('[data-wstop]'))return Sc.sc.stop();
+  if(q('.bctl'))return;
   if(q('[data-knock]'))return void lookKnock();
   if(b=q('[data-look]'))return setLook(b.dataset.look);
   if(q('[data-wmotion]'))return lookSet('motion',!lookMoves());

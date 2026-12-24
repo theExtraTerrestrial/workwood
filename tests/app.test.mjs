@@ -4378,6 +4378,70 @@ ui('window: five quick clicks on the heading open the seasonal themes to choose 
   } finally { await page.evaluate(() => { for (const k of ['ww.look', 'ww.lookWas', 'ww.seasons']) localStorage.removeItem(k); renderHome(); }); }
 });
 
+// The belt, in Latvia: how much of the middle of the canvas, where its sign goes, is red or white.
+const beltMid = sel => page.evaluate(sel => { const c = $(sel), k = c.width / c.clientWidth, y = lookEnv(sel === 'wlCv' ? 'wall' : 'home', c.clientWidth, c.clientHeight).band, d = c.getContext('2d').getImageData((c.clientWidth / 2 - 30) * k, (y + 55 - 20) * k, 60 * k, 40 * k).data;
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 110) n++; return n / (d.length / 4); }, sel);
+const inLatvia = () => page.evaluate(() => { const P = Intl.DateTimeFormat.prototype, was = P.resolvedOptions; P.resolvedOptions = function () { return { ...was.call(this), timeZone: 'Europe/Riga' }; }; });
+const beltOff = async () => { await page.evaluate(() => { for (const k of ['ww.look', 'ww.lookWas', 'ww.seasons', 'ww.season', 'ww.belt', 'ww.beltSeen']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); H.view = 'pick'; localStorage.setItem('ww.home', 'pick'); }); await page.reload(); await page.waitForSelector('.sess'); };
+
+ui('window: the belt is woven further every day in November, its torn ends come closer in May, and the sign is there after the holiday', async () => {
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  const day = d => page.evaluate(d => { localStorage.setItem('ww.day', d); renderHome(); }, d), seen = (k, u) => page.waitForFunction(([k, u]) => { const o = readKept('ww.beltSeen'); return Scenes.kind === 'belt' && o?.k === k && o.u === u; }, [k, u]);
+  try {
+    await inLatvia();
+    const now = d => page.evaluate(d => { localStorage.setItem('ww.day', d); const b = beltNow(); return [b.s, b.d, b.y]; }, d);
+    for (const [d, ...want] of [['2026-11-11', 'nov', 0, 2026], ['2026-11-25', 'nov', 14, 2026], ['2027-01-20', 'nov', 14, 2026], ['2027-04-24', 'may', 0, 2027], ['2027-05-04', 'may', 10, 2027], ['2027-08-01', 'may', 13, 2027]]) assert.deepEqual(await now(d), want, d);
+    await day('2027-04-24'); await seen('may-2027', 0); assert.equal(await beltMid('hbgCv'), 0);   // far apart
+    assert.equal(await page.locator('#dash .h-today .rib').count(), 1);
+    await page.waitForSelector('#dash .hsea:has-text("The belt is here until 7 May.")');
+    await day('2027-05-03'); await seen('may-2027', 9); assert.ok(await beltMid('hbgCv') < .6);     // the threads nearly meet, and there is no sign
+    await day('2027-05-05'); await seen('may-2027', 11); assert.ok(await beltMid('hbgCv') > .95);   // the holiday was not seen, but what it did is
+    await day('2026-11-17'); await seen('nov-2026', 6); assert.ok(await beltMid('hbgCv') < .6);
+    await day('2026-11-19'); await seen('nov-2026', 8); assert.ok(await beltMid('hbgCv') > .95);
+    await page.evaluate(() => lookSet('motion', false)); await day('2026-11-20'); await seen('nov-2026', 9);   // Motion off: at once
+    await day('2026-08-01'); await page.waitForSelector('#dash .rib', { state: 'detached' });
+  } finally { await page.evaluate(() => localStorage.removeItem('ww.motion')); await beltOff(); }
+});
+
+ui('window: with the seasonal themes unlocked, the belt has its season and day to choose, in Settings and on the Wall', async () => {
+  const slide = (sel, v) => page.locator(sel).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  try {
+    await page.evaluate(() => localStorage.setItem('ww.seasons', 'all')); await page.click('#hset'); await page.waitForSelector('#spage [data-look="snow"]');
+    assert.equal(await page.locator('.bctl').count(), 0);                             // only with the belt
+    await page.click('#spage [data-look="belt"]'); const out = page.locator('#spage .bctl output');
+    assert.equal(await out.innerText(), '7 May');                                    // whole, outside its season
+    await page.click('#spage [data-belts="nov"]'); assert.equal(await out.innerText(), '25 November');
+    await slide('#spage [data-beltd]', 6); assert.equal(await out.innerText(), '17 November');
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => Scenes.on && Scenes.kind === 'belt'); await page.waitForFunction(() => Scenes.sc.hit(20, $('main').clientHeight - 110) && !Scenes.sc.hit($('main').clientWidth / 2 - 140, $('main').clientHeight - 110)); assert.ok(await beltMid('hbgCv') < .6);
+    await toWall(); await page.click('[data-wlook]'); await page.waitForSelector('.wllk .bctl'); assert.equal(await page.locator('.wllk output').innerText(), '17 November');
+    await page.click('.wllk [data-belts="may"]'); await page.waitForSelector('.wllk .bctl'); assert.equal(await page.locator('.wllk output').innerText(), '7 May'); await page.waitForTimeout(300); assert.ok(await beltMid('wlCv') > .95);
+    await page.focus('.wllk [data-beltd]'); await page.keyboard.press('Home'); assert.equal(await page.locator('.wllk output').innerText(), '24 April');
+    assert.equal(await page.evaluate(() => document.activeElement.matches('[data-beltd]')), true);   // the panel is not built anew under the slider
+    await page.waitForFunction(() => !Scenes.sc.hit($('wlCv').clientWidth / 2, $('wlCv').clientHeight / 2 + 50)); await page.waitForTimeout(4500); assert.equal(await beltMid('wlCv'), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.beltSeen')), null);              // what is chosen is not what was seen
+    for (let i = 0; i < 5; i++) await page.click('.wllk h2'); await page.waitForSelector('.wllk .bctl', { state: 'detached' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.belt')), null); await page.keyboard.press('Escape'); await offWall();
+  } finally { await beltOff(); }
+});
+
+ui('window: a click on a sign of the belt spreads it over Home, once more takes it away; it can be pulled, and a card over it is still a card', async () => {
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  try {
+    await inLatvia(); await page.evaluate(() => { localStorage.setItem('ww.day', '2026-11-25'); localStorage.setItem('ww.beltSeen', JSON.stringify({ k: 'nov-2026', u: 14 })); renderHome(); });
+    await page.waitForFunction(() => Scenes.on && Scenes.kind === 'belt');
+    const pick = () => page.evaluate(() => readKept('ww.beltSeen').pick ?? null), m = await page.locator('#main').boundingBox(), y = m.y + m.height - 110, x = m.x + m.width - 160, shot = () => page.evaluate(() => $('hbgCv').toDataURL());
+    await page.mouse.move(x, y); await page.waitForSelector('#main.onbelt');
+    await page.mouse.click(x, y); const a = await pick(); assert.ok(a != null);
+    await page.mouse.move(m.x + 30, m.y + 300); await page.waitForTimeout(2500); const was = await shot();
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 150, y, { steps: 5 }); await page.mouse.up(); assert.equal(await pick(), a);   // pulled, not clicked
+    await page.mouse.move(m.x + 30, m.y + 300); await page.waitForTimeout(300); assert.notEqual(await shot(), was);
+    await page.reload(); await page.waitForSelector('.sess'); await inLatvia(); await page.click('#newBtn'); await page.waitForSelector('#dash .hcd'); await page.waitForFunction(() => window.Scenes?.on && Scenes.kind === 'belt'); await page.mouse.click(m.x + 60, y); const b = await pick(); assert.notEqual(b, a);
+    await page.mouse.click(m.x + 60, y); assert.equal(await pick(), null);
+    await page.click('#dash [data-sid] >> nth=0'); await page.waitForSelector('.sess.sel');
+  } finally { await beltOff(); }
+});
+
 ui('window: scrolled up, a mark counts the replies that arrive below, and a click lands on the first of them', async () => {
   const top = () => page.evaluate(() => document.getElementById('scroll').scrollTop);
   await startNew('some CHATTER please'); await page.waitForSelector('.ai:has-text("Chatter opening, paragraph 40.")');

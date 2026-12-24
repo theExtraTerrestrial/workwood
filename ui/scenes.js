@@ -32,7 +32,7 @@ const $=i=>document.getElementById(i);
 /* a session: {sid, id (a number of its own, for its looks), p project, t title, st wait|work|done|idle, h hue, pf its profile's place};
    a project: name -> [letter, hue, slot]; a profile: {n name, u of the 5 hours, d of the 7 days, h hue, r when it resets} */
 let S=[],PF=[],PR={},root=null,cv=null,cx0=null,X=null,w=0,h=0,dark=false,kind='',sc=null,sound=false,ac=null,quiet=false,moving=true,day=false,play=false;
-const host={env:()=>({}),rects:()=>[],tip(){},open(){},prof(){},say(){},ui(){},game(){}},reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const host={env:()=>({}),rects:()=>[],tip(){},open(){},prof(){},say(){},ui(){},game(){},belt(){}},reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const names=true,R=Math.random,TAU=Math.PI*2,M={x:-999,y:-999,on:false,down:false,mv:0};
 const field=n=>{let s=n;return ()=>(s=(s*1664525+1013904223)>>>0)/4294967296};   // the same scatter each time a scene is made
 const say=t=>host.say(t),openS=id=>host.open(id),word={wait:'Needs you',work:'Working',done:'Finished',idle:'Quiet'},many=n=>n+(n===1?' session':' sessions');
@@ -549,17 +549,62 @@ SEASON.jani=(w,h,day,env)=>{const G=env.ground,fx=env.fire??w*.5,s=env.fs||1,P=[
    for(let i=P.length;i--;)if(P[i].l>=P[i].m)P.splice(i,1);if(Math.random()<dt*6)E.push({x:fx+(Math.random()-.5)*24*s,y:G-36*s,vx:(Math.random()-.5)*20,vy:-34-Math.random()*44,l:0,m:2+Math.random()*2.2,p:Math.random()*TAU});
    for(const e of E){e.l+=dt;e.vy*=Math.exp(-dt*.35);e.x+=(e.vx+Math.sin(t*2+e.p)*14+wd*.5)*dt;e.y+=e.vy*dt;x.globalAlpha=Math.max(0,1-e.l/e.m);x.fillStyle=day?'#d8691c':'#ffc27a';x.beginPath();x.arc(e.x,e.y,1.15,0,TAU);x.fill()}for(let i=E.length;i--;)if(E[i].l>E[i].m)E.splice(i,1);x.globalAlpha=1;
    if(wr){const q=env.wr,z=wr.width/2;x.drawImage(wr,q.x-z/2,q.y-z/2,z,z)}grain(x,w,h)}}};
-/* ---- Lielvārde: plain, and one belt across it. 987 rows long: pull it along to see the rest ---- */
-SEASON.belt=(w,h,day,env)=>{const BT=BELT,N=BT.length/33,c=env.cell||3,Z=1.5,HH=37*c,r=rnd(4),on=day?[164,44,38]:[158,58,52],off=day?[247,244,238]:[30,38,56],ed=day?[164,44,38]:[158,58,52],im=keep(['belt',c,day].join(),()=>{const im=cv(N*c*Z,HH*Z),q=im.getContext('2d');q.scale(Z,Z);
- for(let j=0;j<N;j++)for(let i=0;i<37;i++){const e=i===0||i===36,g=i===1||i===35,a=e?ed:g?off:BT[j*33+i-2]?on:off,v=(r()-.5)*9;q.fillStyle=`rgb(${a.map(k=>k+v|0)})`;q.fillRect(j*c,i*c,c+.4,c+.4);q.fillStyle=day?'rgba(70,40,20,.11)':'rgba(0,0,0,.2)';q.fillRect(j*c+c*.74,i*c,c*.26,c)}return im});
- const y=env.band??h*.56,LW=N*c;let pos=(Math.floor(Date.now()/864e5)*61%N)*c,v=0,held=false;
- return {fps:60,hit:(X,Y)=>Y>y&&Y<y+HH,drag(d){pos-=d;v=-d*60},hold(b){held=b;if(b)v=0},wheel(d){v+=d*2.2},
-  draw(x,t,dt){plainBg(x,w,h,day,day?'#eceef1':'#12161f',day?'#e3e6ea':'#171d29');if(!held){pos+=v*dt;v*=Math.exp(-dt*2.6)}pos=((pos%LW)+LW)%LW;x.save();x.shadowColor=day?'rgba(40,40,60,.25)':'rgba(0,0,0,.5)';x.shadowBlur=14;x.shadowOffsetY=4;x.fillStyle=`rgb(${off})`;x.fillRect(-20,y,w+40,HH);x.restore();for(let X=-pos;X<w;X+=LW)x.drawImage(im,X,y,LW,HH);grain(x,w,h)}}};
+/* ---- the belt (design/round131.html): it tells its two seasons by the state it is in. In November, a state made for the
+   first time, it starts as bare threads and is woven further every day. In May, independence restored, it is torn in two and
+   the ends come closer. The sign in the middle comes in on the day itself, a holiday: before it there is an empty place, after
+   it the sign is there. env.belt: s nov|may, d the day of the season from 0, y the year, k what is kept under, set chosen by hand ---- */
+/* n days, `on` the holiday, sg the rows of the belt where a sign is centred: one a year */
+const BELTS={nov:{n:15,on:7,sg:[746,944,514,724,506,841]},may:{n:14,on:10,sg:[928,307,612,770,625,651]}},BS={k:'',s:'',u:0,pos:0,pick:null,x:0,y:0,rad:0};
+SEASON.belt=(w,h,day,env)=>{
+ const NR=BELT.length/33,c=env.cell||3,q=c/3,HH=37*c,{s,d,y:yr,k:key,set}=env.belt||{s:'nov',d:14,y:2026},D=BELTS[s],year=D.sg[((yr-(s==='nov'?2026:2027))%6+6)%6],y=env.band??h*.56,cx=w/2,cy=y+HH/2,LW=NR*c,small=!env.belt;
+ const st=small?{u:d,pos:200,pick:null,rad:0}:BS;
+ if(!small&&BS.k!==key){const same=set&&BS.s===s,was=set?null:host.belt(key);BS.k=key;BS.s=s;if(!same){BS.u=was?.u??(set?d:0);BS.pick=was?.pick??null;BS.rad=1e4;BS.pos=((yr-2026)*61+(s==='nov'?200:767))%NR}if(!was&&!set)host.belt(key,{u:0,pick:null})}
+ const keepIt=()=>{if(!small&&!set)host.belt(key,{u:BS.u,pick:BS.pick})};
+ /* the red of the flag; its white is softer in the dark */
+ const red=day?[157,34,53]:[164,38,58],white=day?[247,244,238]:[208,204,197],[A,B]=s==='nov'?[red,white]:[white,red],rgb=a=>`rgb(${a})`,at=(j,i)=>BELT[((j%NR+NR)%NR)*33+i],HOLE=[],mix=(a,b,k)=>lerp(a,b,clamp(k,0,1)),nz=i=>{const v=Math.sin(i*127.1+3.7)*43758.5453;return v-Math.floor(v)};
+ /* cells to a picture, each a small stitch; get(i,j) is a colour, null, or HOLE where the belt behind is cut away */
+ const weave=(W,H,z,get)=>{const o=cv(W*z*2,H*z*2),x=o.getContext('2d'),r=rnd(4);o.cut=[];x.scale(2,2);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=get(i,j);if(!a)continue;if(a===HOLE){o.cut.push([i*z,j*z,z]);continue}const n=(r()-.5)*9;x.fillStyle=rgb(a.map(k=>clamp(k+n|0,0,255)));x.fillRect(i*z,j*z,z+.3,z+.3);x.fillStyle=day?'rgba(70,40,20,.1)':'rgba(0,0,0,.16)';x.fillRect(i*z+z*.74,j*z,z*.26,z)}return o};
+ const im=keep(['belt',s,c,day].join(),()=>weave(NR,37,c,(j,i)=>i===0||i===36?A:i===1||i===35?B:at(j,i-2)?B:A));
+ const sign=row=>keep(['sign',row,s,c,day].join(),()=>weave(39,39,2*c,(i,j)=>{const x=i-19,y=j-19,k=Math.abs(x)+Math.abs(y);return k>18?null:k===18?HOLE:k>15?A:k===15?B:at(row+x,16+y)?B:A}));
+ /* a sign over the whole background, tone on tone */
+ const tile=row=>keep(['tile',row,day].join(),()=>{const z=5,o=cv(24*z,32*z),x=o.getContext('2d');x.fillStyle=day?'rgba(157,34,53,.085)':'rgba(208,212,226,.05)';for(let k=0;k<24;k++)for(let i=0;i<32;i++)if(at(row+(k<=12?k:24-k),16+Math.abs(i-16)))x.fillRect(k*z,i*z,z,z);return o});
+ /* the middle of the sign nearest to a row: where the belt mirrors itself best */
+ const mid=j=>keep('mid'+(j%NR+NR)%NR,()=>{let b=j,m=-1;for(let k=-13;k<=13;k++){let n=-Math.abs(k)*1.5;for(let a=1;a<=11;a++)for(let i=0;i<33;i++)n+=at(j+k-a,i)===at(j+k+a,i);if(n>m){m=n;b=j+k}}return (b%NR+NR)%NR});
+ /* where it is on day u. November: woven up to F. May: its ends are G from the middle. J: how much of the sign is in */
+ const stage=()=>{const o=D.on,u=st.u;return s==='nov'?{F:u<=o-1?mix(w*.09,cx-150*q,u/(o-1)):u<=o?mix(cx-150*q,cx+160*q,u-o+1):mix(cx+160*q,w+80*q,(u-o)/(D.n-1-o)),G:0,J:mix(0,1,(u-o+.45)/.45)}:{F:null,G:u<=o-1?mix(w*.3,58*q,u/(o-1)):mix(58*q,0,(u-o+1)/.6),J:mix(0,1,(u-o+.4)/.4)}};
+ const hit=(X,Y)=>{if(Y<=y||Y>=y+HH)return false;const {F,G}=stage();return F!=null?X<F:Math.abs(X-cx)>=G},off=X=>{const {G}=stage();return X<cx?G:-G},row=X=>mid(Math.round(st.pos+(X+off(X))/c)),thr=i=>rgb(i%2?red:white);
+ const line=(x,X,Y,...p)=>{x.beginPath();x.moveTo(X,Y);x.bezierCurveTo(...p);x.stroke()};
+ function threads(x,F){x.lineWidth=1.3*q;for(let i=0;i<37;i++){const Y=y+(i+.5)*c,X=F-(nz(i)*20+6)*q,b=(nz(i+50)-.5)*5*q,W=w-X;x.strokeStyle=thr(i);x.globalAlpha=.55+.4*nz(i+9);line(x,X,Y,X+W*.3,Y+b,X+W*.7,Y-b,w+10,Y+b*.4)}x.globalAlpha=1}
+ /* loose threads of the torn ends: the nearer the other end, the straighter they reach for it */
+ function fray(x,G){const near=1-clamp((G-58*q)/(w*.3-58*q),0,1),k=Math.min(1,G/(50*q))*q;x.lineWidth=1.5*q;for(const e of [-1,1])for(let i=0;i<37;i++){const n=i+(e>0?60:0),Y=y+(i+.5)*c,X=cx+e*(G+(nz(n)*16+4)*q),L=(46+nz(n+7)*46)*k,dr=(14+nz(n+21)*44)*(1-near*.82)*k,b=(nz(n+33)-.5)*22*k;x.strokeStyle=thr(i);line(x,X,Y,X-e*L*.45,Y+b*.3,X-e*L*.8,Y+dr*.35+b,X-e*L,Y+dr+b*.5)}}
+ let all=null,lay=null,sig='',v=0,held=false,wait=.6;
+ function paint(x,z,hov){const {F,G,J}=stage(),pos=st.pos*c,over=30*q;plainBg(x,w,h,day,day?'#eceef1':'#12161f',day?'#e3e6ea':'#171d29');grain(x,w,h);
+  if(st.pick!=null){x.save();x.beginPath();x.arc(st.x*w,st.y*h,st.rad,0,TAU);x.clip();x.translate(cx%120,cy%160);x.fillStyle=x.createPattern(tile(st.pick),'repeat');x.fillRect(-160,-200,w+320,h+400);x.restore()}
+  const im2=J>0?sign(st.pick??year):null,X0=cx-19.5*2*c,Y0=cy-19.5*2*c;
+  /* the belt is a layer of its own, so that its uneven ends and the sign's outline can be cut out of it */
+  lay||=cv(w*z,(HH+2*over)*z);const l=lay.getContext('2d');l.setTransform(z,0,0,z,0,(over-y)*z);l.clearRect(0,y-over,w,HH+2*over);
+  const part=(a,b,o)=>{if(b<=a)return;l.save();l.shadowColor=day?'rgba(40,40,60,.25)':'rgba(0,0,0,.5)';l.shadowBlur=14*z*q;l.shadowOffsetY=4*z*q;l.fillStyle=rgb(A);l.fillRect(a,y,b-a,HH);l.shadowColor='transparent';l.beginPath();l.rect(a,y,b-a,HH);l.clip();for(let X=-(((pos-o)%LW+LW)%LW);X<b;X+=LW)l.drawImage(im,X,y,LW,HH);l.restore()};
+  if(F!=null)part(-20,Math.min(w+20,F),0);else if(G<=0)part(-20,w+20,0);else{part(-20,cx-G,-G);part(cx+G,w+20,G)}
+  l.globalCompositeOperation='destination-out';for(let i=0;i<37;i++){const Y=y+i*c;if(F!=null)l.fillRect(F-Math.floor(nz(i)*7)*c-1,Y,40*q,c+.2);else if(G>0){l.fillRect(cx-G-Math.floor(nz(i)*6)*c,Y,40*q,c+.2);l.fillRect(cx+G+Math.floor(nz(i+60)*6)*c-40*q,Y,40*q,c+.2)}}
+  if(im2&&J>=1)for(const [i,j,e] of im2.cut)l.fillRect(X0+i,Y0+j,e+.3,e+.3);l.globalCompositeOperation='source-over';
+  if(F!=null&&F<w+30*q)threads(x,F);if(G>0)fray(x,G);x.drawImage(lay,0,y-over,w,HH+2*over);
+  if(hov!=null){x.fillStyle=day?'#1c232c':'#fff';for(const Y of [y-5,y+HH+3])x.fillRect(hov-12*c,Y,25*c,2)}
+  if(im2){const e=J*42*c;x.save();x.beginPath();x.moveTo(cx,cy-e);x.lineTo(cx+e,cy);x.lineTo(cx,cy+e);x.lineTo(cx-e,cy);x.closePath();x.clip();x.drawImage(im2,X0,Y0,78*c,78*c);x.restore()}}
+ return {fps:60,brush:true,grab:true,hit,drag(dx){st.pos-=dx/c;v=-dx*60},hold(b){held=b;if(b)v=0},wheel(d){v+=d*2.2},
+  click(X,Y){if(!hit(X,Y))return;const j=row(X);v=0;if(st.pick===j)st.pick=null;else{st.pick=j;st.x=X/w;st.y=Y/h;st.rad=1}keepIt()},
+  draw(x,t,dt,m){const goes=moving&&!reduce.matches,to=place==='session'&&!set?st.u:d;
+   if(!held&&v){st.pos+=v*dt/c;v*=Math.exp(-dt*2.6);if(Math.abs(v)<2)v=0}st.pos=(st.pos%NR+NR)%NR;
+   if(st.pick!=null&&st.rad<w+h)st.rad=goes?st.rad+dt*(500+st.rad*2.2):1e4;
+   /* what changed since you last looked happens before your eyes, a day a second, faster the longer you were away */
+   if(st.u!==to){if(!goes)st.u=to;else if(set||(wait-=dt)<=0){const k=to-st.u,e=dt*Math.max(1.15,Math.abs(k)*1.6);st.u=Math.abs(k)<=e?to:st.u+Math.sign(k)*e}if(st.u===to)keepIt()}
+   let hov=null;if(m&&!M.down&&hit(...m)){const j=row(m[0]),a=(j-st.pos)*c-off(m[0]);hov=Math.round(a+Math.round((m[0]-a)/LW)*LW)}
+   const z=x.getTransform().a,now=[st.u,st.pos,st.pick,st.pick!=null&&Math.min(st.rad,w+h),hov].join();
+   if(sig!==now){sig=now;all||=cv(w*z,h*z);const a=all.getContext('2d');a.setTransform(z,0,0,z,0,0);paint(a,z,hov)}x.drawImage(all,0,0,w,h)}}};
 return {CALM,SEASON,GasField,kept}})();
 /* ---- the stage: one scene at a time, on the Wall, on Home or behind a session ---- */
 const LIVE={neb:Nebula,sky:Sky,pond:Pond},NOTHING=()=>({at:()=>null,click(){},ev(){},draw(){}}),known=k=>k==='none'||LIVE[k]||CALM[k]||SEASON[k];
 /* a painted scene, as the stage knows them: it knows nothing of the sessions, only where the pointer is */
-function painted(k,env){const o=(CALM[k]||SEASON[k])(w,h,day,env),m=()=>M.on&&(play||o.brush)?[M.x,M.y]:null;let held=false;const s={at:()=>null,ev(){},hit:(x,y)=>!!o.hit?.(x,y),get fps(){return o.fps},brush:o.brush,draw(t,dt){o.draw(X,t,dt,m())},
+function painted(k,env){const o=(CALM[k]||SEASON[k])(w,h,day,env),m=()=>M.on&&(play||o.brush)?[M.x,M.y]:null;let held=false;const s={at:()=>null,ev(){},hit:(x,y)=>!!o.hit?.(x,y),get fps(){return o.fps},brush:o.brush,grab:o.grab,draw(t,dt){o.draw(X,t,dt,m())},
   click(x,y){o.click?.(x,y)},down(x,y){o.down?.(x,y);if(o.hold&&o.hit(x,y)){held=true;o.hold(true)}},drag(dx){if(held)o.drag(dx)},up(){o.up?.();if(held){held=false;o.hold(false)}}};
  if(o.wheel)s.wheel=d=>o.wheel(d);if(o.top)s.top=(t,dt,x,R)=>o.top(x,t,dt,R,m());for(let i=0;i<(o.warm||0);i++)o.draw(X,i*.03,.03,null);return s}
 const make=(k,env={})=>LIVE[k]?LIVE[k]():CALM[k]||SEASON[k]?painted(k,env):NOTHING();
@@ -618,6 +663,9 @@ return {host,mount,set,start,stop,go,thumb,fit,SKY,GAME,HID,season:k=>!!SEASON[k
  get on(){return on},get place(){return place},get sc(){return sc},get kind(){return kind},get sessions(){return S},get projects(){return PR},get profiles(){return PF},cost:()=>[...cost],
  /* Home's cards lie over its scene, so the window says where the pointer is; only snow asks */
  brush(x,y){if(!on||place!=='home'||!sc?.brush)return;M.on=x!=null;if(M.on){M.x=x;M.y=y}},
+ /* On Home a scene lies under the page, so what it lets you take hold of is told by the window too: true when it was meant for the scene */
+ home(what,x,y,d){if(!on||place!=='home'||!sc?.grab)return false;const dx=x-M.x,dy=y-M.y,there=sc.hit(x,y);if(what==='down'&&!there||what==='wheel'&&!there||what==='up'&&!M.down)return false;M.x=x;M.y=y;M.on=true;
+  if(what==='down'){M.down=true;M.mv=0;sc.down(x,y)}else if(what==='wheel')sc.wheel(d);else if(M.down){if(what==='move'){M.mv+=Math.hypot(dx,dy);if(M.mv>5)sc.drag(dx,dy)}else{M.down=false;sc.up();if(what==='up'&&M.mv<=5)sc.click(x,y)}}still();return there||M.down},
  opt(o){const was=[quiet,moving].join();if('quiet' in o)quiet=o.quiet;if('moving' in o)moving=o.moving;if('sound' in o)sound=o.sound;fit();if(was!==[quiet,moving].join())still()},resize(){if(!sc||!on)return;const p=sc.playing?.();if(p){size();frame(.016)}else go(kind)},
  blink(){const c=sc.hints?.()[0];if(!c||SKY.pts<10||SKY.blink)return;SKY.pts-=10;SKY.blink='h:'+c.k+':0';skyUi()},
  clear(){const L=sc.mine(),keep=[...SKY.lines];SKY.lines=SKY.lines.filter(l=>!L.includes(l));skyUi();return ()=>{SKY.lines=keep;skyUi()}}};

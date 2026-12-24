@@ -326,7 +326,7 @@ async function turn(prompt, said = prompt, uuid) {
       sys('task_notification', { task_id: 'task_dev', tool_use_id: 'toolu_dev', status: 'failed', output_file: devOut, summary: 'Background command "Start the dev server" failed with exit code 1' });
       sys('background_tasks_changed', { tasks: [{ task_id: 'task_mon', task_type: 'local_bash', description: 'Watch the tests' }] });
       notice(`<task-id>task_dev</task-id>\n<tool-use-id>toolu_dev</tool-use-id>\n<output-file>${devOut}</output-file>\n<status>failed</status>\n<summary>Background command "Start the dev server" failed with exit code 1</summary>`, 'The dev server stopped: the port is in use.');
-    }, 2200);
+    }, 5000);   // long enough for a test on a busy computer to open the tray and its row first
     return;
   }
   if (/\bHELPERS\b/.test(prompt)) {   // three helpers at once, one asking to run a command; then a script and a test watcher left running

@@ -2676,6 +2676,24 @@ ui('window: background work: a tray over the message box that opens to a row per
   await page.click('#tkS [data-tkx]'); assert.equal(await page.locator('#tkw').isHidden(), true);
 });
 
+ui('window: a script in the background without a description: a short name in the tray, and a drawer that is not all script', async () => {
+  const id = await newSession('leave QUIETBG NONAME running'), row = `.sess[data-id="${id}"]`;
+  await page.waitForSelector(row); await page.click(row);
+  await page.waitForSelector('#tray .tl:has-text("1 running")');
+  const name = await page.locator('#tray .tnm').innerText(); assert.match(name, /^node --test tests\/part-0.*…$/); assert.ok(name.length <= 70);
+  await page.click('#tray [data-tray]');
+  assert.equal(await page.locator('#tray .bt1 small').innerText(), 'Background command', 'the row says the script once');
+  await page.click('#tray [data-tk="toolu_q"]'); await page.waitForSelector('#tkS [data-tkout]:has-text("ready")');
+  assert.equal(await page.locator('#tkS h2').innerText(), 'Background command');
+  assert.deepEqual(await page.locator('#tkS h3').allInnerTexts(), ['Command', 'Output']);
+  const tall = () => page.locator('#tkS .tko').first().evaluate(e => e.clientHeight), cut = await tall(); assert.ok(cut <= 122);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.click('#tkS [data-repall]'); await page.waitForSelector('#tkS [data-repall]:has-text("Show less")'); assert.ok(await tall() > cut);
+  await page.click('#tkS [data-bgstop]'); await page.waitForSelector('#tray', { state: 'hidden' });
+  assert.equal(await page.locator('#tkS h2').innerText(), 'Background command', 'the same once it is over');
+  await page.click('#tkS [data-tkx]');
+});
+
 ui('window: helpers: a card in the turn with a sign and a bar each, a drawer with all one did, and a permission that says which helper asks', async () => {
   const id = await newSession('HELPERS find out why'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);

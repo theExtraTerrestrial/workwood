@@ -3673,7 +3673,7 @@ const tkViz=(t,x)=>{if(t?.kind==='agent'||x?.group==='agent')return x?laneEl(x.i
   const p=progressOf(t),R=runsOf(x);return p?`<span class="pgbar"><i style="width:${p.p.toFixed(1)}%"></i></span>`:R.length>1?barsHtml(R):'<span></span>'};
 function bgRow(t,sel){
   const x=t.tool?stepById(t.tool):null,sv=srvByTask().get(t.id),fresh=t.kind==='monitor'&&t.events>(V.seenEv[t.id]||0);
-  const sub=t.kind==='agent'?(x?helperSays(x):t.last||'Starting'):t.last||(t.kind==='monitor'?'No events yet':t.cmd||'');
+  const sub=t.kind==='agent'?(x?helperSays(x):t.last||'Starting'):t.last||(t.kind==='monitor'?'No events yet':x?.cmd&&!x.what?'Background command':t.cmd||'');
   return `<div class="bt1 ${sel?'on':''}"><button class="go1" data-tk="${esc(tkOf(t))}">${tkFace(t,x)}<span class="x"><b>${esc(t.name)}</b><small>${fresh?'<i class="newev" data-tip="New event"></i>':''}${esc(sub)}</small></span>${tkViz(t,x)}${clockEl(t.start)}</button>${sv?portsEl(sv.ports,1):''}<button class="hbt sm" data-bgstop="${esc(t.tool||t.id)}">Stop</button></div>`;
 }
 const noClock=h=>h.replace(/(data-from="\d+">)[^<]*/g,'$1');   // a clock's text alone is no reason to draw again
@@ -3975,11 +3975,12 @@ function drawTask(){
         :on?'<h3>Doing</h3><p class="hqt">'+esc(helperSays(x))+'</p>':d||hdBusy.has(x.id)?'':'')
       +(ask?`<h3>What the agent asked for</h3><div class="askd ${V.repAll.has('a'+x.id)?'all':''}">${esc(ask)}</div>${ask.length>420||ask.split('\n').length>7?`<button class="hmore" data-repall="a${esc(x.id)}">${V.repAll.has('a'+x.id)?'Show less':'Show all'}</button>`:''}`:'');
   }else{
-    const cmd=t?.cmd||x?.cmd,ev=x?.events||[];
+    const cmd=t?.cmd||x?.cmd,ev=x?.events||[],long=cmd&&(cmd.length>300||cmd.split('\n').length>5),all=V.repAll.has('c'+key);   // a script stands apart from what it printed, its first lines only
     body=(ev.length?`<h3>${R.length>1?'Test runs':'Events'}</h3><ol class="htl evl">${ev.slice(-8).reverse().map(e=>`<li class="${runBad(e.x)?'bad':''}"><span class="nd1">${svg(runBad(e.x)?'x':runGood(e.x)?'check':'eye')}</span><span class="tx3">${esc(e.x)}</span><small>${clock(new Date(e.t).toISOString())}</small></li>`).join('')}</ol>`:'')
-      +`<h3>Output</h3><pre class="tko">${cmd?`<b>$ ${esc(cmd)}</b>\n`:''}<span data-tkout>${esc(V.tkText.get(key)??'')}</span></pre>${t?.limit?`<p class="hqt">Stops by itself after ${sdur(t.limit)}.</p>`:''}`}
+      +(long?`<h3>Command</h3><pre class="tko ${all?'':'cut'}"><b>${esc(cmd)}</b></pre><button class="hmore" data-repall="c${esc(key)}">${all?'Show less':'Show all'}</button>`:'')
+      +`<h3>Output</h3><pre class="tko">${cmd&&!long?`<b>$ ${esc(cmd)}</b>\n`:''}<span data-tkout>${esc(V.tkText.get(key)??'')}</span></pre>${t?.limit?`<p class="hqt">Stops by itself after ${sdur(t.limit)}.</p>`:''}`}
   const h=`<header>${L.length>1&&at>=0?`<button class="ib" data-tkn="-1" aria-label="Previous" data-tip="Previous">${svg('chev-l')}</button><button class="ib" data-tkn="1" aria-label="Next" data-tip="Next">${svg('chev-r')}</button><small>${at+1} of ${L.length}</small>`:''}<span class="gap"></span>${on&&!t&&x?.task?`<button class="hbt sm" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">Background</button>`:''}${on&&(t||x?.task)?`<button class="hbt sm" data-bgstop="${esc(key)}">Stop</button>`:''}<button class="ib" data-tkx aria-label="Close" data-tip="Close">${svg('x')}</button></header>
-    <div class="scr"><div class="hero2 ${hp?'':'nt'}"${hp&&x?` style="--h:${helperHue(x.id)}"`:''}>${hp&&x?sign({...x,state:'ok',end:1},'bgm'):''}<div class="tp2">${tkFace(t,x)}<div><h2>${esc(t?.name||x.what||'Helper')}</h2><div class="mt2">${state}${time}${model?`<span>${esc(modelName(model))}</span>`:''}${tokens?`<span>${kTok(tokens)} tokens</span>`:''}</div></div></div>${p?`<div class="hbig"><b>${esc(p.a)}</b> ${esc(p.of)}</div>`:''}${viz}</div><div class="bdy2">${body}</div></div>`;
+    <div class="scr"><div class="hero2 ${hp?'':'nt'}"${hp&&x?` style="--h:${helperHue(x.id)}"`:''}>${hp&&x?sign({...x,state:'ok',end:1},'bgm'):''}<div class="tp2">${tkFace(t,x)}<div><h2>${esc(!hp&&x?.cmd&&!x.what?t||x.bg?'Background command':'Command':t?.name||x.what||'Helper')}</h2><div class="mt2">${state}${time}${model?`<span>${esc(modelName(model))}</span>`:''}${tokens?`<span>${kTok(tokens)} tokens</span>`:''}</div></div></div>${p?`<div class="hbig"><b>${esc(p.a)}</b> ${esc(p.of)}</div>`:''}${viz}</div><div class="bdy2">${body}</div></div>`;
   if(el._h!==noClock(h)||el._k!==key){const same=el._k===key,sc=same?el.querySelector('.scr')?.scrollTop||0:0,f=same&&el.contains(document.activeElement)?Object.keys(document.activeElement.dataset)[0]:null;el._h=noClock(h);el._k=key;el.innerHTML=h;el.querySelector('.scr').scrollTop=sc;
     if(f)el.querySelector(`[data-${f.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}]`)?.focus({preventScroll:true})}
   drawLanes();

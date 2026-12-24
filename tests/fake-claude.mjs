@@ -377,9 +377,11 @@ async function turn(prompt, said = prompt, uuid) {
     const dir = path.join(home, '.tasks', sessionId); fs.mkdirSync(dir, { recursive: true });
     const devOut = path.join(dir, 'task_q.output'); fs.writeFileSync(devOut, 'ready\n');
     bgAlive = true;
-    say([{ type: 'tool_use', id: 'toolu_q', name: 'Bash', input: { command: 'npm run dev', description: 'Start the dev server', run_in_background: true } }]);
-    sys('task_started', { task_id: 'task_q', tool_use_id: 'toolu_q', description: 'Start the dev server', task_type: 'local_bash', is_backgrounded: true });
-    sys('background_tasks_changed', { tasks: [{ task_id: 'task_q', task_type: 'local_bash', description: 'Start the dev server' }] });
+    // NONAME: a script without a description, which Claude Code then gives as the description
+    const script = /\bNONAME\b/.test(prompt) ? Array.from({ length: 9 }, (_, i) => `node --test tests/part-${i}.test.mjs > /tmp/part-${i}.log 2>&1; echo "exit $?"`).join('\n') : null, desc = script || 'Start the dev server';
+    say([{ type: 'tool_use', id: 'toolu_q', name: 'Bash', input: { ...(script ? { command: script } : { command: 'npm run dev', description: desc }), run_in_background: true } }]);
+    sys('task_started', { task_id: 'task_q', tool_use_id: 'toolu_q', description: desc, task_type: 'local_bash', is_backgrounded: true });
+    sys('background_tasks_changed', { tasks: [{ task_id: 'task_q', task_type: 'local_bash', description: desc }] });
     result('toolu_q', `Command running in background with ID: task_q. Output is being written to: ${devOut}.`, { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_q' });
     text('Started.');
     finish('ok');

@@ -97,10 +97,12 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   const kindOf = (t, st) => st?.group === 'monitor' ? 'monitor' : /agent/.test(t.task_type || '') || st?.group === 'agent' ? 'agent' : 'shell';
   const outFile = (id, st) => st?.file && path.basename(st.file) === id + '.output' ? st.file
     : run.taskDir ? path.join(run.taskDir, id + '.output') : null;
+  // a command the agent gave no description comes with its whole script as one: its start is name enough
+  const oneLine = d => { d = String(d || '').replace(/\s+/g, ' ').trim(); return d.length > 70 ? d.slice(0, 69) + '…' : d; };
   function addBg(id) {
     const t = run.known.get(id) || {}, st = t.tool ? run.builder.steps.get(t.tool)?.step : null, had = run.bg.get(id);
     if (st?.file) run.taskDir ||= path.dirname(st.file);
-    const e = { id, tool: t.tool || null, kind: kindOf(t, st), name: st?.what || t.description || 'Background task', cmd: st?.cmd || null,
+    const e = { id, tool: t.tool || null, kind: kindOf(t, st), name: st?.what || oneLine(t.description) || 'Background task', cmd: st?.cmd || null,
       start: st?.start || had?.start || Date.now(), limit: st?.limit || null, sub: t.subagent_type || st?.kind || null,
       last: had?.last || null, events: had?.events || 0, tokens: had?.tokens || null, steps: had?.steps || null, fresh: had?.fresh || false };
     e.file = e.kind === 'agent' ? null : outFile(id, st);

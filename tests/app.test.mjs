@@ -2304,7 +2304,7 @@ async function settle(before) {
     + '. End what the test started (answer it, stop it, or wait for its turn to end) before the test does.');
 }
 const send = async text => { await page.fill('#input', text); await page.press('#input', 'Enter'); };
-const more = async k => { await page.click('#bMore'); await page.click(`#hmenu [data-h="${k}"]`); };   // one of the header's actions in ⋮
+const more = async k => { await page.click('#bMore'); if (['copyid', 'report', 'delete'].includes(k)) await page.click('#hmenu [data-h=more]'); await page.click(`#hmenu [data-h="${k}"]`); };   // one of the header's actions in ⋮
 const startNew = async (text, pick = {}) => {
   await page.click('#newSess');
   if (pick.project) { await page.click('#pProject'); await page.click(`#mProject .item:has-text("${pick.project}")`); }
@@ -2495,18 +2495,19 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
   const here = async () => (await state()).servers?.[wt], pop = n => `#srvpop .sv-row:has(b:has-text("${n}"))`;
   const pids = [];
   try {
-    // nothing runs: Serve, at the left end of the header's actions, with an arrow to choose; the arrow lists them
-    await page.waitForSelector('#bServe:visible:has-text("Serve")');
+    // nothing runs: Serve, in ⋮, with an arrow to choose; the arrow lists them. Pinned, it is an icon in the header too
+    const serveRow = async (h, to) => { await page.click('#bMore'); await page.waitForSelector(`#hmenu [data-h="serve"]${h}`, { timeout: 15000 }); if (to) await page.click(`#hmenu [data-h="serve"]${to === true ? '' : ' ' + to}`); else await page.keyboard.press('Escape'); };
+    await page.click('#bMore'); assert.equal(await page.locator('#bServe').isVisible(), false);
+    await page.click('#hmenu [data-hpin="serve"]'); await page.waitForSelector('#bServe:visible'); await page.click('#hmenu [data-hpin="serve"]'); await page.waitForSelector('#bServe', { state: 'hidden' }); await page.keyboard.press('Escape');
     assert.equal(await page.locator('#tray').isHidden(), true);
     assert.match(await page.locator('#bServe').getAttribute('data-tip'), /^Start web, worker and broken$/);
-    assert.equal(await page.evaluate(() => document.querySelector('#srvs').nextElementSibling.id), 'bPreview');
-    await page.click('#bServeM');
+    await serveRow(':has-text("Serve")', '[data-hlist]');
     await page.waitForSelector('#srvpop .sv-ph:has-text("beta-site")');
     assert.deepEqual((await page.locator('#srvpop .sv-row').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()).slice(0, 3).map(x => x.replace(/ :\d+/, '')), ['web Not running Start', 'worker Not running Start', 'broken Not running Start']);
     await page.waitForSelector('#srvpop .sv-note:has-text("First time in this worktree")');
     await page.keyboard.press('Escape'); await page.waitForSelector('#srvpop', { state: 'hidden' });
     // one press starts them all, its setup first; that fails and says why, and the agent can be asked: a draft, not sent
-    await page.click('#bServe');
+    await serveRow('', true);
     await page.waitForSelector('#srvpop .sv-err:has-text("The database was not found.")', { timeout: 15000 });
     assert.equal(await page.locator('#oops').isHidden(), true, 'said once, in the list');
     await page.click('#srvpop [data-srvfixs]');
@@ -2514,15 +2515,14 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
     await page.fill('#input', '');
     // tried again, they start; the one that falls over says so
     fs.writeFileSync(path.join(wt, 'ready'), '');
-    await page.click('#bServe'); await page.click('#srvpop [data-srvserve]:has-text("Try again")');
+    await serveRow('', true); await page.click('#srvpop [data-srvserve]:has-text("Try again")');
     const web = await until(async () => (await here())?.list.find(x => x.name === 'web' && x.ports.length), 'web up', 15000), port = web.ports[0];
-    await page.waitForSelector(`#bServe:has-text(":${port} +1"):has(.sv-dot.err)`, { timeout: 15000 });
+    await page.waitForFunction(m => SRVB?.meta === m && SRVB.err, `:${port} +1`, { timeout: 15000 });
     await page.waitForSelector(`${pop('broken')} .sv-st.err`);
     assert.equal(await page.locator(`${pop('web')} a[href="http://localhost:${port}/"]`).count(), 1, 'Open opens the page');
     await page.waitForSelector(`${pop('web')} .sv-pic iframe`, { timeout: 15000 });   // its page, small; the worker has none
     assert.equal(await page.locator(`${pop('worker')} .sv-pic iframe`).count(), 0);
     assert.equal(await page.locator('#tray').isHidden(), true, 'servers stay out of the message box');
-    assert.equal(await page.locator('#bTasks.mute').count(), 1, 'and out of what the agent runs in the background');
     assert.deepEqual(await page.evaluate(() => window.wwBackground()), [{ title: 'Servers in beta-site', n: 2 }], 'quitting asks about them');
     await page.waitForSelector(`${row} .l2:has-text("2 still running")`);
     assert.equal(await page.locator(`${row} .bgc.sv`).getAttribute('data-tip'), `web :${port}, worker running`);
@@ -2534,15 +2534,15 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
     assert.match(await page.locator('#svS .sv-facts').innerText(), /By Workwood[\s\S]*beta, worktree beta-site[\s\S]*Work on the site/);
     // the picture of its page is not loaded again by what happens around it
     await page.evaluate(() => { document.querySelector('#svS iframe').mark = 1; });
-    await page.click('#bServe'); await page.click(`${pop('worker')} [data-srvd]`);
+    await serveRow(`:has-text(":${port} +1"):has(.sv-dot.err)`, true); await page.click(`${pop('worker')} [data-srvd]`);
     await page.waitForSelector('#svS h2:has-text("worker")');
     await page.click('#svS [data-srvstop]');
     await page.waitForSelector('#svS .hero2 .sv-st.off', { timeout: 15000 });
-    await page.waitForSelector(`#bServe:has-text(":${port}"):not(:has-text("+1"))`);
+    await serveRow(`:has-text(":${port}"):not(:has-text("+1"))`);
     await page.click('#svS [data-srvgo]:has-text("Start")');
     await page.waitForSelector('#svS .hero2 .sv-st.run', { timeout: 15000 });
     // why one stopped, and its draft for the agent
-    await page.click('#bServe'); await page.click(`${pop('broken')} [data-srvd]`);
+    await serveRow('', true); await page.click(`${pop('broken')} [data-srvd]`);
     await page.waitForSelector('#svS .bdy2 .sv-err:has-text("Error: no such table")');
     await page.click('#svS [data-srvfix]');
     assert.equal(await page.locator('#input').inputValue(), 'The broken server stopped: Error: no such table. Please fix it.');
@@ -2589,7 +2589,7 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
 
     // the agent serves: its answer has the servers as they are now
     for (const x of (await here())?.list || []) await svc.call('servers/stop', { top: wt, id: x.id });
-    await page.waitForSelector('#bServe[data-do="serve"]');
+    await page.waitForSelector('#bServe[data-do="serve"]', { state: 'attached' });
     await page.fill('#input', '/ser');
     await page.waitForSelector('#slash .skr:has-text("/serve")');
     await page.fill('#input', '');
@@ -2641,13 +2641,12 @@ ui('window: a reply with a list inside a list shows it nested', async () => {
   assert.equal(await page.locator('.ai ul ul ol li').innerText(), 'deeper');
 });
 
-ui('window: background work: a tray over the message box that opens to a row per task, a header button, a badge in the sidebar, each task\'s output in the side panel', async () => {
+ui('window: background work: a tray over the message box that opens to a row per task, a badge in the sidebar, each task\'s output in the side panel', async () => {
   const id = await newSession('start BACKGROUND work'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('#tray .tl:has-text("2 running")');
   assert.equal(await page.locator('#tray .bt1').count(), 0, 'the tray starts closed');
   assert.equal(await page.locator('#tray .tnm').innerText(), 'Start the dev server · Watch the tests');
-  assert.equal(await page.locator('#tkN').innerText(), '2');
   await page.waitForSelector(`${row}:has(.bgc) .l2:has-text("2 still running")`);
   // the helper it waited for is a row in the work of its turn; a click opens all it did
   await page.click('.acts .act'); await page.waitForSelector('.hpc header:has-text("1 helper"):has-text("done")');
@@ -2655,13 +2654,12 @@ ui('window: background work: a tray over the message box that opens to a row per
   await page.click('.hprow'); await page.waitForSelector('#tkS .hfind, #tkS .hrep:has-text("Found it in README.md.")');
   assert.match((await page.locator('#tkS .mt2').innerText()).replace(/\s+/g, ' '), /Done .* 22k tokens/);
   assert.match(await page.locator('#tkS .htl').innerText(), /Read README\.md/); assert.match(await page.locator('#tkS .askd').innerText(), /Find the readme\./);
-  assert.equal(await page.locator('#bTasks.on').count(), 0); await page.click('#tkS [data-tkx]'); await page.waitForSelector('#tkw', { state: 'hidden' });
+  await page.click('#tkS [data-tkx]'); await page.waitForSelector('#tkw', { state: 'hidden' });
   await page.click('#tray [data-tray]');   // opens in place: a row per task, servers not among them
   await page.waitForSelector('#tray.open .bt1:has-text("Start the dev server"):has-text("ready on http://localhost:4310")');
   assert.equal(await page.locator('#tray .bt1').count(), 2);
   await page.click('#tray [data-tk="toolu_dev"]');
   await page.waitForFunction(() => /Error: port in use|ready on/.test(document.querySelector('#tkS [data-tkout]')?.textContent || ''));
-  assert.equal(await page.locator('#bTasks.on').count(), 1);
   // the monitor's event shows in the conversation, before the reply it woke
   await page.waitForSelector('.bgn.monitor:has-text("FAIL parser test")');
   await page.waitForSelector('.evt.bad:has-text("Start the dev server failed with exit code 1")');
@@ -2671,7 +2669,6 @@ ui('window: background work: a tray over the message box that opens to a row per
   await page.waitForSelector('#tkS .mt2:has-text("Failed")'); assert.match(await page.locator('#tkS [data-tkout]').innerText(), /ready on/);
   await page.click('#tray .bt1:has-text("Watch the tests") [data-bgstop]');
   await page.waitForSelector('#tray', { state: 'hidden' });
-  await page.waitForSelector('#bTasks.mute');   // stays, muted: nothing moves
   await page.waitForFunction(r => !document.querySelector(r + ' .bgc'), row);
   await page.click('#tkS [data-tkx]'); assert.equal(await page.locator('#tkw').isHidden(), true);
 });
@@ -3231,7 +3228,7 @@ ui('window: preview cards open at full width, the header button beside the conve
   await page.click('#bFull'); assert.equal(await page.locator('#conv').isHidden(), true);
   await page.click('#bClose'); assert.equal(await page.locator('#panel').isHidden(), true);
   // the header has its own button for the preview: it opens again on what was last looked at, and closes it
-  assert.equal(await page.locator('#pvN').innerText(), 'Preview 3');
+  assert.equal(await page.locator('#pvN').innerText(), 'Preview'); assert.equal(await page.locator('#bPreview').getAttribute('data-tip-d'), '3 files');
   await page.click('#bPreview'); assert.equal(await page.locator('#pName').innerText(), 'shot.png');
   assert.equal(await page.locator('#bPreview.on').count(), 1);
   assert.equal(await page.locator('#conv').isVisible(), true);                   // from the header it opens beside the conversation
@@ -3299,7 +3296,7 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
   await page.waitForSelector('#smenu [data-do=copyid].ok'); await page.waitForSelector('#smenu', { state: 'hidden' });
   assert.equal(await page.evaluate(() => window.copied), id);
   await page.evaluate(() => { window.copied = null; });
-  await page.click('#bMore'); await page.click('#hmenu [data-h=copyid]'); await page.waitForSelector('#hmenu', { state: 'hidden' });
+  await more('copyid'); await page.waitForSelector('#hmenu', { state: 'hidden' });
   assert.equal(await page.evaluate(() => window.copied), id);
 });
 
@@ -3383,8 +3380,8 @@ ui('window: terminal view: type in it, go back to the chat, come back to the sam
   const id = await newSession('for the terminal'); await idle(id);
   const row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row); await page.waitForSelector('.me:has-text("for the terminal")');
-  // the switch is in ⋮ until pinned; Done is pinned to start with
-  assert.equal(await page.locator('#seg').isVisible(), false); assert.equal(await page.locator('#bDone').isVisible(), true);
+  // the switch is in ⋮ until pinned; Done is always in the header
+  assert.equal(await page.locator('#bView').isVisible(), false); assert.equal(await page.locator('#bDone').isVisible(), true);
   await more('view');
   await page.waitForFunction(() => document.querySelector('#xt .xterm-rows')?.innerText.includes('resumed'));
   assert.equal(await page.locator('#conv').isHidden(), true);
@@ -3393,18 +3390,18 @@ ui('window: terminal view: type in it, go back to the chat, come back to the sam
   await page.waitForSelector(`${row} .xb`);                                   // the sidebar says where the session lives now
   await page.click('#bMore'); await page.click('#hmenu [data-hpin="view"]');   // pinned: the switch shows in the header, the menu stays open
   assert.equal(await page.locator('#hmenu [data-hpin="view"].on').count(), 1);
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ww.pins'))), ['done', 'view']);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ww.pins'))), ['view']);
   await page.keyboard.press('Escape'); await page.mouse.click(5, 5);
-  await page.click('#vChat');
+  await page.click('#bView');
   await page.waitForSelector('.ai:has-text("TERMINAL REPLY to hi from the window")');
   assert.equal(await page.locator('#term').isHidden(), true);
-  await page.click('#vTerm');
+  await page.click('#bView');
   await page.waitForFunction(() => document.querySelector('#xt .xterm-rows')?.innerText.includes('you said: hi from the window'));
   await page.click('#xt'); await page.keyboard.type('/exit'); await page.keyboard.press('Enter'); // leaving it returns to the chat
   await page.waitForFunction(() => !document.querySelector('#conv').hidden && document.querySelector('#term').hidden);
   await page.waitForFunction(r => !document.querySelector(r + ' .xb'), row);
   await page.click('#bMore'); await page.click('#hmenu [data-hpin="view"]'); await page.mouse.click(5, 5);   // back to how it was
-  assert.equal(await page.locator('#seg').isVisible(), false);
+  assert.equal(await page.locator('#bView').isVisible(), false);
 });
 
 ui('window: a Stop Claude Code does not answer turns into Force stop, on the line and on the Stop button', async () => {
@@ -4544,13 +4541,13 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.waitForSelector('.rcc:has-text("The parser is two parts now.")', { timeout: 12000 });
   assert.equal(await page.inputValue('#input'), 'Then the changelog');
   // the recap, with what waits for you; the session it is about stays open above it
-  await page.waitForSelector('.chain:has-text("2 sessions")'); await page.waitForSelector('.pst .psh:has-text("The parser in two")');
+  await page.waitForFunction(() => V.thread?.n === 2); await page.waitForSelector('.pst .psh:has-text("The parser in two")');
   await page.waitForSelector('.pst .me:has-text("a HANDOFF_SLOW test")'); await page.waitForSelector('.rcc .rwt:has-text("Shall I write the tests next?")');
   await page.click('.rcc [data-rct="all"]'); await page.waitForSelector('.rcc:has-text("A parser that is easy to change."):has-text("The old API stays.")');
   await page.click('.rcc [data-hand]'); await page.waitForSelector('.hoff:has-text("Keep the old API")'); await page.click('.rcc [data-hand]');
   // staying leaves it as it was; handed off again, a message sent while the recap is written begins the new session
   await page.click('.rcc [data-rstay]'); await page.waitForSelector('.rcc', { state: 'detached' });
-  await page.waitForSelector('#thread>.me:has-text("a HANDOFF_SLOW test")'); assert.equal(await page.locator('.chain').isVisible(), false);
+  await page.waitForSelector('#thread>.me:has-text("a HANDOFF_SLOW test")'); assert.equal(await page.evaluate(() => V.thread), null);
   await page.fill('#input', '');
   await page.click('#pCtx'); await page.click('#mCtx [data-hpick]'); await page.click('#mHand [data-hm="haiku"]'); await page.click('#mCtx [data-handoff]');
   await page.waitForSelector('.wtg'); await page.fill('#input', 'Now the changelog'); await page.press('#input', 'Enter');
@@ -4562,7 +4559,7 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   assert.equal(await page.locator('.sess.sel .thr i').count(), 2);
   await page.click('.jn'); await page.waitForSelector('.rcc:has-text("The parser is two parts now.")'); await page.click('.rcc>header [data-rco]'); await page.waitForSelector('.jn');
   // the outline: a group per session, and Find looks through all of them
-  await page.click('.chain'); await page.click('[data-olt="recap"]'); await page.waitForSelector('#oll:has-text("A parser that is easy to change.")'); await page.click('[data-olt="msgs"]');
+  await page.click('#bMore'); assert.equal(await page.locator('#hmenu [data-h="earlier"] .k').innerText(), '1'); await page.click('#hmenu [data-h="earlier"]'); await page.click('[data-olt="recap"]'); await page.waitForSelector('#oll:has-text("A parser that is easy to change.")'); await page.click('[data-olt="msgs"]');
   await page.waitForSelector('.sgh:has-text("Session 1")'); await page.fill('#olQ', 'slow');
   await page.waitForSelector('.sg:has-text("Session 1") .olrow mark:has-text("SLOW")');
   await page.fill('#olQ', '');
@@ -4579,7 +4576,7 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.evaluate(() => { V.sk = { key: null, list: null, err: null }; });   // later tests type commands before the list is read
   const second = await page.locator('.sess.sel').getAttribute('data-id'); await idle(second);
   await send('/handoff go on with the docs');
-  await page.waitForSelector('.chain:has-text("3 sessions")', { timeout: 12000 });
+  await page.waitForFunction(() => V.thread?.n === 3, null, { timeout: 12000 });
   await page.waitForSelector('#thread>.me:has-text("go on with the docs")');
   await page.waitForSelector('.ess .esr:has-text("Session 1")');                            // the earlier ones are a row each
   // find in the conversation counts what it says behind the line, and stepping up past the top goes into it
@@ -4592,7 +4589,7 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   // an old session says where its thread goes on
   await page.evaluate(id => openSession(id), first);
   await page.waitForSelector('.tstub:has-text("continues in Session 2")'); await page.click('.tstub [data-tgo]');
-  await page.waitForSelector('.chain:has-text("2 sessions")');
+  await page.waitForFunction(() => V.thread?.n === 2);
   const third = await page.evaluate(() => A.sessions.find(s => s.thread === 3).id); await idle(third);
 });
 
@@ -4635,12 +4632,12 @@ ui('window: a session that goes on from another opens at its own end, not at the
   await startNew('long CHATTER before the thread goes on'); const old = await page.locator('.sess.sel').getAttribute('data-id'); await idle(old);
   const atEnd = () => page.evaluate(() => { const s = document.getElementById('scroll'); return s.scrollHeight - s.clientHeight > 100 && s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
   const opened = async () => { await page.waitForSelector('.pst .psh'); await sleep(500); };
-  await send('/handoff a short one'); await page.waitForSelector('.chain:has-text("2 sessions")', { timeout: 12000 });
+  await send('/handoff a short one'); await page.waitForFunction(() => V.thread?.n === 2, null, { timeout: 12000 });
   await page.waitForSelector('#thread>.ai:has-text("Echo: a short one")'); await opened();
   assert.ok(await atEnd(), 'after the first message');
   const next = await page.locator('.sess.sel').getAttribute('data-id'); await idle(next);
   await page.evaluate(id => openSession(id), old); await page.waitForSelector('.tstub');
-  await page.evaluate(id => openSession(id), next); await page.waitForSelector('.chain:has-text("2 sessions")'); await opened();
+  await page.evaluate(id => openSession(id), next); await page.waitForFunction(() => V.thread?.n === 2); await opened();
   assert.ok(await atEnd(), 'opened again');
   await send('and one more'); await page.waitForSelector('#thread>.ai:has-text("Echo: and one more")'); await idle(next); await sleep(300);
   assert.ok(await atEnd(), 'after another message');
@@ -4670,7 +4667,7 @@ ui('window: an earlier session of a thread shows its files from where it may: a 
   const next = await until(async () => (await state()).sessions.find(s => s.thread === 2 && !had.has(s.id))?.id, 'the new session of the thread');
   await idle(next);
   await page.evaluate(id => openSession(id), next);
-  await page.waitForSelector('.chain:has-text("2 sessions")');
+  await page.waitForFunction(() => V.thread?.n === 2);
   const card = page.locator('#thread .hc:has-text("shot.png")');
   await card.waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('#thread .hc .ht img')].some(i => i.complete && i.naturalWidth > 0), null, { timeout: 8000 });
@@ -5115,12 +5112,18 @@ ui('window: sessions stand side by side on the Wall; a fourth takes the oldest\'
     const boxes = await Promise.all((await page.locator('.wlpane').all()).map(l => l.boundingBox()));
     assert.ok(boxes.every(b => b.width > 390 && b.y === boxes[0].y)); assert.ok(boxes[1].x >= boxes[0].x + boxes[0].width);
     await show(ids[3]); assert.deepEqual(await open(), [ids[3], ids[1], ids[2]]);          // where the oldest stood; the others did not move
-    const f1 = await pane(ids[1]); await f1.click('#ptools [data-pp]'); await f1.waitForSelector('#ptools [data-pp].on');
+    const f1 = await pane(ids[1]); await f1.click('#bMore'); await f1.click('#hmenu [data-h="keep"]'); await f1.waitForSelector('#where .kept');
     await show(ids[4]); assert.deepEqual(await open(), [ids[3], ids[1], ids[4]]);          // the kept one is passed over
     // one large, and back
     await f1.click('#ptools [data-pb]'); await page.waitForSelector('#wlPanes.full .wlpane.big');
     assert.equal(await page.locator('.wlpane:visible').count(), 1);
     await f1.focus('#input'); await page.keyboard.press('Escape'); await page.waitForSelector('#wlPanes:not(.full)');
+    for (const full of [true, false]) { await f1.dblclick('#title'); await page.waitForSelector(full ? '#wlPanes.full .wlpane.big' : '#wlPanes:not(.full)'); }   // its header, pressed twice
+    // small, its buttons are of one size: Preview (in ⋮ under 440 px), Done, large, close; no pins, no names
+    const inBar = f => f.evaluate(() => [...document.querySelectorAll('.head button')].filter(b => b.offsetWidth && b.id !== 'hTile').map(b => [b.id || Object.keys(b.dataset)[0], b.offsetWidth, b.offsetHeight].join(' ')));
+    await f1.evaluate(() => setPins(['find'])); const w1 = await f1.evaluate(() => innerWidth);
+    assert.deepEqual(await inBar(f1), ['bMore 32 32', ...(w1 >= 440 ? ['bPreview 32 32'] : []), 'bDone 32 32', 'pb 32 32', 'px 32 32']);
+    await f1.evaluate(() => setPins([]));
     // a message sent in one is answered there, the page around it hears of it too
     await f1.fill('#input', 'said on the Wall'); await f1.press('#input', 'Enter');
     await f1.waitForSelector('.ai:has-text("Echo: said on the Wall")'); await page.waitForSelector(`.wlcard[data-id="${ids[1]}"]:has-text("Echo: said on the Wall")`);
@@ -5276,7 +5279,7 @@ ui('window: with no title bar, the top row moves the window and nothing pressed 
       await p.click('#wlTop [data-whome]'); await p.waitForSelector('#wall', { state: 'hidden' });
       await p.click('#newSess'); assert.deepEqual(await under(), [], 'New session');
       await p.evaluate(id => openSession(id), sb.sessions.alphaLive); await p.waitForSelector('#bMore:not([hidden])'); assert.deepEqual(await under(), [], 'a session');
-      const t = await spot('#title'), m = await spot('#bMore'); assert.ok(m.x - t.x - t.width >= 0 && m.x - t.x - t.width < 12, '⋮ right after the title');
+      const t = await spot('.htt'), m = await spot('#bMore'); assert.ok(m.x - t.x - t.width >= 0 && m.x - t.x - t.width < 12, '⋮ right after the title');
       await p.click('#bServers'); await p.waitForSelector('#srvpg:not([hidden])'); assert.deepEqual(await under(), [], 'Servers');
     }
     assert.equal(await region('#grab'), 'drag'); assert.equal(await region('#bMore'), 'no-drag');
@@ -5284,6 +5287,32 @@ ui('window: with no title bar, the top row moves the window and nothing pressed 
     await p.click('#newBtn'); await p.waitForFunction(() => told.at(-1) === true);                       // Nebula, behind Home, is dark in the light theme too
     assert.equal(await page.locator('#grab').isVisible(), false);                                       // a browser has its own
   } finally { await p.evaluate(() => { setTheme('dark'); localStorage.removeItem('ww.home'); }).catch(() => {}); await p.close(); }
+});
+
+ui('window: the session header: the project under the title, pins first in ⋮ and in the header when the title fits, Preview last to fold', async () => {
+  const id = await newSession('for the header'); await idle(id); const size = page.viewportSize();
+  try {
+    await page.evaluate(id => openSession(id), id); await page.waitForSelector('#where .pn:text-is("alpha")');
+    const bar = () => page.evaluate(() => [...document.querySelectorAll('#tools button')].filter(b => b.offsetWidth).sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(b => b.id)), rows = () => page.locator('#hmenu [data-h]').evaluateAll(l => l.map(b => b.dataset.h));
+    const long = async t => { await svc.call(`sessions/${id}/rename`, { title: t }); await page.waitForFunction(t => document.querySelector('#title').textContent === t, t); };
+    await page.setViewportSize({ width: 1400, height: 880 }); await long('Short');
+    assert.deepEqual(await bar(), ['bPreview', 'bDone']); const at = await page.locator('#bPreview').boundingBox();
+    await page.click('#bMore'); for (const k of ['find', 'code', 'outline', 'oterm']) await page.click(`#hmenu [data-hpin="${k}"]`);
+    assert.deepEqual((await rows()).slice(0, 4), ['find', 'code', 'outline', 'oterm']);                       // first in the menu, in the order pinned
+    assert.deepEqual(await bar(), ['bCFind', 'bCode', 'bOutline', 'bPreview', 'bDone']);                      // three at most
+    assert.equal((await page.locator('#bPreview').boundingBox()).x, at.x, 'Preview did not move');
+    await page.dragAndDrop('#hmenu [data-h="oterm"]', '#hmenu [data-h="find"]');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('ww.pins')).join() === 'oterm,find,code,outline'); assert.deepEqual(await bar(), ['bOTerm', 'bCFind', 'bCode', 'bPreview', 'bDone']);
+    await page.keyboard.press('Escape');
+    // a title that needs the room: the pins go first, from the last; then the names, then Preview, which is then in ⋮
+    const fits = () => page.evaluate(() => { const t = document.querySelector('#title'); return t.scrollWidth <= t.clientWidth; }), words = n => 'word '.repeat(n).trim(), seen = [];
+    await page.setViewportSize({ width: 900, height: 600 });
+    for (const n of [2, 6, 8, 10, 12, 14, 24]) { await long(words(n)); const b = await bar(), names = await page.locator('#pvN').isVisible(); seen.push({ pins: b.filter(x => !['bPreview', 'bDone'].includes(x)).length, names, pv: b.includes('bPreview') });
+      if (seen.at(-1).pins) assert.equal(await fits(), true, 'pins only beside a whole title'); }
+    for (let i = 1; i < seen.length; i++) assert.ok(seen[i].pins <= seen[i - 1].pins && seen[i].names <= seen[i - 1].names && seen[i].pv <= seen[i - 1].pv, JSON.stringify(seen));
+    assert.deepEqual(seen.at(-1), { pins: 0, names: false, pv: false }); assert.ok(seen.every(x => !x.pins || x.names)); assert.ok(seen.every(x => x.pv || !x.names));
+    await page.click('#bMore'); assert.equal((await rows())[0], 'preview'); await page.keyboard.press('Escape');
+  } finally { await page.evaluate(() => { setPins([]); closePops(); }); await page.setViewportSize(size); }
 });
 
 ui('window: a new session in a short window: the projects scroll under the question and the message box, which stay', async () => {

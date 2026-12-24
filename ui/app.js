@@ -1203,7 +1203,7 @@ function pvList(){const out=[...V.work],has=new Set(out.map(f=>f.path));
   return out}
 function renderPanel(){
   const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null;
-  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=PHONE?W.length?`<em>${W.length}</em>`:'':`Preview${W.length?` <small>${W.length}</small>`:''}`;pb.classList.toggle('on',open);
+  const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=PHONE?W.length?`<em>${W.length}</em>`:'':'Preview';pb.dataset.tipD=W.length?plural(W.length,'file'):'';pb.classList.toggle('on',open);
   const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length>0||!!tkStep()||!!srvTask());$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
   $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();if(PANE)UP.over(window,!$('panel').hidden||!!V.page);
@@ -3237,7 +3237,7 @@ function dropTerm(){if(!T)return;T.es?.close();T.ro?.disconnect();T.term?.dispos
 function setView(id,v){V.views[id]=v;if(id!==V.sel)return;v==='chat'?openSession(id):render()} // back in the chat, read what the terminal added
 function renderTerm(){
   const v=view();
-  $('seg').hidden=V.isNew||!V.sel;$('vChat').classList.toggle('on',v==='chat');$('vTerm').classList.toggle('on',v==='term');
+  {const b=$('bView'),to=v==='term'?'chat':'term';if(b.dataset.to!==to){b.dataset.to=to;b.innerHTML=svg(to);b.dataset.tip=to==='chat'?'Back to the chat':'Terminal view'}}
   $('conv').hidden=v!=='chat';$('term').hidden=v!=='term';
   if(v!=='term')return dropTerm();
   if(T&&T.id===V.sel&&!(T.wait&&!turnBusy()))return;
@@ -3262,8 +3262,7 @@ async function startTerm(id){
   me.ro=new ResizeObserver(()=>{if(!$('term').hidden)try{fit.fit()}catch{}});me.ro.observe($('xt'));
   term.focus();
 }
-$('vChat').onclick=()=>{if(view()!=='chat')setView(V.sel,'chat')};
-$('vTerm').onclick=()=>{if(view()!=='term')setView(V.sel,'term')};
+$('bView').onclick=()=>setView(V.sel,view()==='term'?'chat':'term');
 $('tnote').onclick=e=>{
   if(e.target.closest('[data-stopterm]'))api(`sessions/${V.sel}/stop`,{}).catch(err=>oops(err.message));
   else if(e.target.closest('[data-again]')){dropTerm();renderTerm()}
@@ -3547,7 +3546,7 @@ function placePop(m){
   m.classList.remove('down');m.style.maxHeight='';if(PHONE||!m.closest('.composer'))return;
   const b=m.parentElement.getBoundingClientRect(),pg=$('main').getBoundingClientRect(),up=b.top-pg.top-16,below=pg.bottom-b.bottom-16;
   m.classList.toggle('down',m.offsetHeight>up&&below>up);m.style.maxHeight=Math.min(innerHeight*.6,Math.max(m.classList.contains('down')?below:up,160))+'px'}
-function closePops(){nameBoxOff(true);document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('srvs').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
+function closePops(){nameBoxOff(true);document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('bServe').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
@@ -3558,7 +3557,7 @@ $('mMode').onclick=async e=>{e.stopPropagation();const t=e.target.closest('[data
     try{await api('default-mode',{profile:who,mode:m});if(curProfile()===who)V.def.mode=m;renderComposer()}catch(err){oops(err.message)}}};
 // Menus close when you press anywhere outside them. (Listening for a click instead let a second click event, which some
 // windows deliver for one press, close a menu the moment it opened.)
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#srvs,#ncol,#hTile'))closePops()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,.qmore,.fmenu,.menu,.pick,#bGear,#moreBtn,#bMore,#pcb,#ghMore,#bServe,#ncol,#hTile'))closePops()});
 // The model menu on a profile's page: taken away without drawing the page again, so what you pressed still gets its click.
 const closePM=()=>{const m=$('spage').querySelector('.pmm'),was=PM;PM=false;m?.remove();return was&&!!m};
 document.addEventListener('pointerdown',e=>{if(PM&&!e.target.closest('.pmm,[data-pmenu]'))closePM()});
@@ -3628,7 +3627,7 @@ let sendQ=Promise.resolve(),qSeq=0;
 // It waits here until the agent finishes the step it is on. Until then it can be taken back (↑, or the pencil)
 // to change it, or sent now, which cuts the step short.
 const queued=()=>V.isNew?[]:[...(V.run?.queued||[]).filter(q=>!V.qGone.has(q.id)),...V.qLocal];
-/* ---------- background work: a tray above the message box, a header button, and a side panel with each task's output ---------- */
+/* ---------- background work: a tray above the message box, and a side panel with each task's output ---------- */
 const bgList=()=>V.isNew?[]:V.run?.bg||[];
 const BGI={shell:'term',monitor:'eye',agent:'user'};
 window.wwBackground=()=>[...A.sessions.filter(s=>s.bg).map(s=>({title:s.title,n:s.bg})),
@@ -3655,11 +3654,11 @@ function bgRow(t,sel){
 }
 const noClock=h=>h.replace(/(data-from="\d+">)[^<]*/g,'$1');   // a clock's text alone is no reason to draw again
 function renderTray(){
-  const l=bgList(),link=srvByTask(),tr=$('tray'),b=$('bTasks'),any=l.length;
-  hMute(b,!any,'Nothing running in the background','Running in the background');$('tkN').textContent=any||'';renderServe();renderServers();b.classList.toggle('on',V.side==='tasks'&&!V.pv&&!srvTask()&&(!tkStep()||!!bgOf2(V.task)));
+  const l=bgList(),link=srvByTask(),tr=$('tray'),any=l.length;
+  renderServe();renderServers();
   if(V.side==='tasks'&&!any&&!tkStep()&&!srvTask()){V.side=null;renderPanel()}
   // What the agent itself runs in the background, on top of the message box: a line that opens to a row per task, each
-  // opening its drawer. Servers have places of their own (the header's chip and its list, and the Servers page).
+  // opening its drawer. Servers have places of their own (Serve in ⋮ and its list, and the Servers page).
   tr.hidden=!l.length;tr.classList.toggle('open',!tr.hidden&&V.trayOpen);
   const ports=[...new Set([...link.values()].flatMap(s=>s.ports))];
   const h=tr.hidden?'':`<div class="tl"><button data-tray aria-expanded="${!!V.trayOpen}"><span class="stk">${l.slice(0,4).map(t=>tkFace(t,t.tool?stepById(t.tool):null)).join('')}</span><b>${l.length} running</b><span class="tnm">${V.trayOpen?'':esc(l.map(t=>t.name).join(' · '))}</span>${svg(V.trayOpen?'chev-d':'chev-u')}</button>${V.trayOpen?'':portsEl(ports,PHONE?1:3)}${l.length>1?`<button class="hbt sm" data-bgall data-tip="Stop what the agent left running" data-tip-d="Servers Workwood started run on.">Stop all</button>`:''}</div>${V.trayOpen?`<div class="tasks">${l.map(t=>bgRow(t,tkKey()===tkOf(t)||tkKey()===t.id)).join('')}</div>`:''}`;
@@ -3758,30 +3757,35 @@ function srvFolderBtn(top,l,pri){
     :!on.length&&can.some(s=>s.restart)&&k!=='doing'&&k!=='fail'&&!l.some(s=>s.st==='end')?`<button class="hbt sm ${pri?'pri':''}" data-srvserve="${esc(top)}">${svg('play')}${can.length>1&&pri?'Serve all':'Serve'}</button>`:''}
 
 /* ---------- in a session: Serve and its list ---------- */
-// One press on Serve starts all the folder lists; the arrow beside it opens the list, to start one. While they run it is
-// one button, with the first one's port; it says so too while they start, or when one stopped with an error.
+// One press on Serve, in ⋮ or pinned to the header, starts all the folder lists; the arrow in its row opens the list, to
+// start one. While they run it opens the list, and its row has the first one's port; it says so too while they start, or
+// when one stopped with an error.
+let SRVB=null;
 function renderServe(){
-  const w=$('srvs'),b=$('bServe'),m=$('bServeM'),top=V.isNew?null:V.place?.top,l=top?srvItems(top):[],far=srvAll().some(s=>srvUp(s)&&s.top!==top);
-  w.hidden=V.isNew||!l.length&&!srvSetup(top)&&!far;if(w.hidden){if(!$('srvpop').hidden)$('srvpop').hidden=true;return}
-  const k=top?srvSetup(top):'',on=l.filter(s=>s.st==='run'),up=on.find(s=>s.ports.length),err=k==='fail'||l.some(s=>s.st==='err'),go=k==='doing'||l.some(s=>s.st==='start'),serve=!!l.length&&!on.length&&!err&&!go,open=!$('srvpop').hidden;
-  w.classList.toggle('two',serve);w.classList.toggle('on',open);m.hidden=!serve;b.dataset.do=serve?'serve':'list';
-  const h=serve?`${svg('play')}<span>Serve</span>`:`${go?'<i class="spin"></i>':svg('server')}<span class="lb">${go?(k==='doing'?'Setting up':'Starting'):up?`:${up.ports[0]}${on.length>1?` +${on.length-1}`:''}`:'Servers'}</span>${on.length||err?`<i class="sv-dot ${err?'err':''}"></i>`:''}`;
-  if(b._h!==h){b._h=h;b.innerHTML=h}
-  b.dataset.tip=open?'':serve?'Start '+l.map(s=>s.name).join(', ').replace(/, ([^,]*)$/,' and $1'):err?'Servers: one stopped with an error':on.length?plural(on.length,'server')+' running here':'Servers';
-  b.setAttribute('aria-expanded',open);m.setAttribute('aria-expanded',open);
+  const b=$('bServe'),top=V.isNew?null:V.place?.top,l=top?srvItems(top):[],far=srvAll().some(s=>srvUp(s)&&s.top!==top),was=JSON.stringify(SRVB);
+  if(V.isNew||!l.length&&!srvSetup(top)&&!far){SRVB=null;if(!$('srvpop').hidden)$('srvpop').hidden=true}
+  else{
+    const k=top?srvSetup(top):'',on=l.filter(s=>s.st==='run'),up=on.find(s=>s.ports.length),err=k==='fail'||l.some(s=>s.st==='err'),go=k==='doing'||l.some(s=>s.st==='start'),serve=!!l.length&&!on.length&&!err&&!go;
+    SRVB={serve,go,err,on:on.length,name:serve?'Serve':'Servers',meta:go?(k==='doing'?'Setting up':'Starting'):up?`:${up.ports[0]}${on.length>1?` +${on.length-1}`:''}`:'',
+      tip:serve?'Start '+l.map(s=>s.name).join(', ').replace(/, ([^,]*)$/,' and $1'):err?'Servers: one stopped with an error':on.length?plural(on.length,'server')+' running here':'Servers'};
+    const open=!$('srvpop').hidden,h=(go?'<i class="spin"></i>':svg(serve?'play':'server'))+srvDot();
+    b.dataset.do=serve?'serve':'list';if(b._h!==h){b._h=h;b.innerHTML=h}
+    b.dataset.tip=open?'':SRVB.tip;b.dataset.tipD=open||go?'':SRVB.meta;b.classList.toggle('on',open);b.setAttribute('aria-expanded',open);
+  }
+  if(was!==JSON.stringify(SRVB)){applyPins();if(!$('hmenu').hidden)hMenuPaint()}
 }
+const srvDot=()=>SRVB&&(SRVB.on||SRVB.err)?`<i class="sv-dot ${SRVB.err?'err':''}"></i>`:'';
 function srvPopOpen(){closePops();hideTip();$('srvpop').hidden=false;srvPopPaint();renderServe()}
 function srvPopPaint(){
   const m=$('srvpop'),top=V.isNew?null:V.place?.top,h=top&&A.servers?.[top],l=h?srvItems(top):[],far=srvEvery().filter(s=>s.top!==top&&s.st==='run');
   morph(m,(l.length||h?.conf?.error?`<div class="sv-ph">${srvName(top,h.root)}<span class="gap"></span>${srvFolderBtn(top,l,true)}</div>${srvSetupHtml(top)}${l.map(s=>srvRow(s)).join('')}`:'<p class="sv-note top">This folder lists no servers.</p>')
     +(far.length?`<div class="sv-lb">Running elsewhere</div>${far.slice(0,3).map(s=>srvRow(s,'far')).join('')}`:'')
     +`<button class="sv-all" data-srvpage>${svg('server')}<span>All servers</span><small>${srvAll().filter(s=>srvUp(s)&&!s.setup).length} running</small></button>`);
-  const at=$('srvs').offsetParent?$('srvs'):$('bMore').offsetParent?$('bMore'):$('box'),r=at.getBoundingClientRect(),up=r.top>innerHeight/2;
+  const at=[$('bServe'),$('bMore')].find(x=>x.offsetParent)||$('box'),r=at.getBoundingClientRect(),up=r.top>innerHeight/2;
   m.style.maxHeight=(up?r.top:innerHeight-r.bottom)-14+'px';
-  m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-8))+'px';m.style.top=(up?Math.max(8,r.top-m.offsetHeight-6):r.bottom+6)+'px';
+  m.style.left=Math.max(8,Math.min(at===$('bMore')?r.left:r.right-m.offsetWidth,innerWidth-m.offsetWidth-8))+'px';m.style.top=(up?Math.max(8,r.top-m.offsetHeight-6):r.bottom+6)+'px';
 }
 $('bServe').onclick=()=>{if($('bServe').dataset.do==='serve')return srvServe(V.place.top);$('srvpop').hidden?srvPopOpen():(closePops(),renderServe())};
-$('bServeM').onclick=()=>$('srvpop').hidden?srvPopOpen():(closePops(),renderServe());
 // Where the agent served (`workwood serve`): the folder's servers as they are now, above its answer. The last time only.
 const SERVED=/(^|[;&|\n]\s*)workwood\s+serve(?!\s+(--status|--logs|--stop))\b/;
 const servedIn=()=>{for(let i=V.items.length-1;i>=0;i--){const it=V.items[i];if(it.kind==='tools'&&it.tools.some(x=>x.cmd&&SERVED.test(x.cmd)&&x.state!=='bad'))return it.n}return null};
@@ -3983,7 +3987,6 @@ function bgClick(e){
   else if(d.bgstop){b.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.bgstop}).catch(err=>{b.disabled=false;oops(err.message)})}
 }
 $('tray').onclick=bgClick;
-$('bTasks').onclick=()=>{if($('bTasks').classList.contains('mute'))return;if(V.side==='tasks'&&!V.pv&&!srvTask())V.side=null;else{V.side='tasks';if(srvTask())V.task=null;V.pv=null;V.full=false}renderPanel();renderTray()};
 function renderQueue(){renderTray();
   const q=queued(),el=$('queue'),busy=V.run?.status==='working';
   el.hidden=!q.length||!$('qcard').hidden;
@@ -4645,14 +4648,16 @@ function chime(){
 
 /* ---------- this page as one of the Wall's panes ---------- */
 const FEED={};
+let PST=null;   // how this window stands on the Wall, when it is one of its panes: kept open, large
 window.WW={up:PANEUP};
 if(PANE){
   document.body.classList.add('pane');
   const me=window,o={pin:false,canPin:false,big:false,canBig:false,over:false};
-  const bar=()=>{$('ptools').hidden=false;$('ptools').innerHTML=(o.canBig||o.pin?`<button class="ib ${o.pin?'on':''}" data-pp aria-pressed="${o.pin}" data-tip="${o.pin?'Kept open':'Keep open'}" data-tip-d="${o.pin?'':'Another session will not take its place.'}"${o.canPin?'':' disabled'}>${svg('pin')}</button><button class="ib ${o.big?'on':''}" data-pb data-tip="${o.big?'Back to side by side':'Make it large'}">${svg(o.big?'min':'max')}</button>`:'')+`<button class="ib" data-px data-tip="Close" data-tip-d="The session goes on.">${svg('x')}</button>`};
-  $('ptools').onclick=e=>{hideTip();if(e.target.closest('[data-pp]'))UP.pin(me);else if(e.target.closest('[data-pb]'))UP.big(me);else if(e.target.closest('[data-px]'))UP.close(me)};
+  const bar=()=>{$('ptools').hidden=false;$('ptools').innerHTML=(o.canBig?`<button class="ib ${o.big?'on':''}" data-pb data-tip="${o.big?'Back to side by side':'Make it large'}" data-tip-d="Or double-click the header.">${svg(o.big?'min':'max')}</button>`:'')+`<button class="ib" data-px data-tip="Close" data-tip-d="The session goes on.">${svg('x')}</button>`;PST=o};
+  $('ptools').onclick=e=>{hideTip();if(e.target.closest('[data-pb]'))UP.big(me);else if(e.target.closest('[data-px]'))UP.close(me)};
+  document.querySelector('.head').addEventListener('dblclick',e=>{if(o.canBig&&!e.target.closest('button,a,input,.pop,.menu')){getSelection()?.removeAllRanges();UP.big(me)}});
   const shut=()=>{V.pv=null;V.side=null;V.full=false;V.page=null;renderPanel();renderServers()};
-  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('pover',o.over);bar()},theme:()=>setTheme(themePref()),
+  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('pover',o.over);bar();renderHead();applyPins();if(!$('hmenu').hidden)hMenuPaint()},theme:()=>setTheme(themePref()),
     type(){if(!V.isNew&&(V.run?.pending||!$('qcard').hidden))return;$('input').focus()},shut,bye(){if(R&&!R.done)stopVoice(false);keepDraft();clearTimeout(dT);saveDrafts()}});
   bar();addEventListener('pagehide',()=>window.WW.bye());
   for(const t of ['pointerdown','focusin'])addEventListener(t,()=>UP.focus(me),true);
@@ -4683,12 +4688,13 @@ function renderHead(){
   $('hTile').hidden=nw||!s;{const m=$('main');if(nw||!s)delete m.dataset.col;else{m.dataset.col=s.color||'project';m.style.setProperty('--h',hueOf(V.place?.project||s.project))}}
   if(nw||!s){w.innerHTML='';return}
   const pl=V.place||{project:s.project,worktree:null,branch:s.branch,cwd:s.cwd};
-  // its project's tile, then where it works when that is not the project's main branch: the worktree, else the branch
+  // its project's tile and, under the title, the project, then where it works when that is not its main branch: the
+  // worktree, else the branch; then its pull request (renderPrs). On the Wall a pin says that the window is kept open.
   const pn=pl.project||s.project,wt=pl.worktree,br=pl.branch&&pl.branch!==wt&&(wt||!/^(main|master)$/.test(pl.branch))?pl.branch:null;
   $('hTile').innerHTML=tile(pn);$('hTile').dataset.tip=pn;$('hTile').dataset.tipD=short(pl.cwd||s.cwd)+(PHONE?'':' · Click for the name and colour');
-  fill(w,(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
-    +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:'')
-    +(V.thread?`<button class="br chain" data-tbrowse data-tip="This session continues ${V.thread.n>2?V.thread.n-1+' earlier ones':'an earlier one'}" data-tip-d="Browse them in the outline.">${svg('layers')}<i>${V.thread.n} sessions</i></button>`:''));
+  fill(w,(PST?.pin?`<span class="kept" data-tip="Kept open" data-tip-d="Another session will not take its place.">${svg('pin')}</span>`:'')+`<span class="pn">${esc(pn)}</span>`+(wt?`<span class="br" data-tip="Worktree ${esc(wt)}" data-tip-d="${esc(short(pl.cwd||s.cwd))}">${svg('tree')}<i>${esc(wt)}</i></span>`:'')
+    +(br&&!wt?`<span class="br" data-tip="Branch ${esc(br)}">${svg('branch')}<i>${esc(br)}</i></span>`:''));
+  $('erN').textContent=V.thread?V.thread.n-1:'';
   const d=$('bDone');d.innerHTML=`${svg(s.done?'refresh':'check')}<span>${s.done?'Reopen':'Done'}</span>`;d.dataset.tip=s.done?'Bring this session back into the sidebar':'Mark done';d.dataset.tipD=s.done?'':'It leaves the sidebar, and search still finds it.';d.dataset.tipK=s.done?'':'Ctrl D';
 }
 // One part that cannot be drawn must not take the rest with it, nor what called for it (sending, handing off): it is
@@ -4700,6 +4706,7 @@ function render(){
   for(const f of [renderList,...(PANE?[]:[renderUpd,renderCcUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';$('bMore').hidden=nw||!s;
   $('main').classList.toggle('newmode',nw&&!V.pend);
+  applyPins();
   if(PHONE)phRender();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
@@ -4732,48 +4739,73 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||
 $('bCode').onclick=()=>api('open-editor',{sessionId:V.sel}).catch(e=>oops(e.message));
 $('bOTerm').onclick=()=>api(`sessions/${V.sel}/terminal`,{}).catch(e=>oops(e.message));
 
-/* ---------- the header's actions: what you reach for often stays, the rest is in ⋮ ----------
-   Preview and Running are always there, muted with nothing to show, so nothing moves; Serve, in a project that lists
-   or runs servers, comes in at the left end, where it moves nothing either. The rest (Changes, Outline, the chat and
-   terminal switch, VS Code, a terminal window, Done) is in ⋮, where a pin keeps any of them in the header. */
+/* ---------- the header's actions (design/round132.html, round133.html) ----------
+   Preview and Done are always there, Preview muted with nothing to show, so neither moves. The rest is in ⋮: what you pin
+   comes first there, in your order (drag to change it), and the first three also stand in the header, left of Preview.
+   The title goes first: when it does not fit, the pins leave from the last one up, then the two names, then Preview, into
+   ⋮. A small window on the Wall has no pins and no names in its header, and under 440 px no Preview. */
 const hMute=(el,on,tip,tipOn)=>{el.classList.toggle('mute',on);el.dataset.tip=on?tip:tipOn};
-const PIN_KEYS=['changes','find','outline','view','code','oterm','done'];
-let pins=(()=>{try{const p=JSON.parse(localStorage.getItem('ww.pins'));if(Array.isArray(p))return new Set(p.filter(k=>PIN_KEYS.includes(k)))}catch{}return new Set(['done'])})();
-function applyPins(){for(const el of $('hpins').querySelectorAll('[data-pin]'))el.classList.toggle('np',!pins.has(el.dataset.pin))}
+const PIN_KEYS=['changes','outline','earlier','find','view','serve','code','oterm'],PIN_MAX=3;
+const readPins=()=>{try{const p=JSON.parse(localStorage.getItem('ww.pins'));if(Array.isArray(p))return [...new Set(p)].filter(k=>PIN_KEYS.includes(k))}catch{}return []};
+let pins=readPins(),HFIT='',hMoreOpen=false,hDrag=null;
+const setPins=l=>{pins=l;localStorage.setItem('ww.pins',JSON.stringify(l));applyPins();hMenuPaint()};
+addEventListener('storage',e=>{if(e.key==='ww.pins'){pins=readPins();applyPins();if(!$('hmenu').hidden)hMenuPaint()}});   // the other windows on the Wall
+const pinHas=k=>k==='earlier'?!!V.thread:k==='serve'?!!SRVB:true;
+function applyPins(force){
+  if(PHONE)return;const s=!V.isNew&&selSession(),hd=document.querySelector('.head'),bar=pins.filter(pinHas),W=hd.clientWidth;
+  if(!s||!W){HFIT='';return}
+  const key=[W,$('title').textContent,bar,$('bDone').textContent,$('bPreview').hidden,$('ptools').childElementCount].join('|');if(key===HFIT&&!force)return;HFIT=key;
+  const els=new Map([...$('hpins').children].map(e=>[e.dataset.pin,e])),t=$('title'),small=PANE&&W<700;
+  const put=(n,names,pv)=>{for(const [k,e] of els){const at=bar.indexOf(k);e.classList.toggle('np',at<0||at>=n);e.style.order=at}
+    hd.classList.toggle('nonames',!names);hd.classList.toggle('nopv',!pv);return t.scrollWidth<=t.clientWidth};
+  if(small){put(0,false,W>=440);return}
+  let n=Math.min(PIN_MAX,bar.length);while(!put(n,true,true)&&n)n--;
+  if(!n&&!put(0,true,true)&&!put(0,false,true))put(0,false,false);
+}
+new ResizeObserver(()=>applyPins()).observe(document.querySelector('.head'));
+document.fonts?.ready.then(()=>applyPins(true));
 function hMenuPaint(){
   const s=selSession(),m=$('hmenu');if(!s)return;
-  const t=view()==='term',c=V.ch;
-  const row=(k,icon,label,meta='',on=false)=>`<button data-h="${k}" class="${on?'cur':''}">${svg(icon)}${label}${meta?`<span class="k">${meta}</span>`:''}<i class="pin ${pins.has(k)?'on':''}" data-hpin="${k}" data-tip="${pins.has(k)?'Unpin from the header':'Pin to the header'}">${svg('pin')}</i></button>`;
-  m.innerHTML=(c?.repo?row('changes','diff','Changes',c.count?String(c.count):''):'')
-    +row('find','search','Find in conversation','Ctrl F',!$('cfBar').hidden)
-    +row('outline','list','Outline','',V.side==='outline'&&!V.pv)
-    +row('view',t?'chat':'term',t?'Back to the chat':'Terminal view')
-    +row('code','code','Open in VS Code')+row('oterm','ext','Open in a terminal window')
-    +row('done',s.done?'refresh':'check',s.done?'Reopen':'Done',s.done?'':'Ctrl D')
-    +`<hr><button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="report">${svg('flag')}Report a problem…</button><button data-h="rename">${svg('pencil')}Rename</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`;
+  const t=view()==='term',c=V.ch,mine=pins.filter(k=>pinHas(k)&&(k!=='changes'||c?.repo));
+  const R={changes:c?.repo&&['diff','Changes',c.count?String(c.count):''],outline:['list','Outline','',V.side==='outline'&&!V.pv],earlier:V.thread&&['layers','Earlier sessions',String(V.thread.n-1)],
+    find:['search','Find in conversation','Ctrl F',!$('cfBar').hidden],view:[t?'chat':'term',t?'Back to the chat':'Terminal view'],serve:SRVB&&[SRVB.serve?'play':'server',SRVB.name,SRVB.meta],
+    code:['code','Open in VS Code'],oterm:['ext','Open in a terminal window']};
+  const row=k=>{const x=R[k];if(!x)return '';const [icon,label,meta='',on]=x,p=pins.includes(k);
+    return `<button data-h="${k}" class="${on?'cur':''}" ${p?'draggable="true"':''}>${svg(icon)}${label}${k==='serve'?srvDot():''}${meta?`<span class="k">${esc(meta)}</span>`:''}${k==='serve'&&SRVB.serve?`<i class="pin" data-hlist data-tip="Choose what to start">${svg('chev-d')}</i>`:''}<i class="pin ${p?'on':''}" data-hpin="${k}" data-tip="${p?'Unpin':'Pin to the top'}">${svg('pin')}</i></button>`};
+  const rest=l=>l.filter(k=>!mine.includes(k)).map(row).join(''),fold=document.querySelector('.head').classList.contains('nopv')&&!$('bPreview').hidden,none=$('bPreview').classList.contains('mute');
+  m.innerHTML=[(fold?`<button data-h="preview" ${none?'disabled':''}>${svg('monitor')}Preview<span class="k">N</span></button>`:'')
+      +(PST&&(PST.canBig||PST.pin)?`<button data-h="keep" aria-pressed="${PST.pin}" class="${PST.pin?'cur':''}" ${PST.canPin?'':'disabled'} data-tip="${PST.pin?'':'Another session will not take its place.'}">${svg('pin')}${PST.pin?'Kept open':'Keep open'}</button>`:''),
+    mine.map(row).join(''),rest(['changes','outline','earlier','find','view']),rest(['serve','code','oterm']),
+    `<button data-h="rename">${svg('pencil')}Rename</button><button data-h="more" aria-expanded="${hMoreOpen}">${svg('dots')}More<span class="k">${svg(hMoreOpen?'chev-u':'chev-d')}</span></button>`
+      +(hMoreOpen?`<button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="report">${svg('flag')}Report a problem…</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`:'')].filter(Boolean).join('<hr>');
+  hMenuPlace();
 }
+function hMenuPlace(){const m=$('hmenu'),r=$('bMore').getBoundingClientRect();if(m.hidden)return;
+  m.style.maxHeight=innerHeight-r.bottom-14+'px';m.style.left=Math.max(6,Math.min(r.left,innerWidth-m.offsetWidth-6))+'px';m.style.top=r.bottom+6+'px'}
 $('bMore').onclick=e=>{
   e.stopPropagation();const m=$('hmenu');if(!m.hidden){closePops();return}
-  closePops();hideTip();hMenuPaint();m.hidden=false;$('bMore').classList.add('on');
-  const r=$('bMore').getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-m.offsetWidth-6))+'px';m.style.top=r.bottom+6+'px';
+  closePops();hideTip();hMoreOpen=false;m.hidden=false;hMenuPaint();$('bMore').classList.add('on');
 };
 $('hmenu').onclick=e=>{
-  e.stopPropagation();const p=e.target.closest('[data-hpin]');
-  if(p){const k=p.dataset.hpin;pins.has(k)?pins.delete(k):pins.add(k);localStorage.setItem('ww.pins',JSON.stringify([...pins]));applyPins();hideTip();hMenuPaint();return}
+  e.stopPropagation();const p=e.target.closest('[data-hpin]');hideTip();
+  if(p){const k=p.dataset.hpin;setPins(pins.includes(k)?pins.filter(x=>x!==k):[...pins,k]);return}
+  if(e.target.closest('[data-hlist]'))return srvPopOpen();
   const b=e.target.closest('[data-h]'),s=selSession();if(!b||!s)return;const k=b.dataset.h;
   if(k==='copyid')return copyId(b,s);
+  if(k==='more'){hMoreOpen=!hMoreOpen;hMenuPaint();return}
   closePops();
   if(k==='report')return openReport(s.id);
-  if(k==='changes')$('bChanges').click();
-  else if(k==='find')$('bCFind').click();
-  else if(k==='outline')$('bOutline').click();
-  else if(k==='view')setView(V.sel,view()==='term'?'chat':'term');
-  else if(k==='code')$('bCode').click();
-  else if(k==='oterm')$('bOTerm').click();
-  else if(k==='done')$('bDone').click();
-  else if(k==='rename')nameBox(s,$('hTile'));
-  else sessAct(k,s);
+  if(k==='rename')return nameBox(s,$('hTile'));
+  if(k==='keep')return PANE&&UP.pin(window);
+  const own={preview:'bPreview',changes:'bChanges',outline:'bOutline',earlier:'bEarlier',find:'bCFind',view:'bView',serve:'bServe',code:'bCode',oterm:'bOTerm'}[k];
+  own?$(own).click():sessAct(k,s);
 };
+// A pinned row is dragged to its place among the pinned ones.
+{const m=$('hmenu'),over=e=>{const b=e.target.closest?.('[draggable]');return hDrag&&b&&b.dataset.h!==hDrag?b:null},clear=()=>m.querySelectorAll('.dropat').forEach(x=>x.classList.remove('dropat','below'));
+  m.addEventListener('dragstart',e=>{hDrag=e.target.closest?.('[draggable]')?.dataset.h||null;hideTip();if(hDrag){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','')}});
+  m.addEventListener('dragover',e=>{const b=over(e);clear();if(!b)return;e.preventDefault();b.classList.add('dropat');b.classList.toggle('below',pins.indexOf(hDrag)<pins.indexOf(b.dataset.h))});
+  m.addEventListener('drop',e=>{const b=over(e);if(!b)return;e.preventDefault();const at=pins.indexOf(b.dataset.h),l=pins.filter(x=>x!==hDrag);l.splice(at,0,hDrag);hDrag=null;setPins(l)});
+  m.addEventListener('dragend',()=>{hDrag=null;clear()})}
 applyPins();
 
 const root=document.documentElement;

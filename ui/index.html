@@ -30,24 +30,21 @@
     <div class="hbg" id="hbg" hidden><canvas id="hbgCv"></canvas><span class="glow"></span></div><canvas class="hbgtop" id="hbgTop" hidden></canvas>
     <div class="boot" id="boot" role="status"><ww-dots st="work" s="84"></ww-dots><span>Opening Workwood</span></div>
     <header class="head">
-      <div class="hd"><button class="htile" id="hTile" aria-label="Name and colour" hidden></button><h1 id="title"></h1><button class="ib" id="bMore" data-tip="More" data-tip-d="Pin any of them to keep it in the header." data-i="kebab"></button><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div>
+      <div class="hd"><button class="htile" id="hTile" aria-label="Name and colour" hidden></button><div class="htt"><h1 id="title"></h1><div class="plc"><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div></div><button class="ib" id="bMore" data-tip="More" data-tip-d="What you pin comes first, and into the header when there is room." data-i="kebab"></button></div>
       <div class="wlpill" id="hbar" hidden><button class="ib" id="hFind" data-tip="Find a session" data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="hset" data-tip="Look" data-tip-d="The theme, light or dark, and motion." data-i="image"></button><button class="ib" id="hGear" data-tip="Settings" data-i="cog"></button></div>
       <div id="tools" style="display:flex;align-items:center;gap:4px">
-        <span class="sv-chip" id="srvs" hidden><button class="hbt" id="bServe"></button><button class="hbt" id="bServeM" aria-label="Choose what to start" data-tip="Choose what to start" data-i="chev-d" hidden></button></span>
-        <button class="hbt" id="bPreview" data-tip="Preview what the agent made" data-tip-k="N" hidden><i data-i="monitor"></i><span id="pvN"></span></button>
-        <button class="ib wide hcnt" id="bTasks" data-tip="Running in the background"><i data-i="pulse"></i><span id="tkN"></span></button>
         <span class="hpins" id="hpins">
-          <button class="ib wide hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
-          <button class="ib" id="bCFind" data-tip="Find in this conversation" data-tip-k="Ctrl F" data-i="search" data-pin="find"></button>
+          <button class="ib hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
           <button class="ib" id="bOutline" data-tip="Conversation outline" data-i="list" data-pin="outline"></button>
-          <div class="seg" id="seg" data-pin="view">
-            <button class="ib on" id="vChat" data-tip="Chat" data-i="chat"></button>
-            <button class="ib" id="vTerm" data-tip="Terminal" data-i="term"></button>
-          </div>
+          <button class="ib hcnt" id="bEarlier" data-tip="Earlier sessions" data-tip-d="Browse them in the outline." data-pin="earlier" data-tbrowse><i data-i="layers"></i><span id="erN"></span></button>
+          <button class="ib" id="bCFind" data-tip="Find in this conversation" data-tip-k="Ctrl F" data-i="search" data-pin="find"></button>
+          <button class="ib" id="bView" data-pin="view"></button>
+          <button class="ib" id="bServe" data-pin="serve"></button>
           <button class="ib" id="bCode" data-tip="Open in VS Code" data-i="code" data-pin="code"></button>
           <button class="ib" id="bOTerm" data-tip="Open in a terminal window" data-i="ext" data-pin="oterm"></button>
-          <button class="doneb" id="bDone" data-pin="done"></button>
         </span>
+        <button class="hbt" id="bPreview" data-tip="Preview what the agent made" data-tip-k="N" hidden><i data-i="monitor"></i><span id="pvN"></span></button>
+        <button class="doneb" id="bDone"></button>
       </div>
       <div class="ptools" id="ptools" hidden></div>
     </header>

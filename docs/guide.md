@@ -22,16 +22,23 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   While a session is working in the app, a faint second line under its name says
   what it is doing (not in the compact sidebar, and not for sessions in a terminal).
 - A session in a git worktree is listed under the project the worktree was made
-  from. Under the title, always in the same place, the header names the worktree
-  (or the branch when there is none), then the project. A session whose agent
+  from. Under the title, always in the same place, the header names the project,
+  then the worktree (or the branch when there is none), then the pull request. A session whose agent
   moved into a worktree goes on there: each message you send, a handoff, and the
   terminal open it at the worktree's top, until the worktree is removed.
-- The header's actions: Preview and Running (background work) are always there,
-  muted when there is nothing to show, so nothing moves; Serve comes in at their
-  left in a project that lists or runs servers. The rest is in ⋮, right after the title: Changes,
-  Outline, the chat / terminal switch, Open in VS Code, Open in a terminal
-  window, Done (Ctrl+D), Rename and Delete. A pin beside one keeps it in the
-  header; Done is pinned to start with.
+- The header's actions: Preview, muted when there is nothing to show, and Done
+  (Ctrl+D) are always there and do not move. The rest is in ⋮, right after the
+  title: Changes, Outline, Earlier sessions, Find, the chat / terminal switch,
+  Serve, Open in VS Code, Open in a terminal window, Rename, and under More the
+  session ID, Report a problem and Delete. A pin beside one moves it to the top
+  of ⋮, where dragging changes the order; the first three also stand in the
+  header, as icons. The title comes first: when it does not fit, the pins leave
+  the header, then the names of Preview and Done, then Preview, which is then at
+  the top of ⋮.
+- A session's window on the Wall has the same header, smaller: Preview (in ⋮ when
+  it is narrower than 440 px), Done, Make it large (or double-click the header)
+  and Close, which only closes the window. Keep open, at the top of ⋮, stops
+  another session from taking its place; a small pin under the title says so.
 - The window has no title bar of its own: Minimise, Maximise and Close stand at the end of the top row (on a Mac,
   above the sidebar), and the empty part of that row moves the window. At its start a switch goes between Home and
   the Wall, in the same spot on both.
@@ -213,8 +220,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 - Servers: a dev server and its companions (a worker, a queue) running in any
   of your projects' folders (a checkout or a worktree), whoever started them:
   Workwood, the agent, or you in a terminal. They stay out of the message box.
-  - In a session, one press on Serve starts all the folder lists; the arrow
-    beside it opens the list, to start one. While they run it shows the first
+  - In a session, one press on Serve in ⋮ starts all the folder lists; the arrow
+    in its row opens the list, to start one. While they run the row shows the first
     one's port and how many more, with a red dot when one stopped with an
     error. The list has this folder's servers, running or not, then those
     running elsewhere. Open opens the page; a row opens a drawer with what it
@@ -245,7 +252,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     `name: command` a line), and may add `.workwood/servers.json`:
     `{ "procfile": "Procfile.dev", "setup": "bin/worktree-setup",
     "teardown": "bin/worktree-teardown", "open": "web" }` (all optional; //
-    comments allowed). Then Serve in the header (the page, the
+    comments allowed). Then Serve in ⋮ (the page, the
     session's menu in the sidebar, or `/serve [name…]`)
     runs them, each on a port of its own: a block of ten for each folder, the
     same every time, from 3100, given as `PORT` (use `$PORT` in the Procfile).
@@ -267,8 +274,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   a chat turn to end (or you stop it), and sending a message in the chat closes
   an idle terminal. Leaving Claude Code (`/exit`) returns you to the chat.
   Ctrl+Shift+C copies the selection.
-- Changes view: Changes in ⋮ (with the number of changed files; pinned, a "±"
-  button in the header) opens a read-only list of what differs from the project's last commit, new
+- Changes view: Changes in ⋮ (with the number of changed files; pinned, on the
+  corner of its icon in the header) opens a read-only list of what differs from the project's last commit, new
   files included, and each file's diff. It shows only for projects that are git
   repositories, and updates as the agent works; the refresh button picks up
   changes made elsewhere.

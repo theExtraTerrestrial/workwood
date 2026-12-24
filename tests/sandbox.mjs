@@ -132,6 +132,8 @@ export function addSession(sb, project, owner, prompt, reply, ageSeconds = 0, ra
 async function fakeUsage(sb) {
   let open = 0;
   const srv = http.createServer(async (req, res) => {
+    // a Workwood running on this computer asks every new local server for its front page, to list it: not a reading
+    if (!req.url.startsWith('/api/oauth/usage')) { res.writeHead(404); return res.end(); }
     const name = String(req.headers.authorization || '').replace(/^Bearer tok-/, '');
     sb.usageReads.push(name); sb.usageMost = Math.max(sb.usageMost, ++open);
     await new Promise(r => setTimeout(r, 120)); open--;

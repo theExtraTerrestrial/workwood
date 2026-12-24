@@ -154,6 +154,7 @@ async function fakeUsage(sb) {
 async function fakeTokens(sb) {
   const used = new Set();
   const srv = http.createServer((req, res) => {
+    if (req.method !== 'POST') { res.writeHead(404); return res.end(); }   // a Workwood running on this computer looking at a new local server, as above: not a renewal
     let body = ''; req.on('data', d => { body += d; });
     req.on('end', async () => {
       let b = {}; try { b = JSON.parse(body); } catch {}

@@ -850,6 +850,7 @@ async function openSession(id,sending){
   if(move&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   if(V.nextMsg)nextBack();   // not sent yet: it stays with the session it was written in
   keepDraft(from);
+  if(sending&&V.isNew&&DRAFTS.delete('new')){draftsMine.add('new');clearTimeout(dT);saveDrafts()}   // it went with the session: the next new one starts empty
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;
@@ -2412,26 +2413,36 @@ function clearAtt(){for(const a of V.att)if(a.url)URL.revokeObjectURL(a.url);V.a
 // so text meant for one session is never sent to another. Kept in this browser, so it outlasts a restart; a file
 // pasted in (not one on disk) is kept over a restart only while the drafts fit.
 const DKEY='ww.drafts',DRAFTS=new Map();let dT=null;
-// The window, a second one and the Wall's panes keep theirs in one place: each writes only what it changed.
-const draftsMine=new Set();
-function readDrafts(but){const o=JSON.parse(localStorage.getItem(DKEY)||'{}');for(const k of [...DRAFTS.keys()])if(!(k in o)&&k!==but&&!draftsMine.has(k))DRAFTS.delete(k);
-  for(const [k,d] of Object.entries(o))if(k!==but&&!draftsMine.has(k))DRAFTS.set(k,{text:d.text||'',att:(d.att||[]).map(a=>{const pic=!!a.pic&&!!a.data;return {...a,id:++attSeq,pic,url:pic?`data:${a.type};base64,${a.data}`:null}})})}
+// The window, a second one and the Wall's panes keep theirs in one place: each writes only what was changed in it, and
+// follows the others in the rest. So a box that only shows what another wrote never brings it back once that is sent.
+const draftsMine=new Set(),draftsSeen=new Map();   // changed here and not saved yet; and each as it was last read or saved
+let boxKey=null,boxSig='';   // the draft the message box shows, as it was last taken or kept: anything else in it was changed here
+const boxNow=()=>JSON.stringify([$('input').value,V.att.map(a=>[a.name,a.path,a.pic,a.data?.length,a.pt])]);
+function readDrafts(){const o=JSON.parse(localStorage.getItem(DKEY)||'{}'),was=new Set();
+  for(const k of [...draftsSeen.keys()])if(!(k in o)){draftsSeen.delete(k);if(!draftsMine.has(k)){DRAFTS.delete(k);was.add(k)}}
+  for(const [k,d] of Object.entries(o)){const raw=JSON.stringify(d);if(draftsSeen.get(k)===raw)continue;draftsSeen.set(k,raw);if(draftsMine.has(k))continue;was.add(k);
+    DRAFTS.set(k,{text:d.text||'',att:(d.att||[]).map(a=>{const pic=!!a.pic&&!!a.data;return {...a,id:++attSeq,pic,url:pic?`data:${a.type};base64,${a.data}`:null}})})}
+  return was}
+// What another window changed, in the box too, unless it was changed here as well.
+function followDrafts(){let was;try{was=readDrafts()}catch{return}const k=draftKey();if(k&&was.has(k)&&boxKey===k&&boxNow()===boxSig)takeDraft(k)}
 try{readDrafts()}catch{}
-addEventListener('storage',e=>{if(e.key!==DKEY)return;const k=draftKey(),live=!!($('input').value.trim()||V.att.length);try{readDrafts(live?k:null)}catch{}if(!live&&DRAFTS.has(k)&&document.activeElement!==$('input'))takeDraft(k);renderList()});
+addEventListener('storage',e=>{if(e.key!==DKEY)return;followDrafts();renderList()});
 const draftKey=()=>V.isNew?'new':V.sel;
 function saveDrafts(){
-  try{readDrafts(draftKey())}catch{}draftsMine.clear();
+  followDrafts();draftsMine.clear();
   const o={};for(const [k,d] of [...DRAFTS].slice(-50))o[k]={text:d.text,att:d.att.map(({name,type,pic,data,path,pt})=>({name,type,pic,data,path,pt}))};
   try{localStorage.setItem(DKEY,JSON.stringify(o))}
-  catch{for(const k in o)o[k].att=o[k].att.filter(a=>!a.data||a.pt).map(a=>a.pt?{...a,data:undefined,pic:false}:a);try{localStorage.setItem(DKEY,JSON.stringify(o))}catch{}}   // too big: pasted files stay in memory only
+  catch{for(const k in o)o[k].att=o[k].att.filter(a=>!a.data||a.pt).map(a=>a.pt?{...a,data:undefined,pic:false}:a);try{localStorage.setItem(DKEY,JSON.stringify(o))}catch{return}}   // too big: pasted files stay in memory only
+  draftsSeen.clear();for(const [k,d] of Object.entries(JSON.parse(localStorage.getItem(DKEY))))draftsSeen.set(k,JSON.stringify(d));
 }
 // The box as it is now, under the session it belongs to; an empty box is no draft.
 function keepDraft(k=draftKey()){
-  if(!k)return;const text=$('input').value,had=DRAFTS.has(k);if(had||text.trim()||V.att.length)draftsMine.add(k);
+  if(!k)return;const sig=boxNow();if(k===boxKey&&sig===boxSig)return;boxKey=k;boxSig=sig;
+  const text=$('input').value,had=DRAFTS.has(k);if(had||text.trim()||V.att.length)draftsMine.add(k);
   if(text.trim()||V.att.length){DRAFTS.delete(k);DRAFTS.set(k,{text,att:V.att})}else if(had)DRAFTS.delete(k);else return;
   clearTimeout(dT);dT=setTimeout(saveDrafts,300);
 }
-function takeDraft(k){const d=DRAFTS.get(k);$('input').value=d?.text||'';V.att=d?d.att:[];renderAtt();grow();fitSend()}
+function takeDraft(k){const d=DRAFTS.get(k);$('input').value=d?.text||'';V.att=d?d.att:[];boxKey=k;boxSig=boxNow();renderAtt();grow();fitSend()}
 // A message that could not be sent goes back to its own session's draft, wherever you are now.
 function draftBack(k,text,att){
   if(k===draftKey()){if(!$('input').value)$('input').value=text;V.att=att.concat(V.att);renderAtt();grow();fitSend();return}
@@ -2488,7 +2499,7 @@ const cut=(r,a,b)=>{const out=new Float32Array(b-a);let o=0,at=r.off;for(const c
 // Once you are somewhere else, the rest is written into that session's draft, or kept for when its card shows again.
 const qKept=new Map();   // card -> {step: text}, dictated into a card that is not showing now
 function setField(r,v){
-  if(r.target==='input'&&r.key!==draftKey()){const d=DRAFTS.get(r.key)||{text:'',att:[]};if(v.trim()||d.att.length)DRAFTS.set(r.key,{text:v,att:d.att});else DRAFTS.delete(r.key);saveDrafts();renderList();return}
+  if(r.target==='input'&&r.key!==draftKey()){const d=DRAFTS.get(r.key)||{text:'',att:[]};if(v.trim()||d.att.length)DRAFTS.set(r.key,{text:v,att:d.att});else DRAFTS.delete(r.key);draftsMine.add(r.key);saveDrafts();renderList();return}
   if(r.target==='qText'&&(r.key!==draftKey()||V.q.id!==r.qid)){qKept.set(r.qid,{...qKept.get(r.qid),[r.qstep]:v});return}
   const el=$(r.target);if(!el)return;el.value=v;if(r.target==='input')grow();else V.q.typed[r.qstep]=v}
 function showSaid(r,guess){setField(r,[r.base.replace(/\s+$/,''),...r.fixed,guess||''].filter(Boolean).join(' '))}
@@ -3645,7 +3656,7 @@ $('send').onclick=async()=>{
   const text=input.value.trim();if(!text&&!V.att.length)return;
   const dk=draftKey();
   // The box empties at once; if the message could not be sent, what you wrote comes back.
-  const att=V.att;V.att=[];input.value='';renderAtt();grow();fitSend();
+  const att=V.att;V.att=[];input.value='';renderAtt();grow();fitSend();clearTimeout(dT);saveDrafts();   // gone from the other windows at once
   // One at a time: a message sent while the one before is still on its way goes right after it.
   const full=[text,att.filter(a=>a.pt).map(a=>ptLine(a.pt)).join('\n')].filter(Boolean).join('\n\n');
   const go=sendQ.then(()=>sendText(full,undefined,att.filter(a=>!a.pt||a.data).map(({name,type,data,path})=>({name,type,data,path}))));sendQ=go.catch(()=>{});

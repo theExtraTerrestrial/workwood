@@ -5188,6 +5188,35 @@ ui('window: the Wall has a card for every session, answered from the card, and c
   } finally { await offWall(); }
 }));
 
+ui('window: a new session on the Wall starts empty once the one before was sent, its text and its picture gone from every window', () => wide(async () => {
+  const ids = [], stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('ww.drafts') || '{}').new);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await toWall();
+  try {
+    for (const text of ['first from the Wall', 'second from the Wall']) {
+      await page.click('[data-wnew]'); const f = await pane('new'); await f.waitForSelector('#input');
+      await sleep(500);                                                                      // longer than a draft takes to be saved
+      assert.equal(await f.inputValue('#input'), ''); assert.equal(await f.locator('#atts .ath').count(), 0);
+      await f.setInputFiles('#filePick', { name: 'shot.png', mimeType: 'image/png', buffer: png }); await f.waitForSelector('#atts .ath');
+      await f.fill('#input', text);
+      await page.waitForFunction(t => document.querySelector('#input').value === t, text);   // the page around it has the same draft
+      await sleep(500);
+      await f.click('#send'); await page.waitForFunction(() => WL.panes.length && !WL.panes.some(p => p.id === 'new'));
+      const id = (await open()).at(-1); ids.push(id); await idle(id);
+      await sleep(500);
+      assert.equal(await stored(), undefined); assert.equal(await page.inputValue('#input'), '');
+      // leaving the page around it does not bring it back either
+      await page.evaluate(() => { fitSend(); saveDrafts(); }); assert.equal(await stored(), undefined);
+    }
+    // what was written and not sent is still kept, its picture too
+    await page.click('[data-wnew]'); let f = await pane('new'); await f.setInputFiles('#filePick', { name: 'shot.png', mimeType: 'image/png', buffer: png }); await f.waitForSelector('#atts .ath');
+    await f.fill('#input', 'not sent'); await f.click('#ptools [data-px]'); await page.waitForFunction(() => !WL.panes.some(p => p.id === 'new'));
+    await page.click('[data-wnew]'); f = await pane('new'); await f.waitForSelector('#atts .ath'); assert.equal(await f.inputValue('#input'), 'not sent');
+    // and emptied by hand, it is gone
+    await f.click('#atts [data-rm]'); await f.fill('#input', ''); await sleep(500); assert.equal(await stored(), undefined); assert.equal(await page.inputValue('#input'), '');
+  } finally { await offWall(); await page.evaluate(() => { document.querySelector('#input').value = ''; V.att = []; renderAtt(); }); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
 ui('window: sessions stand side by side on the Wall; a fourth takes the oldest\'s place, a pinned one stays, and each is worked in where it stands', () => wide(async () => {
   const ids = []; for (const t of ['one', 'two', 'three', 'four', 'five']) { const id = await newSession('wall ' + t); await idle(id); ids.push(id); }
   await toWall();

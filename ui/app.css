@@ -2195,7 +2195,7 @@ html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){backgrou
    A line is the project's colour, a fill is one you picked: six, none of them amber, red, green or Iris, which mean something.
    The project's: a line under the header, an outline on your messages and on the card on the Wall. Yours: the header and your
    messages filled, a band down the card's left side, and a small square in lists. The letter's tile is always the project's. */
-:root{--hl:.385;--hk:.95;--bl:.315;--bk:.5;--ml:.74;--mk:1.5;--pl:.58;--pc:.09}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--pl:.6;--pc:.1}
+:root{--hl:.37;--hk:1.15;--bl:.31;--bk:.62;--ml:.62;--mk:1.75;--pl:.58;--pc:.09}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--pl:.6;--pc:.1}
 [data-col=rose]{--hu:5;--ch:.085}[data-col=orchid]{--hu:325;--ch:.085}[data-col=blue]{--hu:260;--ch:.085}[data-col=sky]{--hu:218;--ch:.08}[data-col=teal]{--hu:175;--ch:.075}[data-col=olive]{--hu:118;--ch:.085}
 [data-col=project]{--pj:oklch(var(--pl) var(--pc) var(--h));--pj2:color-mix(in srgb,var(--pj) 65%,transparent)}
 [data-col]:not([data-col=project]){--sbar:oklch(var(--hl) calc(var(--ch)*var(--hk)) var(--hu));--smsg:oklch(var(--bl) calc(var(--ch)*var(--bk)) var(--hu));--smk:oklch(var(--ml) calc(var(--ch)*var(--mk)) var(--hu))}

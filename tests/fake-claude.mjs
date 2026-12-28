@@ -285,6 +285,28 @@ async function turn(prompt, said = prompt, uuid) {
     text('Commands done.');
     return finish('ok');
   }
+  if (/\bMANYSTEPS\b/.test(prompt)) {   // tests in the background, then a stretch of many quick steps, one that fails, and one that runs until you stop it
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const pause = ms => new Promise(r => setTimeout(r, ms)), bash = (id, description, more = {}) => say([{ type: 'tool_use', id, name: 'Bash', input: { command: 'make ' + id, description, ...more } }]);
+    text('First the tests, in the background.');
+    bash('toolu_all', 'Run the whole suite', { run_in_background: true });
+    sys('task_started', { task_id: 'task_all', tool_use_id: 'toolu_all', description: 'Run the whole suite', task_type: 'local_bash', is_backgrounded: true });
+    sys('background_tasks_changed', { tasks: [{ task_id: 'task_all', task_type: 'local_bash', description: 'Run the whole suite' }] });
+    result('toolu_all', 'Command running in background with ID: task_all.', { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'task_all' });
+    await pause(1200);
+    text('Now every view.');
+    for (let i = 1; i <= 6; i++) { say([{ type: 'tool_use', id: 'toolu_v' + i, name: 'Read', input: { file_path: path.join(cwd, `view-${i}.md`) } }]); stepDone('toolu_v' + i); }
+    bash('toolu_con', 'Check the contrast'); stepDone('toolu_con', { is_error: true, content: 'Exit code 1\ncontrast 3.9, needs 4.5' });
+    for (let i = 1; i <= 4; i++) { bash('toolu_p' + i, 'Picture view ' + i); stepDone('toolu_p' + i); }
+    bash('toolu_long', 'Open every page'); sys('task_started', { task_id: 'task_long', tool_use_id: 'toolu_long', description: 'Open every page', task_type: 'local_bash', is_backgrounded: false });
+    await new Promise(r => { stopTask = r; });
+    sys('task_notification', { task_id: 'task_long', tool_use_id: 'toolu_long', status: 'stopped', output_file: '', summary: '' });
+    stepDone('toolu_long', { is_error: true, content: 'Exit code 143\nTerminated' });
+    await pause(1500);
+    sys('task_notification', { task_id: 'task_all', tool_use_id: 'toolu_all', status: 'completed', output_file: '', summary: 'Background command "Run the whole suite" completed (exit code 0)' });
+    sys('background_tasks_changed', { tasks: [] });
+    text('Every view is checked.'); return finish('ok');
+  }
   if (/\bCHAIN\b/.test(prompt)) {   // a chained command, really run as Claude Code's shell runs it: CHAIN <folder>; `npm <words>` there goes on once a file of that name holds its exit code
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     const gates = /CHAIN (\S+)/.exec(prompt)[1], bin = path.join(gates, 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(gates, 'app.css'), 'a\n');

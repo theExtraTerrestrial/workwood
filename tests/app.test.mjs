@@ -2822,6 +2822,31 @@ ui('window: while a turn runs its steps are open: an item each, with its time, i
   assert.equal(await page.locator('.step.s-stop .cbo pre').innerText(), 'Terminated');
 });
 
+ui('window: a long stretch of steps shows only what happens now: the rest is a line that says what was done; finished, each stretch has its time', async () => {
+  const id = await newSession('MANYSTEPS'), row = `.sess[data-id="${id}"]`, shot = async n => { if (process.env.SHOT_STEPS) await page.screenshot({ path: process.env.SHOT_STEPS.replace('.png', `-${n}.png`) }); };
+  const rows = () => page.$$eval('.acts.cur .sth', es => es.map(e => /i-(\w+)/.exec(e.className)[1] + ': ' + [...e.querySelectorAll('b,.std,.stf')].map(x => x.textContent).join(' ')));
+  await page.waitForSelector(row); await page.click(row);
+  await page.waitForSelector('.acts.cur [data-step="toolu_long"].s-run');
+  // the failure stays with what it said, and so does the background work an earlier stretch started
+  const few = ['ok: Read 6 files, ran 2 commands', 'bad: Check the contrast', 'ok: Picture view 3', 'ok: Picture view 4', 'run: Open every page', 'run: Run the whole suite'];
+  assert.deepEqual(await rows(), few);
+  assert.equal(await page.locator('.acts.cur .s-bad .cbo pre').innerText(), 'contrast 3.9, needs 4.5');
+  assert.equal(await page.locator('.acts.cur [data-step="toolu_all"] .stt.bg').innerText(), 'in background');
+  await page.waitForSelector('.acts.chaps .chb:has-text("First the tests") .el'); await shot('now');
+  // a click has them all, in their order, and they stay while the turn goes on
+  await page.click('.nfold .sth'); assert.equal((await rows()).length, 14); assert.equal((await rows())[1], 'ok: Read view-1.md');
+  await page.click('.nfold .sth'); assert.deepEqual(await rows(), few); await page.click('.nfold .sth');
+  await page.click('[data-stopstep="toolu_long"]'); await page.waitForSelector('.acts.cur .s-stop'); assert.equal((await rows()).length, 14);
+  await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id);
+  // over: a time on every stretch, the longest one marked, together about what the turn took
+  await page.click('.acts .act'); const T = (await page.locator('.chb .el').allInnerTexts()).map(parseFloat);
+  assert.equal(T.length, 2); assert.ok(T[0] >= 1 && T[1] >= 1, T.join()); assert.equal(await page.locator('.ch.long').count(), 1);
+  await page.click('.chb:has-text("Now every view")'); await shot('done');
+  assert.equal(await page.locator('.ch.open .step').count(), 12); assert.equal(await page.locator('.nfold').count(), 0);
+  assert.match(await page.locator('.chend').innerText(), /Fold 12 steps\s+\d/);
+  await page.click('.chend'); assert.equal(await page.locator('.ch.open').count(), 0);
+});
+
 ui('window: a session busy in a terminal has a locked message box', async () => {
   await page.click(`.sess[data-id="${sb.sessions.alphaOutside}"]`);
   await page.waitForSelector('.box.off');

@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 141 · Only what is happening now</title><style>
+:root{--page:#191e25;--card:#222831;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#8b96a5;--go:#62cb99;--bad:#f08a84;--bg:#b3a3f5}
+@media(prefers-color-scheme:light){:root{--page:#ebeff4;--card:#fff;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5f6977;--go:#187a4f;--bad:#b3322b;--bg:#5b45b8}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:15px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:40px 24px 72px}h1{margin:0 0 28px;font-size:24px;font-weight:600}
+.hd{display:flex;align-items:center;gap:12px;margin:0 0 12px}h2{flex:1;margin:0;font-size:14px;font-weight:600;color:var(--dim)}section{margin-bottom:48px}#live{min-height:400px}
+button{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}button:focus-visible{outline:2px solid var(--go);outline-offset:-2px}
+.ctl{min-height:32px;padding:0 12px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim);font-size:13px}.ctl:hover{color:var(--text)}
+svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+time{flex:none;font-variant-numeric:tabular-nums;text-align:right}.cut{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* steps */
+.card{padding:6px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px rgb(var(--ln)/.1)}
+.it{display:flex;align-items:center;gap:12px;width:100%;min-height:38px;padding:0 12px 0 6px;border-radius:8px;color:var(--dim);font-size:14px}button.it:hover,.ch:hover{background:rgb(var(--ln)/.06)}
+.ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgb(var(--ln)/.08)}.it time{font-size:12.5px;color:var(--faint)}.st{flex:none;width:16px;display:grid;place-items:center;color:var(--go)}
+.now{color:var(--text)}.now .ic{color:var(--go);background:color-mix(in srgb,var(--go) 16%,transparent)}.now time{color:var(--go)}.now .st::before,.say2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--go);animation:br 1.8s ease-in-out infinite}@keyframes br{50%{opacity:.3}}
+.bad .ic,.bad .st{color:var(--bad)}.bad .ic{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.tag{flex:none;padding:1px 7px;border-radius:5px;font-size:11.5px;font-weight:600;color:var(--bg);background:color-mix(in srgb,var(--bg) 16%,transparent)}.tag.f{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.chev{transition:transform .12s}[aria-expanded=true] .chev{transform:rotate(90deg)}
+.why{margin:0 12px 8px 46px;font-size:13px;color:var(--bad)}
+/* stretches */
+.ch{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 8px 0 4px;border-radius:8px;color:var(--dim);font-size:14px}.ch svg{width:14px;height:14px;color:var(--faint)}
+.ch small{flex:none;font-size:12.5px;color:var(--faint)}.ch time{width:58px;font-size:12.5px;color:var(--dim)}.ch.top time{color:var(--text);font-weight:600}
+.wk{color:var(--faint)}.in{margin-left:10px;padding-left:12px;border-left:1px solid rgb(var(--ln)/.16)}.list{margin:0 0 10px 18px}
+.end{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin-top:2px;padding:0 34px 0 12px;border-radius:8px;color:var(--faint);font-size:12.5px}.end:hover{color:var(--text)}.end span{flex:1}.end time{color:var(--text);font-weight:600}.end svg{width:14px;height:14px;transform:rotate(-90deg)}
+.said{margin:14px 0 12px}.say2{display:flex;align-items:center;gap:10px;margin:14px 6px 0;color:var(--dim);font-size:14px}.say2 time{color:var(--faint);font-size:12.5px}
+@media(max-width:520px){main{padding:28px 14px 56px}.ch small{display:none}.it,.ch{min-height:44px}.list{margin-left:0}.in{margin-left:6px;padding-left:6px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><main><h1>Only what is happening now</h1>
+<section><div class="hd"><h2>Working · played at 8× speed</h2><button class="ctl" id="ctl">Pause</button></div><div id="live"></div></section>
+<section><div class="hd"><h2>Finished</h2></div><div id="done"></div></section></main><script>
+const I={edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',read:'<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>',find:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',run:'<path d="M4 4h16v16H4zM8 9l3 3-3 3M13 15h3"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',ok:'<path d="m5 12 5 5 9-10"/>',x:'<path d="m7 7 10 10M17 7 7 17"/>',chev:'<path d="m9 6 6 6-6 6"/>'},svg=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const dur=s=>s<10?s.toFixed(1)+'s':s<60?Math.floor(s)+'s':Math.floor(s/60)+'m '+String(Math.floor(s%60)).padStart(2,'0')+'s',steps=n=>n+(n===1?' step':' steps');
+const open=new Set();
+/* icon, while it runs, once done, seconds; bg: in the background, par: together with the one before, bad: failed */
+const TURN=[{say:'I’ll look at how the chart is drawn first.',s:[['read','Read chart.js','',.1],['find','Look for the pointer handlers','',.6],['read','Read app.css','',.1],['find','Look for clashing class names','',1]]},
+{say:'The canvas is covered by another layer. I’ll fix that and start the tests.',s:[['edit','Rename the clashing class','',.4],['run','Draw the chart again','',14],['run','Run the whole suite in five parts','',118,'bg'],['read','Read chart-day.png','',.1]]},
+{say:'The chart works. While the tests run, I’ll check every view.',s:[['run','Picture the day view','',11],['run','Picture the night view','',13,'par'],['read','Read day.png','',.1],['read','Read night.png','',.1],['edit','Correct the label colour','',.3],['run','Check the label contrast','',6,'bad'],['edit','Raise the label contrast','',.3],['run','Check the label contrast again','',6],['find','See how the pages are linked','',.4],['run','Open sessions from the chart','',19],['read','Read pane-open.png','',.1],['run','Trace the pointer events','',7],['edit','Extend the test','',.5],['run','Run the new test','',16]]}];
+let t=0;for(const c of TURN){c.from=t;t+=5;let last=t;c.s=c.s.map(([ic,w,,d,f],i)=>{const a=f==='par'?last+.4:t,x={id:c.from+'-'+i,ic,w,d,a,b:a+d,bg:f==='bg',bad:f==='bad'};last=a;t=x.bg?a+3:Math.max(t,x.b+5);return x});c.to=t}
+const T=t,ALL=TURN.flatMap(c=>c.s);
+const row=(x,on,time)=>`<div class="it ${on?'now':x.bad?'bad':''}"><span class="ic">${svg(x.ic)}</span><span class="cut">${x.w}</span>${x.bg?'<span class="tag">in background</span>':''}${x.bad&&!on?'<span class="tag f">failed</span>':''}<time ${on?`data-a="${x.a}"`:''}>${time}</time><span class="st">${on?'':svg(x.bad?'x':'ok')}</span></div>${x.bad&&!on?'<p class="why">Contrast 3.9, needs 4.5</p>':''}`;
+const tog=(k,cls,inner)=>`<button class="${cls}" data-k="${k}" aria-expanded="${open.has(k)}">${inner}</button>`;
+function stretch(k,c,top){const n=c.n??c.s.length,on=open.has(k);
+  return tog(k,'ch'+(top?' top':''),`${svg('chev','chev')}<span class="cut">${c.say}</span><small>${c.h?c.h+' · ':''}${steps(n)}</small><time>${dur(c.to-c.from)}</time>`)
+  +(on?`<div class="list">${c.s.map(x=>row(x,false,dur(x.d))).join('')}${n>10?`<button class="end" data-k="${k}" data-end>${svg('chev')}<span>Fold ${steps(n)}</span><time>${dur(c.to-c.from)}</time></button>`:''}</div>`:'')}
+function finished(k,L,h){const n=L.reduce((a,c)=>a+(c.n??c.s.length),0),len=c=>c.to-c.from,max=Math.max(...L.map(len));
+  return tog(k,'ch wk',`${svg('chev','chev')}<span class="cut">Worked ${dur(L.reduce((a,c)=>a+len(c),0))}${h||''} · ${steps(n)}</span>`)+(open.has(k)?`<div class="in">${L.map((c,i)=>stretch(k+i,c,len(c)===max)).join('')}</div>`:'')}
+/* the newest stretch: what runs always shows, and what failed, with why; finished steps fill it up to three lines, at
+   least one; the rest is one line that says what was done */
+const DID={read:['read','file'],edit:['edited','file'],run:['ran','command'],find:['searched','time']},did=L=>{const n={};for(const x of L)n[x.ic]=(n[x.ic]||0)+1;const s=Object.entries(n).map(([k,c])=>`${DID[k][0]} ${c} ${DID[k][1]}${c>1?'s':''}`).join(', ');return s[0].toUpperCase()+s.slice(1)};
+function now(c,s){const on=ALL.filter(x=>x.a<=s&&x.b>s),front=on.filter(x=>!x.bg),back=on.filter(x=>x.bg);
+  const was=ALL.filter(x=>x.b<=s&&(c.s.includes(x)||x.b>c.from)).sort((a,b)=>a.b-b.b);let keep=Math.max(1,3-front.length);const fine=was.filter(x=>!x.bad),show=new Set([...was.filter(x=>x.bad),...fine.slice(-keep)]);if(was.length-show.size<2)was.forEach(x=>show.add(x));
+  const old=was.filter(x=>!show.has(x)),k='now'+c.from,h=x=>row(x,false,dur(x.d));
+  const fold=old.length?tog(k,'it',`<span class="ic">${svg('chev','chev')}</span><span class="cut">${did(old)}</span><time>${dur(old.at(-1).b-c.from)}</time><span class="st">${svg('ok')}</span>`):'';
+  const all=[fold,open.has(k)?old.map(h).join(''):'',...was.filter(x=>show.has(x)).map(h),...[...front,...back].map(x=>row(x,true,dur(s-x.a)))].join('');
+  return (all?`<div class="card">${all}</div>`:'')+`<div class="say2"><span class="cut">${front.length?front.at(-1).w:'Thinking'}</span><time data-a="0">${dur(s)}</time></div>`}
+function live(s){if(s>=T)return finished('t',TURN)+'<p class="said">The chart answers to the pointer again, and all tests pass.</p>';
+  const i=TURN.findLastIndex(c=>c.from<=s),c=TURN[i];return TURN.slice(0,i).map((c,j)=>stretch('t'+j,c)).join('')+`<p class="said">${c.say}</p>`+now(c,s)}
+/* the turn in your screenshot; its times are made up */
+const POOL=[['edit','Update my notes and read the text size rule',.1],['find','See how fast the test run goes',9],['find','Check whether the theme pictures need renewing',.1],['edit','Prepare the last fixes',.1],['run','Turn the wheel, draw by dragging and open sessions',19],['read','Read pane-open.png',.1],['run','Trace which pointer events reach the chart',7.2],['run','Trace pointer events and reread the handlers',6.6],['find','Find what covers the chart canvas',5.4],['find','Look for clashing class names',1],['read','Reread the prepared fixes and the tests',.1],['edit','Rename the clashing class, recheck all interactions',19],['edit','Apply the prepared fixes, extend the test',.3],['edit','Apply the prepared fixes with the right count',.8],['run','Picture the three remaining views',11],['read','Read toast.png',.1],['read','Read gamespage.png',.1],['read','Read still-gold.png',.1],['find','See how the website pictures are made',.1],['run','Draw every variant',12],['read','Read variants.png',.1],['edit','Correct the Fly',.3],['find','Look for round numbers in comments',.4],['run','Check the shapes against the facts',4.1],['edit','Write the scene file',.6],['run','Open the chart in the app',8],['read','Read chart-night.png',.1],['edit','Tidy the game cards',.4],['run','Run the chart tests',16],['read','Read the failing test',.1],['edit','Add the wrong-drawing check',.5],['run','Run the chart tests again',15]];
+const LAST=[['I’ll start with what’s in design/ and what refers to round numbers, then look at the chart',12,95],['The star chart mockup looks like it grew out of the game mockup, which would explain it',20,160],['Everything I need is decided. The branch is now on 0.38.1. The facts I wrote need a check',7,210,'1 helper'],['The facts held up: 32 of 33 are right, and I’ll correct the Fly. All 42 new shapes also',17,130],['I’m turning the approved star chart mockup into the app’s own scene file. It is almost',22,235],['The Nebula runs well with real sessions. The snow season was covering the chart, so',6,50],['The chart works in the real app: day and night, pointing, project pages and the game',11,115],['Nearly all of it works on the first run. Two things to fix: the Games page cards collapse',13,145],['Every Nebula variant holds up. I’m keeping the 27 cleanest and leaving out the one',5,48],['All four pass. I’ll add the wrong-drawing check I’d only described in a comment, and',32,412],['Those views are all right. While the tests run, I’m waiting to make the website pictures',1,73]]
+ .map(([say,n,d,h],i)=>({say,n,h,from:0,to:d,s:Array.from({length:n},(_,j)=>{const [ic,w,d]=POOL[n===32?j:(i*7+j)%32];return{ic,w,d}})}));
+open.add('d').add('t');
+let s=0,at=performance.now(),play=true;const html={},$=i=>document.getElementById(i),put=(id,h)=>{const sig=h.replace(/(<time data-a[^>]*>)[^<]*/g,'$1');if(html[id]!==sig){const f=document.activeElement?.closest?.('#'+id+' [data-k]')?.dataset.k;html[id]=sig;$(id).innerHTML=h;if(f)$(id).querySelector(`[data-k="${f}"]`)?.focus({preventScroll:true})}};
+function draw(){const n=performance.now();if(play)s=Math.min(T,s+(n-at)/1000*8);at=n;put('live',live(s));document.querySelectorAll('#live [data-a]').forEach(e=>e.textContent=dur(s-e.dataset.a));put('done',finished('d',LAST,' · 1 helper'));const w=s>=T?'Play again':play?'Pause':'Play';if($('ctl').textContent!==w)$('ctl').textContent=w}
+$('ctl').onclick=()=>{if(s>=T){s=0;play=true}else play=!play;draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;open.delete(k)||open.add(k);draw();if('end' in b.dataset)document.querySelector(`[data-k="${k}"]`)?.scrollIntoView({block:'center'})});
+const q=new URLSearchParams(location.search).get('at');if(q){s=+q;play=false}
+draw();setInterval(draw,100)
+</script></html>

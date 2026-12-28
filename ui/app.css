@@ -1741,6 +1741,9 @@ html:not(.ph) .plc .hpr a.gh{height:16px;padding:0;gap:4px;background:none;font-
 .acts{margin:0 0 18px}.acts .act,.chb{display:flex;align-items:center;gap:8px;min-height:32px;max-width:100%;font-size:13px;color:var(--faint);text-align:left}.acts .act:hover,.chb:hover{color:var(--text)}
 .acts .act svg,.chb svg{width:14px;height:14px;flex:none;transition:transform .12s}.ch.open>.chb svg{transform:rotate(90deg)}.acts.open:not(.chaps) .ch:not(.open)>.chb svg{transform:none}
 .chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}
+.chb .cht{flex:1}.chb .el{flex:none;min-width:52px;text-align:right;color:var(--dim)}.ch.long>.chb .el{color:var(--text);font-weight:600}
+.chend{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin:-6px 0 10px;padding:0 30px 0 12px;border-radius:8px;font-size:12px;color:var(--faint);text-align:left}.chend:hover{color:var(--text);background:rgb(var(--ln)/.06)}.chend svg{width:14px;height:14px;flex:none}.chend .el{margin-left:auto;color:var(--text);font-weight:600}
+.nfold .sic svg{transition:transform .12s}.nfold [aria-expanded=true] .sic svg{transform:rotate(90deg)}
 .chl{margin-left:7px;padding-left:15px;border-left:1px solid var(--line2)}
 .chs{margin:2px 0 8px 22px;color:var(--dim);font-size:14px;line-height:1.6}.chs p{margin:0 0 8px}.acts>.chs{margin-left:0}
 .steps{margin:2px 0 10px}.step>:is(.sta,.cbk,.cbo,.stm,.evs,.rcl,.agm),.pts>:is(.cbk,.cbo,.stm){margin-left:46px;margin-right:8px}.acts.cur .steps{margin:0;padding:6px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1)}
@@ -2097,7 +2100,7 @@ html.ph .phoffb:not([hidden]){display:flex;align-items:center;justify-content:ce
 /* a session */
 html.ph .scroll{padding:16px 26px 20px 16px;overflow-x:hidden}html.ph .col{font-size:16px;line-height:1.55}html.ph .ai{font-size:16px;line-height:1.55}html.ph .me{max-width:88%;margin-bottom:14px;font-size:16px;line-height:1.5}
 html.ph .rail{right:3px;width:16px}html.ph .rail button,html.ph .rail .brk{width:16px}html.ph .rail i{width:6px}html.ph .rail .w i{width:9px}html.ph .rail .cur i,html.ph .rail .fc i{width:14px}html.ph .rail .fh i{width:9px}
-html.ph .acts .act,html.ph .chb{min-height:44px;font-size:14px}html.ph .acts{margin-bottom:10px}html.ph .tfoot{font-size:13px}html.ph .tfoot .ib{width:40px;height:40px}html.ph .tfoot .ib svg{width:16px;height:16px}html.ph .sth{min-height:44px;font-size:14px}
+html.ph .acts .act,html.ph .chb,html.ph .chend{min-height:44px;font-size:14px}html.ph .chb small{display:none}html.ph .acts{margin-bottom:10px}html.ph .tfoot{font-size:13px}html.ph .tfoot .ib{width:40px;height:40px}html.ph .tfoot .ib svg{width:16px;height:16px}html.ph .sth{min-height:44px;font-size:14px}
 html.ph .hprow .x b{font-size:15px}html.ph .fg{padding:14px}html.ph .fg .ib{width:36px;height:36px}html.ph .ai .tw table{font-size:15px}
 /* what it made: the first one large, the rest in a row to push along */
 html.ph .wmade{position:static;transform:none;width:auto;margin-bottom:20px}

@@ -1074,16 +1074,36 @@ function stepsHtml(tools,live){
   const hp=tools.filter(x=>x.group==='agent'),out=[];let run=[];const flush=()=>{if(run.length)out.push(`<div class="steps">${run.map(x=>stepHtml(x,live)).join('')}</div>`);run=[]};
   for(const x of tools){if(x.group!=='agent')run.push(x);else if(x===hp[0]){flush();out.push(helpersHtml(hp,live))}}
   flush();return out.join('')}
+/* The newest stretch of a turn in progress (design/round141.html): what runs always shows, also what an earlier stretch
+   left running (`g.pins`), and so does what failed; finished steps fill it up to three lines, so it keeps its height as
+   steps come and go. The rest is one line that says what was done, and a click has them all. */
+function nowHtml(g){
+  const all=[...g.pins,...g.tools],hp=all.filter(x=>x.group==='agent'),own=g.tools.filter(x=>x.group!=='agent');
+  const on=all.filter(x=>x.group!=='agent'&&stepOn(x)),front=on.filter(x=>x.state!=='bg'),back=on.filter(x=>x.state==='bg'),was=own.filter(x=>!stepOn(x));
+  const fine=was.filter(x=>x.state!=='bad'),show=new Set([...was.filter(x=>x.state==='bad').slice(-3),...fine.slice(-Math.max(1,3-front.length))]);
+  if(was.length-show.size<2)for(const x of was)show.add(x);
+  const old=was.filter(x=>!show.has(x)),key='now'+g.n,open=V.codeOpen.has(key)||FD.open?.n===g.n,ran=old.filter(x=>x.state!=='no');
+  const n=s=>old.filter(x=>x.state===s).length,tags=[['bad','bad','failed'],['stop','stop','stopped'],['no','stop','declined']].map(([s,c,w])=>n(s)?`<span class="stt ${c}">${n(s)} ${w}</span>`:'').join('');
+  const fold=old.length?`<div class="nfold">${itemRow('ok','chev-r',`<span class="std stg">${esc(ran.length?toolSummary(ran):plural(old.length,'step'))}</span>`,{key,open,tags,time:stepsTime(old,false),tip:open?'Show fewer':'Show them'})}</div>`:'';
+  const rows=fold+(open?was:was.filter(x=>show.has(x))).concat(front,back).map(x=>stepHtml(x,true)).join('');
+  return (hp.length?helpersHtml(hp):'')+(rows?`<div class="steps">${rows}</div>`:'')}
+// Still going: not answered yet, or in the background and not over.
+const stepOn=x=>x.group==='agent'?helperOn(x):!x.state||x.state==='bg'&&!x.end&&bgList().some(t=>t.tool===x.id);
+// How long a stretch took, from its first words to the next one's: the thinking counts too.
+const chapTime=c=>c.ms>0?`<span class="el">${sdur(c.ms)}</span>`:'';
+// A long list ends with its time again, and a way to fold it from there.
+const chapEnd=(key,n,ms)=>n>10?`<button class="chend" data-tools="${key}" data-on="1" data-chend>${svg('chev-u')}<span>Fold ${plural(n,'step')}</span>${ms>0?`<span class="el">${sdur(ms)}</span>`:''}</button>`:'';
 function chapHtml(g,c,live){
   const on=chapOpen(g,c),n=c.tools.length;
-  return `<div class="ch ${on?'open':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${stepCount(c.tools).slice(3)}</small></button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live):''}</div>`}
+  return `<div class="ch ${on?'open':''} ${c===g.long?'long':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${stepCount(c.tools).slice(3)}</small>${chapTime(c)}</button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live)+chapEnd(c.key,n,c.ms):''}</div>`}
 // `way`: 'line' (finished), 'chapters' (finished, a line each), 'past' (chapters of the turn in progress it is done with), 'now' (its newest)
 function groupHtml(g,way,ms){
-  const live=way==='past'||way==='now';
+  const live=way==='past'||way==='now',timed=g.chapters.filter(c=>c.ms>0);
+  g.long=!live&&timed.length>1?timed.reduce((a,c)=>c.ms>a.ms?c:a):null;   // where most of the time went
   if(way==='past'||way==='chapters')return `<div class="acts chaps ${FD.open?.n===g.n?'open':''}">${g.chapters.map(c=>chapHtml(g,c,live)).join('')}</div>`;
-  if(way==='now')return `<div class="acts open cur">${stepsHtml(g.tools,true)}</div>`;
-  const open=V.openTools.has(g.n)||FD.open?.n===g.n,n=g.tools.length,t=ms?dur(ms):stepsTime(g.tools,false).replace(/<[^>]*>/g,''),one=g.chapters.length===1;
-  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''}${stepCount(g.tools)}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
+  if(way==='now')return `<div class="acts open cur">${nowHtml(g)}</div>`;
+  const open=V.openTools.has(g.n)||FD.open?.n===g.n,n=g.tools.length,sum=g.chapters.reduce((a,c)=>a+(c.ms||0),0),t=ms||sum>=1000?dur(ms||sum):stepsTime(g.tools,false).replace(/<[^>]*>/g,''),one=g.chapters.length===1;
+  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''}${stepCount(g.tools)}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false)+chapEnd(g.n,n,ms||sum):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
 const stepCount=T=>{const h=T.filter(x=>x.group==='agent').length,n=T.length-h;return (h?' · '+plural(h,'helper'):'')+(n?' · '+plural(n,'step'):'')};
 function makeGroup(chapters){
   const g={n:(chapters[0].say||chapters[0].first).n,chapters,tools:chapters.flatMap(c=>c.tools),says:chapters.map(c=>c.say).filter(Boolean),items:new Set(chapters.flatMap(c=>c.ns))};
@@ -1096,7 +1116,22 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
   for(let k=0;k<items.length;k++){const it=items[k],was=items[k-1]?.kind;
     if(it.kind==='user'||it.kind==='bg'&&was==='assistant')cut(k);else if(was==='done'||was==='note')cut(k)}
   cut(items.length);
+  // what still runs, when the newest thing said has no steps yet: it stays in view
+  if(since<items.length){const now=out.some(o=>o.at?.way==='now'),pins=now?[]:onIn(null);
+    if(pins.length)out.push({n:'now',it:{n:'now',kind:'tools'},h:`<div class="acts open cur">${nowHtml({n:'P',tools:[],pins})}</div>`})}
   return out;
+  // the steps of the turn in progress that still run, but for those of the stretch `g`
+  function onIn(g){return items.slice(since+1).filter(it=>it.kind==='tools').flatMap(it=>it.tools).filter(x=>!g?.tools.includes(x)&&stepOn(x))}
+  // when an item began: a message is kept with the time it was said
+  function beganAt(it){return it.kind==='tools'?Math.min(...it.tools.map(x=>x.start||Infinity)):Date.parse(it.ts||'')}
+  // how long each stretch took: to where the next item begins, or to the end of its last step when that is not known
+  function timeOf(c,a,b){
+    const at=c.ns.map(n=>items.findIndex(x=>x.n===n)),i=Math.min(...at),j=Math.max(...at);let f=i;
+    if(items.slice(a,i).every(x=>x.kind==='user'||x.kind==='bg'||c.before?.includes(x)))f=a;else if(c.before)f=items.indexOf(c.before[0]);
+    const from=[beganAt(items[f]),beganAt(items[i])].find(Number.isFinite),next=items[j+1];
+    let to=j+1<b&&/^(assistant|tools|skill|done)$/.test(next.kind)?beganAt(next):NaN;
+    if(!Number.isFinite(to))to=Math.max(...c.tools.filter(x=>!x.bg).map(x=>x.end||0));
+    return to>from?to-from:0}
   function stretch(a,b){
     const live=b-1>since,base=out.length;let last=-1,ans=null;for(let k=a;k<b;k++)if(items[k].kind==='assistant')last=k;
     const ms=items[b-1].kind==='done'?items[b-1].ms:0;
@@ -1107,7 +1142,7 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
       // words with no steps after them are not a chapter: they are said in the open
       const tail=[];while(L.length&&!L[L.length-1].tools.length)tail.unshift(L.pop());
       for(let i=0;i<L.length;i++)if(!L[i].tools.length&&L[i+1]){L[i+1].before=[...(L[i].before||[]),L[i].say,...(L[i+1].before||[])];L.splice(i--,1)}
-      let run=[];const close=way=>{if(!run.length)return;const g=makeGroup(run);run=[];groups++;const at={it:g.chapters[0].say||g.chapters[0].first,g,way};lines.push(at);out.push({n:g.n,it:at.it,h:'',g,at})};
+      let run=[];const close=way=>{if(!run.length)return;for(const c of run)c.ms=timeOf(c,a,b);const g=makeGroup(run);run=[];groups++;if(way==='now')g.pins=onIn(g);const at={it:g.chapters[0].say||g.chapters[0].first,g,way};lines.push(at);out.push({n:g.n,it:at.it,h:'',g,at})};
       L.forEach((c,i)=>{const now=live&&end&&!tail.length&&i===L.length-1;
         if(c.before){close(live?'past':null);for(const x of c.before)put(x,itemPart(x,items.indexOf(x),since,latest))}
         if(now){close('past');if(c.say){put(c.say,itemPart(c.say,items.indexOf(c.say),since,latest));c={...c,say:null,ns:c.ns.filter(n=>n!==c.say.n)}}run=[c];close('now')}
@@ -1989,7 +2024,7 @@ function cfScanAll(){
     // what the agent said on the way is found like any message; what its steps hold, only with Steps on
     const said=g.says.reduce((a,x)=>a+cfCount(plainMd(x.text),q),0),ran=cfCount(g.tools.map(cfStepText).join('\n'),q);if(!said&&!ran)continue;
     if(!steps&&ran){FD.hidden+=ran;if(!said)cfBadge(p.querySelector('.act,.chb'),ran)}
-    const h=said+(steps?ran:0)-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act,.chb'),h)}
+    const h=said+(steps?ran:0)-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act,.chb'),h);else cfBadge(p.querySelector('.nfold [aria-expanded=false]'),h)}
   let g=0;const put=x=>{for(let k=0;k<x.h;k++)FD.list.push({virt:true,el:x.p})};
   for(const e of dom){while(g<G.length&&G[g].p!==e.el&&G[g].p.compareDocumentPosition(e.el)&Node.DOCUMENT_POSITION_FOLLOWING)put(G[g++]);FD.list.push(e)}
   while(g<G.length)put(G[g++]);
@@ -2276,7 +2311,9 @@ $('thread').onclick=e=>{const st=e.target.closest('[data-astep]');if(st){const c
     else if(d.stopstep){t.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.stopstep}).catch(err=>{t.disabled=false;oops(err.message)})}
     return}
   const b=e.target.closest('[data-tools]');if(!b)return;const k=b.dataset.tools,n=k[0]==='c'?k:+k,g=[...WK.values()].find(g=>g.n===n||g.chapters.some(c=>c.key===n));if(FD.open&&FD.open.n===g?.n)FD.open=null;
-  if(b.dataset.on)V.openTools.delete(n);else V.openTools.add(n);renderThread()};
+  if(b.dataset.on)V.openTools.delete(n);else V.openTools.add(n);renderThread();
+  // folded from its end: its line comes back into view
+  if('chend' in b.dataset)$('thread').querySelector(`[data-tools="${k}"]`)?.scrollIntoView({block:'center'})};
 function tick(){const el=$('elapsed');if(el&&V.run?.startedAt)el.textContent=dur(Date.now()-V.run.startedAt);
   const now=Date.now();for(const c of document.querySelectorAll('[data-from]'))c.textContent=sdur(now-c.dataset.from)}
 setInterval(tick,200);

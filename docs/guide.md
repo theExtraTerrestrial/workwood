@@ -171,8 +171,12 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   the earlier ones left running. The one before shows above, dimmed; older ones wait behind a line. The outline groups the
   turns by session and searches all of them; picking an old turn shows its
   session on its own, with "Back to now".
-- A command the agent gave no description is said in a few plain words
-  ("Edited app.css, then ran the tests"); a click shows the command itself.
+- Each step is an item: an icon, what it does in a few plain words ("Edited app.css,
+  then ran the tests"), its time and how it ended. A click shows the command itself.
+- A command that chains several is an item for each part while it runs: the ones done
+  have a tick, the one running is lit with its own clock, the ones to come are faint.
+  Done, it is one line again; when a part fails, the items stay and show which one.
+  (macOS and Linux, WSL too: Workwood looks at which program runs.)
 - Files a shell command made (a screenshot, a page written by a script) get
   preview cards too, when the command names them.
 - New session: the project menu also takes a typed folder or "Browse…".

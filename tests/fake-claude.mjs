@@ -285,6 +285,19 @@ async function turn(prompt, said = prompt, uuid) {
     text('Commands done.');
     return finish('ok');
   }
+  if (/\bCHAIN\b/.test(prompt)) {   // a chained command, really run as Claude Code's shell runs it: CHAIN <folder>; `npm <words>` there goes on once a file of that name holds its exit code
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const gates = /CHAIN (\S+)/.exec(prompt)[1], bin = path.join(gates, 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(gates, 'app.css'), 'a\n');
+    fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\nwhile [ ! -e "${gates}/$*" ]; do sleep 0.05; done\necho "npm $* said this"\nexit $(cat "${gates}/$*")\n`, { mode: 0o755 });
+    const command = `cd ${gates} && sed -i 's/a/b/' app.css && npm test && npm run build && npm run publish`;
+    const { spawn } = await import('node:child_process');
+    say([{ type: 'tool_use', id: 'toolu_chain', name: 'Bash', input: { command } }]);
+    sys('task_started', { task_id: 'task_chain', tool_use_id: 'toolu_chain', description: command, task_type: 'local_bash', is_backgrounded: false });
+    const got = await new Promise(r => { let t = ''; const sh = spawn('/bin/bash', ['-c', `true && eval '${command.replace(/'/g, `'\\''`)}' < /dev/null`], { cwd, env: { ...process.env, PATH: bin + ':' + process.env.PATH } });
+      sh.stdout.on('data', d => { t += d; }); sh.on('close', code => r({ code, t })); });
+    stepDone('toolu_chain', got.code ? { is_error: true, content: `Exit code ${got.code}\n${got.t}` } : { content: got.t });
+    text('Chain done.'); return finish('ok');
+  }
   if (/\bBACKGROUND\b/.test(prompt)) {   // an agent with steps of its own, then a dev server and a monitor left running after the turn
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     const dir = path.join(home, '.tasks', sessionId); fs.mkdirSync(dir, { recursive: true });

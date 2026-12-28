@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 136 · A step that says what it is doing now</title><style>
+:root{--page:#191e25;--card:#222831;--well:#14181e;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#8b96a5;--go:#62cb99;--f:#8ab6ee}
+@media(prefers-color-scheme:light){:root{--page:#ebeff4;--card:#fff;--well:#f1f4f8;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#667180;--go:#187a4f;--f:#2c62a8}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:15px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 24px 56px}h1{margin:0 0 4px;font-size:24px;font-weight:600}main>p{margin:0 0 32px;color:var(--dim)}h2{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--dim)}section{margin-bottom:36px}
+.card{padding:14px 16px 14px 34px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px rgb(var(--ln)/.1)}
+.sth{position:relative;display:flex;align-items:center;gap:8px;min-height:22px;font-size:14px}.sth::before{content:"";position:absolute;left:-19px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1.5px var(--go)}.ok .sth::before{background:var(--go)}
+.run .sth::before{animation:pu 1.4s ease-in-out infinite}@keyframes pu{50%{opacity:.35}}
+.say{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}.say b{font-weight:600;color:var(--text)}.sth small{flex:none;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}.sth time{flex:none;min-width:34px;text-align:right;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}.run time{color:var(--go)}
+.say.in{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}
+pre{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--well);font:12.5px/1.7 "Geist Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--text)}pre i{font-style:normal;color:var(--faint)}pre span{transition:color .2s,background .2s}pre .on{border-radius:4px;background:color-mix(in srgb,var(--go) 17%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--go) 17%,transparent)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><main><h1>A step that says what it is doing now</h1><p>One command, four parts, played on a loop.</p>
+<section><h2>Now</h2><div class="card" id="a"></div></section><section><h2>Proposed</h2><div class="card" id="b"></div></section></main><script>
+const P=[['Editing','app.css',2,"sed -i 's/14px/16px/' ui/app.css"],['Running','the tests',7,'npm test'],['Building','the site',4,'npm run build'],['Committing','the changes',2,'git commit -am "Larger type"']],T=P.reduce((n,p)=>n+p[2],0),t0=performance.now(),$=i=>document.getElementById(i);
+const code=k=>`<pre><i>$ </i>${P.map((p,i)=>`<span class="${i===k?'on':''}">${p[3]}</span>`).join('<i> &amp;&amp; </i>')}</pre>`,row=(id,on,v,w,n,t)=>`<div class="sth"><span class="say"><b>${v}</b> ${w}</span>${n?`<small>${n}</small>`:''}<time>${t}</time></div>`;
+let was={};function put(id,key,cls,html,t){if(was[id]!==key){const first=!(id in was);was[id]=key;$(id).className='card '+cls;$(id).innerHTML=html;if(!first&&id==='b')$(id).querySelector('.say').classList.add('in')}$(id).querySelector('time').textContent=t}
+const past=['Edited','app.css, committed the changes and more'];
+function tick(){const at=(performance.now()-t0)/1000%(T+3),end=at>=T,s=Math.min(at,T),t=s<10?s.toFixed(1)+'s':Math.floor(s)+'s';let k=0,n=P[0][2];while(k<3&&s>=n)n+=P[++k][2];
+put('a',end?'e':'r',end?'ok':'run',row('a',1,...(end?past:['Editing','app.css, committing the changes and more']),'',t)+code(-1),t);
+put('b',end?'e':k,end?'ok':'run',row('b',1,...(end?past:P[k].slice(0,2)),end?'':`${k+1} of 4`,t)+code(end?-1:k),t)}
+tick();setInterval(tick,100)
+</script></html>

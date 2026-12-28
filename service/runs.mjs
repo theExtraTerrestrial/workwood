@@ -8,6 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { gistOf } from './gist.mjs';
+import { lookAt } from './now.mjs';
 import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
 import { toolsFor } from './tools.mjs';
@@ -161,6 +162,23 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     if (changed) sayState();
   }
   run.timer = setInterval(() => { if (run.bg.size || run.status === 'working') { readNotes().catch(() => {}); readTails(); } }, 1000);
+
+  // Which part of a chained command runs: looked at a few times a second, once it has taken a moment.
+  const follows = new Map(); let looking = false;
+  async function readParts() {
+    if (looking) return; looking = true;
+    try {
+      const open = [...run.builder.steps.values()].filter(h => h.step.parts && !h.by && !h.step.wait && !h.step.end && (!h.step.state || h.step.state === 'bg')).map(h => h.step);
+      if (!open.length && !follows.size) return;
+      const now = performance.now(); for (const s of open) if (!since.has(s.id)) since.set(s.id, now);
+      const got = await lookAt(run.pid, open.filter(s => now - since.get(s.id) > 250), follows);
+      for (const s of got) sayItems(run.builder.touchStep(s.id, () => {}));
+      const p = got.filter(s => !s.state).at(-1), part = p?.parts.find(x => x.s && !x.e);
+      if (part && run.status === 'working' && !helpersWord()) { run.activity = `${part.v} ${part.w}`.trim(); sayState(); }
+    } finally { looking = false; }
+  }
+  const since = new Map();   // step -> when it was first seen running
+  run.looks = setInterval(() => { readParts().catch(() => {}); }, 300);
 
   // The agent wants to use a tool or ask something: park the turn until the card is answered.
   const canUseTool = (toolName, input, { signal, suggestions, toolUseID }) => new Promise(resolve => {
@@ -355,7 +373,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
         if (!run.stopped && !run.interrupted) run.stopped = { reason: /auth|login/i.test(e.message) ? 'auth' : 'error', text: String(e.message).split('\n')[0] };
         if (!run.sessionId) reject(new Error(run.stopped?.text || e.message));
       } finally {
-        endTurn(); clearInterval(run.timer); clearTimeout(run.stopWatch); run.stuck = false; await readNotes().catch(() => {});
+        endTurn(); clearInterval(run.timer); clearInterval(run.looks); clearTimeout(run.stopWatch); run.stuck = false; await readNotes().catch(() => {});
         // Nothing reads what Claude Code says from here on, so it must not go on working: it is closed, with what it still ran.
         try { run.q?.close(); } catch {}
         run.pending = null; run.q = null; run.endedAt = performance.now(); run.lingering = false; run.bg.clear();

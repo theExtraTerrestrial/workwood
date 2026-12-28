@@ -29,7 +29,7 @@ const P={
   alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
   refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
-  pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  flask:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>',box:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',commit:'<circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/>',pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   archive:'<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   dots:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
@@ -884,36 +884,62 @@ function stepsTime(tools,live){
   if(live&&t.some(x=>!x.end&&!x.state))return clockEl(from);
   const to=Math.max(...t.map(x=>x.end||0));return to>=from?`<span class="el">${sdur(to-from)}</span>`:'';
 }
-// While a turn runs, only its newest step shows its command and output (and any step still running, or failed);
-// the ones before it are a line each, and a click on the line shows or hides the rest. Steps you opened by hand show all.
-let lastStep=null;
+// A step is an item: an icon, what it does in plain words, how long it took and how it ended. The command is a click
+// away, never in the way; only one that waits for you shows itself. A chained command is an item for each of its parts
+// while it runs, the one running lit (service/now.mjs says which); done, it is one line, and a click has them back.
 // A command without a description, in plain words (service/gist.mjs). One that waits for you, or was refused, shows itself; one that failed did not do it.
 const gistFor=(x,on)=>!x.gist||x.wait||x.state==='no'?null:on||x.state==='bad'||x.state==='stop'?[x.gist.v,x.gist.w]:[x.gist.p,x.gist.q];
-function stepHtml(x,live,inner){
-  const run=live&&!x.state,bgRun=x.state==='bg'&&!x.end&&(live||bgList().some(t=>t.tool===x.id));
-  const cls=x.state==='bg'?'bg':run?'run':x.state||'unk';
-  const gs=gistFor(x,run||bgRun),verb=gs?gs[0]:x.state==='no'?"Didn't run":run||bgRun?x.verb:x.past||x.verb;
-  const can=!inner&&!!(x.cmd||x.out),body=V.codeOpen.has(x.id)||!!FD.open?.code.has(x.id)||!V.codeShut.has(x.id)&&(!live||!x.state||x.state==='bad'||x.state==='stop'||x.id===lastStep);
-  const file=(x.group==='read'||x.group==='edit')&&x.what||!gs&&(inner||can&&!body)&&!x.what&&x.cmd&&x.cmd.split('\n')[0];
+const SIC={read:'file',edit:'pencil',search:'search',web:'globe',run:'term',monitor:'eye',skill:'zap',recall:'history',ask:'chat',plan:'list',todo:'list',agent:'user'};
+const stepMark=c=>`<span class="stk1">${c==='run'?'<i></i>':c==='ok'?svg('check'):c==='bad'?svg('x'):''}</span>`;
+// One line of it: `key` is what a click opens or closes.
+const itemRow=(c,ic,words,{key,open,tags='',time='',tip})=>`<div class="sth i-${c}"${key?` role="button" tabindex="0" aria-expanded="${!!open}" data-code="${esc(key)}" data-on="${open?1:''}" data-tip="${tip||(open?'Hide':'Show')+' the command'}"`:''}><span class="sic">${svg(ic)}</span>${words}${tags}${time}${stepMark(c)}</div>`;
+function cmdBlock(id,key,cmd,part){const n=cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(key)&&!FD.open?.code.has(id);
+  return `<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(cmd)}</pre><button class="cpy" data-copy="${esc(id)}"${part!=null?` data-part="${part}"`:''} data-tip="Copy" aria-label="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(key)}">Show all ${n} lines</button>`:''}</div>`}
+const partCmd=(x,i)=>x.cmd.slice(...x.parts[i].r).trim();
+const took=(from,to)=>`<span class="el ${to-from>30000?'slow':''}">${sdur(to-from)}</span>`;
+// Which part it stopped at: the one still running as the command ended, when nothing after it could have run and failed instead.
+const partAt=x=>{const k=x.parts?x.parts.findIndex(p=>p.s&&!p.e):-1;return k>=0&&(x.state==='stop'||x.state==='bad'&&x.parts.slice(k).every(p=>p.n))?k:-1};
+function partsHtml(x,on,tags,after=''){   // `after`: what goes under the part that runs, or that it stopped at
+  const P=x.parts,k=on?P.findIndex(p=>p.s&&!p.e):partAt(x),at=on?x.pos??-1:k>=0?k:P.length,ended=!on&&k<0,sure=!ended||x.state==='ok';
+  // it ran: seen running, or nothing but it going well lets what came after it run
+  const ran=(p,i)=>p.s||sure&&(p.f||P.slice(i,at).every(q=>q.n));
+  const row=(p,i)=>{
+    const key=x.id+'#'+i,open=V.codeOpen.has(key),c=i===k?(on?'run':x.state):i>at||i===at&&!p.e?'next':ran(p,i)&&sure?'ok':'unk';
+    const low=p.b[0].toLowerCase()+p.b.slice(1),[v,w]=c==='run'?[p.v,p.w]:c==='bad'?[p.v,p.w+' failed']:c==='stop'?[p.v,p.w]:c==='next'&&!on?['','Did not '+low+' '+p.w]:c==='ok'||c==='unk'&&p.s?[p.p,p.w]:[p.b,p.w];
+    return itemRow(c,p.ic,(v?`<b>${esc(v)}</b>`:'')+`<span class="std stg">${esc(w)}</span>`,{key,open,tags:i===k?tags:'',time:c==='run'?clockEl(p.s,'go'):p.s&&(p.e||x.end)?took(p.s,Math.max(p.s,p.e||x.end)):''})+(open?cmdBlock(x.id,key,partCmd(x,i),i):'')+(i===k?after:'')};
+  // a small part (a look at a file, a wait) has a line only once it was seen to take time
+  const L=P.map((p,i)=>[p,i]).filter(([p])=>!p.minor||p.s),was=L.filter(([,i])=>i<at||i===at&&i!==k&&P[i].e),now=L.filter(([,i])=>i===k),next=L.filter(l=>!was.includes(l)&&!now.includes(l));
+  const fold=(list,keep,id,say)=>{const key=x.id+id,open=V.codeOpen.has(key),n=list.length-keep;if(ended||n<2)return list.map(l=>row(...l)).join('');
+    const more=itemRow(id==='#d'?'ok':'next','list',`<b>${n}</b><span class="std stg">${say}</span>`,{key,open,tip:open?'Show fewer':'Show them'}),cut=id==='#d'?[list.slice(0,n),list.slice(n)]:[list.slice(keep),list.slice(0,keep)],h=l=>l.map(q=>row(...q)).join('');
+    return id==='#d'?more+(open?h(cut[0]):'')+h(cut[1]):h(cut[1])+more+(open?h(cut[0]):'')};
+  return `<div class="pts ${ended?'in':''}">${fold(was,1,'#d','done')}${now.map(l=>row(...l)).join('')}${fold(next,3,'#m',on?'more to come':'more did not run')}</div>`}
+function stepHtml(x,live){
+  const run=live&&!x.state,bgRun=x.state==='bg'&&!x.end&&(live||bgList().some(t=>t.tool===x.id)),on=run||bgRun;
+  const cls=x.state==='bg'?'bg':run?'run':x.state||'unk',failed=x.state==='bad'||x.state==='stop';
+  const gs=gistFor(x,on),own=x.group==='run'&&!!x.what&&x.state!=='no',verb=own?'':gs?gs[0]:x.state==='no'?"Didn't run":on?x.verb:x.past||x.verb;
+  const can=!!(x.cmd||x.out),multi=!!x.parts&&!x.wait&&x.state!=='no',found=!!FD.open?.code.has(x.id);
+  const alone=multi&&!found&&(on?x.pos!=null:partAt(x)>=0);   // its parts say it all: no line above them
+  const open=!alone&&(V.codeOpen.has(x.id)||found||!!x.wait&&!V.codeShut.has(x.id));
+  const file=(x.group==='read'||x.group==='edit')&&x.what||!gs&&!open&&!x.what&&x.cmd&&x.cmd.split('\n')[0];
   const tags=[x.wait&&['wait','waiting for you'],x.state==='bad'&&['bad',x.code!=null?'exit '+x.code:x.why||'failed'],
-    x.state==='stop'&&['stop','stopped'],x.state==='no'&&['stop','declined'],x.kind&&['n',x.kind],x.nEvents&&['mo',plural(x.nEvents,'event')],x.bg&&x.group!=='monitor'&&['bg','in background']].filter(Boolean);
-  const time=x.end&&x.start?`<span class="el ${x.end-x.start>30000?'slow':''}">${sdur(x.end-x.start)}</span>`
-    :(run&&!x.wait||bgRun)&&x.start?clockEl(x.start,'go'):'';
+    x.state==='stop'&&['stop','stopped'],x.state==='no'&&['stop','declined'],x.kind&&['n',x.kind],x.nEvents&&['mo',plural(x.nEvents,'event')],x.bg&&x.group!=='monitor'&&['bg','in background']].filter(Boolean).map(([c,t])=>`<span class="stt ${c}">${t}</span>`).join('');
+  const time=x.end&&x.start?took(x.start,x.end):(run&&!x.wait||bgRun)&&x.start?clockEl(x.start,'go'):'';
   const limit=run&&x.limit?`<span class="stl">stops after ${x.limit%60000?sdur(x.limit):x.limit/60000+'m'}</span>`:'';
-  let h=`<div class="step s-${cls} ${can&&!body?'shut':''}" data-step="${esc(x.id||'')}"><div class="sth"${can?` data-code="${esc(x.id)}" data-on="${body?1:''}" data-tip="${body?'Hide':'Show'} the command"`:''}><b>${esc(verb)}</b>${file?`<span class="stf">${esc(file)}</span>`:gs?`<span class="std stg">${esc(gs[1])}</span>`:x.what?`<span class="std">${esc(x.what)}</span>`:'<span class="std"></span>'}`
-    +tags.map(([c,t])=>`<span class="stt ${c}">${t}</span>`).join('')+time+'</div>';
-  if(inner)return h+'</div>';                     // an agent's own steps: one line each
+  const words=(verb?`<b>${esc(verb)}</b>`:'')+(file?`<span class="stf ${x.cmd?'mono':''}">${esc(file)}</span>`:gs?`<span class="std stg">${esc(gs[1])}</span>`:`<span class="std ${own?'own':''}">${esc(x.what||'')}</span>`);
+  let printed='';
+  if(x.out&&(open||failed||V.outOpen.has(x.id)||FD.open?.out.has(x.id))){const all=V.outOpen.has(x.id)||!!FD.open?.out.has(x.id);
+    const full=all?(x.cut?V.outFull.get(x.id):x.out):failed?x.out.split('\n').slice(-3).join('\n'):null;
+    if(all||failed)printed+=`<div class="cbo ${failed?'bad':''} ${all?'open':''}"><pre>${full==null?'Loading…':esc(full)}</pre></div>`;
+    const label=all?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
+    if(label)printed+=`<div class="stm"><button data-out="${esc(x.id)}">${label}</button></div>`}
+  let h=`<div class="step s-${cls} ${can&&!open?'shut':''}" data-step="${esc(x.id||'')}">`
+    +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words,{key:can&&x.id,open,tags,time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
   // what you can do with a running command has a line of its own, so what it does can be read
   const acts=(run&&x.task&&!x.bg?`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`:'')
-    +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+limit;
+    +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+limit+(alone&&on&&x.start?`<span class="stl">${clockEl(x.start)} in all</span>`:'');
   if(acts)h+=`<div class="sta">${acts}</div>`;
-  if(x.cmd&&body){const n=x.cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(x.id)&&!FD.open?.code.has(x.id);
-    h+=`<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(x.cmd)}</pre><button class="cpy" data-copy="${esc(x.id)}" data-tip="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(x.id)}">Show all ${n} lines</button>`:''}</div>`}
-  if(x.out&&body){const open=V.outOpen.has(x.id)||!!FD.open?.out.has(x.id),failed=x.state==='bad'||x.state==='stop';
-    const full=open?(x.cut?V.outFull.get(x.id):x.out):failed?x.out.split('\n').slice(-3).join('\n'):null;
-    if(open||failed)h+=`<div class="cbo ${failed?'bad':''} ${open?'open':''}"><pre>${full==null?'Loading…':esc(full)}</pre></div>`;
-    const label=open?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
-    if(label)h+=`<div class="stm"><button data-out="${esc(x.id)}">${label}</button></div>`}
+  if(open)h+=multi&&!found?partsHtml(x,on,''):x.cmd?cmdBlock(x.id,x.id,x.cmd):'';
+  if(!alone)h+=printed;
   if(x.events?.length)h+=`<div class="evs">${x.events.slice(-3).map(e=>`<time>${new Date(e.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time><span>${esc(e.x)}</span>`).join('')}</div>`;
   if(x.group==='recall'&&x.report)h+=`<div class="rcl ${V.repAll.has(x.id)?'all':''}">${esc(x.report)}</div>${x.report.split('\n').length>7?`<button class="agm" data-repall="${esc(x.id)}">${V.repAll.has(x.id)?'Show less':'Show all it found'}</button>`:''}`;
   return h+'</div>';
@@ -1025,6 +1051,7 @@ function lastAnswer(n,sid){const L=itemsOf(sid),i=L.findIndex(x=>x.n===n);if(i<0
   let k=i;while(k+1<L.length&&L[k+1].kind!=='user')k++;
   for(;k>=0&&L[k].kind!=='user';k--)if(L[k].kind==='assistant'&&L[k].text?.trim())return L[k].text.trim();return''}
 const cpTurn=it=>lastAnswer(it.n,it.sid)?`<button data-cpturn="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy" data-tip-d="The last answer, as Markdown">${svg('copy')}</button>`:'';
+$('thread').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.sth[data-code]')){const k=e.target.dataset.code;e.preventDefault();e.target.click();[...document.querySelectorAll('.sth[data-code]')].find(b=>b.dataset.code===k)?.focus()}});
 // Copy, from your message or an answer: the icon turns into a check for a moment.
 $('thread').addEventListener('click',e=>{const b=e.target.closest('[data-cpmsg],[data-cpturn]');if(!b)return;e.stopPropagation();
   const sid=b.dataset.sid,t=b.dataset.cpturn?lastAnswer(+b.dataset.cpturn,sid):itemsOf(sid).find(x=>x.n===+b.dataset.cpmsg)?.text||'';
@@ -1172,7 +1199,6 @@ function renderThread(){linkLook();WK.clear();
   if(V.cut)parts.push(['cut','<div class="sys">Earlier messages are not shown</div>']);
   // the steps of the turn in progress are open while it runs, unless you closed them; they close when it ends.
   // The turn starts at your last message: an earlier turn that was stopped leaves no end mark, and must not open again.
-  lastStep=null;if(busy()){const t=V.items.findLast(x=>x.kind==='tools')?.tools;lastStep=t?.[t.length-1]?.id??null}
   const going=busy(),since=going?V.items.findLastIndex(x=>x.kind==='done'||x.kind==='note'||x.kind==='user'):Infinity;
   const skip=firstAuto(V.items,V.thread?.handoff),sv=servedIn();let day=null;
   for(const {it,h,g} of blocksOf(V.items,{since,latest,skip})){
@@ -2239,7 +2265,7 @@ $('thread').onclick=e=>{const st=e.target.closest('[data-astep]');if(st){const c
   if(t){const d=t.dataset;
     if(d.code){if(getSelection().toString())return;if(d.on){V.codeOpen.delete(d.code);V.codeShut.add(d.code)}else{V.codeOpen.add(d.code);V.codeShut.delete(d.code)}renderThread();return}
     if(d.suball||d.repall){const s=d.suball?V.subAll:V.repAll,k=d.suball||d.repall;s.has(k)?s.delete(k):s.add(k);renderThread();return}
-    if(d.copy){const x=stepById(d.copy);if(x?.cmd)navigator.clipboard.writeText(x.cmd).then(()=>{t.classList.add('done');setTimeout(()=>t.classList.remove('done'),1200)}).catch(()=>{})}
+    if(d.copy){const x=stepById(d.copy);if(x?.cmd)navigator.clipboard.writeText(d.part?partCmd(x,+d.part):x.cmd).then(()=>{t.classList.add('done');setTimeout(()=>t.classList.remove('done'),1200)}).catch(()=>{})}
     else if(d.cmdall){V.cmdAll.add(d.cmdall);renderThread()}
     else if(d.out)toggleOutput(d.out);
     else if(d.bgstep){t.disabled=true;api(`sessions/${V.sel}/bg-step`,{id:d.bgstep}).catch(err=>{t.disabled=false;oops(err.message)})}

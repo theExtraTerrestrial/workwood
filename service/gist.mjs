@@ -10,13 +10,15 @@ const TESTS = /^(rspec|jest|vitest|pytest|mocha|ava|phpunit|minitest)$/, SHELLS 
 
 const closing = (s, i) => { let n = 1; for (; i < s.length; i++) { if (s[i] === '(') n++; else if (s[i] === ')' && !--n) break; } return i; };
 // The script cut into its commands, each a list of words; what is quoted stays in one word, a heredoc goes with its command.
+// `op`: what joins it to the one before (&&, ||, ;, &, or | for a pipe); `at` and `to`: where it stands in the script.
 export function commandsOf(script) {
-  const out = [], docs = [], within = t => out.push(...commandsOf(t).map(c => ({ ...c, inner: true }))); let words = [], word = null, quoted = false, piped = false;
+  const out = [], docs = [], within = t => out.push(...commandsOf(t).map(c => ({ ...c, inner: true }))); let words = [], word = null, quoted = false, piped = false, op = '', at = -1;
   const endWord = () => { if (word != null) words.push({ t: word, q: quoted }); word = null; quoted = false; };
-  const end = pipe => { endWord(); if (words.length) out.push({ words, piped, doc: '' }); words = []; piped = pipe; };
-  const s = String(script).slice(0, 20000).replace(/\\\n/g, ' ');
+  const end = (pipe, by, i) => { endWord(); if (words.length) { out.push({ words, piped, doc: '', op, at, to: i }); op = ''; } words = []; piped = pipe; at = -1; if (by) op = by; };
+  const s = String(script).slice(0, 20000).replace(/\\\n/g, '  ');
   for (let i = 0; i < s.length; i++) {
     const c = s[i], two = s.slice(i, i + 2);
+    if (at < 0 && !/[\s;&|()#]/.test(c)) at = i;
     if (c === '\\') { word = (word ?? '') + (s[++i] ?? ''); continue; }
     if (c === "'") { const e = s.indexOf("'", i + 1); word = (word ?? '') + s.slice(i + 1, e < 0 ? s.length : e); quoted = true; i = e < 0 ? s.length : e; continue; }
     if (c === '"') { let e = i + 1; while (e < s.length && s[e] !== '"') {
@@ -32,9 +34,9 @@ export function commandsOf(script) {
       if (m) { endWord(); docs.push(m[2]); i += m[0].length - 1; continue; }
     }
     if (c === '\n') {
-      end(false);
+      end(false, op || ';', i);
       while (docs.length) { const tag = docs.shift(), rest = s.slice(i + 1), m = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest), body = m ? rest.slice(0, m.index) : rest;
-        const own = out.findLast(x => !x.doc); if (own) own.doc = body; i += m ? m.index + m[0].length : rest.length; }
+        const own = out.findLast(x => !x.doc); if (own) { own.doc = body; own.to = i + 1 + (m ? m.index + m[0].length : rest.length); } i += m ? m.index + m[0].length : rest.length; }
       continue;
     }
     if (c === '>' || c === '<') {
@@ -44,14 +46,14 @@ export function commandsOf(script) {
       if (s[i + 1] === '&') { i++; while (/[\d-]/.test(s[i + 1] || '')) i++; continue; }
       words.push({ t: op, op: true }); continue;
     }
-    if (two === '&&' || two === '||') { end(false); i++; continue; }
+    if (two === '&&' || two === '||') { end(false, two, i); i++; continue; }
     if (two === '&>') continue;
-    if (c === '|') { end(true); continue; }
-    if (c === ';' || c === '&' || (c === '(' || c === ')') && word == null) { end(false); continue; }
+    if (c === '|') { end(true, '|', i); continue; }
+    if (c === ';' || c === '&' || c === '(' && word == null || c === ')' && !(word || '').includes('(')) { end(false, c === ';' || c === '&' ? c : '', i); continue; }
     if (/\s/.test(c)) { endWord(); continue; }
     word = (word ?? '') + c;
   }
-  end(false); return out;
+  end(false, '', s.length); return out;
 }
 
 const list = files => { const n = [...new Set(files.map(nameOf).filter(Boolean))]; return n.length < 3 ? n.join(' and ') : `${n[0]} and ${n.length - 1} more`; };
@@ -135,6 +137,9 @@ function actsOf({ words, piped, doc }) {
   return one(3, 'Running', 'Ran', /^[a-z][\w-]*$/i.test(sub) && !FILE.test(prog) ? `${prog} ${sub}` : prog);
 }
 
+/** The icon for what a command mostly does. */
+export function iconFor(script) { try { const a = commandsOf(script).flatMap(c => actsOf(c)).sort((x, y) => y.rank - x.rank)[0]; return a ? iconOf(a) : 'term'; } catch { return 'term'; } }
+
 /** { v, w, p, q }: the verb and the rest while it runs ("Editing", "app.css, then running the tests"), and once it is done. */
 export function gistOf(script) {
   let all; try { all = commandsOf(script).flatMap(c => actsOf(c).filter(a => !c.inner || a.rank > 2)); } catch { return null; }
@@ -150,4 +155,63 @@ export function gistOf(script) {
   const sought = a => a.terms ? ` for ${a.terms}` : '';
   const low = s => s[0].toLowerCase() + s.slice(1), line = k => said.map((a, i) => i ? `${more ? ', ' : ', then '}${low(a[k])} ${a.what}${sought(a)}` : a.what + sought(a)).join('') + (more ? ' and more' : '');
   return { v: said[0].v, w: line('v'), p: said[0].p, q: line('p') };
+}
+
+/* ---- the parts of a chained command, each an item of its own while it runs ---- */
+const BASE = { Editing: 'Edit', Running: 'Run', Committing: 'Commit', Resetting: 'Reset', Stopping: 'Stop', Opening: 'Open', Deleting: 'Delete', 'Running the tests in': 'Run the tests in', 'Checking out': 'Check out', 'Looking at': 'Look at', 'Commenting on': 'Comment on',
+  Writing: 'Write', Merging: 'Merge', Rebasing: 'Rebase', Cloning: 'Clone', Staging: 'Stage', Restoring: 'Restore', Making: 'Make', Removing: 'Remove', Closing: 'Close', Moving: 'Move', Copying: 'Copy', Rerunning: 'Rerun' };
+const baseOf = v => BASE[v] || v.replace(/ing\b/, '');
+const ICON = [[/^(Edit|Writ)/, 'pencil'], [/^(Delet|Remov)/, 'trash'], [/^Search/, 'search'], [/^(Read|Look)/, 'file'], [/^Install/, 'box'], [/^(Fetch|Call)/, 'globe'], [/^(Mov|Copy)/, 'copy'], [/^Stop/, 'stop'], [/^Wait/, 'history'],
+  [/^(Push|Pull|Commit|Merg|Rebas|Reset|Pick|Revert|Clon|Stag|Check|Switch|Restor|Mak|Open|Clos|Comment|Review|Rerun)/, 'commit']];
+const iconOf = a => /tests?( |$)/.test(a.what) || /tests/.test(a.v) ? 'flask' : /\bbuild\b/.test(a.what) ? 'box' : ICON.find(([re]) => re.test(a.v))?.[1] || 'term';
+const NEST = /^(for|while|until|if|case|select)$/, LEAD = /^(do|then|else|elif|!|time|\{)$/;
+
+/**
+ * The script as what runs one after the other: a pipe is one, and so is a loop or an if with all in it.
+ * { words: every word of it, act, at, to, op, multi: it may run several programs, away: left running with & }
+ */
+function groupsOf(script) {
+  const groups = []; let depth = 0, inner = [], fn = 0;
+  for (const c of commandsOf(script)) {
+    if (c.inner) { inner.push(c); continue; }
+    const words = c.words.filter(w => !w.op).map(w => w.t), first = words.findIndex(w => !LEAD.test(w)), head = words[first] || '';
+    const acts = [...actsOf(c), ...inner.flatMap(actsOf).filter(a => a.rank > 2)];
+    if (QUIET.has(words[0]) && words[0] === 'sleep') acts.push(act(0, 'Waiting', 'Waited', ''));
+    const all = [...words, ...inner.flatMap(x => x.words.map(w => w.t))]; inner = [];
+    if (fn || /^\w[\w-]*\(\)$/.test(words[0] || '')) { fn += words.filter(w => w === '{').length - words.filter(w => w === '}').length; if (fn < 0) fn = 0; continue; }   // a function only says what to do later
+    let g = groups.at(-1);
+    if (depth || c.piped && g) { g.words.push(...all); g.acts.push(...acts); g.to = c.to; }
+    else groups.push(g = { words: all, acts, at: c.at, to: c.to, op: groups.length ? c.op || ';' : '', multi: false, away: false });
+    if (c.op === '&' && groups.length > 1 && !depth && !c.piped) groups.at(-2).away = true;
+    if (NEST.test(head)) { depth++; g.multi = true; }
+    if (/^(done|fi|esac)$/.test(words[0] || '') && depth) depth--;
+  }
+  for (const g of groups) g.act = [...g.acts].sort((a, b) => b.rank - a.rank)[0] || null;
+  return groups;
+}
+
+/**
+ * What a chained command does, part by part, or null for one that does a single thing. `groups` is how to know which
+ * part runs (see now.mjs); each of `parts` is
+ *   { v, p, b, w, ic: "Running" / "Ran" / "Run" and "the tests", and its icon; r: where it stands in the script,
+ *     minor: only worth a line once it was seen to take time,
+ *     f: it runs whatever came before; n: it going well is what lets the next one (or the end) come }
+ */
+export function planOf(script) {
+  let groups; try { groups = groupsOf(script); } catch { return null; }
+  const parts = [], said = groups.some(g => g.act?.rank > 2);
+  let last = null;
+  groups.forEach((g, i) => {
+    g.part = null; if (!g.act) return;
+    const a = g.act, w = a.what + (a.terms ? ` for ${a.terms}` : '');
+    if (last && last.i === i - 1 && last.p.v === a.v && last.p.w === w) { last.p.r[1] = g.to; last.i = i; g.part = parts.length - 1; groups[i - 1].multi = g.multi = true; return; }
+    const p = { v: a.v, p: a.p, b: baseOf(a.v), w, ic: iconOf(a), r: [g.at, g.to] };
+    if (a.rank <= 2 && (said || a.rank < 1)) p.minor = true;
+    if (!g.op || g.op === ';' || g.op === '&') p.f = true;
+    g.part = parts.push(p) - 1; last = { p, i };
+  });
+  if (parts.length < 2) return null;
+  parts.forEach((p, k) => { const from = groups.findLastIndex(g => g.part === k), to = k + 1 < parts.length ? groups.findIndex(g => g.part === k + 1) : groups.length - 1;
+    if (groups.slice(from + 1, to + 1).every(g => g.op === '&&')) p.n = true; });
+  return { parts, groups };
 }

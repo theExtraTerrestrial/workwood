@@ -829,22 +829,20 @@
 
   /* steps under a reply: a rail of steps, each with its time; a command shows in its own code block */
   .acts .act .el{font-size:12px;margin-left:2px}.acts .act .el::before{content:"·";margin-right:6px;color:var(--faint)}
-  .steps{margin:8px 0 0 6px;padding-left:14px;border-left:1px solid var(--line2)}
-  .step{position:relative;padding:5px 0}
-  .step::before{content:"";position:absolute;left:-18px;top:12px;width:7px;height:7px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 1.5px var(--faint)}
-  .step.s-ok::before{background:var(--go);box-shadow:none}
-  .step.s-bad::before{background:var(--hot);box-shadow:none}
-  .step.s-stop::before,.step.s-no::before{background:var(--warn);box-shadow:none}
-  .step.s-bg::before{box-shadow:0 0 0 1.5px var(--accent)}
-  .step.s-run::before{box-shadow:0 0 0 1.5px var(--go);animation:steppulse 1.4s ease-in-out infinite}
-  @keyframes steppulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--go) 18%,transparent),0 0 0 1.5px var(--go)}}
-  .sth{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;min-height:20px}
-  .sth b{font-weight:600;flex:none}
-  .sth[data-code]{cursor:pointer}.sth[data-code]:hover .std,.sth[data-code]:hover .stf{color:var(--text)}
-  .std{color:var(--dim);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .stf{font-family:var(--mono);font-size:12px;color:var(--dim);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .step.s-ok:not(:has(.cbk)) .sth b,.step.s-unk:not(:has(.cbk)) .sth b{font-weight:500;color:var(--dim)}
-  .sth .el{flex:none;margin-left:auto}.sth .el.slow{color:var(--text)}.sth .el.go{color:var(--go)}
+  .sth{display:flex;align-items:center;gap:4px;min-width:0;min-height:38px;padding:0 10px 0 6px;border-radius:8px;font-size:13px;color:var(--dim)}
+  .sth b{font-weight:inherit;flex:none}.sth[data-code]{cursor:pointer}.sth[data-code]:hover{background:rgb(var(--ln)/.06)}.sth[data-code]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .sic{flex:none;width:28px;height:28px;margin-right:8px;border-radius:8px;display:grid;place-items:center;background:rgb(var(--ln)/.08)}.sic svg{width:15px;height:15px}
+  .stk1{flex:none;width:16px;height:16px;margin-left:4px;display:grid;place-items:center;color:var(--go)}.stk1 svg{width:14px;height:14px}.stk1 i{width:8px;height:8px;border-radius:50%;background:currentColor}
+  .i-run{color:var(--text);font-weight:600}.i-run .sic{color:var(--go);background:color-mix(in srgb,var(--go) 16%,transparent)}
+  .i-next{color:var(--faint)}.i-next .sic{background:rgb(var(--ln)/.04)}
+  .i-bad{color:var(--text)}.i-bad .sic{color:var(--hot);background:color-mix(in srgb,var(--hot) 15%,transparent)}.i-bad .stk1{color:var(--hot)}
+  .i-wait .sic,.i-stop .sic,.i-no .sic{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+  .pts.in{margin-left:20px}
+  @media(prefers-reduced-motion:no-preference){.stk1 i{animation:stpulse 1.8s ease-in-out infinite}@keyframes stpulse{50%{opacity:.3}}}
+  .std{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stf.mono{font-family:var(--mono);font-size:12px}
+  .stf{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sth .el{flex:none;margin-left:auto;font-weight:400}.sth .el.slow{color:var(--text)}.sth .el.go{color:var(--go)}
   .step.s-bad .sth .el{color:var(--hot)}
   .stt{font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;flex:none}
   .stt.bad{color:var(--hot);background:color-mix(in srgb,var(--hot) 14%,transparent)}
@@ -854,7 +852,7 @@
   .stx{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--text);font-size:11px;font-weight:600;flex:none;cursor:pointer;background:none;border:0}
   .stx svg{width:10px;height:10px}.stx:disabled{opacity:.5;cursor:default}
   /* running: what it does may take two lines, with its time beside it; Background, Stop and its limit stand under it */
-  .step.s-run>.sth:has(+.sta){align-items:flex-start}.step.s-run>.sth:has(+.sta) .std{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+  .step.s-run>.sth:has(+.sta) .std{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
   .sta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:5px 0 7px}.sta .stx{height:24px;padding:0 9px;font-size:12px;font-weight:500}.sta .stl{margin-left:2px;font-size:12px}
   .cbk{position:relative;margin:5px 0 3px;background:var(--surface);box-shadow:0 0 0 1px var(--line);border-radius:9px;overflow:hidden}
   .cbk pre,.cbo pre{margin:0;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
@@ -878,7 +876,6 @@
   [data-theme=light]{--k-sh:hsl(218 60% 42%);--k-mo:hsl(32 85% 36%);--k-ag:hsl(268 45% 46%)}
   .stt.n{color:var(--faint);background:rgba(128,128,128,.14)}
   .stt.mo{color:var(--k-mo);background:color-mix(in srgb,var(--k-mo) 15%,transparent)}
-  .step.s-bg:has(.evs)::before,.step.s-bg:has(.stt.mo)::before{box-shadow:0 0 0 1.5px var(--k-mo)}
   .evs{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px;margin:4px 0 2px;padding:6px 10px;border-radius:9px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
   .evs time{color:var(--faint);font-variant-numeric:tabular-nums}
   .evs span{font-family:var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1746,8 +1743,7 @@ html:not(.ph) .plc .hpr a.gh{height:16px;padding:0;gap:4px;background:none;font-
 .chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}
 .chl{margin-left:7px;padding-left:15px;border-left:1px solid var(--line2)}
 .chs{margin:2px 0 8px 22px;color:var(--dim);font-size:14px;line-height:1.6}.chs p{margin:0 0 8px}.acts>.chs{margin-left:0}
-.steps{margin:2px 0 10px 7px;padding-left:18px}.acts.cur .steps{margin:0;padding:6px 14px 6px 32px;border:0;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1)}.acts.cur .agb .steps{padding:0 0 0 12px;background:none;box-shadow:none;border-left:1px solid var(--line2);border-radius:0}
-.acts.cur .step::before{left:-19px;background:var(--card)}.acts.cur .step.s-ok::before{background:var(--go)}.acts.cur .step.s-bad::before{background:var(--hot)}.acts.cur .step.s-stop::before,.acts.cur .step.s-no::before{background:var(--warn)}
+.steps{margin:2px 0 10px}.step>:is(.sta,.cbk,.cbo,.stm,.evs,.rcl,.agm),.pts>:is(.cbk,.cbo,.stm){margin-left:46px;margin-right:8px}.acts.cur .steps{margin:0;padding:6px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1)}
 .cbk,.cbo{background:var(--well)}
 .w1{margin:0 0 20px;font-size:13px;color:var(--dim)}
 .tfoot{margin:-6px 0 20px}.ai .afoot{margin:6px 0 0}.tfoot button{width:28px;height:28px;border-radius:var(--r1);display:inline-grid;place-items:center;color:var(--faint)}.tfoot button:hover{background:var(--hov);color:var(--text)}.tfoot button svg{width:14px;height:14px}.tfoot button.ok{color:var(--ok)}
@@ -2097,7 +2093,7 @@ html.ph .phoffb:not([hidden]){display:flex;align-items:center;justify-content:ce
 /* a session */
 html.ph .scroll{padding:16px 26px 20px 16px;overflow-x:hidden}html.ph .col{font-size:16px;line-height:1.55}html.ph .ai{font-size:16px;line-height:1.55}html.ph .me{max-width:88%;margin-bottom:14px;font-size:16px;line-height:1.5}
 html.ph .rail{right:3px;width:16px}html.ph .rail button,html.ph .rail .brk{width:16px}html.ph .rail i{width:6px}html.ph .rail .w i{width:9px}html.ph .rail .cur i,html.ph .rail .fc i{width:14px}html.ph .rail .fh i{width:9px}
-html.ph .acts .act,html.ph .chb{min-height:44px;font-size:14px}html.ph .acts{margin-bottom:10px}html.ph .tfoot{font-size:13px}html.ph .tfoot .ib{width:40px;height:40px}html.ph .tfoot .ib svg{width:16px;height:16px}
+html.ph .acts .act,html.ph .chb{min-height:44px;font-size:14px}html.ph .acts{margin-bottom:10px}html.ph .tfoot{font-size:13px}html.ph .tfoot .ib{width:40px;height:40px}html.ph .tfoot .ib svg{width:16px;height:16px}html.ph .sth{min-height:44px;font-size:14px}
 html.ph .hprow .x b{font-size:15px}html.ph .fg{padding:14px}html.ph .fg .ib{width:36px;height:36px}html.ph .ai .tw table{font-size:15px}
 /* what it made: the first one large, the rest in a row to push along */
 html.ph .wmade{position:static;transform:none;width:auto;margin-bottom:20px}

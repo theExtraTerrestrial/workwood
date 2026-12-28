@@ -2688,6 +2688,52 @@ test('a command without a description is said in plain words', async () => {
   assert.deepEqual(gistOf('sed -i s/a/b/ a.css; npm test'), { v: 'Editing', w: 'a.css, then running the tests', p: 'Edited', q: 'a.css, then ran the tests' });
 });
 
+test('a chained command is cut into its parts: each with its words, where it stands, and whether it surely ran', async () => {
+  const { planOf } = await import('../service/gist.mjs');
+  const parts = c => planOf(c)?.parts.map(p => [p.b, p.w, c.slice(...p.r).trim(), [p.minor && 'minor', p.f && 'f', p.n && 'n'].filter(Boolean).join(' ')].join(' | ')) ?? null;
+  assert.deepEqual(parts('cd /x && sed -i s/1/2/ ui/app.css && npm test 2>&1 | tail -5 && git commit -qm "Say && so"'),
+    ['Edit | app.css | sed -i s/1/2/ ui/app.css | n', 'Run | the tests | npm test 2>&1 | tail -5 | n', 'Commit | the changes | git commit -qm "Say && so" | n']);
+  assert.deepEqual(parts("python3 - <<'E'\nopen('a.css','w').write('x')\nE\nnpm test; git push || true"),
+    ["Edit | a.css | python3 - <<'E'\nopen('a.css','w').write('x')\nE | f", 'Run | the tests | npm test | f', 'Push | to the remote | git push | f']);
+  // a loop is one, a pair of brackets is not in the way, a wait shows only once it takes time
+  assert.deepEqual(parts('for i in 1 2; do npm test; done; sleep 5; (cd a && git push)'),
+    ['Run | the tests | for i in 1 2; do npm test; done | f', 'Wait |  | sleep 5 | minor f', 'Push | to the remote | git push | n']);
+  assert.equal(parts('cd x && npm test'), null); assert.equal(parts('echo hi; echo ho'), null); assert.equal(parts(''), null);
+});
+
+ui('window: a chained command is an item for each part, the one that runs lit; done it is one line, failed it says where; the command is a click away', async () => {
+  const gates = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-chain-')), go = (dir, name, code = 0) => { fs.writeFileSync(path.join(dir, 'n'), String(code)); fs.renameSync(path.join(dir, 'n'), path.join(dir, name)); };
+  const rows = () => page.$$eval('.acts .step .sth', es => es.map(e => [/i-(\w+)/.exec(e.className)[1], [...e.querySelectorAll('b,.std')].map(x => x.textContent).join(' ')].join(': ')));
+  const lit = t => page.waitForFunction(t => document.querySelector('.step .i-run .std')?.textContent === t, t);
+  try {
+    const id = await newSession('CHAIN ' + gates), row = `.sess[data-id="${id}"]`; await page.waitForSelector(row); await page.click(row);
+    await lit('the tests');
+    assert.deepEqual(await rows(), ['ok: Edited app.css', 'run: Running the tests', 'next: Run npm run build', 'next: Run npm run publish']);
+    assert.equal(await page.locator('.step .cbk').count(), 0, 'no command until it is asked for');
+    assert.equal((await session(id)).run.activity, 'Running the tests');
+    const c1 = await page.locator('.i-run .el.live').innerText(); await page.waitForTimeout(300); assert.notEqual(await page.locator('.i-run .el.live').innerText(), c1);
+    await page.click('.i-run'); assert.equal(await page.locator('.step .cbk pre').innerText(), '$ npm test');
+    go(gates, 'test'); await lit('npm run build');
+    assert.deepEqual(await rows(), ['ok: Edited app.css', 'ok: Ran the tests', 'run: Running npm run build', 'next: Run npm run publish']);
+    if (process.env.SHOT_CHAIN) await page.screenshot({ path: process.env.SHOT_CHAIN });
+    go(gates, 'run build'); await lit('npm run publish'); await page.waitForTimeout(400); go(gates, 'run publish');
+    await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id);
+    // over, it is one line; a click has its parts, and a click on one its command
+    await page.click('.acts .act'); assert.equal((await rows()).length, 1); assert.match((await rows())[0], /^ok: Edited app\.css, /);
+    await page.focus('.step .sth'); await page.keyboard.press('Enter');
+    assert.deepEqual((await rows()).slice(1), ['ok: Edited app.css', 'ok: Ran the tests', 'ok: Ran npm run build', 'ok: Ran npm run publish']);
+    await page.click('.pts .sth:has-text("npm run build")'); await page.waitForSelector('.pts .cbk:has-text("npm run build")');
+    // the part that failed, and what did not run for it
+    const bad = path.join(gates, 'bad'); fs.mkdirSync(bad);
+    const id2 = await newSession('CHAIN ' + bad), row2 = `.sess[data-id="${id2}"]`; await page.waitForSelector(row2); await page.click(row2);
+    await lit('the tests'); go(bad, 'test', 3); await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id2); await page.click('.acts .act');
+    assert.deepEqual(await rows(), ['ok: Edited app.css', 'bad: Running the tests failed', 'next: Did not run npm run build', 'next: Did not run npm run publish']);
+    assert.equal(await page.locator('.step .stt.bad').innerText(), 'exit 3'); assert.equal(await page.locator('.step .cbo pre').innerText(), 'npm test said this');
+    assert.ok(await page.evaluate(() => document.querySelector('.step .cbo').getBoundingClientRect().top < document.querySelector('.i-next').getBoundingClientRect().top), 'what it said is under the part that failed');
+    if (process.env.SHOT_CHAIN) { await page.mouse.move(900, 600); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT_CHAIN.replace('.png', '-bad.png') }); }
+  } finally { fs.rmSync(gates, { recursive: true, force: true }); }
+});
+
 ui('window: a script in the background without a description: a short name in the tray, and a drawer that is not all script', async () => {
   const id = await newSession('leave QUIETBG NONAME running'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
@@ -2711,7 +2757,7 @@ ui('window: a script in the background without a description: a short name in th
   // its step says in plain words what it does; one that waits for you, or was refused, shows the command itself
   const { gistOf } = await import('../service/gist.mjs'), cmds = ['cd shop; sed -n 1,80p ui/app.js | cut -c1-900', "grep -nE 'endedHtml|sysHtml' ui/app.js | head", 'sed -i s/a/b/ ui/app.css; npm test', 'git add -A && git commit -qm x'];
   const rows = await page.evaluate(L => { const el = document.createElement('div'); el.className = 'acts'; el.id = 'gistT'; const x = (o, i) => stepHtml({ id: 'g' + i, group: 'run', verb: 'Running', past: 'Ran', what: '', start: 1, end: 900, state: 'ok', ...o }, true);
-    el.innerHTML = [...L, { ...L[3], state: 'no' }, { ...L[2], state: 'bad', code: 1 }].map(x).join(''); document.getElementById('thread').append(el); return [...el.querySelectorAll('.sth')].map(e => [...e.children].slice(0, 2).map(c => c.textContent).join(' ')); }, cmds.map(cmd => ({ cmd, gist: gistOf(cmd) })));
+    el.innerHTML = [...L, { ...L[3], state: 'no' }, { ...L[2], state: 'bad', code: 1 }].map(x).join(''); document.getElementById('thread').append(el); return [...el.querySelectorAll('.sth')].map(e => [...e.children].slice(1, 3).map(c => c.textContent).join(' ')); }, cmds.map(cmd => ({ cmd, gist: gistOf(cmd) })));
   if (process.env.SHOT_ROWS) await page.screenshot({ path: process.env.SHOT_ROWS });
   await page.evaluate(() => document.getElementById('gistT').remove());
   assert.deepEqual(rows, ['Read app.js', 'Searched app.js for “endedHtml”, “sysHtml”', 'Edited app.css, then ran the tests', 'Committed the changes', "Didn't run git add -A && git commit -qm x", 'Editing app.css, then running the tests']);
@@ -2746,11 +2792,12 @@ ui('window: helpers: a card in the turn with a sign and a bar each, a drawer wit
   await svc.call(`sessions/${id}/stop`, { all: true }); await page.waitForSelector('#tray', { state: 'hidden' });
 });
 
-ui('window: while a turn runs its steps are open: each command in its own block, with its time; a failure shows its end; one command stops on its own', async () => {
+ui('window: while a turn runs its steps are open: an item each, with its time, its command a click away; a failure shows its end; one command stops on its own', async () => {
   const id = await newSession('run COMMANDS'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('.step.s-run .stx');                                     // open by itself, the running one with a Stop
-  assert.equal(await page.locator('.step.s-bad .cbk pre').innerText(), '$ node --test tests/ 2>&1 | grep "<fail>"');   // shown as sent, not as markup
+  assert.equal(await page.locator('.step .cbk').count(), 0);
+  await page.click('.step.s-bad .sth'); assert.equal(await page.locator('.step.s-bad .cbk pre').innerText(), '$ node --test tests/ 2>&1 | grep "<fail>"');   // shown as sent, not as markup
   assert.equal(await page.locator('.step.s-bad .stt').innerText(), 'exit 1');
   // a finished step before the newest is one line; a click on it shows its command, another hides it
   assert.equal(await page.locator('.step.s-ok.shut .cbk').count(), 0); assert.match(await page.locator('.step.s-ok .sth').innerText(), /Install what it needs/);
@@ -2761,7 +2808,7 @@ ui('window: while a turn runs its steps are open: each command in its own block,
   assert.match(await page.locator('.step.s-run .stl').innerText(), /stops after 10m/);
   // what it does has the first line to itself; the buttons and the limit are under it
   assert.equal(await page.locator('.step.s-run .sth :is(.stx,.stl)').count(), 0);
-  assert.ok(await page.evaluate(() => { const r = q => document.querySelector('.step.s-run ' + q).getBoundingClientRect(); return r('.sta').top >= r('.sth').bottom && r('[data-stopstep]').top < r('.cbk').top; }));
+  assert.ok(await page.evaluate(() => { const r = q => document.querySelector('.step.s-run ' + q).getBoundingClientRect(); return r('.sta').top >= r('.sth').bottom; }));
   const t1 = await page.locator('.step.s-run .el.live').innerText(); await page.waitForTimeout(450);
   assert.notEqual(await page.locator('.step.s-run .el.live').innerText(), t1, 'the clock counts');
   await page.click('.step.s-bad [data-out]');

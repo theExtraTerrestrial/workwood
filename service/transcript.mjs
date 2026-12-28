@@ -1,6 +1,6 @@
 // Turns Claude Code messages (from a transcript file or from a live turn) into
 // the few kinds of item the conversation view draws.
-import { gistOf } from './gist.mjs';
+import { gistOf, iconFor, planOf } from './gist.mjs';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import path from 'node:path';
@@ -73,6 +73,8 @@ function stepOf(d, b, ts) {
   if (d.group === 'run' && typeof input.command === 'string') {
     d.cmd = input.command.length > 20000 ? input.command.slice(0, 20000) + '\n…' : input.command;
     if (!input.description) { d.what = ''; const g = gistOf(input.command); if (g) d.gist = g; }   // said in plain words; the command itself is right under the heading
+    d.ic = iconFor(d.cmd);
+    const plan = planOf(d.cmd); if (plan) d.parts = plan.parts;   // each an item of its own; now.mjs says which one runs
     if (input.run_in_background) d.bg = true;
     if (input.timeout > 0) d.limit = input.timeout;
   }

@@ -4756,6 +4756,20 @@ ui('window: a session that goes on from another opens at its own end, not at the
   assert.ok(await atEnd(), 'opened again');
   await send('and one more'); await page.waitForSelector('#thread>.ai:has-text("Echo: and one more")'); await idle(next); await sleep(300);
   assert.ok(await atEnd(), 'after another message');
+  // scrolled into the earlier session, its name is at the very top: none of its words show above it, and a line sets it apart
+  const head = await page.evaluate(async () => { const s = document.getElementById('scroll'), h = document.querySelector('.pst .psh');
+    landing = null;   // as your own scroll does: the view is no longer held at the end
+    s.scrollTop = 300; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const b = s.getBoundingClientRect(), y = h.getBoundingClientRect().top - b.top, own = document.elementFromPoint(b.left + b.width / 2, b.top + 3)?.closest('.psh') === h;
+    return { at: s.scrollTop, y, own, line: parseFloat(getComputedStyle(h).borderBottomWidth) }; });
+  assert.equal(head.at, 300); assert.ok(Math.abs(head.y) < 1 && head.own, `the name is at the top: ${JSON.stringify(head)}`); assert.equal(head.line, 1);
+  // its darker surface reaches the window's edge, beside the scrollbar too: all the way down here, and to where it ends at the end
+  const edge = () => page.evaluate(async () => { const s = document.getElementById('scroll'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { y: parseFloat(s.style.getPropertyValue('--welly')), end: document.querySelector('.pst').getBoundingClientRect().bottom - s.getBoundingClientRect().top, h: s.clientHeight, bg: getComputedStyle(s).backgroundImage }; });
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('#rail button').getBoundingClientRect(); return !!document.elementFromPoint(b.left + 4, b.top + b.height / 2)?.closest('#rail'); }), 'the marks of the turns are not behind it');
+  let e = await edge(); assert.equal(e.y, e.h); assert.match(e.bg, /gradient/);
+  await page.evaluate(() => { document.getElementById('scroll').scrollTop = 1e9; });
+  e = await edge(); assert.ok(e.end > 0 && e.end < e.h && Math.abs(e.y - e.end) < 1, JSON.stringify(e));
   // folded and opened by hand, its name stays where you clicked it
   await page.click('.psh [data-eo]'); await page.waitForSelector('.ess .esr');
   const y = (await page.locator('.ess .esr').boundingBox()).y; await page.click('.ess .esr'); await opened();

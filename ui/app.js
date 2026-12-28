@@ -1367,7 +1367,11 @@ function markTurn(){const sc=$('scroll'),top=sc.scrollTop+70,end=sc.scrollTop+sc
   const y0=$('thread').getBoundingClientRect().top-$('thread').offsetTop;
   for(const el of threadKids()){if(!el.classList.contains('me'))continue;const n=+String(el.dataset.k).slice(1);last=n;if(el.getBoundingClientRect().top-y0<=top)cur=n}
   cur=end?last:cur??null;if(cur===curTurn)return;curTurn=cur;renderRail();if(V.side==='outline')renderOutline()}
-$('scroll').addEventListener('scroll',()=>{paintJump();clearTimeout(railT);railT=setTimeout(markTurn,80)},{passive:true});
+// How far down the earlier sessions' darker surface goes in what is on screen, for the scrollbar's strip beside it.
+function wellEdge(){const sc=$('scroll'),last=[...$('thread').querySelectorAll(':scope>.pst,:scope>.ess')].at(-1);if(!last)return;
+  const y=Math.max(0,Math.min(sc.clientHeight,last.getBoundingClientRect().bottom-sc.getBoundingClientRect().top))+'px';if(sc._welly!==y)sc.style.setProperty('--welly',sc._welly=y)}
+{const o=new ResizeObserver(wellEdge);o.observe($('thread'));o.observe($('scroll'))}
+$('scroll').addEventListener('scroll',()=>{wellEdge();paintJump();clearTimeout(railT);railT=setTimeout(markTurn,80)},{passive:true});
 $('rail').onclick=e=>{const b=e.target.closest('[data-turn]');if(!b)return;if(FD.turns.has(+b.dataset.turn)&&cfTurn(+b.dataset.turn))return;goTurn(+b.dataset.turn)};
 // What Find in the outline looks through: each message, yours and the agent's, on its own, so a row is what was found
 // and leads to it. The message a session of a thread started with by itself is not one of yours, but what the agent

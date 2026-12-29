@@ -940,8 +940,9 @@ function stepsTime(tools,live){
 const gistFor=(x,on)=>!x.gist||x.wait||x.state==='no'?null:on||x.state==='bad'||x.state==='stop'?[x.gist.v,x.gist.w]:[x.gist.p,x.gist.q];
 const SIC={read:'file',edit:'pencil',search:'search',web:'globe',run:'term',monitor:'eye',skill:'zap',recall:'history',ask:'chat',plan:'list',todo:'list',agent:'user'};
 const stepMark=c=>`<span class="stk1">${c==='run'?'<i></i>':c==='ok'?svg('check'):c==='bad'?svg('x'):''}</span>`;
-// One line of it: `key` is what a click opens or closes.
-const itemRow=(c,ic,words,{key,open,tags='',time='',tip})=>`<div class="sth i-${c}"${key?` role="button" tabindex="0" aria-expanded="${!!open}" data-code="${esc(key)}" data-on="${open?1:''}" data-tip="${tip||(open?'Hide':'Show')+' the command'}"`:''}><span class="sic">${svg(ic)}</span>${words}${tags}${time}${stepMark(c)}</div>`;
+// One line of it: `key` is what a click opens or closes. The parts, the time and the mark each have a slot of a set width,
+// so they stand under each other from line to line; a tag comes before them, in the same place with parts or without.
+const itemRow=(c,ic,words,{key,open,tags='',parts='',time='',tip})=>`<div class="sth i-${c}"${key?` role="button" tabindex="0" aria-expanded="${!!open}" data-code="${esc(key)}" data-on="${open?1:''}" data-tip="${tip||(open?'Hide':'Show')+' the command'}"`:''}><span class="sic">${svg(ic)}</span>${words}${tags}${parts?`<span class="stepn">${parts}${svg('chev-r')}</span>`:tags?'<span class="stepn0"></span>':''}${time||'<span class="el"></span>'}${stepMark(c)}</div>`;
 function cmdBlock(id,key,cmd,part){const n=cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(key)&&!FD.open?.code.has(id);
   return `<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(cmd)}</pre><button class="cpy" data-copy="${esc(id)}"${part!=null?` data-part="${part}"`:''} data-tip="Copy" aria-label="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(key)}">Show all ${n} lines</button>`:''}</div>`}
 // The parts that have a line: a small one (a look at a file, a wait) only once it was seen to take time.
@@ -983,7 +984,7 @@ function stepHtml(x,live){
     const label=all?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
     if(label)printed+=`<div class="stm"><button data-out="${esc(x.id)}">${label}</button></div>`}
   let h=`<div class="step s-${cls} ${can&&!open?'shut':''}" data-step="${esc(x.id||'')}">`
-    +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words+(multi&&!alone&&partsShown(x)>1?`<span class="stepn">${plural(partsShown(x),'part')}${svg('chev-r')}</span>`:''),{key:can&&x.id,open,tags,time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
+    +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words,{key:can&&x.id,open,tags,parts:multi&&partsShown(x)>1?plural(partsShown(x),'part'):'',time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
   // what you can do with a running command has a line of its own, so what it does can be read
   const acts=(run&&x.task?stepActs(x):'')+limit+(alone&&on&&x.start?`<span class="stl">${clockEl(x.start)} in all</span>`:'');
   if(acts)h+=`<div class="sta">${acts}</div>`;

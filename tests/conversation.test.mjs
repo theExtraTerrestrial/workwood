@@ -269,6 +269,17 @@ ui('window: a chained command is an item for each part, the one that runs lit; d
     assert.equal((await rows()).length, 1); assert.match((await rows())[0], /^ok: Edited app\.css, /);
     assert.equal(await page.locator('.step .stepn').innerText(), '4 parts');                // it says it has more under it
     assert.ok(await page.evaluate(() => { const n = document.querySelector('.step .stepn'), v = n.querySelector('svg').getBoundingClientRect(), r = n.getBoundingClientRect(); return r.height < 24 && v.top >= r.top && v.bottom <= r.bottom && getComputedStyle(n).backgroundColor === 'rgba(0, 0, 0, 0)'; }), 'the count and its arrow are on one line');
+    // the parts, the time and the mark keep their place from line to line, whatever a line has of them
+    const slots = await page.evaluate(() => {
+      const box = document.createElement('div'), t = Date.now(), parts = n => Array.from({ length: n }, () => ({ v: 'Running', p: 'Ran', b: 'Run', w: 'it', r: [0, 1], s: t, e: t }));
+      box.style.width = '560px'; document.querySelector('.acts').append(box);
+      box.innerHTML = [{ ms: 300, n: 2 }, { ms: 132000, n: 12 }, { ms: 29000 }, { n: 5 }, { ms: 3599000, n: 3, state: 'bad' }, { ms: 900, state: 'bad' }]
+        .map((o, i) => stepHtml({ id: 'slot' + i, group: 'run', what: 'A step', cmd: 'x', state: o.state || 'ok', code: 3, start: o.ms && t - o.ms, end: o.ms && t, parts: o.n && parts(o.n) }, false)).join('');
+      const at = (q, side) => [...new Set([...box.querySelectorAll('.sth ' + q)].map(e => Math.round(e.getBoundingClientRect()[side])))];
+      const r = { rows: box.querySelectorAll('.sth').length, arrow: at('.stepn svg', 'right'), timeLeft: at('.el', 'left'), timeRight: at('.el', 'right'), mark: at('.stk1', 'left'), tag: at('.stt', 'right') };
+      box.remove(); return r;
+    });
+    assert.equal(slots.rows, 6); for (const k of ['arrow', 'timeLeft', 'timeRight', 'mark', 'tag']) assert.equal(slots[k].length, 1, k + ' jumps: ' + JSON.stringify(slots));
     if (process.env.SHOT_CHAIN) await page.screenshot({ path: process.env.SHOT_CHAIN.replace('.png', '-shut.png') });
     await page.focus('.step .sth'); await page.keyboard.press('Enter');
     await page.waitForSelector('.sth[aria-expanded=true] .stepn'); assert.equal(await page.locator('.pts .stepn').count(), 0);

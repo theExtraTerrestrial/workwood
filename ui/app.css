@@ -842,10 +842,10 @@
   .std{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stf.mono{font-family:var(--mono);font-size:12px}
   .stf{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sth .el{flex:none;margin-left:auto;font-weight:400}.sth .el.slow{color:var(--text)}.sth .el.go{color:var(--go)}
+  .sth .el{flex:none;min-width:52px;margin-left:auto;text-align:right;white-space:nowrap;font-weight:400}.sth .el.slow{color:var(--text)}.sth .el.go{color:var(--go)}
   .step.s-bad .sth .el{color:var(--hot)}
   .stt{font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;flex:none}
-  .stepn{display:inline-flex;align-items:center;gap:3px;flex:none;margin:0 6px;font-size:12px;color:var(--faint)}.stepn svg{width:13px;height:13px;transition:transform .12s}[aria-expanded=true]>.stepn svg{transform:rotate(90deg)}
+  .stepn,.stepn0{flex:none;min-width:68px;margin-left:6px}.stepn{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--faint)}html.ph .stepn0{display:none}.stepn svg{width:13px;height:13px;transition:transform .12s}[aria-expanded=true]>.stepn svg{transform:rotate(90deg)}
   .stt.bad{color:var(--hot);background:color-mix(in srgb,var(--hot) 14%,transparent)}
   .stt.stop,.stt.wait{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
   .stt.bg{color:var(--accent);background:var(--accent-soft)}

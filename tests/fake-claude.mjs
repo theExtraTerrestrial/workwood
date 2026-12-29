@@ -250,10 +250,10 @@ async function turn(prompt, said = prompt, uuid) {
     idle = setTimeout(() => process.exit(0), 600000);   // as Claude Code does, the server goes on after the interrupt
     return;
   }
-  if (/\bHOLD\b/.test(prompt)) {       // a long step that is no task: it can only be cut short, and Claude Code stays open for what comes next
+  if (/\bHOLD\b/.test(prompt)) {       // a long step (4 seconds, or `HOLD 60s`) that is no task: it can only be cut short, and Claude Code stays open for what comes next
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_hold', name: 'Bash', input: { command: 'make all', description: 'Build it all' } }]);
-    const cut = await new Promise(r => { const t = setTimeout(() => { onInterrupt = null; r(false); }, 4000); onInterrupt = () => { clearTimeout(t); onInterrupt = null; r(true); }; });
+    const cut = await new Promise(r => { const t = setTimeout(() => { onInterrupt = null; r(false); }, (/\bHOLD (\d+)s\b/.exec(prompt)?.[1] || 4) * 1000); onInterrupt = () => { clearTimeout(t); onInterrupt = null; r(true); }; });
     if (!cut) { stepDone('toolu_hold'); text('Held to the end.'); return finish('ok'); }
     const rejected = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_hold', is_error: true, content: "The user doesn't want to proceed with this tool use. The tool use was rejected." }] };
     out({ type: 'user', message: rejected, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() }); record({ type: 'user', uuid: randomUUID(), message: rejected });

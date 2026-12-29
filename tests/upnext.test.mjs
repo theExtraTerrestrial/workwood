@@ -76,7 +76,7 @@ test('sessions: an agent lists and reads others, and writes to one as itself, ne
 });
 
 ui('window: at the number, Start warns first: Up next, or Start anyway; for a new session too', async () => {
-  await quiet(); await next({ cap: base + 1 }); const busy = await newSession('HOLD the place'), p = await plan({ title: 'Third', msg: 'third thing' });
+  await quiet(); await next({ cap: base + 1 }); const busy = await newSession('HOLD 60s the place'), p = await plan({ title: 'Third', msg: 'third thing' });
   await page.waitForFunction(() => A.up?.why !== undefined && A.up.working === A.up.cap); await page.evaluate(() => plansOpen());
   const row = page.locator('#plpg .plr:has-text("Third")'); await row.locator('[data-plgo]').click(); await row.locator('text=already working').waitFor();
   await row.locator('[data-plq]').click(); await page.waitForSelector('#plpg h2:has-text("Up next")'); await page.waitForSelector('.plbar:has-text("Waiting for one of the")');

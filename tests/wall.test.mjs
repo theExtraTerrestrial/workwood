@@ -173,6 +173,22 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
   } finally { await m.up(); await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
+ui('window: a planned session beside two others keeps its name, its buttons on one line and its close button', () => wide(async () => {
+  const ids = [await newSession('left one'), await newSession('right one')]; for (const id of ids) await idle(id);
+  const p = (await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Later work', title: 'A planned session with quite a long name' })).body;
+  await page.setViewportSize({ width: 1260, height: 900 }); await toWall();
+  try {
+    await page.waitForFunction(id => A.plans.some(x => x.id === id), p.id); await page.evaluate(l => l.forEach(id => wallShow(id)), [ids[0], p.id, ids[1]]);
+    await page.waitForFunction(() => WL.panes.length === 3); const o = await pane(p.id); await o.waitForSelector('.plhd');
+    await o.evaluate(() => { const p = A.plans.find(p => p.id === V.plan); p.from = 'Multi-user account identity redesign'; planSays('Saved'); renderThread(); });
+    await o.waitForFunction(() => innerWidth < 430);
+    const m = await o.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect().toJSON(); return { w: innerWidth, title: b('#title'), x: b('#ptools [data-px]'), by: b('.plhr .by'), h: b('.plhr b'), row: ['[data-plboxq]', '.plwhen', '[data-plrm]'].map(s => b('.plhr ' + s)) }; });
+    assert.ok(m.title.width > 150, JSON.stringify(m)); assert.ok(m.x.right <= m.w, JSON.stringify(m));
+    assert.ok(Math.abs(m.by.top - m.h.top) < 6, JSON.stringify(m)); const mid = m.row.map(r => r.top + r.height / 2);
+    assert.ok(Math.max(...mid) - Math.min(...mid) < 2 && m.row[0].top >= m.h.bottom && m.row[2].right <= m.w, JSON.stringify(m));
+  } finally { await svc.call(`plans/${p.id}/remove`, {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
 ui('window: the row has the open ones, a line, then what needs you, what finished, what works; it holds still under the pointer, and Next opens the one that waits', () => wide(async () => {
   const [work, fin, ask] = [await newSession('HOLD this one'), await newSession('finished one'), await newSession('ASK me')]; await idle(fin); await pending(ask);
   const p = (await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Later work' })).body;
@@ -361,7 +377,6 @@ ui('window: a session\'s colour shows in the sidebar, its header, your messages 
     await page.click(card, { button: 'right' }); await page.click('#ncol [data-setcol="sky"]'); await page.waitForSelector(card + '[data-col="sky"]'); await f.waitForSelector('#main[data-col="sky"]');
     await page.keyboard.press('Escape');
     await f.click('#hTile'); await f.click('#ncol [data-setcol=""]'); await page.waitForSelector(card + '[data-col="project"]'); await f.waitForSelector('#main[data-col="project"]'); assert.equal(await line(page, card, 'backgroundImage'), 'none'); assert.equal(await line(page, card, 'borderTopWidth', '::after'), '1px'); assert.equal(await bg(f, '.head'), head); await until(async () => await col(id) === '', 'none');
-    if (process.env.SHOT) { await f.click('#ncol [data-setcol="rose"]'); await f.click('#hTile'); await page.waitForSelector(card + '[data-col="rose"]'); await page.mouse.move(5, 5); for (const t of ['light', 'dark']) { for (const x of page.frames()) await x.evaluate(t => { document.documentElement.dataset.theme = t; }, t); await sleep(300); await page.screenshot({ path: process.env.SHOT + t + '.png' }); } }
     // nothing of it on Home
     await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); assert.equal(await page.locator('#main[data-col]').count(), 0);
   } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }

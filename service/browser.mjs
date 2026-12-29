@@ -284,7 +284,7 @@ async function film(tab) {
   try {
     const cam = await tab.home.ctx.newCDPSession(want); if (tab.filmed !== want) return cam.detach().catch(() => {});
     tab.cam = cam;
-    cam.on('Page.screencastFrame', e => { cam.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {}); tab.last = Buffer.from(e.data, 'base64'); const all = () => { for (const v of tab.viewers) frame(v, tab.last); }; all(); clearTimeout(tab.again); tab.again = setTimeout(all, 120); });
+    cam.on('Page.screencastFrame', e => { cam.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {}); tab.last = Buffer.from(e.data, 'base64'); const all = () => { if (tab.last) for (const v of tab.viewers) frame(v, tab.last); }; all(); clearTimeout(tab.again); tab.again = setTimeout(all, 120); });
     await cam.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: SIZE.width, maxHeight: SIZE.height });
   } catch { if (tab.filmed === want) tab.filmed = null; }
 }
@@ -347,7 +347,7 @@ export async function clear(project = null) {
     const open = [...tabs.values()].filter(t => t.project === p && t.page).map(t => [t, t.page.url()]);
     if (homes.has(p)) await (await homes.get(p).catch(() => null))?.ctx.close();
     await fsp.rm(path.join(dirOf(p), 'profile'), { recursive: true, force: true, maxRetries: 5 });
-    for (const [t, url] of open) { t.last = null; t.steps = []; pageOf(t).then(pg => verdict(t.session, p, url) === 'ok' && pg.goto(url, { timeout: 20000 })).catch(() => {}); }
+    for (const [t, url] of open) { clearTimeout(t.again); t.last = null; t.steps = []; pageOf(t).then(pg => verdict(t.session, p, url) === 'ok' && pg.goto(url, { timeout: 20000 })).catch(() => {}); }
   }
 }
 export function forget(session) { const t = tabs.get(session); tabs.delete(session); allowed.delete(session); if (t) { t.back?.(); for (const v of t.viewers) v.end(); for (const p of t.pages) p.close().catch(() => {}); } }

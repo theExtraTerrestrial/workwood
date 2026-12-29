@@ -4472,7 +4472,7 @@ const originBtn=(s,pre='')=>!s.from?'':A.sessions.some(x=>x.id===s.of)?`<button 
 const planAfter=p=>{const a=p.after&&(A.plans||[]).find(x=>x.id===p.after);return a&&(!a.sid||A.sessions.some(s=>s.id===a.sid&&(s.status!=='idle'||s.busy)))?a:null};
 const whenSeg=p=>`<span class="seg2 plwhen" role="group" aria-label="When">${[['soon','Soon'],['later','Later']].map(([k,t])=>`<button data-plwhen="${k}" data-pid="${p.id}" class="${p.when===k?'on':''}" aria-pressed="${p.when===k}">${t}</button>`).join('')}</span>`;
 // Above the box of a planned session: who planned it, when, and why.
-const planHead=p=>`<div class="plhd"><div class="plhr">${svg('planned')}<b>${p.q?'Up next':'Planned'}</b><span class="by">${p.from?'by '+esc(p.from):'by you'} · ${esc(agoLong(p.at))}</span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':`<button class="hbt q" data-plboxq>Add to Up next</button>`}${p.q?`<button class="hbt q" data-plunq="${p.id}">Not now</button>`:whenSeg(p)}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)}</p>`:''}${p.why?`<p>${esc(p.why)}</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}</div>`;
+const planHead=p=>`<div class="plhd"><div class="plhr">${svg('planned')}<b>${p.q?'Up next':'Planned'}</b><span class="by"><span>${p.from?'by '+esc(p.from):'by you'}</span><span>· ${esc(agoLong(p.at))}</span></span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':`<button class="hbt q" data-plboxq>Add to Up next</button>`}${p.q?`<button class="hbt q" data-plunq="${p.id}">Not now</button>`:whenSeg(p)}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)}</p>`:''}${p.why?`<p>${esc(p.why)}</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}</div>`;
 const startBtn=p=>`<button class="hbt plgo" data-plgo="${p.id}" ${planGoing.has(p.id)?'disabled':''}>${planGoing.has(p.id)?'Starting…':'Start'}</button>`;
 // Why the next one has not started, or that it is about to.
 function upSay(){
@@ -5260,7 +5260,7 @@ function render(){
   if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
   for(const f of [renderList,...(PANE?[]:[renderUpd,renderCcUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';$('bMore').hidden=nw||!s;
-  $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());
+  $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());$('main').classList.toggle('planmode',!!planNow());
   applyPins();
   if(PHONE)phRender();
 }

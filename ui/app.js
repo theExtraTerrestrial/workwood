@@ -944,6 +944,8 @@ const stepMark=c=>`<span class="stk1">${c==='run'?'<i></i>':c==='ok'?svg('check'
 const itemRow=(c,ic,words,{key,open,tags='',time='',tip})=>`<div class="sth i-${c}"${key?` role="button" tabindex="0" aria-expanded="${!!open}" data-code="${esc(key)}" data-on="${open?1:''}" data-tip="${tip||(open?'Hide':'Show')+' the command'}"`:''}><span class="sic">${svg(ic)}</span>${words}${tags}${time}${stepMark(c)}</div>`;
 function cmdBlock(id,key,cmd,part){const n=cmd.split('\n').length,clip=n>4&&!V.cmdAll.has(key)&&!FD.open?.code.has(id);
   return `<div class="cbk ${clip?'clip':''}"><pre><span class="p">$ </span>${shellHtml(cmd)}</pre><button class="cpy" data-copy="${esc(id)}"${part!=null?` data-part="${part}"`:''} data-tip="Copy" aria-label="Copy">${svg('copy')}</button>${clip?`<button class="more" data-cmdall="${esc(key)}">Show all ${n} lines</button>`:''}</div>`}
+// The parts that have a line: a small one (a look at a file, a wait) only once it was seen to take time.
+const partsShown=x=>x.parts.filter(p=>!p.minor||p.s).length;
 const partCmd=(x,i)=>x.cmd.slice(...x.parts[i].r).trim();
 const took=(from,to)=>`<span class="el ${to-from>30000?'slow':''}">${sdur(to-from)}</span>`;
 // Which part it stopped at: the one still running as the command ended, when nothing after it could have run and failed instead.
@@ -956,7 +958,6 @@ function partsHtml(x,on,tags,after=''){   // `after`: what goes under the part t
     const key=x.id+'#'+i,open=V.codeOpen.has(key),c=i===k?(on?'run':x.state):i>at||i===at&&!p.e?'next':ran(p,i)&&sure?'ok':'unk';
     const low=p.b[0].toLowerCase()+p.b.slice(1),[v,w]=c==='run'?[p.v,p.w]:c==='bad'?[p.v,p.w+' failed']:c==='stop'?[p.v,p.w]:c==='next'&&!on?['','Did not '+low+' '+p.w]:c==='ok'||c==='unk'&&p.s?[p.p,p.w]:[p.b,p.w];
     return itemRow(c,p.ic,(v?`<b>${esc(v)}</b>`:'')+`<span class="std stg">${esc(w)}</span>`,{key,open,tags:i===k?tags:'',time:c==='run'?clockEl(p.s,'go'):p.s&&(p.e||x.end)?took(p.s,Math.max(p.s,p.e||x.end)):''})+(open?cmdBlock(x.id,key,partCmd(x,i),i):'')+(i===k?after:'')};
-  // a small part (a look at a file, a wait) has a line only once it was seen to take time
   const L=P.map((p,i)=>[p,i]).filter(([p])=>!p.minor||p.s),was=L.filter(([,i])=>i<at||i===at&&i!==k&&P[i].e),now=L.filter(([,i])=>i===k),next=L.filter(l=>!was.includes(l)&&!now.includes(l));
   const fold=(list,keep,id,say)=>{const key=x.id+id,open=V.codeOpen.has(key),n=list.length-keep;if(ended||n<2)return list.map(l=>row(...l)).join('');
     const more=itemRow(id==='#d'?'ok':'next','list',`<b>${n}</b><span class="std stg">${say}</span>`,{key,open,tip:open?'Show fewer':'Show them'}),cut=id==='#d'?[list.slice(0,n),list.slice(n)]:[list.slice(keep),list.slice(0,keep)],h=l=>l.map(q=>row(...q)).join('');
@@ -982,7 +983,7 @@ function stepHtml(x,live){
     const label=all?'Hide output':failed?(x.lines>3?`Show all output · ${x.lines} lines`:''):`Show output · ${plural(x.lines,'line')}`;
     if(label)printed+=`<div class="stm"><button data-out="${esc(x.id)}">${label}</button></div>`}
   let h=`<div class="step s-${cls} ${can&&!open?'shut':''}" data-step="${esc(x.id||'')}">`
-    +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words,{key:can&&x.id,open,tags,time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
+    +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words+(multi&&!alone&&partsShown(x)>1?`<span class="stepn">${plural(partsShown(x),'part')}${svg('chev-r')}</span>`:''),{key:can&&x.id,open,tags,time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
   // what you can do with a running command has a line of its own, so what it does can be read
   const acts=(run&&x.task?stepActs(x):'')+limit+(alone&&on&&x.start?`<span class="stl">${clockEl(x.start)} in all</span>`:'');
   if(acts)h+=`<div class="sta">${acts}</div>`;
@@ -1130,7 +1131,7 @@ function workLine(g,hold,on){
   // one command to stop or to leave running: with more of them, each has its own buttons inside
   const can=on.filter(x=>x.task&&!x.bg&&x.state!=='bg'&&x.group!=='agent'),bad=g?g.tools.filter(x=>x.state==='bad').length:0;
   const head=`${g?svg('chev-r'):'<i class="nochev"></i>'}${dots(wait?'wait':'work',V.sel,18)}<span class="${wait?'wls':'wls shim'}">${esc(say)}</span>`;
-  return `<div class="w1 ${wait?'ask1':''}">${g?`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" aria-expanded="${open}">${head}</button>`:`<span class="act">${head}</span>`}${can.length===1&&!wait?stepActs(can[0]):''}<span class="wlt">${bad?`<b>${bad} failed</b>`:''}<span class="el" id="elapsed"></span>${g?`<span class="wln">${stepCount(g.tools)}</span>`:''}</span></div>`}
+  return `<div class="w1 ${wait?'ask1':''}">${g?`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" aria-expanded="${open}">${head}</button>`:`<span class="act">${head}</span>`}${can.length===1&&!wait?stepActs(can[0]):''}<span class="wktot">${bad?`<b>${bad} failed</b>`:''}<span class="el" id="elapsed"></span>${g?`<span class="wkn">${stepCount(g.tools)}</span>`:''}</span></div>`}
 const stepActs=x=>(x.bg?'':`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`)
   +`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`;
 // Still going: not answered yet, or in the background and not over.

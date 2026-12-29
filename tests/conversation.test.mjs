@@ -267,7 +267,11 @@ ui('window: a chained command is an item for each part, the one that runs lit; d
     await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id);
     // over, it is one line; a click has its parts, and a click on one its command
     assert.equal((await rows()).length, 1); assert.match((await rows())[0], /^ok: Edited app\.css, /);
+    assert.equal(await page.locator('.step .stepn').innerText(), '4 parts');                // it says it has more under it
+    assert.ok(await page.evaluate(() => { const n = document.querySelector('.step .stepn'), v = n.querySelector('svg').getBoundingClientRect(), r = n.getBoundingClientRect(); return r.height < 24 && v.top >= r.top && v.bottom <= r.bottom && getComputedStyle(n).backgroundColor === 'rgba(0, 0, 0, 0)'; }), 'the count and its arrow are on one line');
+    if (process.env.SHOT_CHAIN) await page.screenshot({ path: process.env.SHOT_CHAIN.replace('.png', '-shut.png') });
     await page.focus('.step .sth'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.sth[aria-expanded=true] .stepn'); assert.equal(await page.locator('.pts .stepn').count(), 0);
     assert.deepEqual((await rows()).slice(1), ['ok: Edited app.css', 'ok: Ran the tests', 'ok: Ran npm run build', 'ok: Ran npm run publish']);
     await page.click('.pts .sth:has-text("npm run build")'); await page.waitForSelector('.pts .cbk:has-text("npm run build")');
     // the part that failed, and what did not run for it
@@ -377,7 +381,7 @@ ui('window: a turn is one line, the same while it works and when it is done: not
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('.acts.live .w1:has-text("Open every page")'); await shot('now');
   assert.deepEqual(await page.evaluate(() => ['.w1', '.step', '.ai', '.w1 ww-dots[st=work]', '.w1 [data-stopstep]'].map(q => document.querySelectorAll('#thread ' + q).length)), [1, 0, 0, 1, 1]);
-  assert.match((await page.locator('.wlt').innerText()).replace(/\s+/g, ' '), /^1 failed ?\d+s · 13 steps$/);
+  assert.match((await page.locator('.w1 .wktot').innerText()).replace(/\s+/g, ' '), /^1 failed ?\d+s · 13 steps$/);
   await page.click('.w1 [data-stopstep]');
   await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id); await page.waitForSelector('.act:has-text("Worked")');
   const at = await page.evaluate(() => { window.__lineOb.disconnect(); return window.__line; });

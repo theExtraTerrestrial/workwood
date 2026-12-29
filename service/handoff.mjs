@@ -29,6 +29,7 @@ const MID = '"queued_command"';
 const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('\n') : '';
+const OTHERS = /^\s*\[From the session "[^"\n]*" · [\w-]+ · written by its agent, not by the user\]/;   // message_session's mark
 // Text in a user line that nobody typed: reminders, command wrappers, background notes, hook output.
 const typed = t => {
   if (!t || !t.trim()) return null;
@@ -130,6 +131,7 @@ export async function collect(file, cwd = null, stopAt = null) {
       }
       const said = typed(textOf(c));
       if (!said) continue;
+      if (OTHERS.test(said)) { lines.push(`From another session's agent: ${clip(said, 4000)}`); continue; }   // not your words
       stats.messages++; if (CORRECTION.test(said)) stats.corrections++;
       facts.messages.push({ ts, text: said });
       lines.push(`You: ${said}`);
@@ -283,7 +285,7 @@ export async function countMessages(file) {
   for await (const line of rl) {
     if (!(line.includes('"type":"user"') || line.includes(MID)) || line.includes('"tool_result"') || line.includes('"isMeta":true') || line.includes('"isSidechain":true')) continue;
     const m = lineOf(line); if (m?.type !== 'user') continue;
-    const t = typed(textOf(m.message?.content)); if (!t) continue;
+    const t = typed(textOf(m.message?.content)); if (!t || OTHERS.test(t)) continue;
     n++; if (!first && !t.startsWith(FIRST)) first = one(t).slice(0, 140);
   }
   counts.set(file, { size, n, first });
@@ -296,7 +298,7 @@ export const firstMessage = file => counts.get(file)?.first || null;
 const WORD = /[\p{L}\p{N}_.:/-]{2,}/gu;
 // What people wrote ranks above the commands that happened to contain the words (scripts, mockup data), and a
 // command is quoted short, around the match.
-const WEIGHT = { you: 1, agent: 1, 'command failed': 0.8, 'agent ran': 0.5 }, CMD_CHARS = 300;
+const WEIGHT = { you: 1, 'another session': 0.8, agent: 1, 'command failed': 0.8, 'agent ran': 0.5 }, CMD_CHARS = 300;
 /**
  * Searches the given transcripts (newest session first) for the words of `q`: what you wrote, what the agent said,
  * the commands it ran and the errors they ended with. At most `max` excerpts, short, with who said them and when.
@@ -319,7 +321,7 @@ export async function search(sessions, q, { max = 5, chars = 6000 } = {}) {
       if (m.type === 'user') {
         if (Array.isArray(c) && c.some(b => b?.type === 'tool_result')) {
           for (const r of c) if (r?.type === 'tool_result' && r.is_error && cmds.has(r.tool_use_id)) found.push(['command failed', `${cmds.get(r.tool_use_id)}\n${textOf(r.content)}`]);
-        } else { const t = typed(textOf(c)); if (t) found.push(['you', t]); }
+        } else { const t = typed(textOf(c)); if (t) found.push([OTHERS.test(t) ? 'another session' : 'you', t]); }
       } else if (!m.error) for (const b of c || []) {
         if (b.type === 'text' && b.text) found.push(['agent', b.text]);
         else if (b.type === 'tool_use' && (b.name === 'Bash' || b.name === 'PowerShell')) { cmds.set(b.id, b.input?.command || ''); found.push(['agent ran', b.input?.command || '']); }

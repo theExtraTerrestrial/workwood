@@ -4,12 +4,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
 
 ## What works in this first version
 
-- The sidebar has two parts. "Needs you" is on top: sessions with a question, a plan or a
+- The sidebar has what is going on above the projects. "Needs you" is on top: sessions with a question, a plan or a
   command to approve, or that stopped, the longest waiting first. Its title and count stay when you
-  scroll the list, and a click on it goes back to the top. Once answered, a session
-  goes back to its project. Below are the projects, each with its sessions that are working,
-  finished but not yet looked at (a dot), or still open. Projects keep their place; drag a
-  heading to move one, and a new project joins at the top. A session leaves the sidebar
+  scroll the list, and a click on it goes back to the top. Then come Finished (ended, and not yet looked at), Planned and
+  Working; the last two are one line with a count until you open them. A session whose turn ended with a script of its
+  own still running in the background counts as working, as the agent goes on when it ends; a server left running does
+  not. Below are the projects, each with all its open sessions, where one of the above is only a small mark. Projects,
+  Planned and Working fold with a click and stay as you left them; with the projects folded, the session you have open
+  still shows. Projects keep their place; drag a heading to move one, and a new project joins at the top. A session leaves the sidebar
   when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
   itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
   running (a dev server, a background task) keeps it in until you mark it done;
@@ -22,7 +24,39 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   bell for what needs you and a tile per project; a click lists the sessions. In both, a dot breathes
   slowly while a session works, and is a tick once it has finished.
   While a session is working in the app, a faint second line under its name says
-  what it is doing (not in the compact sidebar, and not for sessions in a terminal).
+  what it is doing, when Working is open.
+- Planned sessions: work written down for later. A plan runs nothing and uses nothing until you start it. Ask an agent
+  to plan work, in this project or another one; what it planned stands under its answer, each with Start. Or plan one
+  yourself, on the Planned page. Opened, a plan has its first message in the message box: what you change there is kept,
+  and Start sends it. Each is for Soon or Later, and an agent can sort them when you ask (what matters, what has to
+  finish first). A plan can ask for a git worktree of its own, made when it starts. The session it becomes says at its
+  top which session it came from, and stands under that one in the same project. Agents plan with Workwood's
+  `plan_sessions`, `planned_sessions` and `change_plan` tools; none of them starts or removes one.
+- Planning one yourself: the arrow beside the send button of a new session sets what the button does: Start now, Add to Up
+  next or Plan. The button's icon shows which; for a plan, a switch in the box picks Soon or Later. Enter does the same as the
+  button, and nothing is made before that. "Plan a session", on the Planned page, opens the same box set to Plan; "New
+  session" opens it set to start.
+  In an opened plan every change is kept as you make it, the profile, model and mode too; Enter starts
+  nothing, only the Start button does. In the sidebar the name Planned opens the page and its arrow unfolds the list. On the
+  Wall the stack at the end of the row opens the same page as a panel, a plan opens as a window, and one saved there closes
+  its window and offers Undo.
+- Up next: planned sessions that start by themselves, in the order you drag them into on the Planned page. The next one
+  starts when fewer sessions are working than "Sessions at once" in Settings, Sessions (3 to begin with). Every working session
+  counts, yours too, and one with a background script still running; a server left running does not, nor does a
+  session that waits for you. One starts at a time, nothing that runs is stopped, and one that has to wait for another
+  lets the next go first. Up next also pauses at the 5-hour and the 7-day usage you set there; after a reset it goes on
+  by itself or when you press Go on. Hold keeps all of it from starting, and Not now takes one out. Starting by hand
+  always works; at the number it says so first, for an ordinary new session too, and offers Up next instead.
+- An agent may put a plan it made in Up next only when you say so, in your own words, in any message: "yes, queue the first
+  two" is enough. A yes is for the sessions it was about, once each. Workwood does not check the words; the agent is told
+  the rule and judges your answer. A queued plan is locked for agents, and a session an agent started cannot start others.
+  With `up_next` an agent sees the order, how many work, your number, and why its plan has not started.
+- Agents can also see your other sessions (`sessions`), read one (`read_session`; in another project only when you say
+  so) and, with your yes, write to one (`message_session`). Such a message says which session it came from. Agents cannot
+  answer another session's questions or permissions, and cannot write to one that may do more without asking than they may.
+- Under an answer that planned sessions: Show on the Wall opens those it started beside it, and Bring the results back asks
+  the session to read them and sum up. After you answer a session, or when it has finished, Next opens the next one that
+  waits for you.
 - A session in a git worktree is listed under the project the worktree was made
   from. Under the title, always in the same place, the header names the project,
   then the worktree (or the branch when there is none), then the pull request. A session whose agent
@@ -136,8 +170,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   Deny (Esc); "Allow more" holds what Claude Code offers beyond that, for the session or always in the project, with
   the rule it adds. A plan has Approve and Keep planning, and "Approve, but ask before each edit" under More.
 - Compact sidebar: in a window narrower than about 1000 pixels, or when a side
-  panel would squeeze the conversation, the sidebar becomes a strip of project
-  tiles; hovering a tile shows the project's name. The button at the top of
+  panel would squeeze the conversation, the sidebar becomes a strip: a tile for each of Needs you, Finished, Planned and
+  Working that has any, with its count, then a tile per project; hovering a tile shows its name. The button at the top of
   the sidebar, or B, switches between the two at any width.
 - Writing while the agent works: a message sent mid-turn waits in a queue on
   top of the message box until the agent finishes the step it is on. Then the
@@ -247,7 +281,7 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
     stops with an error, it says why, and Ask the agent to fix it writes the
     message for you to send.
   - Where the agent served, its answer has the same rows, as they are now.
-  - Servers, under New session in the sidebar, counts those running and opens a
+  - Servers, beside Settings at the foot of the sidebar, counts those running and opens a
     page with every folder that lists or runs servers, by project: each server
     once, the sessions that use its folder, Stop all or Serve. Stop unused
     stops those no session in the sidebar uses (never yours from a terminal).
@@ -387,6 +421,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   notifications go at once. A mark in the sidebar's footer says which: Here, a ring running down to one
   that waits, or Away; click it for Away now or I'm here. Settings, Phone has the same switch, and can make it Don't send or Send
   at once while you are at the PC, and the phone's Home says whether the PC has you.
+- **Finished means finished.** A turn that ends with a script still running in the background sends no
+  notification yet: it comes once the script has ended and the agent has nothing left to do. Servers left running don't count.
 - **Notifications on this PC.** The Workwood window shows the same news with the system's own
   notifications (the Windows toast and Action Center), whether or not a phone is paired. Nothing for
   what is in front of you: with Workwood behind other windows or minimised you hear of everything turned

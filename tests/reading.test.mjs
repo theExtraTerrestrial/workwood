@@ -269,7 +269,7 @@ ui('window: Send now on a step it cannot move to the background: the answer arri
 ui('window: a long conversation has a rail of turns and an outline you can search and jump from', async () => {
   await startNew('first thing to do'); await page.waitForSelector('.ai:has-text("Echo: first thing")');
   assert.equal(await page.locator('#rail').isHidden(), true);                      // nothing to navigate yet
-  const rid = await page.locator('.sess.sel').getAttribute('data-id');
+  const rid = await page.locator('.sess.sel').first().getAttribute('data-id');
   for (const t of ['take a SCREENSHOT', 'third and last']) { await idle(rid); await page.waitForSelector('#send[data-tip="Send"]'); await send(t); await page.waitForSelector(`.me:has-text("${t}")`); await until(async () => (await session(rid)).items.some(i => i.kind === 'user' && i.text === t), 'the message to arrive'); }
   await page.waitForSelector('.ai:has-text("Echo: third and last")');
   await page.waitForFunction(() => document.querySelectorAll('#rail button').length === 3);
@@ -292,7 +292,7 @@ ui('window: a long conversation has a rail of turns and an outline you can searc
   await page.fill('#olQ', ''); await page.click('#oll .olrow >> nth=0');
   await page.waitForFunction(() => document.getElementById('scroll').scrollTop < 40);
   await page.click('#olClose'); await page.waitForSelector('#panel', { state: 'hidden' });
-  const id = await page.locator('.sess.sel').getAttribute('data-id');              // a session not started shows no rail from the one before
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id');              // a session not started shows no rail from the one before
   await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
   assert.equal(await page.locator('#rail').isHidden(), true);
   await page.click(`.sess[data-id="${id}"]`);
@@ -395,7 +395,7 @@ ui('window: a code block in an answer copies just its code, from the button that
 
 ui('window: an answer is read aloud from the speaker before Copy, sentence by sentence; the player can be a strip, the foot line or a card', async () => {
   await startNew('Read this slowly. Then a second one.'); await page.waitForSelector('.ai:has-text("Echo: Read this slowly")');
-  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id); await page.waitForSelector('#send[data-tip="Send"]');
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id); await page.waitForSelector('#send[data-tip="Send"]');
   const now = () => page.evaluate(() => { const h = CSS.highlights.get('ra-now'); return h ? [...h][0].toString() : null; });
   const before = readLog(sb).length;
   try {
@@ -480,7 +480,7 @@ ui('window: before Kokoro is here the speaker opens Speech settings, where Downl
 ui('window: a previewed page is read aloud from its header, open questions first; Read section by a heading; full width, the player is in the header', async () => {
   await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3');
   // an answer's speaker reads the turn's last answer only, as Copy takes it
-  await idle(await page.locator('.sess.sel').getAttribute('data-id'));
+  await idle(await page.locator('.sess.sel').first().getAttribute('data-id'));
   await page.click('.tfoot [data-ra]'); await page.waitForSelector('#hstrip.ply');
   assert.deepEqual(await page.evaluate(() => RA.sents.map(x => x.say)), ['Both directions are ready.']);
   await page.keyboard.press('Escape'); await page.waitForSelector('#hstrip', { state: 'hidden' });
@@ -519,7 +519,7 @@ ui('window: a previewed page is read aloud from its header, open questions first
 
 ui('window: Ctrl+F finds in the conversation, across tags; Steps adds commands and their output, opening folded steps while you are on them', async () => {
   await startNew('FINDWORDS please'); await page.waitForSelector('.ai:has-text("Under load the server")');
-  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id);
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
   await page.waitForSelector('.acts:not(.open)');                                     // the steps fold once the turn ends
   const lit = () => page.evaluate(() => { const c = CSS.highlights.get('ww-find-cur'), a = CSS.highlights.get('ww-find');
     const r = c ? [...c][0] : null; return [r ? r.toString() : null, a ? a.size : 0, r ? !!r.startContainer.parentElement.closest('.acts') : null]; });
@@ -560,7 +560,7 @@ ui('window: Ctrl+F finds in the conversation, across tags; Steps adds commands a
 
 ui('window: Ctrl+F finds in a previewed page, across tags, from the window or inside the page; Enter steps, Esc clears', async () => {
   await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3');
-  await idle(await page.locator('.sess.sel').getAttribute('data-id'));   // its end may stage the page again, finding afresh from the first
+  await idle(await page.locator('.sess.sel').first().getAttribute('data-id'));   // its end may stage the page again, finding afresh from the first
   const file = await page.locator('.hero .hc:has-text("light.html")').getAttribute('data-open');
   fs.writeFileSync(file, `<h1>Round 9</h1><p>The <b>gre</b>en button.</p><p hidden>green hidden</p><p>A second green one,</p><p>and a GREEN third.</p>`);
   await page.click('.hero .hc:has-text("light.html")');
@@ -600,7 +600,7 @@ ui('window: Ctrl+F finds in a previewed page, across tags, from the window or in
 
 ui('window: rewind from the arrow beside a message, Esc Esc or /rewind, and the outline\'s ⋮; the strip offers Undo until the next message', async () => {
   await startNew('WRITES plan.md first plan'); await page.waitForSelector('.ai:has-text("Wrote plan.md")');
-  const id = await page.locator('.sess.sel').getAttribute('data-id'), plan = path.join((await state()).sessions.find(s => s.id === id).cwd, 'plan.md');
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'), plan = path.join((await state()).sessions.find(s => s.id === id).cwd, 'plan.md');
   assert.ok(fs.existsSync(plan));
   for (const t of ['second step', 'third step']) { await idle(id); await page.waitForSelector('#send[data-tip="Send"]'); await send(t); await page.waitForSelector(`.ai:has-text("Echo: ${t}")`); }
   await idle(id); await page.waitForSelector('#send[data-tip="Send"]');

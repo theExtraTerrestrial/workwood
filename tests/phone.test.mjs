@@ -391,6 +391,16 @@ test('on the phone: tabs, a session full screen with the line under its box and 
     await page.waitForSelector('#srvpg .sv-no:visible');
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-servers.png' });
     await page.click('#ptabs [data-pt=home]'); await page.waitForSelector('#srvpg', { state: 'hidden' });
+    // a planned session: under Sessions, with its name and message, no projects to pick; Start is the send button
+    const plan = (await svc.call('plans', { cwd: sb.projects.alpha, title: 'Gift wrapping', msg: 'Add gift wrapping' })).body;
+    await page.click('#ptabs [data-pt=sessions]'); await page.click('#list [data-sec=plan]'); await page.click(`#list [data-plan="${plan.id}"]`);
+    await page.waitForSelector('.plhd'); assert.equal(await page.inputValue('#input'), 'Add gift wrapping'); assert.equal(await page.locator('#title').innerText(), 'Gift wrapping');
+    assert.equal(await page.locator('#phPick').isHidden(), true); await page.click('.plhd [data-plrm]'); await page.waitForSelector('.plhd', { state: 'hidden' });
+    // planned from a new session, by the arrow beside the send button: everything stays on the screen
+    await page.click('.phback'); await page.click('#ptabs [data-pt=new]'); await page.fill('#input', 'Planned on the phone'); await page.click('#bMoreS'); await page.click('#mSend [data-sw=plan]'); await page.click('#sWhen [data-when=later]'); assert.ok(await page.evaluate(() => [$('sWhen'), $('send'), $('bMoreS')].every(b => b.getBoundingClientRect().right <= innerWidth))); await page.click('#send');
+    await page.click('#plpg [data-plopen]:has-text("Planned on the phone")'); await page.waitForSelector('.plhd'); assert.ok(await page.evaluate(() => [...document.querySelectorAll('.plhd button')].every(b => b.getBoundingClientRect().right <= innerWidth)));
+    await page.click('.plhd [data-plrm]'); await page.waitForSelector('.plhd', { state: 'hidden' });
+    await page.click('.phback'); await page.waitForSelector('#ptabs:visible'); await page.click('#ptabs [data-pt=home]');
     // a visit again: at the bare address, since one that names a session reopens it when Workwood's state comes in,
     // which can be after a tap on a tab (and hide the tabs under it)
     const fresh = async () => { await page.goto(page.url().split('#')[0]); await page.waitForSelector('html.ph[data-pt=home]'); };

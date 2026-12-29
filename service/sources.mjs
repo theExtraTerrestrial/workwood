@@ -338,6 +338,10 @@ export const writeCache = data => writeJson(CACHE, data);
 const KEPT = path.join(HOME, '.config', 'workwood', 'state.json');
 export const readKept = () => readJson(KEPT) || {};
 export const writeKept = data => writeJson(KEPT, data);
+const PLANS = path.join(HOME, '.config', 'workwood', 'plans.json');
+export const readPlans = () => readJson(PLANS);
+let planWrites = Promise.resolve();
+export const writePlans = data => { const d = JSON.parse(JSON.stringify(data)); return planWrites = planWrites.then(() => writeJson(PLANS, d)); };   // one after another: two at once would share the .tmp file
 
 /** Opens a terminal window in `cwd` running `argv`. Resolves once the terminal has been started. */
 export function openTerminal(cwd, argv) {
@@ -541,6 +545,22 @@ export async function takeAttachments(text, list) {
   if (files.length) text += (text ? '\n\n' : '') + 'Attached files:\n' + files.map(f => '- ' + f).join('\n');
   return images.length ? [...(text ? [{ type: 'text', text }] : []), ...images] : text;
 }
+/** Files added to a planned session, kept on disk until it starts: { name, type, path } each. */
+export async function saveAttachments(list) {
+  if (list.length > 10) throw new Error('Attach at most 10 files at a time.');
+  const out = [], dir = path.join(ATTACH_ROOT, randomUUID());
+  for (const a of list) {
+    const name = path.basename(String(a?.name || a?.path || 'file')).slice(0, 200), type = String(a?.type || '');
+    if (a?.path) { out.push({ name, type, path: String(a.path) }); continue; }
+    const buf = Buffer.from(String(a?.data || ''), 'base64'); if (!buf.length) continue;
+    if (buf.length > 20e6) throw new Error(`${name} is larger than 20 MB.`);
+    const file = path.join(dir, `${out.length + 1}-${name.replace(/[^\w.\- ()]/g, '_').slice(-120)}`);
+    await fs.mkdir(dir, { recursive: true }); await fs.writeFile(file, buf); out.push({ name, type, path: file });
+  }
+  return out;
+}
+/** Those files' folders count as new again, so clearing old ones leaves them. */
+export function keepAttachments(files) { for (const f of files) { const d = path.dirname(f.path); if (path.dirname(d) === ATTACH_ROOT) try { fss.utimesSync(d, new Date(), new Date()); } catch {} } }
 // Also used for the pictures kept from messages: one gone is written again the next time its transcript is read.
 export async function clearOldAttachments(days = 30, root = ATTACH_ROOT) {
   await fs.mkdir(root, { recursive: true }).catch(() => {});

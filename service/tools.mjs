@@ -1,5 +1,6 @@
 // The tools Workwood gives the agent, in its own process: `show` puts a file in front of the user, and in a session
-// that continues others `recall` searches those. Both only read, so they are allowed without asking.
+// that continues others `recall` searches those. Both only read, and planning (plans.mjs) only writes in Workwood's own
+// list, so they are allowed without asking.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -7,6 +8,7 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { previewKind } from './transcript.mjs';
 import { recallTool, RECALL } from './handoff.mjs';
+import { PLAN_TOOLS } from './plans.mjs';
 
 export const SHOW = 'mcp__workwood__show';
 
@@ -70,9 +72,10 @@ const showTool = where => tool('show',
 
 /**
  * Options for a turn. `where`: { bases, from, made }, the folders a relative name is read from, the ones it may show from,
- * and whether the session made a file; `earlier`: the sessions this one continues, or null.
+ * and whether the session made a file; `earlier`: the sessions this one continues, or null; `plan`: the tools for planned
+ * sessions (plans.mjs).
  */
-export function toolsFor(where, earlier) {
-  return { mcpServers: { workwood: createSdkMcpServer({ name: 'workwood', version: '1.0.0', alwaysLoad: true, tools: [showTool(where), ...(earlier ? [recallTool(earlier)] : [])] }) },
-    allowedTools: [SHOW, ...(earlier ? [RECALL] : [])] };
+export function toolsFor(where, earlier, plan = null) {
+  return { mcpServers: { workwood: createSdkMcpServer({ name: 'workwood', version: '1.0.0', alwaysLoad: true, tools: [showTool(where), ...(earlier ? [recallTool(earlier)] : []), ...(plan || [])] }) },
+    allowedTools: [SHOW, ...(earlier ? [RECALL] : []), ...(plan ? PLAN_TOOLS : [])] };
 }

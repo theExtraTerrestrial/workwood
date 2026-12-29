@@ -188,13 +188,16 @@ ui('window: a reply with a list inside a list shows it nested', async () => {
   assert.equal(await page.locator('.ai ul ul ol li').innerText(), 'deeper');
 });
 
+// What works is one line in the sidebar until it is opened; there a session says what it is doing.
+const openWork = () => page.evaluate(() => { V.fold.work = false; renderList(); });
 ui('window: background work: a tray over the message box that opens to a row per task, a badge in the sidebar, each task\'s output in the side panel', async () => {
   const id = await newSession('start BACKGROUND work'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
+  await openWork();
   await page.waitForSelector('#tray .tl:has-text("2 running")');
   assert.equal(await page.locator('#tray .bt1').count(), 0, 'the tray starts closed');
   assert.equal(await page.locator('#tray .tnm').innerText(), 'Start the dev server · Watch the tests');
-  await page.waitForSelector(`${row}:has(.bgc) .l2:has-text("2 still running")`);
+  await page.waitForSelector(`${row} .l2:has-text("2 still running")`);
   // the helper it waited for is a row in the work of its turn; a click opens all it did
   await page.click('.acts .act'); await page.waitForSelector('.hpc header:has-text("1 helper"):has-text("done")');
   assert.match(await page.locator('.hprow').innerText(), /Map the code\s+Found it in README\.md\./);
@@ -216,7 +219,7 @@ ui('window: background work: a tray over the message box that opens to a row per
   await page.waitForSelector('#tkS .mt2:has-text("Failed")'); assert.match(await page.locator('#tkS [data-tkout]').innerText(), /ready on/);
   await page.click('#tray .bt1:has-text("Watch the tests") [data-bgstop]');
   await page.waitForSelector('#tray', { state: 'hidden' });
-  await page.waitForFunction(r => !document.querySelector(r + ' .bgc'), row);
+  await page.waitForFunction(r => ![...document.querySelectorAll(r + ' .l2')].some(x => /still running/.test(x.textContent)), row);
   await page.click('#tkS [data-tkx]'); assert.equal(await page.locator('#tkw').isHidden(), true);
 });
 
@@ -582,7 +585,7 @@ ui('window: a session read that lands after newer live events does not undo them
   // until the question has been answered and the turn has ended. The window must show the end, not the question.
   await startNew('ASK and then answer while it loads');
   await page.waitForSelector('#qcard:has-text("Which direction")');
-  const id = await page.locator('.sess.sel').getAttribute('data-id'), p = await pending(id);
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'), p = await pending(id);
   await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`);
   await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
   let stale, release;
@@ -631,7 +634,7 @@ ui('window: Esc stops the turn and keeps what you typed', async () => {
 ui('window: permission card for a command, and for an edit', async () => {
   await startNew('need PERMISSION here');
   await page.waitForSelector('.cmd:has-text("touch probe.txt")');
-  assert.equal(await page.locator('.sess.sel.wait').count(), 1);
+  assert.equal(await page.locator('.sess.sel.wait.need').count(), 1);
   assert.deepEqual(await page.locator('#qcard .qrow > .qbtn').allInnerTexts().then(l => l.map(t => t.replace(/\s*(↵|Esc)$/, '').trim())), ['Allow once', 'Deny', 'Allow more']);
   await page.click('#qcard [data-qmore]'); await page.waitForSelector('#qcard .qpop:not([hidden]) .qrule code');   // the wider choices, and their rule once
   assert.equal(await page.locator('#qcard .qrule').count(), 1);
@@ -776,13 +779,14 @@ ui('window: an option whose preview is a file\'s path shows that file, even one 
 
 ui('window: a session working in the app says what it is doing under its name, one in a terminal that it is there; not in the compact sidebar', async () => {
   await startNew('be SLOW for the second line');
-  await page.waitForSelector('.sess.sel .l2:has-text("Running Wait a long time")');
+  await openWork(); await page.waitForSelector('.sess.sel .l2:has-text("Running Wait a long time")');
   assert.equal(await page.locator(`.sess[data-id="${sb.sessions.alphaOutside}"] .l2`).innerText(), 'In a terminal · working');
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('b');
   await page.waitForSelector('.app.compact'); assert.equal(await page.locator('.sess .l2').count(), 0);
   await page.keyboard.press('b'); await page.waitForSelector('.app:not(.compact)');
   await page.click('#send'); await page.waitForSelector('.sys:has-text("Interrupted")');
   await page.waitForFunction(() => !document.querySelector('.sess.sel .l2'));       // it goes when the session stops
+  await page.evaluate(() => { delete V.fold.work; renderList(); });
 });
 
 ui('window: limit card continues on another profile, and goes the moment you press', async () => {
@@ -945,6 +949,6 @@ ui('window: a session that starts in a terminal elsewhere shows up without a rel
   setLive(sb, [{ pid: 2, cwd: sb.projects.beta, kind: 'interactive', sessionId: id, name: 'x', status: 'waiting', waitingFor: 'input needed' }]);
   await svc.call(`sessions/${sb.sessions.alphaLive}/send`, { text: 'nudge a refresh' }); // a finished turn re-reads the pool
   await page.waitForSelector(`.sess[data-id="${id}"] .xb`, { timeout: 30000 });
-  assert.equal(await page.locator(`.sess[data-id="${id}"] .xb`).getAttribute('data-tip'), 'In a terminal');
+  assert.equal(await page.locator(`.sess[data-id="${id}"] .xb`).first().getAttribute('data-tip'), 'In a terminal');
   assert.equal(await page.locator(`.sess[data-id="${id}"] .askl`).innerText(), 'Waiting');
 });

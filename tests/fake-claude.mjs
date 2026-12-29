@@ -148,6 +148,10 @@ const ask = (toolName, input, suggestions = []) => new Promise(resolve => {
 // a helper asks to use a tool: its step is already told, only the permission is asked
 const subAsk = (toolUseId, toolName, input) => new Promise(resolve => { const requestId = randomUUID(); waiting.set(requestId, resolve);
   out({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: toolName, input, tool_use_id: toolUseId, permission_suggestions: [] } }); });
+// a tool the app itself gives (Workwood's): asked over the same line, answered by the app
+let mcpN = 0;
+const mcpCall = (method, params) => new Promise(resolve => { const requestId = randomUUID(); waiting.set(requestId, r => resolve(r.mcp_response || r));
+  out({ type: 'control_request', request_id: requestId, request: { subtype: 'mcp_message', server_name: 'workwood', message: { jsonrpc: '2.0', id: ++mcpN, method, params } } }); });
 let modeChanged = null, turnUuid = null;
 // Claude Code asked mid-session after a turn whose tools auto mode judged reports a smaller window than the model's (400k
 // for Opus 5.5): a prompt naming JUDGED_WINDOW makes the next readings say 100k, while the turn's usage still says 200k.
@@ -166,7 +170,7 @@ async function turn(prompt, said = prompt, uuid) {
   if (/\bLISTEN\b/.test(prompt)) {     // works on something long, and takes what you write meanwhile into the same turn
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_long', name: 'Bash', input: { command: 'make everything', description: 'Build everything' } }]);
-    await new Promise(r => setTimeout(r, 700)); stepDone('toolu_long');
+    await new Promise(r => setTimeout(r, 2500)); stepDone('toolu_long');   // time to write to it before the step ends, on a busy computer too
     const m = inbox.shift() || await new Promise(r => { hear = r; });
     record({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: m.message.content } });
     text('Heard mid-turn: ' + flat(m.message.content));
@@ -319,6 +323,24 @@ async function turn(prompt, said = prompt, uuid) {
       sh.stdout.on('data', d => { t += d; }); sh.on('close', code => r({ code, t })); });
     stepDone('toolu_chain', got.code ? { is_error: true, content: `Exit code ${got.code}\n${got.t}` } : { content: got.t });
     text('Chain done.'); return finish('ok');
+  }
+  if (/^TOOL /.test(prompt)) {   // calls one of Workwood's own tools for real, and answers with what it said: TOOL <name> <its input as JSON>
+    const [, name, args] = /^TOOL (\w+) ?([^]*)$/.exec(prompt), input = JSON.parse(args || '{}');
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    say([{ type: 'tool_use', id: 'toolu_ww', name: 'mcp__workwood__' + name, input }]);
+    await mcpCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
+    const r = await mcpCall('tools/call', { name, arguments: input });
+    result('toolu_ww', r.result?.content || JSON.stringify(r)); text((r.result?.isError ? 'ERR ' : '') + (r.result?.content?.[0]?.text || JSON.stringify(r)));
+    return finish('ok');
+  }
+  if (/\bPLANS\b/.test(prompt)) {   // plans two sessions with Workwood's own tool, for real: the call goes to the service and back
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const input = { sessions: [{ title: 'Gift wrapping', message: 'Add gift wrapping to checkout.', why: 'Asked for twice', worktree: 'gift wrap' }, { title: 'Launch banner', message: 'Add a banner for the launch.', when: 'later', project: 'beta', after: 'Gift wrapping' }] };
+    say([{ type: 'tool_use', id: 'toolu_plan', name: 'mcp__workwood__plan_sessions', input }]);
+    await mcpCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
+    const r = await mcpCall('tools/call', { name: 'plan_sessions', arguments: input });
+    result('toolu_plan', r.result?.content || JSON.stringify(r)); text('Both are planned.');
+    return finish('ok');
   }
   if (/\bBACKGROUND\b/.test(prompt)) {   // an agent with steps of its own, then a dev server and a monitor left running after the turn
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });

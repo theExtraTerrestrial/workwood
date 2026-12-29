@@ -162,7 +162,7 @@ export const toWall = async () => { if (!await page.locator('#wall').isVisible()
 export const offWall = async () => { await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
   await page.evaluate(() => { for (const k of ['ww.look', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.stars', 'ww.chart', 'ww.neb', 'ww.games', 'ww.gamesSeen', 'ww.pond', 'ww.pondDeeds']) localStorage.removeItem(k); window.Stars?.read(); }); };
 export const open = () => page.evaluate(() => WL.panes.map(p => p.id));
-export const pane = async id => { await page.waitForFunction(id => WL.panes.find(p => p.id === id)?.ready, id); return page.frames()[(await Promise.all(page.frames().map(f => f.evaluate(id => window !== top && (id === 'new' ? V.isNew : V.sel === id), id).catch(() => false)))).indexOf(true)]; };
+export const pane = async id => { await page.waitForFunction(id => WL.panes.find(p => p.id === id)?.ready, id); return page.frames()[(await Promise.all(page.frames().map(f => f.evaluate(id => window !== top && (id === 'new' ? V.isNew && !V.plan : V.sel === id || V.plan === id), id).catch(() => false)))).indexOf(true)]; };
 export const wide = async f => { const size = page.viewportSize(); await page.setViewportSize({ width: 1440, height: 900 }); try { await f(); } finally { await page.setViewportSize(size); } };
 
 before(async () => {

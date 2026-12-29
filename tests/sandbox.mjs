@@ -207,7 +207,7 @@ export const claimPorts = () => claimed ||= (async () => {
 export async function startService(sb, extra = {}) {
   const fake = await fakeUsage(sb), tokens = await fakeTokens(sb), npm = await fakeRegistry(sb);
   sb.ports = await claimPorts();
-  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_PORT_FROM: String(sb.ports), WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_NPM_REGISTRY: npm.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_PORT_FROM: String(sb.ports), WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_NPM_REGISTRY: npm.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', WORKWOOD_NEXT_MS: '100', WORKWOOD_NEXT_CAP: '20', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = ''; child.stderr.on('data', d => { err += d; });
   const address = await new Promise((resolve, reject) => {
     let out = '';

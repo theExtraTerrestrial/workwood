@@ -76,7 +76,8 @@ ui('window: what needs you is on top, the longest waiting first, and goes back t
     await page.waitForSelector(`.sess.need[data-id="${b}"]`);
     const l = await top(); assert.ok(l.indexOf(a) >= 0 && l.indexOf(a) < l.indexOf(b), l.join());
     assert.equal(await page.locator('.grp.needs .nn').innerText(), String(l.length));
-    assert.equal(await page.locator(`.sess[data-id="${a}"]`).count(), 1);                                  // not in its project too
+    assert.equal(await page.locator(`.sess.need[data-id="${a}"]`).count(), 1);                             // loud on top, and quiet in its project
+    assert.equal(await page.locator(`.sess.quiet[data-id="${a}"]:not(:has(.askl))`).count(), 1);
     // its title stays when the list scrolls, the sessions go under it, and a click on it goes back to the top
     const at = () => page.evaluate(() => { const l = $('list'), t = l.querySelector('.grp.needs').getBoundingClientRect().top - l.getBoundingClientRect().top; return { top: Math.round(l.scrollTop), t: Math.round(t), up: l.classList.contains('up') }; });
     const rest = await at(); assert.equal(rest.up, false);
@@ -335,7 +336,7 @@ ui('window: scrolled up, a mark counts the replies that arrive below, and a clic
   await page.waitForFunction(() => { const s = document.getElementById('scroll'), l = document.querySelector('.newline'); return Math.abs(s.scrollTop - (l.offsetTop - 16)) < 4 || s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
   await page.waitForSelector('#jump', { state: 'hidden' });                        // read: the count is gone, and so is the mark at the bottom
   assert.equal(await page.locator('.newline').count(), 1);                         // the line keeps your place until you send something
-  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id); await page.waitForSelector('#send[data-tip="Send"]');
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id); await page.waitForSelector('#send[data-tip="Send"]');
   await page.evaluate(() => { document.getElementById('scroll').scrollTop = 0; });
   await page.waitForSelector('#jump:not(.new)');
   await send('and now'); await page.waitForSelector('.ai:has-text("Echo: and now")');   // sending takes you to the bottom and clears the line
@@ -351,7 +352,7 @@ ui('window: the mark keeps the first new reply at the top of the view while more
   await page.waitForSelector('.ai:has-text("Tall reply 2, paragraph 60.")');       // then a long one arrives under it
   await page.waitForFunction(() => { const s = document.getElementById('scroll'), el = [...document.querySelectorAll('.ai')].find(e => e.textContent.startsWith('Tall reply 1,'));
     const y = el.getBoundingClientRect().top - s.getBoundingClientRect().top; return y > 0 && y < 80; });   // the reply you went to is at the top, whole
-  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id);
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
 });
 
 ui('window: at the end, a long new reply is brought in with its first line at the top of the view', async () => {
@@ -359,11 +360,11 @@ ui('window: at the end, a long new reply is brought in with its first line at th
   await page.waitForFunction(() => document.querySelectorAll('.ai').length && [...document.querySelectorAll('.ai')].filter(e => e.textContent.startsWith('Chatter opening,')).length === 2);
   await page.waitForFunction(() => { const s = document.getElementById('scroll'), el = [...document.querySelectorAll('.ai')].filter(e => e.textContent.startsWith('Chatter opening,')).pop();
     const y = el.getBoundingClientRect().top - s.getBoundingClientRect().top; return y > 0 && y < 80; });
-  const id = await page.locator('.sess.sel').getAttribute('data-id'); await idle(id);
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
 });
 
 ui('window: the context figure opens what fills it, and can compact the conversation', async () => {
-  const id = await page.locator('.sess.sel').getAttribute('data-id'), asked = () => readLog(sb).filter(l => l.includes(`resume=${id}`) && l.includes('model=default')).length;
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'), asked = () => readLog(sb).filter(l => l.includes(`resume=${id}`) && l.includes('model=default')).length;
   const all = path.join(sb.home, '.claude', 'projects'), file = fs.readdirSync(all).map(d => path.join(all, d, id + '.jsonl')).find(f => fs.existsSync(f));
   const before = asked(), last = Math.max(...fs.readFileSync(file, 'utf8').split('\n').filter(l => l.includes('"type":"assistant"')).map(l => Date.parse(JSON.parse(l).timestamp))); assert.ok(last > 0);
   await until(async () => (await listed(id)).reply?.at >= last, 'the last reply to be in the list');   // the answer holds until the next one
@@ -411,7 +412,7 @@ ui('window: an update that changes nothing here replaces no control, and a press
 ui('window: hand off from the context menu or with /handoff; the thread reads as one, its outline grouped by session', async () => {
   await startNew('a HANDOFF_SLOW test');
   await page.waitForSelector('.ai:has-text("Echo: a HANDOFF_SLOW test")');
-  const first = await page.locator('.sess.sel').getAttribute('data-id'); await idle(first);
+  const first = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(first);
   await page.click('#pCtx'); await page.waitForSelector('#mCtx [data-handoff]');
   assert.deepEqual(await page.locator('#mCtx .item.act2 b').allInnerTexts(), ['Continue in a new session', 'Summarise to make room']);
   await page.click('#mCtx [data-hpick]'); await page.click('#mHand [data-hm="haiku"]');   // for this handoff only
@@ -438,7 +439,7 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   assert.equal(await page.locator('#thread .me:has-text("Now the changelog")').count(), 1);
   assert.ok(readLog(sb).slice(before).some(l => /model=haiku effort=medium .*persist=no/.test(l)));
   await page.waitForSelector('.jn:has-text("Session 2")');                                   // you carried on: the recap is one line
-  await page.waitForFunction(() => document.querySelectorAll('.sess.sel .thr i').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.sess.sel.quiet .thr i').length === 2);
   await page.click('.jn'); await page.waitForSelector('.rcc:has-text("The parser is two parts now.")'); await page.click('.rcc>header [data-rco]'); await page.waitForSelector('.jn');
   // the outline: a group per session, and Find looks through all of them
   await page.click('#bMore'); assert.equal(await page.locator('#hmenu [data-h="earlier"] .k').innerText(), '1'); await page.click('#hmenu [data-h="earlier"]'); await page.click('[data-olt="recap"]'); await page.waitForSelector('#oll:has-text("A parser that is easy to change.")'); await page.click('[data-olt="msgs"]');
@@ -456,7 +457,7 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   // /handoff is offered first, and what follows it is the new session's first message
   await page.fill('#input', '/hand'); await page.waitForSelector('#slash .skr:has-text("/handoff")'); await page.fill('#input', '');
   await page.evaluate(() => { V.sk = { key: null, list: null, err: null }; });   // later tests type commands before the list is read
-  const second = await page.locator('.sess.sel').getAttribute('data-id'); await idle(second);
+  const second = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(second);
   await send('/handoff go on with the docs');
   await page.waitForFunction(() => V.thread?.n === 3, null, { timeout: 30000 });
   await page.waitForSelector('#thread>.me:has-text("go on with the docs")');
@@ -483,7 +484,7 @@ ui('window: a part that cannot be drawn is written to the log, and a new session
     assert.equal(await page.evaluate(() => V.busy), false);
     await until(() => /page: error: queue broke .*drawn app\.js:\d+/.test(svc.stderr()), 'the error in the log, and where it was');
   } finally { await page.evaluate(() => { renderQueue = window.__q; delete window.__q; render(); }); }
-  await idle(await page.locator('.sess.sel').getAttribute('data-id'));
+  await idle(await page.locator('.sess.sel').first().getAttribute('data-id'));
 });
 
 ui('window: Report a problem: from the session menu with pasted and chosen screenshots, beside an error, and in Settings, About', async () => {
@@ -511,13 +512,13 @@ ui('window: Report a problem: from the session menu with pasted and chosen scree
 });
 
 ui('window: a session that goes on from another opens at its own end, not at the top of the one unfolded above it, and follows what comes', async () => {
-  await startNew('long CHATTER before the thread goes on'); const old = await page.locator('.sess.sel').getAttribute('data-id'); await idle(old);
+  await startNew('long CHATTER before the thread goes on'); const old = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(old);
   const atEnd = () => page.evaluate(() => { const s = document.getElementById('scroll'); return s.scrollHeight - s.clientHeight > 100 && s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
   const opened = async () => { await page.waitForSelector('.pst .psh'); await sleep(500); };
   await send('/handoff a short one'); await page.waitForFunction(() => V.thread?.n === 2, null, { timeout: 30000 });
   await page.waitForSelector('#thread>.ai:has-text("Echo: a short one")'); await opened();
   assert.ok(await atEnd(), 'after the first message');
-  const next = await page.locator('.sess.sel').getAttribute('data-id'); await idle(next);
+  const next = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(next);
   await page.evaluate(id => openSession(id), old); await page.waitForSelector('.tstub');
   await page.evaluate(id => openSession(id), next); await page.waitForFunction(() => V.thread?.n === 2); await opened();
   assert.ok(await atEnd(), 'opened again');
@@ -557,7 +558,7 @@ ui('window: a session that goes on from another opens at its own end, not at the
 ui('window: an earlier session of a thread shows its files from where it may: a picture it made outside the project loads, and opens', async () => {
   await startNew('MOCKUP OUTSIDE');
   await page.waitForSelector('.ai:has-text("Both directions are ready")');
-  const first = await page.locator('.sess.sel').getAttribute('data-id'); await idle(first);
+  const first = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(first);
   const had = new Set((await state()).sessions.map(s => s.id));
   assert.equal((await svc.call(`sessions/${first}/handoff`, { model: 'haiku', effort: 'low', text: 'go on' })).status, 200);
   const next = await until(async () => (await state()).sessions.find(s => s.thread === 2 && !had.has(s.id))?.id, 'the new session of the thread');
@@ -646,7 +647,7 @@ ui('window: the sidebar goes compact by itself in a narrow window, and by its bu
     await page.click('#bSide'); assert.equal(await compact(), true); assert.equal(await width(), 56);
     // a tile per project; a click lists its sessions beside it, and one of those opens
     assert.equal(await page.locator('#list .sess').count(), 0);
-    const tile = page.locator('#list [data-fly$="/beta"]'), n = await page.evaluate(k => A.sessions.filter(s => !s.done && s.status !== 'wait' && s.root === k).length, sb.projects.beta);
+    const tile = page.locator('#list [data-fly$="/beta"]'), n = await page.evaluate(k => A.sessions.filter(s => !s.done && s.root === k).length, sb.projects.beta);
     assert.equal(await tile.locator('u').count(), 0);
     // one calm mark: a dot while a session works, a tick once finished; a list drawn anew does not start it over
     const marks = await page.evaluate(k => { const l = A.sessions.filter(s => !s.done && s.root === k), was = l.map(s => [s.status, s.unread]), at = () => { renderList(); const t = document.querySelector(`[data-fly="${k}"]`); return [t.querySelector('.pdot')?.className, t.querySelectorAll('ww-dots').length, t.getAnimations({ subtree: true }).map(a => a.startTime).join()]; };
@@ -860,7 +861,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
-  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['Conversation', 'Limits', 'Handoff']);
+  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['Conversation', 'Limits', 'Up next', 'Handoff']);
   await page.selectOption('#sDays', '14'); await until(async () => (await state()).prefs.doneDays === 14, 'the clearing time to be saved'); await page.selectOption('#sDays', '7');
   await until(async () => { const p = (await state()).prefs; return p.defaultProfile === 'other' && p.language === 'german'; }, 'the settings to be saved');
   await page.click('#stabs [data-st="0"]');

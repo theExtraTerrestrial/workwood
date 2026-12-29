@@ -7,6 +7,9 @@ const P={
   bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/>',
   history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   cold:'<path d="M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/>',
+  planned:'<circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/><path d="M12 8v8M8 12h8"/>',from:'<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+  minus:'<path d="M5 12h14"/>',
+  next:'<path d="M4 6h16"/><path d="M4 12h9"/><path d="M4 18h9"/><path d="m17 12 4 3-4 3z"/>',
   plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
   pr:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>',
   merge:'<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M6 8c0 3 3 4 9.8 4"/>',
@@ -128,7 +131,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),fold:JSON.parse(localStorage.getItem('ww.fold')||'{}'),plan:null,finSel:null,more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -187,7 +190,7 @@ async function pickMode(m){
   catch(e){if(V.pick[id])delete V.pick[id].mode;oops(e.message)}
   renderComposer();
 }
-const choose=(k,v)=>{V.pick[pickKey()]={...V.pick[pickKey()],[k]:v}};
+const choose=(k,v)=>{V.pick[pickKey()]={...V.pick[pickKey()],[k]:v};planSet()};
 // What the pickers show: always the real model and effort. A leading * marks the default, the one your Claude Code settings give.
 const shownModel=()=>curModel()||V.def.model||'',shownEffort=()=>curEffort()||V.def.effort||'';
 const defName=()=>{const m=V.def.model?modelName(V.def.model):'Claude Code\'s choice',e=EFFORTS.find(x=>x[0]===V.def.effort)?.[1];return m+(e&&V.def.effort&&V.last?.effort&&V.last.effort!==V.def.effort?' · '+e:'')};
@@ -493,12 +496,14 @@ const needsYou=s=>s.status==='wait'?2:s.unread?1:0;
 const askLabel=l=>{const m=/^(\d+) question/.exec(l);return m?m[1]+' question'+(m[1]>1?'s':''):/plan/i.test(l)?'Plan':/^Wants/.test(l)?'Approve':/sign-in/.test(l)?'Sign in':/^Stopped|^Paused/.test(l)?'Stopped':'Waiting'};
 // Work left running in the background, or servers: how many, for the row's second line and its mark.
 const leftOver=s=>s.status==='idle'?(s.bg||0)+(s.srv||0):0;
+// Work it left running, other than servers, is work it goes on with when that ends: such a session still works.
+const worksOn=s=>s.status==='work'||s.status==='idle'&&s.busy>0;
 const leftTip=s=>{const n=leftOver(s),k=s.nets?.length||0;return k?`${s.nets.join(', ')} running${n>k?` · ${plural(n-k,'more task')}`:''}`:`${plural(n,'task')} running in the background`};
 // The sidebar's marks, calmer than the nine dots: one that breathes while a session works, a tick once finished, an amber one that waits for you (design/round135.html). The phone's list keeps the nine.
 const calm=(st,k,z)=>PHONE?dots(st,k,z):`<i class="pdot ${{work:'w',done:'d',wait:'n'}[st]}"></i>`;
 const breathe=el=>{for(const a of el.getAnimations({subtree:true}))if(a.animationName==='pdot')a.startTime=0};   // all as one, and a list drawn anew goes on where it was
 // The mark before a name: working, something still running, or finished and not read yet.
-const markOf=s=>s.status==='work'?calm('work',s.id):leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?calm('done',s.id):'';
+const markOf=s=>worksOn(s)?calm('work',s.id):leftOver(s)&&!s.unread?`<i class="bgc${s.nets?.length?' sv':''}" data-tip="${esc(leftTip(s))}"></i>`:s.unread?calm('done',s.id):'';
 const stateOf=s=>s.status==='wait'?`${dots('wait',s.id)}<span class="askl">${esc(askLabel(s.line))}</span>`:s.status==='work'?dots('work',s.id):`${s.unread?dots('done',s.id):''}<time>${ago(s.mts)}</time>`;
 // The prompt cache: kept for a while after each reply (an hour on a subscription), then the next message reads the
 // whole conversation again, at full price against your limits. Settings sets how long; a reply that wrote a shorter
@@ -551,19 +556,22 @@ const waiting=()=>A.sessions.filter(s=>s.status==='wait').sort((a,b)=>(a.waitNo|
 const projKey=s=>s.root||s.cwd;
 function projGroups(){
   const g=new Map(),at=new Map((A.prefs?.projectOrder||[]).map((k,i)=>[k,i]));
-  for(const s of A.sessions.filter(s=>shown(s)&&s.status!=='wait').sort((a,b)=>b.mts-a.mts)){const k=projKey(s);if(!g.has(k))g.set(k,{name:s.project,list:[]});g.get(k).list.push(s)}
+  for(const s of A.sessions.filter(s=>shown(s)&&(s.status!=='wait'||!PHONE)).sort((a,b)=>b.mts-a.mts)){const k=projKey(s);if(!g.has(k))g.set(k,{name:s.project,list:[]});g.get(k).list.push(s)}
   return [...g].sort((a,b)=>(at.get(a[0])??-1)-(at.get(b[0])??-1))}
 const pinned=s=>!!A.prefs?.pinned?.includes(s.id);
 const setPin=(s,on)=>{const l=(A.prefs?.pinned||[]).filter(x=>x!==s.id);A.prefs={...A.prefs,pinned:on?[...l,s.id]:l};renderList();api('settings',{pin:s.id,on}).catch(e=>oops(e.message))};
-function sessRow(s){
-  const sel=!V.isNew&&!V.page&&s.id===V.sel,need=s.status==='wait';
-  if(s.id===V.renaming)return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}"><span class="sm"></span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
+// `inbox`: the row in a group on top, which says what is going on; in its project a session is only its name and a small mark.
+let renUp=false;   // the name being changed has its box: once, where the session shows first
+function sessRow(s,o={}){
+  const sel=!V.isNew&&!V.page&&s.id===V.sel,q=!PHONE&&!o.inbox,need=s.status==='wait'&&!q;
+  if(s.id===V.renaming&&!renUp&&(renUp=true))return `<div class="sess ren ${sel?'sel':''}" data-id="${s.id}"><span class="sm"></span><input id="renIn" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Session name"></div>`;
   const dft=!sel&&DRAFTS.has(s.id),n=leftOver(s),w=whereOf(s),pin=pinned(s),here=s.outside||s.term;
-  const say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${calm('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
-    :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
+  let say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${calm('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
+    :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread&&!s.busy?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
+  if(q&&!dft)say='';
   const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
-  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''}" data-id="${s.id}"><span class="sm">${need?tile(s.project)+'</span>':markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
-    +`<span class="l1"><b>${esc(s.title)}</b>${cmOf(s)}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${whenOf(s)}</span>`
+  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''} ${q?'quiet':''} ${o.kid?'kid'+(o.last?' last':''):''}" data-id="${s.id}"><span class="sm">${need||o.inbox?tile(s.project)+'</span>':q&&s.status==='wait'?calm('wait',s.id):markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
+    +`<span class="l1"><b>${esc(s.title)}</b>${cmOf(s)}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${s.from&&!o.kid?`<i class="lw" data-tip="From ${esc(s.from)}">${svg('from')}</i>`:''}${whenOf(s)}</span>`
     +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
 }
 // Of a project's quiet sessions the three newest show; what works, is unread, pinned or open always does.
@@ -571,25 +579,31 @@ const RESTING=3;
 function groupRows(k,l){
   l=[...l].sort((a,b)=>pinned(b)-pinned(a));
   const vis=l.filter((s,i)=>i<RESTING||s.status!=='idle'||s.unread||leftOver(s)||pinned(s)||DRAFTS.has(s.id)||s.id===V.renaming||(!V.isNew&&s.id===V.sel)),m=l.length-vis.length;
-  return (V.more[k]?l:vis).map(sessRow).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
+  // a session started from another one of these stands under it
+  const L=V.more[k]?l:vis,kidOf=s=>{let p=s;for(let i=0;i<9&&p?.of;i++){const up=L.find(x=>x.id===p.of);if(!up)break;p=up}return p!==s?p.id:null};
+  const top=L.filter(s=>!kidOf(s)).map(s=>[s,L.filter(x=>x!==s&&kidOf(x)===s.id)]);
+  return (PHONE?L.map(s=>sessRow(s)):top.map(([s,kids])=>sessRow(s)+kids.map((x,i)=>sessRow(x,{kid:true,last:i===kids.length-1})).join(''))).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
 }
 // Its title is beside its rows, not around them, so it stays on top of the list while they and the projects scroll away under it.
 function needsYouPart(need){
-  const head=`${svg('need')}<b>Needs you</b>`,n=`<span class="nn">${need.length}</span>`,rows=need.map(sessRow).join('');
+  const head=`${svg('need')}<b>Needs you</b>`,n=`<span class="nn">${need.length}</span>`,rows=need.map(s=>sessRow(s,{inbox:true})).join('');
   return PHONE?`<section class="nd"><div class="grp needs">${head}${n}</div>${rows}</section>`:`<button class="grp needs" data-needtop>${head}${svg('up','upa')}${n}</button><section class="nd">${rows}</section>`}
 const listUp=()=>$('list').classList.toggle('up',$('list').scrollTop>6);
 $('list').addEventListener('scroll',listUp,{passive:true});
 function drawList(){
   if(phSw.row){phSw.late=true;return}                         // a row is under a finger
-  if(V.dragP)return;                                        // a heading is being dragged: drawing now would take it from under the pointer
+  if(V.dragP||V.holdP)return;                               // a heading is pressed or dragged: drawing now would take it from under the pointer
   $('prog').classList.toggle('on',!A.fresh);$('list').classList.toggle('stale',A.ready&&!A.fresh);
-  $('newBtn').classList.toggle('on',isHome()&&!V.page);$('newSess').classList.toggle('on',V.isNew&&!isHome()&&!V.pend&&!V.page);
+  renUp=false;
+  $('newBtn').classList.toggle('on',isHome()&&!V.page);$('newSess').classList.toggle('on',V.isNew&&!V.plan&&!V.toPlan&&!isHome()&&!V.pend&&!V.page);
   renderFoot();
   if(!A.ready){$('list').innerHTML='<div class="none" style="padding:16px">Reading your sessions…</div>';return}
   const need=waiting(),groups=projGroups();
   if(V.compact){drawStrip(need,groups);return}
   if(PHONE&&phQ){fill($('list'),phFound());return}
-  fill($('list'),((need.length?needsYouPart(need):'')+groups.map(([k,g])=>{
+  const folded=!PHONE&&V.fold.proj,cur=folded&&!V.isNew&&!V.page&&selSession(),inbox=inboxPart();   // folded, the projects still show the session you have open
+  fill($('list'),((need.length?needsYouPart(need):'')+inbox+(PHONE||!groups.length?'':(need.length||inbox?'<hr class="shr">':'')+secHead('proj','Projects',svg('folder'),groups.length,!folded))
+    +(folded?cur&&cur.status!=='wait'&&!fins().includes(cur)&&!(V.fold.work===false&&worksOn(cur))?sessRow(cur):'':'')+(folded?[]:groups).map(([k,g])=>{
     const shut=!!V.shut[k],mk=groupMark(k,g);
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
   }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
@@ -597,20 +611,41 @@ function drawList(){
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
 }
-const groupMark=(k,g)=>g.list.some(s=>s.status==='work')?calm('work','g:'+k):g.list.some(s=>s.unread)?calm('done','g:'+k):'';
+const groupMark=(k,g)=>g.list.some(worksOn)?calm('work','g:'+k):g.list.some(s=>s.unread)?calm('done','g:'+k):'';
+// The inbox under "Needs you": what has finished and you have not seen, what is planned, what works. Only what asks for you
+// is loud; Planned and Working are one line each until you open them (design/round143.html).
+const upNow=()=>(A.plans||[]).filter(p=>!p.sid&&p.q).sort((a,b)=>a.q-b.q);
+const plansNow=()=>[...upNow(),...(A.plans||[]).filter(p=>!p.sid&&!p.q).sort((a,b)=>(a.when==='later')-(b.when==='later')||b.at-a.at)];
+const planNow=()=>V.isNew&&V.plan?(A.plans||[]).find(p=>p.id===V.plan)||null:null;
+// The one you opened from Finished stays there while you look at it, so the list does not move under the pointer.
+const fins=()=>A.sessions.filter(s=>s.status==='idle'&&!s.busy&&!s.done&&(s.unread||V.finSel===s.id&&!V.isNew&&V.sel===s.id)).sort((a,b)=>b.mts-a.mts);
+const secHead=(k,t,ic,n,open)=>`<button class="grp sec" data-sec="${k}" aria-expanded="${!!open}"><span class="sm">${ic}</span><b>${t}</b><small>${n}</small><span class="chv">${svg('chev-r')}</span></button>`;
+// Planned: its name opens the page, its arrow the list under it.
+const planSec=(n,open)=>`<div class="grp sec two ${V.page==='plans'?'on':''}"><button class="secn" data-plans><span class="sm">${svg('planned')}</span><b>Planned</b><small>${n}</small></button><button class="chv" data-sec="plan" aria-expanded="${!!open}" aria-label="${open?'Fold':'List'} what is planned">${svg('chev-r')}</button></div>`;
+const planRow=p=>`<button class="sess idle ${V.plan===p.id&&V.isNew&&!V.page?'sel':''}" data-plan="${p.id}"><span class="sm">${tile(p.project)}</span></span><span class="txt"><span class="l1"><b>${esc(p.name)}</b>${p.from?`<i class="lw" data-tip="From ${esc(p.from)}">${svg('from')}</i>`:''}<time>${p.q?'Up next':ago(p.at)}</time></span></span></button>`;
+const PLANROWS=4;
+function planPart(fly){const l=plansNow();return l.slice(0,PLANROWS).map(planRow).join('')+(fly||l.length>PLANROWS?`<button class="smore" data-plans>${l.length>PLANROWS?`All ${l.length}`:'Open the Planned page'}</button>`:'')}
+function inboxPart(){
+  const f=PHONE?[]:fins(),p=plansNow(),w=PHONE?[]:A.sessions.filter(s=>worksOn(s)&&!s.done).sort((a,b)=>b.mts-a.mts),o=k=>V.fold[k]===false;
+  return (f.length?`<div class="grp sec fin"><span class="sm">${calm('done','fin')}</span><b>Finished</b><small>${f.length}</small></div>`+f.map(s=>sessRow(s,{inbox:true})).join(''):'')
+    +(p.length?planSec(p.length,o('plan'))+(o('plan')?PHONE?`<div class="phlst">${planPart()}</div>`:planPart():''):'')
+    +(w.length?secHead('work','Working',calm('work','sec'),w.length,o('work'))+(o('work')?w.map(s=>sessRow(s,{inbox:true})).join(''):''):'')}
+function foldSec(k){V.fold[k]=k==='proj'?!V.fold.proj:V.fold[k]===false;localStorage.setItem('ww.fold',JSON.stringify(V.fold));renderList()}
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
-  fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
+  const inb=stripSets().filter(x=>x[0]!=='need'&&x[3].length);
+  fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+inb.map(([k,t,ic,l])=>btn(k,'qu '+(k==='plan'?'pln':k),ic,l.length,t)).join('')+((need.length||inb.length)&&groups.length?'<i class="stl"></i>':'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
     `${tile(g.name)}</span>${groupMark(k,g)}`,0,g.name)).join(''));
   breathe($('list'));
   drawFly(need,groups);
 }
+const stripSets=()=>[['need','Needs you',svg('need'),waiting()],['fin','Finished',svg('check'),fins()],['plan','Planned',svg('planned'),plansNow()],['work','Working',calm('work','strip'),A.sessions.filter(s=>worksOn(s)&&!s.done)]];
 function drawFly(need,groups){
   if(!V.fly)return;
   const at=[...$('list').querySelectorAll('[data-fly]')].find(b=>b.dataset.fly===V.fly),g=groups.find(x=>x[0]===V.fly)?.[1];if(!at)return flyOff();
-  const f=$('cfly'),top=f.scrollTop,plus=V.fly==='need'?'':`<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span>`;
-  cardOff();f.innerHTML=`<div class="grp ${V.fly==='need'?'needs':''}" data-flyhead>${V.fly==='need'?svg('need'):tile(g.name,'s')+'</span>'}<b>${V.fly==='need'?'Needs you':esc(g.name)}</b>${plus}</div>`+(V.fly==='need'?need:g.list).map(sessRow).join('');
+  const f=$('cfly'),top=f.scrollTop,set=stripSets().find(x=>x[0]===V.fly),plus=set?'':`<span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span>`;
+  cardOff();f.innerHTML=`<div class="grp ${V.fly==='need'?'needs':''}" data-flyhead>${set?set[2]:tile(g.name,'s')+'</span>'}<b>${set?set[1]:esc(g.name)}</b>${plus}</div>`+(V.fly==='plan'?planPart(true):(set?set[3]:g.list).map(s=>sessRow(s,{inbox:!!set})).join(''));
   f.hidden=false;breathe(f);const r=at.getBoundingClientRect();f.style.left=r.right+10+'px';f.style.top=Math.max(8,Math.min(r.top-6,innerHeight-f.offsetHeight-8))+'px';f.scrollTop=top}
 function flyOff(){if(!V.fly)return;V.fly=null;$('cfly').hidden=true;$('list').querySelector('.ptile.open')?.classList.remove('open')}
 document.addEventListener('pointerdown',e=>{if(V.fly&&!e.target.closest('#cfly,#smenu,[data-fly]'))flyOff()});
@@ -618,6 +653,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')flyOff()});
 const listClick=e=>{
   const fl=e.target.closest('[data-fly]');if(fl){hideTip();const k=fl.dataset.fly;if(V.fly===k)flyOff();else{V.fly=k;renderList()}return}
   if(e.target.closest('[data-needtop]'))return $('list').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  const sc=e.target.closest('[data-sec]'),pl=e.target.closest('[data-plan]');
+  if(sc)return foldSec(sc.dataset.sec);if(pl){flyOff();return openPlan(pl.dataset.plan)}if(e.target.closest('[data-plans]')){flyOff();return plansOpen()}
   const g=e.target.closest('[data-grp]'),b=e.target.closest('[data-id]');
   if(e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();const k=g?g.dataset.grp:V.fly;flyOff();startSession(k)}
   else if(e.target.closest('[data-smore]')){const k=e.target.closest('[data-smore]').dataset.smore;if(V.more[k])delete V.more[k];else V.more[k]=1;localStorage.setItem('ww.more',JSON.stringify(V.more));renderList()}
@@ -634,6 +671,8 @@ $('list').onclick=$('cfly').onclick=listClick;
 {const L=$('list'),heads=()=>[...L.querySelectorAll('.grp[data-grp]')];
   const over=e=>{let el=e.target.closest?.('#list>*');while(el&&!el.dataset.grp)el=el.previousElementSibling;return el};
   const clear=()=>L.querySelectorAll('.dropa,.dropb').forEach(x=>x.classList.remove('dropa','dropb'));
+  L.addEventListener('pointerdown',e=>{if(e.button===0&&e.pointerType!=='touch'&&e.target.closest?.('.grp[data-grp]'))V.holdP=true});
+  addEventListener('pointerup',()=>{if(V.holdP){V.holdP=false;setTimeout(renderList)}},true);addEventListener('pointercancel',()=>{V.holdP=false},true);addEventListener('blur',()=>{V.holdP=false});
   L.addEventListener('dragstart',e=>{const g=e.target.closest?.('.grp[data-grp]');if(!g)return;hideTip();V.dragP=g.dataset.grp;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',g.querySelector('b').textContent);g.classList.add('dragging')});
   L.addEventListener('dragover',e=>{if(!V.dragP)return;e.preventDefault();e.dataTransfer.dropEffect='move';clear();const to=over(e);if(!to||to.dataset.grp===V.dragP)return;
     const h=heads(),down=h.findIndex(x=>x.dataset.grp===V.dragP)<h.indexOf(to);
@@ -678,10 +717,14 @@ function cardOn(id,el){
   c.style.left=x+'px';c.style.top=Math.max(8,Math.min(b.top,innerHeight-c.offsetHeight-8))+'px'}
 {const at=e=>{const el=e.target.closest?.('.sess[data-id]:not(.ren),.hr[data-sid],.wlcard[data-id]');return el&&[el.dataset.id||el.dataset.sid,el]};
   for(const el of [$('list'),$('cfly'),$('dash'),$('wlDock')]){
-    el.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||e.buttons)return;const h=at(e);clearTimeout(CARD.on);
+    // a row that slid under a pointer that rests opens nothing, until the pointer moves
+    const over=e=>{if(e.pointerType==='touch'||e.buttons)return;const h=at(e);clearTimeout(CARD.on);CARD.still=!!h&&CARD.id!==h[0]&&CARD.at!==h[0]&&e.type==='pointerover'&&e.clientX===CARD.x&&e.clientY===CARD.y;if(!CARD.still)CARD.at=h?h[0]:null;   // `at`: the row it moved onto, also when that is drawn anew
+
       if(!h||e.target.closest('.sact,[data-tip]')){if(CARD.id)CARD.off=setTimeout(cardOff,120);return}
-      clearTimeout(CARD.off);if(CARD.id===h[0])return;CARD.on=setTimeout(()=>{const now=[...document.querySelectorAll(`.sess[data-id="${h[0]}"],.hr[data-sid="${h[0]}"],.wlcard[data-id="${h[0]}"]`)].find(x=>x.matches(':hover'));if(now)cardOn(h[0],now)},CARD.id?60:450)});
-    el.addEventListener('pointerleave',()=>{clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.off=setTimeout(cardOff,160)})}
+      clearTimeout(CARD.off);if(CARD.still){if(CARD.id)CARD.off=setTimeout(cardOff,120);return}if(CARD.id===h[0])return;CARD.on=setTimeout(()=>{const now=[...document.querySelectorAll(`.sess[data-id="${h[0]}"],.hr[data-sid="${h[0]}"],.wlcard[data-id="${h[0]}"]`)].find(x=>x.matches(':hover'));if(now)cardOn(h[0],now)},CARD.id?60:450)};
+    el.addEventListener('pointerover',over);el.addEventListener('pointermove',e=>{if(CARD.still&&(e.clientX!==CARD.x||e.clientY!==CARD.y))over(e)});
+    el.addEventListener('pointerleave',()=>{CARD.at=null;clearTimeout(CARD.on);clearTimeout(CARD.off);CARD.off=setTimeout(cardOff,160)})}
+  document.addEventListener('pointermove',e=>{CARD.x=e.clientX;CARD.y=e.clientY},{passive:true});
   $('scard').addEventListener('pointerenter',()=>{clearTimeout(CARD.off);clearTimeout(CARD.on)});$('scard').addEventListener('pointerleave',()=>{CARD.off=setTimeout(cardOff,160)});
   $('list').addEventListener('scroll',cardOff,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')cardOff()});
   $('scard').onclick=e=>{const s=A.sessions.find(x=>x.id===CARD.id);if(!s)return;const b=e.target.closest('[data-nact],[data-nopt]');
@@ -798,8 +841,8 @@ $('newSess').onclick=()=>startSession();
 // looks through all of them; "Other folder…" opens the menu that also takes a path or makes a folder.
 let npQ='';
 function renderPick0(){
-  const el=$('npick'),on=!PHONE&&V.isNew&&!V.pend&&!isHome();el.hidden=!on;if(!on){npQ='';el.innerHTML='';return}
-  $('hello').hidden=false;$('hello').textContent='What should the agent do?';
+  const el=$('npick'),on=!PHONE&&V.isNew&&!V.plan&&!V.pend&&!isHome();el.hidden=!on;if(!on){npQ='';el.innerHTML='';return}
+  $('hello').hidden=false;$('hello').textContent=helloSay();
   if(!el.firstChild){el.innerHTML=`<header><h2>Projects</h2><label>${svg('search')}<input id="npQ" placeholder="Find a project" aria-label="Find a project" autocomplete="off" spellcheck="false"></label></header><div class="ntl" id="npT"></div>`}
   const h=npTiles();if($('npT').innerHTML!==h)$('npT').innerHTML=h;
 }
@@ -822,15 +865,18 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.shiftKey||
 
 // The profile last used in a project: the one that ran its most recent session, if that profile is still here.
 const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.profile).sort((a,b)=>b.mts-a.mts)[0]?.profile;return A.profiles.some(x=>x.name===p)?p:null};
-function newSession(project,plain=false){
+// `plan`: a planned session opened; `toPlan`: a new one written for later, 'next' (Up next), 'soon' or 'later' (saved only when you say so).
+function newSession(project,plain=false,plan=null,toPlan=null){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
-  if(V.nextMsg)nextBack();keepDraft();const was=V.isNew;
-  resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(!was)takeDraft('new');V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  if(V.nextMsg)nextBack();keepDraft();const was=draftKey();
+  V.plan=plan;const up=PANE&&!plan&&UP.toPlan();V.toPlan=plan?null:toPlan||up?.to||null;if(up?.cwd)project=up.cwd;V.boxWarn=null;
+  resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(was!==draftKey())takeDraft(draftKey());V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
+  {const x=plan&&(A.plans||[]).find(p=>p.id===plan)?.set;if(x){if(profile(x.profile))V.profile=x.profile;V.pick.new={};for(const k of ['model','effort','mode'])if(x[k])V.pick.new[k]=x[k]}}   // what was chosen for it
   if(plain&&!PHONE)loadHome();   // for what is not committed, on the project tiles
-  if(PANE){V.plain=true;UP.is(window,'new')}cardOff();render();if(PHONE||!isHome())$('input').focus();loadDefaults();H.sig='';homeSoon();
+  if(PANE){V.plain=true;UP.is(window,plan||'new')}cardOff();render();if(PHONE||!isHome())$('input').focus();loadDefaults();H.sig='';homeSoon();
 }
 // A session as the service has it, and the live events that came while it was being read. The two travel apart, so
 // either may arrive first: the events wait until the read has landed, and only those numbered after it are applied,
@@ -852,10 +898,11 @@ async function openSession(id,sending){
   if(move&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   if(V.nextMsg)nextBack();   // not sent yet: it stays with the session it was written in
   keepDraft(from);
-  if(sending&&V.isNew&&DRAFTS.delete('new')){draftsMine.add('new');clearTimeout(dT);saveDrafts()}   // it went with the session: the next new one starts empty
+  if(sending&&V.isNew&&!V.plan&&DRAFTS.delete('new')){draftsMine.add('new');clearTimeout(dT);saveDrafts()}   // it went with the session: the next new one starts empty
   if(!sending)V.pend=null;
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
-  resetJump();V.page=null;
+  resetJump();V.page=null;V.plan=V.toPlan=null;
+  if(id!==V.sel||V.isNew)V.finSel=A.sessions.find(s=>s.id===id)?.unread?id:null;
   if(id!==V.sel)V.trayOpen=false;V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
@@ -1179,12 +1226,13 @@ function endedHtml(it){const x=it.tool&&stepById(it.tool),n=it.name||x?.what||(x
 // One item of the conversation as the thread draws it. `since`: where the turn in progress starts (its steps are open).
 function itemPart(it,ix,since,latest){
     let h='';
-    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${ptText(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
+    if(it.kind==='user'){const at=it.files||[];h=`<div class="me"><span class="macts">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${it.uid&&!it.sid&&canRewind()?`<button class="rwb" data-rw="${it.n}" data-tip="Rewind" data-tip-d="Take this message and all after it back" data-tip-k="Esc Esc">${svg('rewind')}</button>`:''}${it.text?`<button data-cpmsg="${it.n}"${it.sid?` data-sid="${esc(it.sid)}"`:''} data-tip="Copy">${svg('copy')}</button>`:''}</span>${picCards((it.pics||[]).map(p=>({url:picUrl(p.id),name:p.name})),it.text||it.skill||(it.files||[]).length)}${it.skill?`<span class="chip">${svg('zap')}${esc(it.skill)}</span>`:''}${it.from?`<span class="mfrom">${originBtn({of:it.from.id,from:it.from.title},'From ')}</span>`:''}${ptText(it.text)}${at.length?`<div class="matt">${at.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`}
     else if(it.kind==='assistant')h=`<div class="ai" data-n="${it.n}" data-sid="${esc(it.sid||'')}">${md(it.text)}${ix>since||!lastWord(it,ix)?'':raIs(it)&&raPlace()==='answer'?`<div class="tfoot afoot ply">${raHtml('answer')}</div>`:`<div class="tfoot afoot">${it.ts&&clock(it.ts)?`<time data-tip="${esc(dayAt(it.ts))}">${clock(it.ts)}</time>`:''}${raBtn(it)}${cpTurn(it)}</div>`}</div>`;
     else if(it.kind==='bg'&&!it.event)h=endedHtml(it);
     else if(it.kind==='bg'&&sameWatch(it,itemsOf(it.sid)[ix+1]))h='';   // a watcher's events in a row: the newest stands for them, the drawer has all
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
+    else if(it.kind==='plans')h=planBlock(it);
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
     else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
@@ -1227,12 +1275,14 @@ function renderThread(){linkLook();WK.clear();
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
   const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw',`<div class="w1">${dots('work','',18)}<span class="shim">Starting</span></div>`]]):[];
-  t.hidden=nw&&!pd;$('hello').hidden=!nw||!!pd||isHome();renderPick0();
+  const pln=planNow();t.hidden=nw&&!pd&&!pln;$('hello').hidden=!nw||!!pd||!!pln||isHome();renderPick0();
+  if(pln&&!pd){patch(t,[['plan',planHead(pln)]]);renderRail();return}
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
   if(nw||V.loading){patch(t,pd?pend:[['loading',`<div class="loading">${dots('work','',56)}<span>Opening the session</span></div>`]]);renderRail();return}
   const parts=[],latest=new Map();
   for(const it of V.items)if(it.kind==='work')for(const f of it.files)latest.set(f.path,it.n);
   if(V.thread)parts.push(...threadParts());
+  {const s=selSession();if(s?.from&&!V.cut)parts.push(['origin',`<div class="orig">${originBtn(s,'From ')}</div>`])}
   if(V.cut)parts.push(['cut','<div class="sys">Earlier messages are not shown</div>']);
   // the steps of the turn in progress are open while it runs, unless you closed them; they close when it ends.
   // The turn starts at your last message: an earlier turn that was stopped leaves no end mark, and must not open again.
@@ -1254,10 +1304,17 @@ function renderThread(){linkLook();WK.clear();
   else if(answered())parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">Working</span></div>`]);
   else if(V.run?.status==='working')parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">${esc(/^(A|\d+) helpers? (is )?working$/.test(V.run.activity||'')?(V.run.activity[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
   else if(V.run?.status==='waiting')parts.push(['working',`<div class="w1 ask1">${dots('wait',V.sel,18)}<span>Needs your answer</span></div>`]);
+  {const n=nextOne();if(n)parts.push(['next',`<div class="nxt"><span>${V.run?.status==='working'?'Answered. It works on.':'Finished.'}</span><button class="hbt" data-nextup="${n.id}"><span>Next: ${esc(n.title)}</span>${svg('chev-r')}</button></div>`])}
   if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
   patch(t,parts);srvCardPaint();drawLanes();fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
+// After you answered, or when it has finished: the next one that waits for you, a click away. Nothing opens by itself.
+function nextOne(){
+  if(PHONE||V.isNew||V.handing||V.cont)return null;const s=selSession();if(!s)return null;
+  const ans=V.nextA===V.sel&&V.run?.status==='working',fin=s.status==='idle'&&!s.busy&&(V.finSel===V.sel||V.nextF===V.sel);if(!ans&&!fin)return null;
+  const o=PANE?UP.shown():[V.sel];return [...waiting(),...A.sessions.filter(x=>x.status==='idle'&&!x.busy&&!x.done&&x.unread).sort((a,b)=>a.mts-b.mts)].find(x=>!o.includes(x.id))||null}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-nextup]');if(!b)return;hideTip();const id=b.dataset.nextup;PANE?UP.next(window,id):openSession(id)});
 const markCards=()=>{document.querySelectorAll('#thread [data-open]').forEach(c=>c.classList.toggle('on',c.dataset.open===V.pv));
   document.querySelectorAll('#thread [data-fpath]').forEach(c=>{const f=FP.get(V.sel+'|'+c.dataset.fpath);c.classList.toggle('miss',f===null);c.classList.toggle('on',!!f&&f.path===V.pv)});markEditPaths()};
 // Which named paths are there, asked once for all a render shows (a missing one again after a while: it may be made).
@@ -2496,7 +2553,7 @@ function readDrafts(){const o=JSON.parse(localStorage.getItem(DKEY)||'{}'),was=n
 function followDrafts(){let was;try{was=readDrafts()}catch{return}const k=draftKey();if(k&&was.has(k)&&boxKey===k&&boxNow()===boxSig)takeDraft(k)}
 try{readDrafts()}catch{}
 addEventListener('storage',e=>{if(e.key!==DKEY)return;followDrafts();renderList()});
-const draftKey=()=>V.isNew?'new':V.sel;
+const draftKey=()=>V.isNew?V.plan?'p:'+V.plan:'new':V.sel;
 function saveDrafts(){
   followDrafts();draftsMine.clear();
   const o={};for(const [k,d] of [...DRAFTS].slice(-50))o[k]={text:d.text,att:d.att.map(({name,type,pic,data,path,pt})=>({name,type,pic,data,path,pt}))};
@@ -2506,15 +2563,17 @@ function saveDrafts(){
 }
 // The box as it is now, under the session it belongs to; an empty box is no draft.
 function keepDraft(k=draftKey()){
+  if(k?.startsWith('p:'))return planKeep(k.slice(2));   // what you write in a planned session changes the plan itself
   if(!k)return;const sig=boxNow();if(k===boxKey&&sig===boxSig)return;boxKey=k;boxSig=sig;
   const text=$('input').value,had=DRAFTS.has(k);if(had||text.trim()||V.att.length)draftsMine.add(k);
   if(text.trim()||V.att.length){DRAFTS.delete(k);DRAFTS.set(k,{text,att:V.att})}else if(had)DRAFTS.delete(k);else return;
   clearTimeout(dT);dT=setTimeout(saveDrafts,300);
 }
-function takeDraft(k){const d=DRAFTS.get(k);$('input').value=d?.text||'';V.att=d?d.att:[];boxKey=k;boxSig=boxNow();renderAtt();grow();fitSend()}
+function takeDraft(k){const d=k?.startsWith('p:')?planDraft(k.slice(2)):DRAFTS.get(k);$('input').value=d?.text||'';V.att=d?d.att:[];boxKey=k;boxSig=boxNow();renderAtt();grow();fitSend()}
 // A message that could not be sent goes back to its own session's draft, wherever you are now.
 function draftBack(k,text,att){
   if(k===draftKey()){if(!$('input').value)$('input').value=text;V.att=att.concat(V.att);renderAtt();grow();fitSend();return}
+  if(k?.startsWith('p:')){planAtt.set(k.slice(2),att);return}
   const d=DRAFTS.get(k)||{text:'',att:[]};DRAFTS.set(k,{text:d.text||text,att:att.concat(d.att)});draftsMine.add(k);saveDrafts();renderList();
 }
 // A handoff done: what you wrote meanwhile goes on with the thread, into the new session's box (and so does dictation).
@@ -2689,6 +2748,24 @@ function renderSettings(){
 }
 // With a search, a tab says how many of its settings match; one with none fades.
 const settingTabs=n=>{$('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${n?n[i]?'':'mut':i===stab?'on':''}">${svg(SETIC[i])}<span>${STABS[i]}</span>${n?.[i]?`<small>${n[i]}</small>`:''}</button>`).join('')};
+// A number with a step down and up beside it; the number itself can be typed. For what everyone sets to their own taste.
+const UPN={cap:[1,20,1,'','Sessions at once'],h5:[10,100,5,'%','Pause at 5-hour usage'],d7:[10,100,5,'%','Pause at 7-day usage']};
+const upStep=k=>{const [lo,hi,by,u,name]=UPN[k],v=upVal(k);return `<div class="nstep" data-upk="${k}" role="group" aria-label="${name}"><button data-upd="${-by}" aria-label="Less" aria-disabled="${v<=lo}">${svg('minus')}</button><label><input inputmode="numeric" maxlength="3" value="${v}" aria-label="${name}" autocomplete="off">${u?`<i>${u}</i>`:''}</label><button data-upd="${by}" aria-label="More" aria-disabled="${v>=hi}">${svg('plus')}</button></div>`};
+let upT=null,upNew={};   // upNew: what you set and the service has not confirmed yet; live updates carry the old value until then
+const upVal=k=>upNew[k]??A.prefs?.next?.[k]??UPN[k][0];
+function upPut(k,v){
+  const [lo,hi]=UPN[k],el=document.querySelector(`#spage .nstep[data-upk="${k}"]`),was=upVal(k);v=Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):was;
+  if(el){el.querySelector('input').value=v;const [a,b]=el.querySelectorAll('button');a.setAttribute('aria-disabled',v<=lo);b.setAttribute('aria-disabled',v>=hi)}
+  if(v===was)return;
+  upNew[k]=v;clearTimeout(upT);upT=setTimeout(upSave,300);   // several quick presses are saved once
+}
+async function upSave(){
+  const sent={...upNew};
+  try{A.prefs=await api('settings',{next:sent})}catch(err){for(const k in sent)if(upNew[k]===sent[k])delete upNew[k];renderSettings();return oops(err.message)}
+  for(const k in sent)if(upNew[k]===sent[k])delete upNew[k];
+}
+// One step lands on a round number: from 72, up is 75 and down is 70.
+const upMove=(k,d)=>{const by=Math.abs(d),v=upVal(k);upPut(k,d>0?(Math.floor(v/by)+1)*by:(Math.ceil(v/by)-1)*by)};
 function fillTab(tab,pg){
   const pf=A.prefs||{};
   if(tab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}${ENV.list.length>1?`<div class="srow"><span>Where sessions run<small data-envsay>${esc(envSay())}</small></span><div class="seg2">${ENV.list.map(x=>`<button data-env="${esc(x.id)}" class="${x.id===ENV.cur?'on':''}" data-tip="${esc(x.detail||'')}">${esc(x.label)}</button>`).join('')}</div></div>`:''}
@@ -2701,6 +2778,10 @@ function fillTab(tab,pg){
     <div class="lgrp">Conversation</div><div class="srow"><span>Finished work<small>One line for the whole turn, or a line for each thing it did.</small></span><div class="seg2">${[['line','One line'],['chapters','Chapters']].map(([k,n])=>`<button data-wlook="${k}" class="${(pf.workLook||'line')===k?'on':''}">${n}</button>`).join('')}</div></div>
     <div class="lgrp">Limits</div><div class="srow"><span>Always show limits<small>Under the message box. Otherwise one shows only from 80%.</small></span><i class="stog ${pf.showLimits?'on':''}" data-set="limits"></i></div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
+    <div class="lgrp">Up next</div><div class="srow"><span>Sessions at once<small>Up next waits while this many are working. Sessions you start yourself count too.</small></span>${upStep('cap')}</div>
+    <div class="srow"><span>Pause at 5-hour usage<small>From here nothing new starts. Sessions already working carry on.</small></span>${upStep('h5')}</div>
+    <div class="srow"><span>Pause at 7-day usage<small>The same, for the weekly limit.</small></span>${upStep('d7')}</div>
+    <div class="srow"><span>Continue after a limit resets<small>Otherwise Up next waits until you press Go on.</small></span><i class="stog ${pf.next?.reset?'on':''}" data-set="upreset"></i></div>
     <div class="lgrp">Handoff</div><div class="srow"><span>Offer a handoff at<small>A strip above the message box offers it from here, or at ¾ of a smaller window.</small></span><select class="sval" id="sHOffer">${[100000,200000,300000,400000,600000].map(v=>`<option value="${v}" ${(pf.handoff?.offer||400000)===v?'selected':''}>${v/1000}k tokens</option>`).join('')}</select></div>
     <div class="srow"><span>Handoff written by<small>Auto picks Haiku, Sonnet or Opus by how much went on.</small></span><select class="sval" id="sHModel">${[['auto','Auto'],['haiku','Haiku'],['sonnet','Sonnet'],['opus','Opus']].map(([v,n])=>`<option value="${v}" ${(pf.handoff?.model||'auto')===v?'selected':''}>${n}</option>`).join('')}</select><select class="sval" id="sHEffort">${['low','medium','high'].map(v=>`<option value="${v}" ${(pf.handoff?.effort||'medium')===v?'selected':''}>${cap(v)}</option>`).join('')}</select></div>`;
   else if(tab===6)pg.innerHTML=`<div class="pgh">Speech</div>
@@ -2723,7 +2804,7 @@ function fillTab(tab,pg){
 /* ---------- find a setting (design/round120.html) ----------
    What it finds are the tabs' own rows, built as their tab builds them, so each works right there. Every word must begin a
    word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
-const SFMORE={'Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
+const SFMORE={'Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
@@ -2826,7 +2907,7 @@ async function pcReport(){
   if(PHONE||PANE)return;if(PCR.busy){PCR.again=true;return}PCR.busy=true;
   try{let idle=(performance.now()-PCR.input)/1000,locked=PCR.locked;
     const w=await window.workwood?.pcIdle?.().catch(()=>null);if(w){idle=w.idle;locked=locked||!!w.locked}
-    const viewing=document.visibilityState!=='visible'||!document.hasFocus()?null:inWall()?WL.panes.map(p=>p.id).filter(x=>x!=='new'):!V.isNew&&V.sel||null;
+    const viewing=document.visibilityState!=='visible'||!document.hasFocus()?null:inWall()?WL.panes.map(p=>p.id).filter(wallSess):!V.isNew&&V.sel||null;
     PCR.idle=idle;pcTake(await api('presence',{page:PCR.page,idle,locked,viewing}))}
   catch{}finally{PCR.busy=false;if(PCR.again){PCR.again=false;pcReport()}}
 }
@@ -3188,6 +3269,8 @@ $('spage').onclick=async e=>{
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
   {const pr=e.target.closest('[data-phrev]');if(pr){try{PH=await api('phone/revoke',{id:pr.dataset.phrev});renderSettings()}catch(err){oops(err.message)}return}}
   const wl=e.target.closest('[data-wlook]');if(wl){try{A.prefs=await api('settings',{workLook:wl.dataset.wlook});renderSettings();renderThread()}catch(err){oops(err.message)}return}
+  {const un=e.target.closest('[data-upd]');if(un){upMove(un.closest('[data-upk]').dataset.upk,+un.dataset.upd);return}}
+  if(s?.dataset.set==='upreset'){try{A.prefs=await api('settings',{next:{reset:!A.prefs?.next?.reset}});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='limits')return flipLimits();
   if(s?.dataset.set==='auto'){try{A.prefs=await api('settings',{autoContinue:!A.prefs?.autoContinue});renderSettings()}catch(err){oops(err.message)}}
   if(s?.dataset.set==='bypass'){try{A.prefs=await api('settings',{bypass:!A.prefs?.bypass});renderSettings();renderComposer()}catch(err){oops(err.message)}}
@@ -3198,6 +3281,7 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='ccgo')ccUpdate();
 };
 $('spage').addEventListener('keydown',async e=>{
+  {const un=e.target.closest('.nstep input');if(un){const k=un.closest('.nstep').dataset.upk,d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();upMove(k,d*UPN[k][2])}else if(e.key==='Enter')upPut(k,parseFloat(un.value));return}}
   if(e.target.id==='sNew'&&e.key==='Enter'){e.preventDefault();$('spage').querySelector('[data-add]').click();return}
   if(e.target.id==='sFolders'&&e.key==='Enter'){e.preventDefault();$('sFadd').click();return}
   if(e.target.id!=='sRen')return;
@@ -3208,6 +3292,7 @@ $('spage').addEventListener('keydown',async e=>{
   try{await api(`profiles/${from}/rename`,{to});PE=null;if(PSel===from)PSel=to;renderSettings()}catch(err){oops(err.message)}
 });
 $('spage').onchange=async e=>{
+  {const un=e.target.closest('.nstep');if(un){upPut(un.dataset.upk,parseFloat(e.target.value));return}}
   try{const pk={sMode:'mode'}[e.target.id];
     if(pk&&PD){const name=PD.name;PD={name,d:await api(`profiles/${name}/defaults`,{[pk]:e.target.value})};e.target.blur();renderSettings();if(V.isNew&&V.profile===name)loadDefaults()}
     if(e.target.id==='sDays')A.prefs=await api('settings',{doneDays:+e.target.value});
@@ -3521,14 +3606,25 @@ $('qcard').onclick=async e=>{
   }else if(act==='allow')payload={action:text?'deny':'allow',choice:a.dataset.choice,text};
   else payload={action:'deny',text};
   V.ans=p.id;renderCard();renderThread();toBottom(true);$('input').focus();
-  try{await api(`sessions/${V.sel}/answer`,{requestId:p.id,...payload})}catch(err){V.ans=null;renderCard();renderThread();oops(err.message)}
+  V.nextA=V.sel;V.nextF=null;try{await api(`sessions/${V.sel}/answer`,{requestId:p.id,...payload})}catch(err){V.ans=null;renderCard();renderThread();oops(err.message)}
 };
 
 /* ---------- composer ---------- */
 // While the agent works the button stops it, unless you have written something: then it sends that to the agent.
 const isWorking=()=>!V.isNew&&!!V.run&&(V.run.status==='working'||V.run.status==='waiting');
 const hasDraft=()=>!!$('input').value.trim()||V.att.length>0;
-function fitSend(){keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send'),stuck=stop&&!!V.run?.stuck;if(b.dataset.i===(stop?'stop':'up')&&b.dataset.tip===(stuck?'Force stop':stop?'Stop':'Send'))return;b.dataset.i=stop?'stop':'up';b.dataset.tip=stuck?'Force stop':stop?'Stop':'Send';b.dataset.tipK=stop?'Esc':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
+// What the button does: sends or stops. For a new session it is what the menu beside it is set to (V.toPlan: null starts it);
+// for an opened plan it is Start. Only its icon tells which; a new plan has the switch between soon and later, left of the microphone.
+const SENDS={go:['up','Start now','Sends it right away'],next:['next','Add to Up next','Starts when there is room'],soon:['planned','Plan for soon','Waits until you start it'],later:['planned','Plan for later','Waits further down the list']};
+const SENDM=[['go',...SENDS.go],['next',...SENDS.next],['plan','planned','Plan','Waits until you start it']],sendMode=()=>({soon:'plan',later:'plan'})[V.toPlan]||V.toPlan||'go';
+const setSend=to=>{V.toPlan=to;V.boxWarn=null;render();$('input').focus()};
+const helloSay=()=>({next:'What should be done next?',soon:'What should be done soon?',later:'What should be done later?'})[V.toPlan]||'What should the agent do?';
+function fitSend(){
+  keepDraft();const stop=isWorking()&&!hasDraft(),b=$('send'),stuck=stop&&!!V.run?.stuck,k=stop?'stop':V.isNew&&V.plan?'start':V.isNew&&V.toPlan||'up',sv=SENDS[k];
+  $('sMore').hidden=!V.isNew||!!V.plan||!!V.pend;$('sWhen').hidden=$('sMore').hidden||sendMode()!=='plan';for(const x of $('sWhen').children){const on=x.dataset.when===V.toPlan;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}
+  const t=sv?.[1]||{stop:stuck?'Force stop':'Stop',start:'Start now'}[k]||'Send',i=sv?.[0]||(k==='stop'?'stop':'up');
+  if(b.dataset.k===k&&b.dataset.i===i&&b.dataset.tip===t)return;
+  b.dataset.k=k;b.dataset.i=i;b.dataset.tip=t;b.dataset.l=k==='start'?'Start':'';b.dataset.tipK=k==='stop'?'Esc':k==='start'?'':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 // The line under the box in the width it has: all of it, or without the least of it (f1 to f8 in app.css), until it fits.
@@ -3539,13 +3635,14 @@ function fitShelf(){const s=document.querySelector('.support');if(!s?.clientWidt
 const fitSoon=()=>{cancelAnimationFrame(shelfT);shelfT=requestAnimationFrame(fitShelf)};
 {const o=new ResizeObserver(fitShelf);o.observe($('box'));o.observe(document.querySelector('.support'))}   // the box is gone while a card waits for you
 function renderComposer(){
+  boxWarn();
   const nw=V.isNew,s=selSession(),working=!nw&&V.run&&(V.run.status==='working'||V.run.status==='waiting'),locked=!nw&&s?.locked&&!working;
-  $('sProject').hidden=!nw;
+  $('sProject').hidden=!nw||!!V.plan;
   $('box').classList.toggle('off',!!locked);
   // Disabling the box takes the focus from it; when it opens again, give it back if it was there.
   const inp=$('input');if(locked&&!inp.disabled&&document.activeElement===inp)V.refocus=true;
   inp.disabled=!!locked;if(!locked&&V.refocus){V.refocus=false;const a=document.activeElement;if(!a||a===document.body)inp.focus()}
-  $('input').placeholder=nw?'Describe the task…':locked?'In use in a terminal. You can write here when it is idle.':working&&!PHONE?'Add something while it works…':'Message the agent…';
+  $('input').placeholder=nw?V.plan||V.toPlan?'What should it do?':'Describe the task…':locked?'In use in a terminal. You can write here when it is idle.':working&&!PHONE?'Add something while it works…':'Message the agent…';
   fitSend();
   const pr=A.projects.find(p=>p.cwd===V.project);
   $('pProject').innerHTML=pr?`${tile(pr.name,'s')}</span><span>${esc(pr.name)}</span>${svg('chev-d','cv')}`:`${svg('folder')}<span>Pick a project</span>${svg('chev-d','cv')}`;
@@ -3655,6 +3752,10 @@ function placePop(m){
   m.classList.toggle('down',m.offsetHeight>up&&below>up);m.style.maxHeight=Math.min(innerHeight*.6,Math.max(m.classList.contains('down')?below:up,160))+'px'}
 function closePops(){nameBoxOff(true);document.querySelectorAll('.pop').forEach(p=>p.hidden=true);$('prm').hidden=true;$('lmenu').hidden=true;$('rwm').hidden=true;$('olm').hidden=true;if(V.rw||V.rp){V.rw=null;V.rp=null;renderThread()}$('mHand').hidden=true;$('pCtx').classList.remove('open');$('smenu').hidden=true;$('hmenu').hidden=true;$('bMore').classList.remove('on');$('srvm').hidden=true;$('srvpop').hidden=true;$('bServe').classList.remove('on');V.menuFor=null;document.querySelectorAll('.sess.mopen').forEach(b=>b.classList.remove('mopen'));$('menu').hidden=true;document.querySelectorAll('.pick.open').forEach(b=>b.classList.remove('open'))}
 const toggle=(btn,pop,then)=>e=>{e.stopPropagation();const was=$(pop).hidden;closePops();if(was){V.mk=false;V.find='';renderMenus();$(pop).hidden=false;placePop($(pop));$(btn).classList.add('open');then?.()}};
+// The menu says what the button is set to, and sets it; nothing is sent or saved by it.
+$('bMoreS').onclick=toggle('bMoreS','mSend',()=>{const m=sendMode();$('mSend').innerHTML=SENDM.map(([k,ic,t,x])=>`<button class="item" role="menuitemradio" aria-checked="${k===m}" data-sw="${k}">${svg(ic)}<span class="nm"><b>${t}</b><span>${x}</span></span>${k===m?svg('check','ck'):''}</button>`).join('');placePop($('mSend'))});
+$('mSend').onclick=e=>{e.stopPropagation();const k=e.target.closest('[data-sw]')?.dataset.sw;if(!k)return;closePops();setSend(k==='go'?null:k==='plan'?(V.toPlan==='later'?'later':'soon'):k)};
+$('sWhen').onclick=e=>{const k=e.target.closest('[data-when]')?.dataset.when;if(k)setSend(k)};
 $('pProject').onclick=toggle('pProject','mProject',()=>$('pFind').focus());
 $('pProfile').onclick=toggle('pProfile','mProfile');
 $('pModel').onclick=toggle('pModel','mModel',()=>{$('mModel').classList.remove('st2');loadModels()});
@@ -3683,7 +3784,7 @@ const flipLimits=async()=>{try{A.prefs=await api('settings',{showLimits:!A.prefs
 // The information mark says its note on a press and from the keyboard too, not only under the pointer.
 const infTip=e=>{const b=e.target.closest('[data-liminfo]');if(b&&(e.type==='click'||b.matches(':focus-visible'))){hideTip();tipFor=b;showTip(b)}return !!b};
 $('mProfile').addEventListener('focusin',infTip);$('mProfile').addEventListener('focusout',e=>{if(e.target.closest('[data-liminfo]'))hideTip()});
-$('mProfile').onclick=e=>{e.stopPropagation();if(infTip(e))return;if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
+$('mProfile').onclick=e=>{e.stopPropagation();if(infTip(e))return;if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;planSet();render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
 // The model menu's second step. What had the focus is out of sight then, so it goes to the step that came in.
 const modelStep=on=>{const m=$('mModel');hideTip();m.offsetWidth;m.classList.toggle('st2',on);m.querySelector(on?'[data-mback]':'[data-mmore]')?.focus({preventScroll:true})};
 // Pointing at an effort says what it does before you choose it.
@@ -3707,7 +3808,7 @@ input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))retur
   if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&queued().length&&input.selectionStart===0&&input.selectionEnd===0){e.preventDefault();takeBack();return}
   // Ctrl Enter with nothing typed: the first message waiting in the queue goes now, as its Send now does
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&!hasDraft()){const m=queued().find(m=>!m.tmp);if(m){e.preventDefault();if(V.qNow!==m.id)sendQueuedNow(m.id);return}}
-  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(V.isNew&&V.plan)return void(R?.target==='input'?stopVoice():planKept());if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn, nor starts what is planned
 // Esc stops the turn, as in Claude Code, when nothing nearer takes it: a menu, dialog, card, the skill list, dictation, reading
 // aloud, a find bar or another text field. What you typed stays. Whether anything was open is read before Esc closes it.
 // Shift Esc stops also what the agent left running in the background, or only that once the turn is over.
@@ -3727,16 +3828,40 @@ $('send').onclick=async()=>{
     if(r.err)return;                                                       // part of it was not written down: look it over first
   }else if(isWorking()&&!hasDraft()){try{await api(`sessions/${V.sel}/stop`,{})}catch(e){oops(e.message)}return}
   const text=input.value.trim();if(!text&&!V.att.length)return;
-  const dk=draftKey();
+  const dk=draftKey(),to=V.isNew&&!V.plan&&V.toPlan;if(to)return boxPlan(to);
+  if(V.isNew&&upFull()&&!V.boxGo){V.boxWarn=dk;boxWarn();return}   // the number you set is reached: Up next, or Start anyway
+  V.boxGo=false;V.boxWarn=null;boxWarn();
   // The box empties at once; if the message could not be sent, what you wrote comes back.
   const att=V.att;V.att=[];input.value='';renderAtt();grow();fitSend();clearTimeout(dT);saveDrafts();   // gone from the other windows at once
   // One at a time: a message sent while the one before is still on its way goes right after it.
-  const full=[text,att.filter(a=>a.pt).map(a=>ptLine(a.pt)).join('\n')].filter(Boolean).join('\n\n');
-  const go=sendQ.then(()=>sendText(full,undefined,att.filter(a=>!a.pt||a.data).map(({name,type,data,path})=>({name,type,data,path}))));sendQ=go.catch(()=>{});
+  const [full,files]=boxOut(text,att);
+  const go=sendQ.then(()=>sendText(full,undefined,files));sendQ=go.catch(()=>{});
   if(await go)for(const a of att){if(a.url)URL.revokeObjectURL(a.url)}
   else draftBack(dk,text,att);
 };
 let sendQ=Promise.resolve(),qSeq=0;
+const boxOut=(text,att)=>[[text,att.filter(a=>a.pt).map(a=>ptLine(a.pt)).join('\n')].filter(Boolean).join('\n\n'),att.filter(a=>!a.pt||a.data).map(({name,type,data,path})=>({name,type,data,path}))];
+// Starting a session by hand always works; at the number set for Up next it says so first (design/round143.html).
+const upFull=()=>!!A.up&&A.up.working>=A.up.cap,upBusy=()=>`${A.up.working} already working`;
+function boxWarn(){
+  const el=$('upWarn'),on=V.isNew&&V.boxWarn===draftKey()&&upFull();if(!on)V.boxWarn=null;el.hidden=!on;if(!on){el.innerHTML='';return}
+  const h=`<span>${upBusy()}. One more uses your limits faster.</span>${planNow()?.q?'':'<button class="hbt q" data-boxq>Up next</button>'}<button class="hbt" data-boxgo>Start anyway</button>`;if(el._h!==h||!el.innerHTML)el.innerHTML=el._h=h}
+$('upWarn').onclick=e=>{if(e.target.closest('[data-boxgo]')){V.boxGo=true;$('send').click()}else if(e.target.closest('[data-boxq]'))boxPlan('next')};
+// What is in the box is planned instead of started: for soon, for later or in Up next. An opened plan goes to Up next as it is now.
+async function boxPlan(to){
+  if(V.busy)return;if(!V.project)return oops('Pick a project first.');
+  if(R?.target==='input'){await stopVoice();if(!hasDraft())return}
+  V.busy=true;oops('');const pid=V.plan,dk=draftKey(),text=$('input').value.trim(),att=V.att,[msg,attachments]=boxOut(text,att);
+  const b={attachments,cwd:V.project,profile:V.profile,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined};
+  try{
+    if(pid){planLeft(pid);await api(`plans/${pid}/queue`,{...b,text:msg})}
+    else{const p=await api('plans',{...b,msg,when:to==='next'?'soon':to,queue:to==='next'});
+      if(!A.plans.some(x=>x.id===p.id))A.plans.push({...p,name:p.title||msg.split('\n')[0].slice(0,80)||'New plan'});
+      if(draftKey()===dk){V.att=[];$('input').value='';renderAtt();grow();fitSend();clearTimeout(dT);saveDrafts();delete V.pick.new;V.boxWarn=null;V.busy=false;
+        if(PANE)return UP.planned(window,p.id,to,{text,cwd:b.cwd,att:att.map(({name,type,pic,data,path,pt})=>({name,type,pic,data,path,pt}))});
+        V.toPlan=null;plFresh=p.id;setTimeout(()=>{plFresh=''},2500);if(PHONE){PT='sessions';render()}plansOpen()}}
+  }catch(e){oops(e.message)}finally{V.busy=false;V.boxWarn=null;boxWarn()}
+}
 
 /* ---------- the queue: what you wrote while the agent works ---------- */
 // It waits here until the agent finishes the step it is on. Until then it can be taken back (↑, or the pencil)
@@ -3957,10 +4082,10 @@ function renderServers(){
   const b=$('bServers'),all=srvEvery(),up=all.filter(s=>s.st==='run'||s.st==='start').length,err=all.some(s=>s.st==='err')||Object.keys(A.servers||{}).some(t=>srvSetup(t)==='fail');
   b.hidden=!A.sessions?.length&&!all.length&&V.page!=='servers';b.classList.toggle('on',V.page==='servers');
   const h=(err?'<i class="dot" data-tip="One stopped with an error"></i>':'')+(up||'');if($('srvN')._h!==h){$('srvN')._h=h;$('srvN').innerHTML=h}
-  b.dataset.tip=$('app')?.classList.contains('compact')||document.querySelector('.app.compact')?'Servers'+(up?': '+up+' running':''):'';
+  b.dataset.tip='Servers'+(up?': '+up+' running':'');
   if(!$('srvpop').hidden)srvPopPaint();
   srvCardPaint();
-  $('srvpg').hidden=V.page!=='servers';$('main').classList.toggle('onpage',!!V.page);
+  renderPlans();$('srvpg').hidden=V.page!=='servers';$('main').classList.toggle('onpage',!!V.page);
   if(V.page==='servers')srvPagePaint();renderGames();
 }
 setInterval(()=>{if(A.ready)renderServers()},60000);   // how long each has run
@@ -4108,7 +4233,7 @@ function renderQueue(){renderTray();
   el.hidden=!q.length||!$('qcard').hidden;
   if(el.hidden){el.innerHTML='';return}
   el.innerHTML=`<div class="qh"><span>${busy?(PHONE?'Queued for the end of this step':'Queued: the agent reads '+(q.length>1?'these':'this')+' when its current step ends'):'Waiting to be sent'}</span><span class="gap"></span><span class="hint"><kbd>↑</kbd> to edit · <kbd>Ctrl ↵</kbd> to send now</span></div>`
-    +q.map((m,i)=>`<div class="qm${m.tmp||V.qNow===m.id?' going':''}" data-q="${esc(m.id)}"><span class="qt">${esc(m.text.replace(/\s+/g,' ').trim()||'Attached files')}</span>${m.files?.length?`<span class="qf">${svg('file')}${m.files.length}</span>`:''}`
+    +q.map((m,i)=>`<div class="qm${m.tmp||V.qNow===m.id?' going':''}" data-q="${esc(m.id)}"><span class="qt">${esc(m.text.replace(/^\[From the session "([^"\n]*)"[^\]\n]*\]\n+/,'From $1: ').replace(/\s+/g,' ').trim()||'Attached files')}</span>${m.files?.length?`<span class="qf">${svg('file')}${m.files.length}</span>`:''}`
       +(m.tmp?'':`<button class="ib" data-qedit data-tip="Take it back to change it" data-i="pencil"></button><button class="qnow" data-qnow data-tip="${busy?'Send this now: a command it waits on goes on in the background, anything else is cut short':'Send this now'}${i?'':' (Ctrl Enter)'}">Send now</button>`)+'</div>').join('');
   hydrate(el);
 }
@@ -4151,7 +4276,7 @@ async function sendText(text,asProfile,attachments){
   if(!V.isNew&&text.trim()==='/rewind'&&!attachments?.length){openPick();return true}
   {const m=/^\/serve(?:\s+(.+))?$/.exec(text.trim());if(!V.isNew&&m&&srvHere()?.conf&&!attachments?.length){srvServe(V.place.top,m[1]?m[1].split(/[\s,]+/):null);return true}}
   if(V.handing&&!V.isNew){V.nextMsg=V.nextMsg?{text:V.nextMsg.text+'\n\n'+text,attachments:[...(V.nextMsg.attachments||[]),...(attachments||[])]}:{text,attachments};renderThread();toBottom(true);return true}   // it begins the new session, once the recap is written
-  if(V.busy)return false;V.busy=true;oops('');
+  if(V.busy)return false;V.busy=true;oops('');const pid=V.isNew?V.plan:null;
   if(PHONE&&!$('panel').hidden){V.pv=null;V.side=null;renderPanel()}   // back to the conversation, where the answer comes
   const later=isWorking()&&V.run?.status==='working';   // the agent is busy: it waits in the queue, where it can still be changed
   const tmp=later?{id:'tmp'+(++qSeq),text,files:(attachments||[]).map(a=>a.name),tmp:true}:null;
@@ -4161,7 +4286,9 @@ async function sendText(text,asProfile,attachments){
     if(V.isNew){
       if(!V.project){oops('Pick a project first.');return false}
       $('hello').textContent='Starting…';
-      const r=await api('sessions',{cwd:V.project,profile:V.profile,text,attachments,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined});
+      if(pid){planLeft(pid);planGoing.add(pid)}
+      const r=await api(pid?`plans/${pid}/start`:'sessions',{cwd:V.project,profile:V.profile,text,attachments,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined});
+      if(pid)planAtt.delete(pid);
       if(V.pick.new){V.pick[r.sessionId]=V.pick.new;delete V.pick.new}
       await openSession(r.sessionId,true);
     }else{
@@ -4175,8 +4302,102 @@ async function sendText(text,asProfile,attachments){
     }
     return true;
   }catch(e){if(tmp)V.qLocal=V.qLocal.filter(x=>x!==tmp);V.pend=null;render();oops(e.message);return false}
-  finally{V.busy=false;if(tmp)V.qSending=null;$('hello').textContent='What should the agent do?'}
+  finally{V.busy=false;if(pid)planGoing.delete(pid);if(tmp)V.qSending=null;$('hello').textContent='What should the agent do?'}
 }
+
+/* ---------- planned sessions: written down now, started later (design/round143.html) ---------- */
+// One opens like a new session, with its message in the box: what you change there is kept in the plan, and Start sends it.
+const planAtt=new Map(),planGoing=new Set();   // plan -> files added to it in this window; plans being started
+let plT=0,plOut=null;
+function openPlan(id){
+  const p=(A.plans||[]).find(x=>x.id===id);if(!p)return;if(p.sid)return openSession(p.sid);
+  if(inWall())return wallShow(id);if(PHONE)PT='new';if(V.plan===id&&V.isNew&&!V.page)return;
+  if(V.page)V.page=null;newSession(p.cwd,true,id);renderServers()}
+const planDraft=id=>({text:(plOut?.id===id?plOut.msg:null)??(A.plans||[]).find(p=>p.id===id)?.msg??'',att:planAtt.get(id)||planFiles((A.plans||[]).find(p=>p.id===id))});
+const planFiles=p=>(p?.files||[]).map(({name,type,path})=>({name,type,path}));
+function planKeep(id){
+  if(V.plan!==id||planGoing.has(id))return;const had=planAtt.get(id);planAtt.set(id,V.att);const p=(A.plans||[]).find(x=>x.id===id),msg=$('input').value;
+  if(p&&!p.sid&&(had||planFiles(p)).map(a=>a.name).join()!==V.att.map(a=>a.name).join()){planSays('Saving…');api('plans/'+id,{attachments:boxOut('',V.att)[1]}).then(()=>planSays('Saved'),e=>{planSays('');oops(e.message)})}
+  if(!p||p.sid||msg===p.msg||!msg.trim()&&p.msg.trim())return;   // an emptied box is not a plan to do nothing: the message stays
+  p.msg=msg;plOut={id,msg};planSays('Saving…');clearTimeout(plT);plT=setTimeout(planPut,400)}
+async function planPut(){clearTimeout(plT);const o=plOut;if(!o)return;plOut=null;try{await api('plans/'+o.id,{msg:o.msg});if(V.plan===o.id&&!plOut)planSays('Saved')}catch{if(V.plan===o.id)planSays('Not saved')}}
+// What you change in an opened plan is kept as you go, and the line above says so.
+let plSaid={};
+function planSays(t){plSaid={id:V.plan,t};const e=document.querySelector('.plhd .svd');if(e)e.textContent=t}
+async function planKept(){keepDraft();await planPut();if(V.plan)planSays('Saved')}
+const planSet=()=>{const id=V.isNew&&V.plan;if(!id||planGoing.has(id))return;const set={profile:V.profile,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode},p=A.plans.find(x=>x.id===id);if(p)p.set=set;api('plans/'+id,{set}).then(()=>{if(V.plan===id)planSays('Saved')},e=>oops(e.message))};
+const planLeft=id=>{if(plOut?.id===id){plOut=null;clearTimeout(plT)}};   // its last words go with Start
+addEventListener('pagehide',planPut);
+const planApi=(id,act)=>api(`plans/${id}/${act}`,{}).catch(e=>{V.page==='plans'||WL.plan?plSay(e.message):oops(e.message)});
+let plWarn=null;   // the plan whose Start warned that enough are working
+async function planStart(id,anyway){
+  if(planGoing.has(id))return;if(!anyway&&upFull()){plWarn=id;return planRepaint()}
+  plWarn=null;planGoing.add(id);planRepaint();
+  if(plOut?.id===id)await api('plans/'+id,{msg:plOut.msg}).catch(()=>{}),planLeft(id);
+  try{await planApi(id,'start')}finally{planGoing.delete(id);planRepaint()}}
+async function planQueue(id){await planPut();await planApi(id,'queue')}
+const planRepaint=()=>{renderPlans();if(WL.plan)wallOver();if(!V.isNew)renderThread()};
+async function planRemove(id){planLeft(id);const l=V.plan===id&&V.isNew;await planApi(id,'remove');if(l&&!A.plans.some(p=>p.id===id&&!p.sid)&&V.plan===id)PANE?UP.close(window):newSession()}
+// On the Wall: a window for it, also when one for a new session is open.
+function wallNew(){wallShow('new');const p=wallPane('new');if(WL.toPlan&&p?.ready)tellPane(p,w=>w.go('new'))}
+// A new one is only a draft in the message box, set to plan, until you save it.
+function planNew(){if(PANE)return;if(inWall()){WL.toPlan={to:'soon'};return wallNew()}if(PHONE)PT='new';newSession(null,true,null,'soon');renderServers()}
+let plErr='',plET=0,plFresh='';const plSay=m=>{plErr=m;planRepaint();clearTimeout(plET);plET=setTimeout(()=>{plErr='';planRepaint()},8000)};
+const agoLong=t=>{const a=ago(t);return /^\d/.test(a)?a+' ago':a};
+// The session something came from: a button while that session is still there, else its name.
+const originBtn=(s,pre='')=>!s.from?'':A.sessions.some(x=>x.id===s.of)?`<button class="fromb" data-gose="${s.of}">${svg('from')}<span>${pre}${esc(s.from)}</span></button>`:`<span class="fromb">${svg('from')}<span>${pre}${esc(s.from)}</span></span>`;
+const planAfter=p=>{const a=p.after&&(A.plans||[]).find(x=>x.id===p.after);return a&&(!a.sid||A.sessions.some(s=>s.id===a.sid&&(s.status!=='idle'||s.busy)))?a:null};
+const whenSeg=p=>`<span class="seg2 plwhen" role="group" aria-label="When">${[['soon','Soon'],['later','Later']].map(([k,t])=>`<button data-plwhen="${k}" data-pid="${p.id}" class="${p.when===k?'on':''}" aria-pressed="${p.when===k}">${t}</button>`).join('')}</span>`;
+// Above the box of a planned session: who planned it, when, and why.
+const planHead=p=>`<div class="plhd"><div class="plhr">${svg('planned')}<b>${p.q?'Up next':'Planned'}</b><span class="by">${p.from?'by '+esc(p.from):'by you'} · ${esc(agoLong(p.at))}</span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':`<button class="hbt q" data-plboxq>Add to Up next</button>`}${p.q?`<button class="hbt q" data-plunq="${p.id}">Not now</button>`:whenSeg(p)}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)}</p>`:''}${p.why?`<p>${esc(p.why)}</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}</div>`;
+const startBtn=p=>`<button class="hbt plgo" data-plgo="${p.id}" ${planGoing.has(p.id)?'disabled':''}>${planGoing.has(p.id)?'Starting…':'Start'}</button>`;
+// Why the next one has not started, or that it is about to.
+function upSay(){
+  const u=A.up||{},at=u.reset?` It resets ${new Date(u.reset*1000).toLocaleString([],{...(u.reset*1000-Date.now()>864e5?{weekday:'short'}:{}),hour:'2-digit',minute:'2-digit'})}.`:'';
+  return {empty:'Up next is empty.',hold:'On hold. '+(u.say||'Nothing in Up next starts.'),reset:'The limit has reset. Press Go on to start the next one.',auth:`${u.profile} has to be signed in again first.`,
+    limit:u.pct==null?`${u.profile} ran into its limit.`:`${u.profile} is at ${u.pct}% of its ${u.of} limit. Up next pauses at ${u.stop}%.${at}`,
+    after:`The next one starts after ${u.on}.`,full:u.working>u.cap?`Waiting: ${u.working} sessions are working, and you allow ${u.cap} at once.`:u.cap===1?'Waiting for the working session to finish.':`Waiting for one of the ${u.cap} working sessions to finish.`}[u.why]||'The next one is about to start.'}
+const plBtns=(p,page)=>{
+  const q=`<button class="hbt q" data-plq="${p.id}">Up next</button>`,go=t=>`<button class="hbt plgo" data-plany="${p.id}">${t}</button>`;
+  if(plWarn===p.id&&upFull())return `<span class="plwhy wn">${upBusy()}</span>${p.q?'':q}${go('Start anyway')}`;
+  if(p.q)return `${page?'':`<span class="plwhy">${A.up?.why==='hold'?'On hold':planAfter(p)?'After '+esc(planAfter(p).name):'Up next'}</span>`}<button class="hbt q" data-plunq="${p.id}">Not now</button>${page?startBtn(p):''}`;
+  return (page?q:'')+startBtn(p)};
+function planLine(p,page){
+  const s=p.sid&&A.sessions.find(x=>x.id===p.sid);
+  if(p.sid)return s?`<button class="plr" data-gose="${s.id}">${tile(p.project)}</span><span class="x"><b>${esc(s.title)}</b><span class="${s.status==='wait'?'askl':''}">${esc(s.status==='wait'?askLabel(s.line):s.status==='work'?s.line||'Working':s.say||'Finished')}</span></span>${s.status==='idle'&&!s.busy?dots('done',s.id,16):dots(s.status==='wait'?'wait':'work',s.id,16)}</button>`:'';
+  const a=planAfter(p),sub=[p.from?page?originBtn(p):'':'You',page?esc(agoLong(p.at)):'',a?'after '+esc(a.name):'',p.tree?`<span class="br">${svg('tree')}<i>${esc(p.tree)}</i></span>`:''].filter(Boolean).join('<i>·</i>');
+  return `<div class="plr pln${plFresh===p.id?' fresh':''}"${page&&p.q?` data-plrow="${p.id}"`:''}>${page&&p.q?`<button class="grip" data-plgrip="${p.id}" aria-label="Move ${esc(p.name)}" data-tip="Drag to change the order"></button>`:''}<button class="plo" data-plopen="${p.id}">${tile(p.project)}</span><span class="x"><b>${esc(p.name)}</b>${p.err?`<span class="plbad">Could not start. ${esc(p.err)}</span>`:`<span>${esc(p.why||p.msg.replace(/\s+/g,' '))}</span>`}</span></button>${page?`<span class="sub">${sub}</span>`:''}<span class="plbt">${plBtns(p,page)}</span></div>`}
+// Under the answer that planned them: each with Start, and once started how it goes.
+function planBlock(it){const l=it.ids.map(id=>(A.plans||[]).find(p=>p.id===id)).filter(Boolean).map(p=>planLine(p)).filter(Boolean);
+  if(!l.length)return '';
+  const on=it.ids.map(id=>(A.plans||[]).find(p=>p.id===id)?.sid).map(id=>id&&A.sessions.find(s=>s.id===id)).filter(Boolean),back=on.length&&on.every(s=>s.status==='idle'&&!s.busy)&&!isWorking()&&!V.run?.pending;
+  return `<div class="plb">${l.join('')}<div class="plft">${PHONE?'':`<button class="hbt q" data-plwall="${on.map(s=>s.id).join()}" ${on.length?'':'disabled'}>${svg('panes')}Show on the Wall</button>`}<button class="hbt q" data-plback="${on.map(s=>s.id).join()}" ${back?'':'disabled'} data-tip="${back?'Asks this session to read them and sum up':'Once all of them have finished'}">${svg('undo')}Bring the results back</button></div></div>`}
+// What the ones it started came to: asked of this session in your name, so it may read them wherever they are.
+function planBack(ids){const l=ids.map(id=>A.sessions.find(s=>s.id===id)).filter(Boolean);if(l.length)sendText('Bring the results back: read these sessions and sum up what each one did, and what is left for me to do.\n\n'+l.map(s=>`- ${s.title} (${s.id})`).join('\n'))}
+function plansOpen(){if(PANE)return;closePops();hideTip();cardOff();V.page='plans';renderList();renderServers();$('plpg').focus()}
+// The Planned page's inside; the Wall shows the same in a panel over it.
+function plansBody(){
+  const up=upNow(),l=plansNow().filter(p=>!p.q),hold=['hold','reset'].includes(A.up?.why)||A.up?.hold,part=(k,t)=>{const L=l.filter(p=>p.when===k).sort((a,b)=>a.project.localeCompare(b.project)||b.at-a.at);return L.length?`<section class="sv-pj"><h2>${t}</h2><div class="sv-fc">${L.map(p=>planLine(p,true)).join('')}</div></section>`:''};
+  return `<div class="sv-h"><h1>Planned</h1><button class="hbt" data-plnew>${svg('plus')}<span>Plan a session</span></button></div>${plErr?`<div class="sv-err">${esc(plErr)}</div>`:''}`
+    +(up.length||hold?`<div class="plbar"><span>${esc(up.length||!A.up?.hold?upSay():'On hold. Nothing put in Up next starts.')}</span><button class="hbt" data-plhold="${hold?0:1}">${hold?'Go on':'Hold'}</button></div>`:'')
+    +((up.length?`<section class="sv-pj"><h2>Up next</h2><div class="sv-fc" data-plup>${up.map(p=>planLine(p,true)).join('')}</div></section>`:'')+part('soon','Soon')+part('later','Later')||'<p class="plno">Nothing is planned. Ask an agent to plan work for later, or plan a session yourself.</p>')}
+function renderPlans(){const on=V.page==='plans',g=$('plpg');g.hidden=!on;if(!on||PLD)return;fill(g.querySelector('.sv-wrap'),plansBody());breathe(g)}
+// Dragging a row of Up next by its grip, with a mouse or a finger; the arrow keys move it too.
+let PLD=null;
+const plOrder=ids=>{ids.forEach((id,i)=>{const p=A.plans.find(p=>p.id===id);if(p)p.q=i+1});renderList();api('plans/order',{ids}).catch(e=>plSay(e.message))};
+for(const G of [$('plpg'),$('wlOver')]){
+G.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-plgrip]');if(!g||e.button)return;e.preventDefault();hideTip();const row=g.closest('[data-plrow]');PLD={row,id:e.pointerId};row.classList.add('lift');G.setPointerCapture(e.pointerId)});
+G.addEventListener('pointermove',e=>{if(!PLD||e.pointerId!==PLD.id)return;const r=[...PLD.row.parentNode.children].filter(x=>x!==PLD.row),to=r.find(x=>{const b=x.getBoundingClientRect();return e.clientY<b.top+b.height/2})||null;if(to!==PLD.row.nextElementSibling)PLD.row.parentNode.insertBefore(PLD.row,to)});
+const plDrop=e=>{if(!PLD||e.pointerId!==PLD.id)return;const ids=[...PLD.row.parentNode.children].map(x=>x.dataset.plrow);PLD.row.classList.remove('lift');PLD=null;if(ids.join()!==upNow().map(p=>p.id).join())plOrder(ids);planRepaint()};
+G.addEventListener('pointerup',plDrop);G.addEventListener('pointercancel',plDrop);
+G.addEventListener('keydown',e=>{const g=e.target.closest?.('[data-plgrip]'),d={ArrowUp:-1,ArrowDown:1}[e.key];if(!g||!d)return;e.preventDefault();const id=g.dataset.plgrip,l=upNow().map(p=>p.id),i=l.indexOf(id),j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];plOrder(l);planRepaint();G.querySelector(`[data-plgrip="${id}"]`)?.focus()});
+}
+document.addEventListener('click',e=>{if(plWarn&&!e.target.closest?.('[data-plgo],[data-plany],[data-plq]')){plWarn=null;planRepaint()}});
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-plwall],[data-plback],[data-plany],[data-plq],[data-plunq],[data-plhold],[data-plboxq],[data-plgo],[data-plrm],[data-plopen],[data-plwhen],[data-plnew],[data-gose]');if(!t)return;const d=t.dataset;hideTip();
+  if('plboxq' in d)return void boxPlan('next');if(d.plwall){const l=[V.sel,...d.plwall.split(',')];PANE?UP.show(l):wallTeam(l)}else if(d.plback)planBack(d.plback.split(','));else if(d.plgo)planStart(d.plgo);else if(d.plany)planStart(d.plany,true);else if(d.plq){plWarn=null;planQueue(d.plq)}else if(d.plunq)planApi(d.plunq,'unqueue');else if(d.plhold)api('plans/hold',{on:d.plhold==='1'}).catch(err=>plSay(err.message));else if(d.plrm)planRemove(d.plrm);else if(d.plopen)PANE?UP.plan(d.plopen):openPlan(d.plopen);else if('plnew' in d)planNew();
+  else if(d.plwhen){const p=A.plans.find(p=>p.id===d.pid);if(p){p.when=d.plwhen;render();api('plans/'+p.id,{when:p.when}).catch(err=>oops(err.message))}}
+  else if(d.gose){if(PHONE)PT='session';openSession(d.gose)}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||V.page!=='plans'||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden||document.querySelector('.fmenu:not([hidden]),.pop:not([hidden])'))return;e.stopPropagation();srvPageOff()},true);
 
 /* ---------- home: where you left off ---------- */
 // Shown in place of an empty new session: the message box stays under it, so starting new work is still one step.
@@ -4443,7 +4664,7 @@ let puP=null;const puzzles=()=>puP||=script('puzzles.js').catch(e=>{puP=null;thr
 const scenes=()=>scP||=Promise.all([puzzles(),script('painter.js')]).then(()=>Promise.all([script('chart.js'),script('nebula.js')])).then(()=>script('scenes.js')).then(sceneInit).catch(e=>{scP=null;throw e});
 const numOf=id=>{let h=7;for(const c of id)h=(h*33+c.charCodeAt(0))>>>0;return h%9973};
 // A session as the Wall tells it: one that finished and was not looked at since is done, the others that rest are quiet.
-const wallSt=s=>s.status==='wait'?'wait':s.status==='work'?'work':s.unread||NOW.ended.has(s.id)?'done':'idle';
+const wallSt=s=>s.status==='wait'?'wait':worksOn(s)?'work':s.unread||NOW.ended.has(s.id)?'done':'idle';
 // What the scenes draw: the newest sessions still in the sidebar, seven a project at most, in the projects used last.
 function sceneFeed(){
   if(!window.Scenes)return;
@@ -4563,10 +4784,11 @@ for(const v of ['pointerover','focusin'])d.addEventListener(v,e=>{const b=e.targ
    The cards of the open sessions come first in the row, in the order they stand; a card, or a pane by its header, is
    dragged to where it should stand (design/round122.html), and the row and the panes always follow each other. */
 const NOW={was:new Map(),ended:new Map(),busy:new Set(),ac:null},NOW_KEEP=60000;
-const WL={panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,game:false,play:null,begin:null,on:false,t:0,sayT:0,state:null,shot:'',drag:null,down:null,sig:'',snap:false,order:''};
+const WL={since:new Map(),sinceN:0,panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,game:false,plan:false,toPlan:null,play:null,begin:null,on:false,t:0,sayT:0,state:null,shot:'',drag:null,down:null,sig:'',snap:false,order:''};
 const wallSlots=()=>Math.max(1,Math.min(3,Math.floor((innerWidth-12)/402)));
 const wallPane=id=>WL.panes.find(p=>p.id===id),wallOf=win=>WL.panes.find(p=>p.fr.contentWindow===win);
-const wallKeep=()=>localStorage.setItem('ww.wallOpen',JSON.stringify({ids:WL.panes.map(p=>p.id).filter(x=>x!=='new'),pins:[...WL.pins]}));
+const wallSess=id=>id!=='new'&&!id.startsWith('plan-');   // a window may also hold a new session, or one that is planned
+const wallKeep=()=>localStorage.setItem('ww.wallOpen',JSON.stringify({ids:WL.panes.map(p=>p.id).filter(wallSess),pins:[...WL.pins]}));
 const tellPane=(p,f)=>{if(p.ready)try{f(p.fr.contentWindow.WW)}catch(e){console.error(e)}};
 function sceneInit(){
   Object.assign(Scenes.host,{open:id=>wallShow(id),prof:n=>openSettings(STABS.indexOf('Profiles'),n),say:wallSay,ui:()=>{wallTop();wallOver();barDark()},game:on=>{WL.game=on;wallTop();wallOver()},games:gamesOn,opened:k=>gameSaw('sky:'+k),
@@ -4602,17 +4824,17 @@ function renderWall(){
   const wait=A.sessions.filter(s=>s.status==='wait'&&!s.done).length,tt=document.querySelector('title'),want=wait?`(${wait}) Workwood`:'Workwood';if(tt.textContent!==want)tt.textContent=want;   // the window's title counts what waits
   const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);
   if(!on){if(WL.on)wallLeave();return barDark()}
-  if(WL.drag){if(WL.drag.id!=='new'&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
+  if(WL.drag){if(wallSess(WL.drag.id)&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
   if(!WL.on){WL.on=true;
     try{const o=JSON.parse(localStorage.getItem('ww.wallOpen')||'{}');for(const id of o.pins||[])WL.pins.add(id);for(const id of (o.ids||[]).slice(-wallSlots()))if(A.sessions.some(s=>s.id===id&&!s.done))wallPut(id)}catch{}
     scenes().then(()=>{if(!inWall())return;sceneFeed();Scenes.opt(wallOpt());Scenes.start({place:'wall',el:$('wall'),canvas:$('wlCv'),top:$('wlTopCv'),kind:wallKind()});renderWall();wallBegin()},e=>wallSay(e.message));
     WL.t=setInterval(()=>{if(WL.on)window.Scenes?.on?wallLook():renderWall()},20000)}
   if(window.Scenes)sceneFeed();
-  wallDock();wallTop();wallClock();wallPanes();if(WL.all||WL.look)wallOver();barDark()}
+  wallDock();wallTop();wallClock();wallPanes();if(WL.all||WL.look||WL.plan)wallOver();barDark()}
 function wallLeave(){
   if(WL.drag){WL.drag=null;wallUnheld()}
   cardOff();WL.on=false;WL.order=WL.sig='';clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
-  WL.big=WL.over=WL.foc=null;WL.play=WL.begin=null;WL.all=WL.look=WL.game=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
+  WL.big=WL.over=WL.foc=null;WL.play=WL.begin=null;WL.all=WL.look=WL.game=WL.plan=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
 /* ---- panes ---- */
 function wallPut(id,at){
   const el=document.createElement('section');el.className='wlpane';el.innerHTML='<iframe title="Session" allow="microphone; clipboard-write; clipboard-read; autoplay"></iframe>';
@@ -4622,7 +4844,7 @@ function wallPut(id,at){
 // Dropped there, it stands between the others (at) or takes the place of the one it was dropped on (rep).
 function wallShow(id,{at,rep}={}){
   if(!inWall())setHome('wall');
-  WL.all=WL.look=WL.game=false;if(window.Scenes?.sc?.playing?.()){Scenes.sc.stop();WL.game=false}
+  WL.all=WL.look=WL.game=WL.plan=false;if(window.Scenes?.sc?.playing?.()){Scenes.sc.stop();WL.game=false}
   if(WL.play){WL.play=WL.begin=null;wallLook()}
   if(WL.over&&WL.over!==id)WL.over=null;if(WL.big&&WL.big!==id)WL.big=null;
   let p=wallPane(id);
@@ -4663,7 +4885,7 @@ function wallSlot(){
   if(!z){z=document.createElement('div');z.id='wlSlot';$('wlPanes').append(z)}
   const s=A.sessions.find(x=>x.id===D.id),o=D.rep!=null&&WL.panes[D.rep],os=o&&A.sessions.find(x=>x.id===o.id);
   z.className='wlslot'+(o?' rep':'');z.style.order=D.at??'';z.style.left=o?o.el.offsetLeft+'px':'';z.style.width=o?o.el.offsetWidth+'px':'';
-  const h=`${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b><span>${o?`Takes the place of ${esc(os?.title||'the new session')}`:wallPane(D.id)?'Moves here':'Opens here'}</span>`;if(z.dataset.h!==h){z.dataset.h=h;z.innerHTML=h}}
+  const h=`${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||(A.plans||[]).find(p=>p.id===D.id)?.name||'New session')}</b><span>${o?`Takes the place of ${esc(os?.title||(A.plans||[]).find(p=>p.id===o.id)?.name||'the new session')}`:wallPane(D.id)?'Moves here':'Opens here'}</span>`;if(z.dataset.h!==h){z.dataset.h=h;z.innerHTML=h}}
 // Which place the pointer is over, counted in the layout as it will be, so that places do not move away from under it.
 function wallAim(){
   const D=WL.drag,r=$('wlPanes').getBoundingClientRect(),rest=WL.panes.filter(p=>p.id!==D.id),mine=rest.length<WL.panes.length,full=rest.length>=wallSlots(),put=i=>{if(full)D.rep=i;else D.at=i};
@@ -4672,14 +4894,14 @@ function wallAim(){
     const n=rest.length+(full?0:1),w=Math.min(660,(r.width-12*(n-1))/n),x0=r.left+(r.width-w*n-12*(n-1))/2;
     return put(Math.max(0,Math.min(n-1,Math.floor((D.x-x0+6)/(w+12)))))}
   // over the row: among the cards of the open sessions, which come first
-  const c=D.y>r.bottom&&D.id!=='new'&&$('wlDock').querySelector('.wlcard[data-id]');if(!c)return;
-  const k=Math.floor((D.x-$('wlDock').getBoundingClientRect().left-c.offsetLeft+$('wlDock').offsetLeft+4)/(c.offsetWidth+8)),L=rest.filter(p=>p.id!=='new'),i=mine?Math.max(0,Math.min(L.length,k)):k;
+  const c=D.y>r.bottom&&wallSess(D.id)&&$('wlDock').querySelector('.wlcard[data-id]');if(!c)return;
+  const k=Math.floor((D.x-$('wlDock').getBoundingClientRect().left-c.offsetLeft+$('wlDock').offsetLeft+4)/(c.offsetWidth+8)),L=rest.filter(p=>wallSess(p.id)),i=mine?Math.max(0,Math.min(L.length,k)):k;
   if(i>=0&&i<L.length)put(rest.indexOf(L[i]));else if(mine)put(L.length?rest.indexOf(L.at(-1))+1:0)}
 function wallLift(id,x,y){
   if(WL.over||WL.drag)return false;hideTip();cardOff();
-  const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=false;wallOver();wallPanes();
+  const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=WL.plan=false;wallOver();wallPanes();
   if(p){p.el.style.setProperty('--l',p.el.offsetLeft+'px');p.el.style.setProperty('--w',p.el.offsetWidth+'px')}   // out of the way it keeps its size, and its place: its header still has the pointer
-  const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
+  const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||(A.plans||[]).find(p=>p.id===id)?.name||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
   document.body.classList.add('wldrag');wallCarry(x,y,true);return true}
 function wallCarry(x,y,first){
   const D=WL.drag,g=$('wlGhost');if(!D)return;const k=D.at+'|'+D.rep;D.x=x;D.y=y;
@@ -4706,16 +4928,28 @@ const PANEUP={
   ready(win){const p=wallOf(win);if(!p)return;p.ready=true;p.told='';p.el.classList.add('up');if(WL.state)tellPane(p,w=>w.feed('state',WL.state));wallPanes();if(WL.foc===p.id){p.fr.focus();tellPane(p,w=>w.type())}},
   is(win,id){const p=wallOf(win);if(!p||p.id===id)return;const dup=wallPane(id);if(dup)wallDrop(dup.id);if(WL.pins.delete(p.id))WL.pins.add(id);for(const k of ['big','over','foc'])if(WL[k]===p.id)WL[k]=id;if(WL.drag?.id===p.id)WL.drag.id=id;p.id=id;wallKeep();renderWall();pcReport()},
   close(win){const p=wallOf(win);if(p)wallDrop(p.id)},
+  // Next, in a window: the session takes its place there. What is planned opens on its own page; those an answer started, beside it.
+  next(win,id){const p=wallOf(win);if(!p)return;if(wallPane(id))return wallShow(id);const o=p.id;for(const k of ['big','over','foc'])if(WL[k]===o)WL[k]=k==='foc'?id:null;if(WL.pins.delete(o))WL.pins.add(id);p.id=id;p.age=++WL.tick;tellPane(p,w=>w.go(id));wallShow(id)},
+  // A window set to plan, and what it saved: the window goes, and the plan is with the others. Undo brings the words back.
+  toPlan(){const o=WL.toPlan;WL.toPlan=null;return o},
+  planned(win,id,to,d){const p=wallOf(win);if(p)wallDrop(p.id);if(!A.plans.some(x=>x.id===id))A.plans.push({id,name:d.text.split('\n')[0].slice(0,80)||'New plan',msg:d.text,project:'',when:'soon',at:Date.now()/1000});wallDock();
+    wallSay({next:'Added to Up next',soon:'Planned for soon',later:'Planned for later'}[to],async()=>{
+      try{await api(`plans/${id}/remove`,{})}catch(e){return wallSay(e.message)}
+      A.plans=A.plans.filter(x=>x.id!==id);readDrafts();const o=DRAFTS.get('new');DRAFTS.set('new',{text:[d.text,o?.text].filter(Boolean).join('\n\n'),att:[...d.att,...(o?.att||[])]});draftsMine.add('new');saveDrafts();
+      WL.toPlan={to,cwd:d.cwd};wallNew()})},
+  shown:()=>WL.panes.map(p=>p.id),plan:id=>openPlan(id),show:ids=>wallTeam(ids),
   over(win,on){const p=wallOf(win);if(!p||(WL.over===p.id)===on)return;WL.over=on?p.id:WL.over===p.id?null:WL.over;wallPanes()},
   big(win){const p=wallOf(win);if(p){WL.big=WL.big===p.id?null:p.id;wallPanes()}},
   pin(win){const p=wallOf(win);if(p){WL.pins.has(p.id)?WL.pins.delete(p.id):WL.pins.add(p.id);wallKeep();wallPanes()}},
-  focus(win){const p=wallOf(win);if(p){wallFocus(p.id);if(WL.all||WL.look){WL.all=WL.look=false;wallOver();wallDock();wallTop()}}},
+  focus(win){const p=wallOf(win);if(p){wallFocus(p.id);if(WL.all||WL.look||WL.plan){WL.all=WL.look=WL.plan=false;wallOver();wallDock();wallTop()}}},
   done(id,on){const s=A.sessions.find(x=>x.id===id);if(s)setDone(s,on)},
   // Dragged by its header: the pane has the pointer, and says where it is.
   lift(win,x,y){const p=wallOf(win),r=p?.fr.getBoundingClientRect();return !!p&&!WL.big&&WL.panes.length>1&&wallLift(p.id,r.left+x,r.top+y)},
   carry(win,x,y){const p=wallOf(win),r=p?.fr.getBoundingClientRect();if(p&&WL.drag?.id===p.id)wallCarry(r.left+x,r.top+y)},
   land(win,ok){const p=wallOf(win);if(p&&WL.drag?.id===p.id)wallLand(ok)},dragging:()=>!!WL.drag,
   find:()=>openFinder(),neu:()=>wallShow('new'),settings:(tab,prof)=>openSettings(tab,prof),input:()=>pcInput()};
+// Several at once: the first few that fit, in their order.
+function wallTeam(ids){const l=ids.slice(0,wallSlots());if(!inWall())setHome('wall');for(const p of [...WL.panes])if(!l.includes(p.id)&&WL.panes.length+l.filter(id=>!wallPane(id)).length>wallSlots())wallDrop(p.id);for(const id of l)if(!wallPane(id))wallShow(id);wallShow(l[0])}
 /* ---- the cards along the bottom ---- */
 const wallBr=s=>s.branch&&!/^(main|master)$/.test(s.branch)?`<span class="wlbr">${svg('branch')}<i>${esc(s.branch)}</i></span>`:`<span class="wlpn">${esc(s.project)}</span>`;
 function wallCard(s){
@@ -4723,17 +4957,25 @@ function wallCard(s){
   const cmd=perm&&a.what?askWhat(s):'',line=away&&st!=='wait'?'In a terminal':cmd||(a?.q&&a.opts?a.q:st==='wait'||st==='work'?s.line:s.say||H.d?.words?.[s.id]?.text||(st==='done'?'Finished':'Quiet'));
   return `<div class="wlcard ${st}${on?' on':''}${WL.drag?.id===s.id?' src':''}" data-id="${esc(s.id)}" ${colOf(s)}><button class="hit" data-wc="${esc(s.id)}" aria-label="${esc(s.title)}, ${({wait:'needs you',work:'working',done:'finished',idle:'quiet'})[st]}"${on?' data-tip="Close it here"':''}></button><span class="a">${tile(s.project)}</span><b>${esc(s.title)}</b>${st==='idle'?'':dots(st,s.id)}</span><span class="l${cmd?' mono':''}">${esc(line||'')}</span>`
     +`<span class="f">${a?perm?`<button class="wlb p" data-nact="allow"${busy}>Allow once</button><button class="wlb" data-nact="deny"${busy}>Deny</button>`:`<button class="wlb" data-wc="${esc(s.id)}">${a.opts||a.kind!=='permission'?'Answer':'Review'}</button>`:wallBr(s)}<time>${ago(s.mts)}</time></span></div>`}
+// The row has two parts (design/round143.html): the open sessions as their windows stand, then the rest: what needs you,
+// what has finished, what works, what is quiet, each with the one that got there last in front. While the pointer is over
+// them the rest keep their places, so none moves away from under it.
+const wallHeld=()=>matchMedia('(hover:hover)').matches&&!!document.querySelector('#wlDock:hover,#wlOver .wlall:hover');
 function wallRow(){
-  const l=A.sessions.filter(s=>!s.done),ids=new Set(l.map(s=>s.id)),rank=s=>({wait:0,work:1,done:2,idle:3})[wallSt(s)];
-  WL.row=WL.row.filter(id=>ids.has(id));const nw=l.filter(s=>!WL.row.includes(s.id)).sort((a,b)=>rank(a)-rank(b)||b.mts-a.mts).map(s=>s.id);
-  WL.row=WL.row.length?[...nw,...WL.row]:nw;
-  const f=wallPlan().filter(id=>ids.has(id));return [...f,...WL.row.filter(id=>!f.includes(id))].map(id=>A.sessions.find(s=>s.id===id))}   // the open ones first; closed, one goes back to its place
+  const by=new Map(A.sessions.filter(s=>!s.done).map(s=>[s.id,s])),rank={wait:0,done:1,work:2,idle:3};
+  for(const id of WL.since.keys())if(!by.has(id))WL.since.delete(id);
+  for(const s of [...by.values()].sort((a,b)=>a.mts-b.mts)){const st=wallSt(s);if(WL.since.get(s.id)?.st!==st)WL.since.set(s.id,{st,n:++WL.sinceN})}
+  const open=wallPlan().filter(id=>by.has(id)),was=WL.row;let rest=[...by.keys()].sort((a,b)=>{const x=WL.since.get(a),y=WL.since.get(b);return rank[x.st]-rank[y.st]||y.n-x.n});
+  if(wallHeld()){const at=new Map(was.map((id,i)=>[id,i]));rest=[...rest.filter(id=>at.has(id)).sort((a,b)=>at.get(a)-at.get(b)),...rest.filter(id=>!at.has(id))]}
+  WL.row=rest;const of=l=>l.map(id=>by.get(id));return {open:of(open),rest:of(rest.filter(id=>!open.includes(id)))}}
+$('wlDock').addEventListener('pointerleave',()=>setTimeout(()=>{if(inWall()&&!WL.drag)wallDock()},60));
 function wallDock(){
-  const L=wallRow(),r=Math.max(1,Math.floor((innerWidth-24-128)/206)),f=L.length<=r?L.length:Math.max(1,r-1),rest=L.slice(f),n=rest.filter(s=>s.status==='wait').length;WL.rest=rest;if(!rest.length)WL.all=false;
-  const h=`<button class="wlcard new" data-wnew data-tip="New session" data-tip-k="Ctrl N">${svg('plus')}<span>New session</span></button>`+L.slice(0,f).map(wallCard).join('')
-    +(rest.length?`<button class="wlcard mor${n?' am':''}" data-wall-all aria-expanded="${WL.all}">${WL.all?'Fewer':'+'+rest.length}${n?`<small>${n} need${n>1?'':'s'} you</small>`:WL.all?'':'<small>more</small>'}</button>`:'');
+  const {open,rest:R}=wallRow(),np=plansNow().length,W=innerWidth-24-128-(np?100:0)-(open.length&&R.length?17:0),r=Math.max(1,Math.floor(W/206)-open.length),f=R.length<=r?R.length:Math.max(0,Math.floor((W-100)/206)-open.length),rest=R.slice(f),n=rest.filter(s=>s.status==='wait').length;WL.rest=rest;if(!rest.length)WL.all=false;
+  const h=`<button class="wlcard new" data-wnew data-tip="New session" data-tip-k="Ctrl N">${svg('plus')}<span>New session</span></button>`+open.map(wallCard).join('')+(open.length&&R.length?'<i class="wln"></i>':'')+R.slice(0,f).map(wallCard).join('')
+    +(rest.length?`<button class="wlcard mor${n?' am':''}" data-wall-all aria-expanded="${WL.all}">${WL.all?'Fewer':'+'+rest.length}${n?`<small>${n} need${n>1?'':'s'} you</small>`:WL.all?'':'<small>more</small>'}</button>`:'')
+    +(np?`<button class="wlcard mor pls" data-wplans data-tip="What is planned" aria-expanded="${WL.plan}"><span>${svg('planned')}${np}</span><small>planned</small></button>`:'');
   if(h!==WL.shot){
-    const o=L.slice(0,f).map(s=>s.id).join(),cards=()=>$('wlDock').querySelectorAll('.wlcard[data-id]'),was=WL.order&&o!==WL.order?new Map([...cards()].map(e=>[e.dataset.id,e.getBoundingClientRect().left])):null;
+    const o=[...open,...R.slice(0,f)].map(s=>s.id).join(),cards=()=>$('wlDock').querySelectorAll('.wlcard[data-id]'),was=WL.order&&o!==WL.order?new Map([...cards()].map(e=>[e.dataset.id,e.getBoundingClientRect().left])):null;
     WL.shot=h;WL.order=o;$('wlDock').innerHTML=h;if(was)wallGlide(was,cards(),e=>e.dataset.id)}
   askSeen()}
 /* ---- the top row, the clock and what opens over the scene ---- */
@@ -4752,12 +4994,13 @@ function wallClock(){
 const wlFish=(c,b='')=>`<svg class="fsh" viewBox="0 0 40 22"><path d="M38 11C32 3 18 3 10 10L2 4Q6 11 2 18L10 12C18 19 32 19 38 11Z" fill="${c}"/>${b}</svg>`;
 function wallOver(){
   const O=$('wlOver');let h='';const Sc=window.Scenes,free=wallFree();
-  if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
+  if(WL.plan){if(PLD)return;h=`<div class="wlplan" role="dialog" aria-label="Planned">${plansBody()}</div>`}
+  else if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
   else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2><div class="wlr"><span>Light or dark</span>${thSeg()}</div>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div>${kind==='none'?'':'<div class="wlr"><span>Something looks off?</span><button class="wlb" data-redraw>Redraw</button></div>'}</div>`}
   else if(WL.game&&Sc?.kind==='pond'&&free&&!Sc.sc.playing()){const l=Sc.GAME.last,best=Sc.GAME.best,P=Sc.projects,np=Sc.profiles.length;
     h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="pts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
-  if(O.dataset.h===h&&O.innerHTML)return;O.dataset.h=h;O.innerHTML=h;
+  if(O.dataset.h===h&&O.innerHTML)return;const top=O.querySelector('.wlplan')?.scrollTop;O.dataset.h=h;O.innerHTML=h;if(top&&WL.plan)O.firstChild.scrollTop=top;
   if(WL.look&&Sc){beltSync();lookPics(O,'lkth')}}
 function wallSay(t,undo){const y=$('wlSay');y.hidden=false;y.innerHTML=`<span>${esc(t)}</span>${undo?'<button>Undo</button>':''}`;if(undo)y.querySelector('button').onclick=()=>{undo();y.hidden=true};clearTimeout(WL.sayT);WL.sayT=setTimeout(()=>{y.hidden=true},undo||t.length>60?7000:2400)}
 $('wall').addEventListener('click',e=>{
@@ -4782,16 +5025,16 @@ $('wall').addEventListener('click',e=>{
   if(q('[data-redraw]'))return lookRedraw();
   if(q('[data-wmotion]'))return lookSet('motion',!lookMoves());
   if(q('[data-wbegin]')){WL.game=false;gameSaw('pond');return Sc.sc.begin()}
-  const was={all:WL.all,look:WL.look,game:WL.game},one=k=>{for(const x in was)WL[x]=x===k&&!was[x]};
-  if(q('[data-wall-all]'))one('all');else if(q('[data-wlook]'))one('look');else if(q('[data-wgame]')){one('game');Sc.GAME.last=null}else if(q('[data-wgx]')){if(WL.play)return gameBack();one('')}
-  else if(!q('.wllk,.wlall,.wlgame,.wlpill,.wlcard')&&(was.all||was.look))one('');else if(e.target.id==='wall'&&WL.over){tellPane(wallPane(WL.over),w=>w.shut())}else return;
+  const was={all:WL.all,look:WL.look,game:WL.game,plan:WL.plan},one=k=>{for(const x in was)WL[x]=x===k&&!was[x]};
+  if(q('[data-wplans]'))one('plan');else if(q('[data-wall-all]'))one('all');else if(q('[data-wlook]'))one('look');else if(q('[data-wgame]')){one('game');Sc.GAME.last=null}else if(q('[data-wgx]')){if(WL.play)return gameBack();one('')}
+  else if(!q('.wllk,.wlall,.wlgame,.wlplan,.wlpill,.wlcard')&&(was.all||was.look||was.plan))one('');else if(e.target.id==='wall'&&WL.over){tellPane(wallPane(WL.over),w=>w.shut())}else return;
   wallDock();wallTop();wallOver()});
 $('wlVeil').onclick=()=>{const p=wallPane(WL.over);if(p)tellPane(p,w=>w.shut())};
 document.addEventListener('keydown',e=>{
   if(!inWall()||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden)return;const Sc=window.Scenes,t=/^(INPUT|TEXTAREA)$/.test(e.target.tagName);
-  if(!t&&!WL.look&&!WL.all&&wallFree()&&!e.target.closest?.('.ch-strip')&&Sc?.sc?.key?.(e)){e.preventDefault();e.stopPropagation();return}
+  if(!t&&!WL.look&&!WL.all&&!WL.plan&&wallFree()&&!e.target.closest?.('.ch-strip')&&Sc?.sc?.key?.(e)){e.preventDefault();e.stopPropagation();return}
   if(e.key!=='Escape')return;
-  if(WL.look)WL.look=false;else if(Sc?.sc?.playing?.()){Sc.sc.stop();return}else if(WL.game&&!WL.play)WL.game=false;else if(WL.all)WL.all=false;else if(WL.play){e.preventDefault();e.stopPropagation();return gameBack()}else if(WL.over){tellPane(wallPane(WL.over),w=>w.shut());return}else if(WL.big){WL.big=null;wallPanes();return}else return;
+  if(WL.look)WL.look=false;else if(WL.plan)WL.plan=false;else if(Sc?.sc?.playing?.()){Sc.sc.stop();return}else if(WL.game&&!WL.play)WL.game=false;else if(WL.all)WL.all=false;else if(WL.play){e.preventDefault();e.stopPropagation();return gameBack()}else if(WL.over){tellPane(wallPane(WL.over),w=>w.shut());return}else if(WL.big){WL.big=null;wallPanes();return}else return;
   e.preventDefault();e.stopPropagation();wallDock();wallTop();wallOver()},true);
 // A click meant for one request never answers another. When one is answered the next may take its place under the pointer
 // at once: the second click of a double click (or a second Enter) is then for a request nobody has read. So a click is
@@ -4844,7 +5087,7 @@ if(PANE){
   $('ptools').onclick=e=>{hideTip();if(e.target.closest('[data-pb]'))UP.big(me);else if(e.target.closest('[data-px]'))UP.close(me)};
   document.querySelector('.head').addEventListener('dblclick',e=>{if(o.canBig&&!e.target.closest('button,a,input,.pop,.menu')){getSelection()?.removeAllRanges();UP.big(me)}});
   const shut=()=>{V.pv=null;V.side=null;V.full=false;V.page=null;renderPanel();renderServers()};
-  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('pover',o.over);bar();renderHead();applyPins();if(!$('hmenu').hidden)hMenuPaint()},theme:()=>setTheme(themePref()),
+  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):id.startsWith('plan-')?openPlan(id):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('pover',o.over);bar();renderHead();applyPins();if(!$('hmenu').hidden)hMenuPaint()},theme:()=>setTheme(themePref()),
     type(){if(!V.isNew&&(V.run?.pending||!$('qcard').hidden))return;$('input').focus()},shut,bye(){if(R&&!R.done)stopVoice(false);keepDraft();clearTimeout(dT);saveDrafts()}});
   bar();addEventListener('pagehide',()=>window.WW.bye());
   for(const t of ['pointerdown','focusin'])addEventListener(t,()=>UP.focus(me),true);
@@ -4870,8 +5113,10 @@ if(PANE){
 // else the branch; the project comes after it.
 function renderHead(){
   const nw=V.isNew,s=selSession(),w=$('where');
-  $('title').textContent=nw?(isHome()?'Home':'New session'):s?.title||'';
+  const pln=planNow();$('title').textContent=nw?(isHome()?'Home':pln?pln.name:V.toPlan?'New plan':'New session'):s?.title||'';
   renderPrs();linkLook();
+  if(pln){$('hTile').hidden=false;$('hTile').innerHTML=tile(pln.project);$('hTile').dataset.tip=pln.project;$('hTile').dataset.tipD=short(pln.cwd);delete $('main').dataset.col;
+    fill(w,`<span class="pn">${esc(pln.project)}</span>${pln.tree?`<span class="br" data-tip="Worktree ${esc(pln.tree)}" data-tip-d="Made when it starts">${svg('tree')}<i>${esc(pln.tree)}</i></span>`:''}`);return}
   $('hTile').hidden=nw||!s;{const m=$('main');if(nw||!s)delete m.dataset.col;else{m.dataset.col=s.color||'project';m.style.setProperty('--h',hueOf(V.place?.project||s.project))}}
   if(nw||!s){w.innerHTML='';return}
   const pl=V.place||{project:s.project,worktree:null,branch:s.branch,cwd:s.cwd};
@@ -4892,7 +5137,7 @@ function render(){
   if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
   for(const f of [renderList,...(PANE?[]:[renderUpd,renderCcUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';$('bMore').hidden=nw||!s;
-  $('main').classList.toggle('newmode',nw&&!V.pend);
+  $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());
   applyPins();
   if(PHONE)phRender();
 }
@@ -5098,15 +5343,16 @@ function connect(){
     if(mine&&!A.projects.some(p=>p.cwd===mine.cwd))A.projects.push(mine);   // a folder just picked: a list that was already on its way does not know it yet
     if(PHONE&&A.preview)A.preview=location.origin+'/preview'+new URL(A.preview).pathname;   // the phone reaches previews through the app's own address
     if(A.ready)$('boot')?.remove();
-    if(first&&A.ready){first=false;if(PANE){if(PANE==='new')newSession(null,true);else if(A.sessions.some(x=>x.id===PANE))openSession(PANE);else UP.close(window);return}const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
+    if(first&&A.ready){first=false;if(PANE){if(PANE==='new')newSession(null,true);else if(PANE.startsWith('plan-')&&(A.plans||[]).some(p=>p.id===PANE))openPlan(PANE);else if(A.sessions.some(x=>x.id===PANE))openSession(PANE);else UP.close(window);return}const s=A.sessions.find(x=>x.id===location.hash.slice(1));if(s)openSession(s.id);else newSession();return}   // home, unless the address names a session
     if(!V.isNew&&V.sel&&A.fresh&&!V.loading&&!A.sessions.some(x=>x.id===V.sel)){leave(V.sel);return} // deleted somewhere else
+    if(V.isNew&&V.plan&&!V.busy&&!V.pend){const p=(A.plans||[]).find(p=>p.id===V.plan);if(!p||p.sid){planLeft(V.plan);p?.sid&&A.sessions.some(s=>s.id===p.sid)?openSession(p.sid):PANE?UP.close(window):newSession();return}}   // removed or started somewhere else
     if(V.isNew){if(!V.profile)V.profile=startProfile()?.name;if(!V.project)V.project=A.projects[0]?.cwd||null}
     if(PHONE)phAlive();
-    loadModels();render();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
+    loadModels();render();if(V.page==='plans')renderPlans();homeSoon();{const f=document.activeElement;if(!$('spage').contains(f)||!/^(SELECT|INPUT)$/.test(f.tagName))renderSettings()}if(!$('mProfile').hidden)renderProfiles();
   });
   es.addEventListener('cost',take(d=>{if(d.sessionId!==V.sel)return;V.costs[d.uid]=d.cost;renderThread();renderComposer()}));
   es.addEventListener('run',take(d=>{if(d.sessionId!==V.sel)return;const end=!awayNow();const was=V.run?.status;V.run=d.run;if(V.ans&&d.run?.pending?.id!==V.ans)V.ans=null;
-    if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
+    if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;V.nextF=id;V.nextA=null;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
   es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
   es.addEventListener('home',()=>{if(isHome()||V.isNew&&V.plain||CARD.id)loadHome()});   // what is not committed has changed since Home was told
@@ -5214,7 +5460,7 @@ function phRender(){
   $('ptabs').querySelector('[data-pt=home] u').textContent=wait||'';
   if(key&&history.state?.ph!==key)phPush(key);
   const b=$('phBack'),bi=sc==='new'?'x':'chev-l';if(b.dataset.k!==bi){b.dataset.k=bi;b.innerHTML=svg(bi)}
-  if(sc==='new')$('title').textContent='';
+  if(sc==='new'&&!planNow())$('title').textContent='';
   if(sc==='settings')$('title').textContent='Settings';
   if(phAfter&&V.sel===phAfter.s&&!V.loading){const {s,act}=phAfter;phAfter=null;if(act==='stay')api(`sessions/${s}/stay`,{}).catch(()=>{});if(act==='go')api(`sessions/${s}/go-now`,{}).catch(err=>oops(err.message))}
   phPick();phPill();phCache();clearTimeout(phVT);phVT=setTimeout(phViewing,300);
@@ -5222,8 +5468,8 @@ function phRender(){
   if(!$('phDim').hidden&&phDr!=='name')phDrawer();
 }
 // A new session: its projects, over the message box
-function phPick(){const el=$('phPick'),on=phScreen()==='new'&&!V.pend;el.hidden=!on;if(!on)return;
-  const h='<h1>What should the agent do?</h1><div class="ntl">'+npTiles(4)+'</div>';if(el._h!==h){el._h=h;el.innerHTML=h}}
+function phPick(){const el=$('phPick'),on=phScreen()==='new'&&!V.pend&&!planNow();el.hidden=!on;if(!on)return;
+  const h=`<h1>${helloSay()}</h1>`+'<div class="ntl">'+npTiles(4)+'</div>';if(el._h!==h){el._h=h;el.innerHTML=h}}
 // Both limits and what the last turn took, always; one that is full says when it clears, and offers the profile with most room.
 function phPill(){
   const c=!V.isNew&&V.context,cp=c?Math.min(100,Math.round(c.used/c.window*100)):0,cur=profile(curProfile()),h5=cur?.h5,d7=cur?.d7;

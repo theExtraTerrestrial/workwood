@@ -396,7 +396,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   const log = readLog(sb).slice(before);
   assert.ok(log.some(l => /model=haiku effort=low .*persist=no/.test(l)), log.join('|'));   // the writer: the model picked, saved nowhere
   assert.ok(log.includes('writer saw ["first we split the parser","no, keep the old API"]'), log.join('|'));
-  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall'), log.join('|'));    // the new session has the recall tool, allowed without asking
+  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session'), log.join('|'));    // the new session has the recall tool, allowed without asking
   const all = log.join('\n'), note = all.slice(all.indexOf('<handoff>'), all.indexOf('</handoff>'));
   assert.match(note, /## Decided\n- Keep the old API\./); assert.match(note, /## Your messages, word for word\n.*first we split the parser\n.*no, keep the old API/);
   assert.match(all, /This session continues an earlier session of the same work[^\n]*mcp__workwood__recall/);
@@ -409,7 +409,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   // every later turn of the new session starts with the handoff and the tool too
   before = readLog(sb).length;
   await svc.call(`sessions/${next}/send`, { text: 'and now? https://github.com/acme/shop/pull/31' }); await idle(next);
-  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall'), readLog(sb).slice(before).join('|'));
+  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session'), readLog(sb).slice(before).join('|'));
   assert.ok(readLog(sb).slice(before).includes('<handoff>'));
   // handed off again: the writer reads the handoff the session began from; the thread holds three
   before = readLog(sb).length;
@@ -1843,12 +1843,12 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
   const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
-  const { projectOrder } = (await state()).prefs;
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
-  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  const { projectOrder } = (await state()).prefs, next = { cap: 20, h5: 70, d7: 80, reset: false, hold: false };
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, next, handoff });
+  assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, next, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));
   assert.deepEqual([kept.defaultProfile, kept.language, typeof kept.done], ['other', 'latvian', 'object']);
-  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, handoff });
+  assert.deepEqual((await svc.call('settings', { defaultProfile: 'nobody', language: 'x;rm' })).body, { defaultProfile: null, language: null, folders: [], doneDays: 7, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, workLook: 'line', pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, next, handoff });
   const a = (await svc.call('about')).body;
   assert.deepEqual([a.version, a.claude, typeof a.speech.model], [JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, '2.1.322', 'string']);
   assert.equal((await svc.call('profiles/nobody/login', {})).status, 404);

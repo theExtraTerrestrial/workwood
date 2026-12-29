@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as src from './sources.mjs';
 import { readTranscript, readHelper, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
-import { runs, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
+import { runs, planWith, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
 import { terms, openTerm, attach, typeInto, resize, closeTerm, closeAll } from './terminals.mjs';
 import { changesFor, changeOf } from './changes.mjs';
 import * as home from './home.mjs';
@@ -28,6 +28,7 @@ import * as rw from './rewind.mjs';
 import * as phone from './phone.mjs';
 import * as pc from './presence.mjs';
 import * as sv from './servers.mjs';
+import { makePlans, planTools, makeTree, nameOf } from './plans.mjs';
 import * as links from './links.mjs';
 import { costOf, setCost, costsFor } from './costs.mjs';
 import { createRequire } from 'node:module';
@@ -56,8 +57,10 @@ const kept = src.readKept(), nowS = () => Math.floor(Date.now() / 1000);
 const done = new Map(Object.entries(kept.done || {})); for (const id of kept.archived || []) if (!done.has(id)) done.set(id, nowS());
 let own = Array.isArray(kept.own) ? new Set(kept.own) : null;   // null until the first list is read: then everything recent is yours
 const unread = new Set(kept.unread || []);
+const owed = new Map();   // sessions whose turn ended with a script still running: the timer since that script ended (see owedNews)
 const CACHE_MINUTES = [0, 5, 30, 60, 120];
 const READ_PLACES = ['strip', 'answer', 'mini'], READ_SPEEDS = [1, 1.25, 1.5, 2];
+const whole = (v, lo, hi, or) => Number.isInteger(+v) && v !== null && +v >= lo && +v <= hi ? +v : or;
 const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.language || null, folders: Array.isArray(kept.folders) ? kept.folders : [],
   doneDays: Number.isInteger(kept.doneDays) ? kept.doneDays : 7, bypass: kept.bypass === true, autoContinue: kept.autoContinue === true,
   speech: kept.speech === 'turbo' ? 'turbo' : 'small',
@@ -80,6 +83,9 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   pcHold: pc.HOLDS.includes(kept.pcHold) ? kept.pcHold : 'wait', awayMin: pc.AWAY_MINS.includes(kept.awayMin) ? kept.awayMin : 5,
   // which news the Workwood window on this PC shows as the system's own notifications (the same kinds as a phone's)
   deskKinds: Object.fromEntries(Object.entries(phone.KINDS).map(([k, d]) => [k, typeof kept.deskKinds?.[k] === 'boolean' ? kept.deskKinds[k] : d])),
+  // Up next: it starts one when fewer than `cap` sessions work, stops at these parts of the limits, and goes on after a
+  // reset by itself or waits for you
+  next: { cap: whole(kept.next?.cap, 1, 20, +process.env.WORKWOOD_NEXT_CAP || 3), h5: whole(kept.next?.h5, 10, 100, 70), d7: whole(kept.next?.d7, 10, 100, 80), reset: kept.next?.reset === true, hold: kept.next?.hold === true },
   // handing off: who writes the handoff (Auto picks by how much went on), and from how many tokens of context it is offered
   handoff: { model: ho.MODELS.includes(kept.handoff?.model) ? kept.handoff.model : 'auto', effort: ho.EFFORTS.includes(kept.handoff?.effort) ? kept.handoff.effort : 'medium',
     offer: ho.OFFERS.includes(kept.handoff?.offer) ? kept.handoff.offer : 400000 } };   // your choices in the settings dialog
@@ -116,8 +122,19 @@ async function chainRead({ file, cwd }, repo) {
   prsOfFile.set(file, c);
   return c;
 }
+// Planned sessions (plans.mjs), and the tools a session has for them.
+const plans = makePlans(src.readPlans(), src.writePlans, () => pushState()), startingPlan = new Set();
+const projOf = async cwd => { const pl = await src.placeOf(cwd); return { cwd: pl.root, name: path.basename(pl.root) }; };
+planWith((run, cwd) => {
+  let here = { cwd, name: path.basename(cwd) }; projOf(cwd).then(p => { here = p; }).catch(() => {});
+  return planTools(plans, {
+    family: () => chainOf(run.sessionId), mayStart: () => !chainOf(run.sessionId).some(plans.byAgent), queue: p => queueFor(run, p), upNext: () => upNextText(run), others: othersFor(run),
+    me: () => ({ id: run.sessionId, title: state.sessions.find(s => s.id === run.sessionId)?.title || run.title || '' }), here: () => here,
+    find: t => { const q = String(t).trim().replace(/[\\/]+$/, ''), full = q.startsWith('~') ? src.HOME + q.slice(1) : q;
+      const p = state.projects.find(p => p.cwd === full) || state.projects.find(p => p.name.toLowerCase() === q.toLowerCase()); return p ? { cwd: p.cwd, name: p.name } : null; } });
+});
 const handing = new Map();   // session -> { model, effort, at }: its handoff is being written
-const titleLater = new Map(); // a new session of a thread takes the thread's name once its history exists
+const titleLater = new Map(); // a new session of a thread takes the thread's name once its history exists, and a planned one its plan's
 /**
  * What a session that continues others is started with on every turn: the handoff it began from, and the recall tool
  * over the earlier sessions (newest first). Null for a session that continues nothing.
@@ -164,7 +181,7 @@ const emit = (type, data) => {
   if (type === 'turn-end') { const p = state.profiles.find(x => x.name === runs.get(data.sessionId)?.profile); if (p) setTimeout(() => readings.add([p]), 1500); }
   if (type === 'turn-end') costEnd(data.sessionId);
   if (type === 'run' && data.run?.status === 'working') costStart(data.sessionId);
-  if (type === 'turn-end') { noteStop(runs.get(data.sessionId)); planAuto(runs.get(data.sessionId)); nameLater(data.sessionId); }
+  if (type === 'turn-end') { noteStop(runs.get(data.sessionId)); planAuto(runs.get(data.sessionId)); nameLater(data.sessionId); nextStopped(data.sessionId, runs.get(data.sessionId)); }
   if (type === 'run' && data.run?.status !== 'stopped') dropAuto(data.sessionId);   // a new turn, however it began, answers the wait
   if (type === 'run' || type === 'turn-end') phoneNews(type, data);
 };
@@ -183,7 +200,7 @@ function costEnd(id) {
   const run = runs.get(id), now = performance.now(); if (!run?.profile || !run.turnUid || !run.costFrom) return;
   lastBusy.get(run.profile)?.set(id, now);
   const shared = [...(lastBusy.get(run.profile) || [])].some(([sid, t]) => sid !== id && t > run.costBegan);
-  const c = { id, uid: run.turnUid, profile: run.profile, from: run.costFrom, shared, ended: now };
+  const c = { id, uid: run.turnUid, profile: run.profile, model: run.builder?.model || run.model || null, effort: run.effort || null, from: run.costFrom, shared, ended: now };
   const had = costing.findIndex(x => x.uid === c.uid); if (had >= 0) costing.splice(had, 1);
   costing.push(c);
 }
@@ -193,7 +210,7 @@ function costRead(name) {
     const c = costing[i]; if (c.profile !== name || performance.now() - c.ended < 1000) continue;   // a reading that was already on its way as the turn ended says nothing of it
     costing.splice(i, 1);
     const cost = costOf(c.from, now, c.shared); if (!cost) continue;
-    setCost(c.uid, { ...cost, profile: name }); emit('cost', { sessionId: c.id, uid: c.uid, cost: { ...cost, profile: name } });
+    setCost(c.uid, { ...cost, profile: name, sid: c.id, ...(c.model ? { model: c.model } : {}), ...(c.effort ? { effort: c.effort } : {}) }); emit('cost', { sessionId: c.id, uid: c.uid, cost: { ...cost, profile: name } });
   }
 }
 
@@ -322,9 +339,9 @@ function decorate(s) {
     status = 'wait'; line = { auth: 'Paused · sign-in needed', limit: autos.has(s.id) ? `Limit reached · continuing on ${autos.get(s.id).to} soon` : 'Stopped · limit reached' }[run.stopped.reason] || 'Stopped · something went wrong';
   } else if (outside) elsewhere('In a terminal');
   if (handing.has(s.id)) { status = 'work'; line = 'Writing the handoff'; }
-  return { id: s.id, title: s.title, color: colors.get(s.id) || '', project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
+  return { id: s.id, title: titleLater.get(s.id) || s.title, color: colors.get(s.id) || '', project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
     root: s.root || s.cwd, top: s.top || s.cwd, ...(rows.get(s.id)?.v || {}), profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
-    unread: status === 'idle' && unread.has(s.id), done: isDone(s, status), ...workOf(s.id),
+    unread: status === 'idle' && unread.has(s.id), ...(plans.originOf(s.id) || {}), done: isDone(s, status), ...workOf(s.id),
     auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length } : {}),
     ...(mine && run.status === 'waiting' && run.pending ? { ask: askOf(run.pending) } : {}) };
 }
@@ -347,26 +364,27 @@ async function readRows() {
 // The servers that are this session's: started by its agent, or started from it in Workwood. `srv`: how many are not
 // already counted among its background tasks; `nets`: what they are, for the sidebar's tooltip.
 function serversOf(id) {
-  let srv = 0; const nets = [];
+  let srv = 0, own = 0; const nets = [];
   for (const h of Object.values(srvState)) for (const x of h.list) {
     if (x.state === 'exited') continue;
     const linked = x.task?.sessionId === id;
     if (!linked && x.by !== id) continue;
-    if (!linked) srv++;
+    if (linked) own++; else srv++;
     nets.push(x.name + (x.ports.length ? ' :' + x.ports.join(' :') : ''));
   }
-  return nets.length ? { srv, nets } : {};
+  return nets.length ? { srv, own, nets } : {};
 }
 // What a session's row counts as still running: its background tasks and its servers. A thread's newest session also
-// counts those its earlier sessions left running, and they count none of their own, so each shows once.
+// counts those its earlier sessions left running, and they count none of their own, so each shows once. `busy`: the
+// tasks that are not servers. Such a session still works, as the agent goes on when they end (design/round143.html).
 function workOf(id) {
   if (continued(id)) return { bg: 0 };
-  let bg = 0, srv = 0; const nets = [];
+  let bg = 0, srv = 0, own = 0; const nets = [];
   for (const x of prevOf.has(id) ? chainOf(id) : [id]) {
     bg += runs.get(x)?.bg?.size || 0;
-    const o = serversOf(x); srv += o.srv || 0; nets.push(...(o.nets || []));
+    const o = serversOf(x); srv += o.srv || 0; own += o.own || 0; nets.push(...(o.nets || []));
   }
-  return { bg, ...(nets.length ? { srv, nets } : {}) };
+  return { bg, ...(bg > own ? { busy: bg - own } : {}), ...(nets.length ? { srv, nets } : {}) };
 }
 // Out of the inbox: marked done (or handed off) with nothing new since, never worked on here and not running anywhere,
 // or left untouched for longer than the setting allows. Anything working, waiting or unread is always in. Work left
@@ -451,12 +469,13 @@ function numberWaits(list) {
   for (const s of list.filter(s => now.has(s.id) && !waitNo.has(s.id)).sort((a, b) => a.mts - b.mts)) waitNo.set(s.id, ++waits);
   return list.map(s => waitNo.has(s.id) ? { ...s, waitNo: waitNo.get(s.id) } : s);
 }
-const snapshot = () => ({
+const snapshot = (list = state.sessions.map(decorate)) => ({
+  up: standing(list),
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: numberWaits(state.sessions.map(decorate)), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
-function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } }
+function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } pumpSoon(); owedNews(); }
 
 // A refresh asked for while one is under way waits for it and then reads again, once for all who asked meanwhile: the one
 // under way may have read the folders before the change its caller just made (a profile renamed, added or removed).
@@ -557,6 +576,186 @@ async function homeNow() {
   }));
   return { words, uncommitted: uncommitted.list || [],
     trends: await home.trends(state.profiles.map(p => p.name)) };
+}
+
+// Planned sessions, as you make, change, queue, remove and start them.
+const oops = (status, error, own = false) => Object.assign(new Error(error), { status, own });   // own: the plan's own fault, not that nothing can start now
+const setOf = b => ({ profile: state.profiles.some(p => p.name === b.profile) ? b.profile : null, model: typeof b.model === 'string' ? b.model : null, effort: typeof b.effort === 'string' ? b.effort : null, mode: modeOf(b.mode) || null });
+async function planApi(res, [, id, act], b) {
+  if (id === 'hold') { prefs.next.hold = b.on === true; limited = false; heldWhy = ''; keep(); pushState(); return send(res, 200, { ok: true }); }
+  if (id === 'order') { plans.order(Array.isArray(b.ids) ? b.ids : []); return send(res, 200, { ok: true }); }
+  const proj = b.cwd ? state.projects.find(p => p.cwd === b.cwd) : null;
+  if (b.cwd && !proj) return send(res, 400, { error: 'Pick a project first.' });
+  let files; if (Array.isArray(b.attachments) && act !== 'start') try { files = await src.saveAttachments(b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
+  const enqueue = p => { if (!p.msg.trim() && !p.files?.length) throw oops(400, 'Say what it should do first.'); plans.enqueue(p.id, { set: setOf({ ...p.set, ...b }) }); pump(); };
+  if (!id) {
+    if (!proj) return send(res, 400, { error: 'Pick a project first.' });
+    if ((b.queue || b.profile) && !b.msg?.trim() && !files?.length) return send(res, 400, { error: 'Type a message first.' });
+    try {
+      const p = plans.add([{ title: b.title, msg: b.msg, cwd: proj.cwd, project: proj.name, when: b.when }])[0];
+      if (files?.length) plans.change(p.id, { files });
+      if (b.queue) enqueue(p); else if (b.profile) plans.change(p.id, { set: setOf(b) });
+      return send(res, 200, p);
+    } catch (e) { return send(res, e.status || 409, { error: e.message }); }
+  }
+  const p = plans.get(id);
+  if (!p) return send(res, 404, { error: 'This planned session is gone.' });
+  if (p.sid) return send(res, 409, { error: 'This session has been started.' });
+  if (startingPlan.has(id)) return send(res, 409, { error: 'It is starting.' });
+  if (act === 'remove') { plans.remove(id); return send(res, 200, { ok: true }); }
+  if (act === 'unqueue') { plans.dequeue(id); return send(res, 200, { ok: true }); }
+  if (act === 'queue') { plans.change(id, { ...(typeof b.text === 'string' ? { msg: b.text } : {}), ...(files ? { files } : {}), ...(proj ? { cwd: proj.cwd, project: proj.name } : {}) }); try { enqueue(p); } catch (e) { return send(res, e.status || 409, { error: e.message }); } return send(res, 200, { ok: true }); }
+  if (act !== 'start') return send(res, 200, plans.change(id, { ...b, files, project: proj?.name, set: b.set && typeof b.set === 'object' ? setOf(b.set) : null }));
+  try { return send(res, 200, { sessionId: await launch(p, b, proj?.cwd) }); } catch (e) { if (!e.status) throw e; return send(res, e.status, { error: e.message }); }
+}
+// The profile a plan starts on: the one picked for it, else the project's last, else your default.
+function profileOf(p, pick, root = p.cwd) {
+  const recent = state.sessions.filter(s => (s.root || s.cwd) === root && s.profile).sort((x, y) => y.mts - x.mts)[0]?.profile;
+  return [pick, p.set?.profile, recent, prefs.defaultProfile].find(n => n && state.profiles.some(x => x.name === n)) || state.profiles.find(x => x.global)?.name;
+}
+/** Starts a plan: a session of its own, with what the plan says and what you changed about it (`b`). Resolves with its id. */
+async function launch(p, b = {}, cwdPicked = null) {
+  if (startingPlan.has(p.id)) throw oops(409, 'It is starting.');
+  startingPlan.add(p.id);
+  try {
+    const text = b.text ?? p.msg, files = b.attachments ?? p.files, set = p.set || {}, root = cwdPicked || p.cwd;
+    if (!text.trim() && !files?.length) throw oops(400, 'Say what it should do first.', true);
+    if (!fss.existsSync(root)) throw oops(409, `The project's folder is gone: ${root}`, true);
+    const last = await lastRanIn(root), profile = profileOf(p, b.profile, root), env = await src.envForProfile(profile, state.profiles);
+    let content; try { content = await src.takeAttachments(text, files); } catch (e) { throw oops(400, e.message, true); }
+    let cwd = root;
+    if (p.tree) try { cwd = await makeTree(root, p.tree); } catch (e) { throw oops(409, `Its worktree ${p.tree} could not be made: ${String(e.stderr || e.message).trim().split('\n').pop()}`, true); }
+    const sid = await startTurn({ cwd, profile, env, text, content, readable: [src.ATTACH_ROOT], model: b.model ?? set.model ?? last?.model ?? undefined, effort: b.effort ?? set.effort ?? last?.effort ?? undefined, mode: modeOf(b.mode ?? set.mode) || undefined,
+      claude: state.claude, emit, transcript: fileOf(cwd), note: await serveNote(cwd) });
+    if (p.title) titleLater.set(sid, p.title);
+    plans.started(p.id, sid);
+    await listNew(sid, cwd, nameOf(p), profile);
+    return sid;
+  } finally { startingPlan.delete(p.id); }
+}
+
+/* ---------- Up next: planned sessions that start by themselves, one at a time (design/round143.html) ---------- */
+// The next one starts when fewer sessions than the number you set are working, whoever started them, and its profile is
+// under both stops. One that has to wait for another session lets the one after it go first. Nothing that runs is stopped.
+const NEXT_MS = +process.env.WORKWOOD_NEXT_MS || 1500, BOOT = performance.now();
+let pumping = null, pumpT = null, limited = false, heldWhy = '';   // limited: a stop was reached since you last pressed Go on
+const newOnes = new Set(), fromQueue = new Set(), cool = new Map();   // sessions being started by hand; those Up next started; profile -> until when a limit it ran into counts
+const isWorking = s => !s.done && (s.status === 'work' || s.status === 'idle' && s.busy > 0);
+const waitsOn = p => { const a = p.after && plans.get(p.after); if (!a) return null; if (!a.sid) return a; const s = state.sessions.find(x => x.id === a.sid), d = s && decorate(s); return d && (d.status !== 'idle' || d.busy) ? a : null; };
+function limitAt(name) {
+  const p0 = state.profiles.find(x => x.name === name), p = p0 && withReadout(p0), n = prefs.next; if (!p) return null;
+  if (p.d7 != null && p.d7 >= n.d7) return { profile: name, of: '7-day', pct: Math.round(p.d7), stop: n.d7, reset: p.r7 || null };
+  if (p.h5 != null && p.h5 >= n.h5) return { profile: name, of: '5-hour', pct: Math.round(p.h5), stop: n.h5, reset: p.r5 || null };
+  return cool.get(name) > performance.now() ? { profile: name, of: '', pct: null, reset: null } : null;
+}
+/** How Up next stands: `why` the next one has not started ('' when it can), and what that is about. */
+function standing(list = state.sessions.map(decorate)) {
+  const n = prefs.next, q = plans.queue(), work = list.filter(isWorking), working = work.length + startingPlan.size + newOnes.size, base = { cap: n.cap, working, hold: n.hold };
+  const to = (why, x = {}) => ({ ...base, why, ...x });
+  if (!q.length) return to('empty');
+  if (n.hold) return to('hold', heldWhy ? { say: heldWhy } : {});
+  const p = q.find(x => !startingPlan.has(x.id) && !waitsOn(x)), on = !p && waitsOn(q[0]);
+  if (p) {
+    const name = profileOf(p), l = limitAt(name);
+    if (l) return to('limit', { id: p.id, ...l });
+    if (limited && !n.reset) return to('reset', { id: p.id });
+    if (stops.get(name)?.reason === 'auth') return to('auth', { id: p.id, profile: name });
+  }
+  if (working >= n.cap) return to('full', { id: (p || q[0]).id });
+  if (!p) return on ? to('after', { id: q[0].id, on: nameOf(on) }) : to('starting');
+  const name = profileOf(p);
+  if (!state.fresh || !readout.has(name) && !failed.has(name) && performance.now() - BOOT < 60_000) return to('starting', { id: p.id });   // Workwood itself has just started
+  return to('', { id: p.id });
+}
+function pump() {
+  return pumping ||= (async () => {
+    for (;;) {
+      const n = standing();
+      if (n.why === 'limit') limited = true; else if (prefs.next.reset || !plans.queue().length) limited = false;
+      if (n.why) return;
+      const p = plans.get(n.id);
+      try { fromQueue.add(await launch(p)); act.record('started from Up next: ' + nameOf(p)); }
+      catch (e) {
+        if (e.own) { plans.dequeue(p.id, { err: e.message }); pcNotify('stopped', { title: nameOf(p), body: 'Could not start. ' + e.message, tag: 'p' + p.id }); }
+        else holdNext(`${nameOf(p)} could not start: ${String(e.message).split('\n')[0]}`);
+      }
+    }
+  })().catch(e => console.error('[workwood] up next:', e)).finally(() => { pumping = null; pushState(); });
+}
+// A little after any change: a session that ends one turn to begin another is not a free place.
+function pumpSoon() { if (pumpT || !plans.queue().length) return; pumpT = setTimeout(() => { pumpT = null; pump(); }, NEXT_MS); pumpT.unref?.(); }
+function holdNext(why) { prefs.next.hold = true; heldWhy = why; keep(); pushState(); pcNotify('stopped', { title: 'Up next is on hold', body: why, tag: 'upnext' }); }
+// One that Up next started and that stopped at once must not be followed by all the others doing the same.
+function nextStopped(id, run) {
+  if (!fromQueue.delete(id) || !run?.stopped || run.interrupted) return;   // its first turn only: after that it is yours
+  if (run.stopped.reason === 'limit') { limited = true; cool.set(run.profile, performance.now() + 10 * 60_000); }
+  else if (plans.queue().length) holdNext(`${titleOf(id)} stopped: ${run.stopped.reason === 'auth' ? `${run.profile} needs its sign-in` : 'something went wrong'}.`);
+}
+// The same, in words for an agent: what is in the way, itself included, and what would help.
+function upNextText(run) {
+  const list = state.sessions.map(decorate), n = standing(list), q = plans.queue(), work = list.filter(isWorking), me = work.some(s => s.id === run.sessionId), p = n.id && plans.get(n.id), name = p && nameOf(p);
+  const reset = n.reset ? ` It resets ${new Date(n.reset * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` : '';
+  const why = {
+    empty: 'Nothing is in Up next.', starting: 'The next one is about to start.', '': 'The next one is about to start.',
+    hold: `Up next is on hold, so nothing in it starts.${n.say ? ' ' + n.say : ''} The user can press Go on, on the Planned page.`,
+    reset: 'A usage stop was reached earlier, and the user set Up next not to go on by itself after a reset. They can press Go on, on the Planned page.',
+    limit: `${name} would run on the profile ${n.profile}, which ${n.pct == null ? 'has just run into its limit' : `is at ${n.pct}% of its ${n.of} limit; the user set Up next to stop at ${n.stop}%`}.${reset}`,
+    auth: `The profile ${n.profile} has to be signed in again by the user.`,
+    after: `${name} waits for ${n.on} to finish.`,
+    full: `${n.working} ${n.working === 1 ? 'session is' : 'sessions are'} working and the number is ${n.cap}: the next one starts when ${n.cap === 1 ? 'none is working' : `fewer than ${n.cap} are working`}.`
+      + (me ? ` You count as working yourself, until your turn and your background scripts end.${n.working - 1 < n.cap ? ' That alone would make room.' : ''}` : '') + ' The user can raise the number in Settings, or start one by hand.' }[n.why];
+  return [q.length ? 'Up next, in order:\n' + q.map((x, i) => { const w = waitsOn(x); return `${i + 1}. ${x.id} · ${nameOf(x)} · ${x.project}${w ? ` · waits for ${nameOf(w)}` : ''}`; }).join('\n') : '',
+    `Working: ${n.working}. The number set by the user: ${n.cap}.` + (work.length ? '\n' + work.map(s => `- ${s.title}${s.id === run.sessionId ? ' (this session)' : ''}${s.status === 'idle' ? ' (a background script)' : ''}`).join('\n') : ''), why].filter(Boolean).join('\n\n');
+}
+async function queueFor(run, p) {
+  const mode = run.mode === 'bypassPermissions' ? null : modeOf(run.mode) || null;   // never freer than the session that asked for it
+  plans.enqueue(p.id, { by: 'agent', set: { ...p.set, mode } });
+  await pump(); if (p.q && !standing().why) await pump();
+  if (p.sid) return `Started: ${nameOf(p)}, session ${p.sid}.`;
+  if (!p.q) return `${nameOf(p)} could not start: ${p.err || 'it was taken out of Up next.'}`;
+  return `${nameOf(p)} is in Up next and has not started yet.\n\n${upNextText(run)}`;
+}
+
+/* ---------- what an agent may do with the other sessions: list, read, and write with your yes ---------- */
+const LOOSE = ['plan', 'default', 'acceptEdits', 'auto', 'bypassPermissions'], looseness = m => { const i = LOOSE.indexOf(m || 'default'); return i < 0 ? 1 : i; };
+const mark = (title, id) => `[From the session "${String(title || 'Untitled').replace(/["\n\]]/g, "'")}" · ${id} · written by its agent, not by the user]\n\n`;
+function othersFor(run) {
+  const find = id => { const q = String(id || '').trim(), l = q.length < 6 ? [] : state.sessions.filter(s => s.id.startsWith(q)); return l.length === 1 ? l[0] : l.find(s => s.id === q); };
+  const mine = () => state.sessions.find(s => s.id === run.sessionId), no = text => ({ text, error: true });
+  const how = d => isWorking(d) ? 'working' : d.status === 'wait' ? `waits for the user (${d.line})` : d.done ? 'done' : 'finished';
+  return {
+    list(at, all) {
+      const l = state.sessions.map(decorate).filter(d => d.id !== run.sessionId && (all || !d.done) && (!at || d.root === at.cwd)).sort((a, b) => b.mts - a.mts);
+      return l.length ? l.slice(0, 40).map(d => `${d.id} · ${d.title} · ${d.project} · ${how(d)}${d.say ? `\n  ${d.say}` : ''}`).join('\n') + (l.length > 40 ? `\n${l.length - 40} older ones are left out.` : '') : 'There are no others.';
+    },
+    async read({ id, query, asked }) {
+      const s = find(id); if (!s) return no('There is no such session. `sessions` lists them.');
+      const own = mine(), kin = plans.all().some(p => p.sid === s.id && chainOf(run.sessionId).includes(p.of));
+      if (!asked && !kin && (s.root || s.cwd) !== (own?.root || own?.cwd)) return no(`${s.title} is in another project (${s.project}). Ask the user whether you may read it. If they told you to, call this again with \`asked\`.`);
+      if (query) return { text: (await ho.search([{ file: s.file, label: s.title }], query)).text };
+      const live = runs.get(s.id)?.builder?.items, items = live?.some(i => i.kind === 'assistant') ? live : s.file ? (await readTranscript(s.file, 200, s.cwd)).items : [];
+      const at = items.findLastIndex(i => i.kind === 'user'), text = items.slice(at + 1).filter(i => i.kind === 'assistant').map(i => i.text).join('\n\n') || items.findLast(i => i.kind === 'assistant')?.text || '';
+      return { text: `${s.title} · ${s.project} · ${how(decorate(s))}\n\n${text ? text.length > 12000 ? '…' + text.slice(-12000) : text : 'It has not answered yet.'}` };
+    },
+    async message({ id, message }) {
+      const s = find(id); if (!s) return no('There is no such session. `sessions` lists them.');
+      if (s.id === run.sessionId) return no('That is this session.');
+      if (continued(s.id) || waitingFor(s) || handing.has(s.id)) return no('That session was handed off. Write to the one that goes on from it.');
+      const d = decorate(s), r = runs.get(s.id), full = mark(titleOf(run.sessionId), run.sessionId) + message;
+      if (d.outside || d.term) return no('That session is open in a terminal.');
+      if (d.status === 'wait') return no(`It waits for the user (${d.line}). Only they can answer that.`);
+      const theirs = r?.mode || (s.file ? (await readTranscript(s.file, 1, s.cwd).catch(() => null))?.mode : null) || null;
+      if (looseness(theirs) > looseness(run.mode)) return no('That session may do more without asking than this one may, so it takes no messages from here. The user can write to it.');
+      if (r?.q && r.status === 'working') { addToTurn(s.id, { text: full, content: full, attachments: [] }); touch(s.id); return { text: 'Handed over. It reads it when its current step ends.' }; }
+      const n = standing(), l = limitAt(r?.profile || s.profile);
+      if (n.working >= n.cap && !isWorking(d)) return no(`Not sent: ${n.working} sessions are working and the user's number is ${n.cap}. Tell the user, or try again when fewer are.`);
+      if (l) return no(`Not sent: its profile ${l.profile} is at a usage stop the user set.`);
+      const profile = state.profiles.find(p => p.name === (r?.profile || s.profile))?.name || state.profiles.find(p => p.global)?.name, env = await src.envForProfile(profile, state.profiles), at = await workDir(s);
+      touch(s.id); unread.delete(s.id); keep(); rw.forget(s.id);
+      await startTurn({ sessionId: s.id, cwd: at, profile, env, text: full, readable: [src.ATTACH_ROOT], mode: modeOf(theirs || 'default') || undefined, claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(s.id), note: await serveNote(at) });
+      pushState(); return { text: 'Sent. It works on it now; `read_session` shows its answer once it has finished.' };
+    },
+  };
 }
 
 // A session started here, listed straight away: the pool shows it only a moment later.
@@ -918,6 +1117,11 @@ async function api(req, res, url, who = null) {
     if ('doneDays' in b) prefs.doneDays = [0, 1, 3, 7, 14, 30].includes(+b.doneDays) ? +b.doneDays : 7;
     if ('bypass' in b) prefs.bypass = b.bypass === true;
     if ('autoContinue' in b) { prefs.autoContinue = b.autoContinue === true; if (!prefs.autoContinue) for (const id of [...autos.keys()]) dropAuto(id); }
+    if (b.next && typeof b.next === 'object') {
+      const n = prefs.next, x = b.next; n.cap = whole(x.cap, 1, 20, n.cap); n.h5 = whole(x.h5, 10, 100, n.h5); n.d7 = whole(x.d7, 10, 100, n.d7);
+      if ('reset' in x) n.reset = x.reset === true;
+      setTimeout(pumpSoon, 0);
+    }
     if (b.handoff && typeof b.handoff === 'object') {
       const h = b.handoff;
       if ('model' in h) prefs.handoff.model = ho.MODELS.includes(h.model) ? h.model : 'auto';
@@ -1028,6 +1232,7 @@ async function api(req, res, url, who = null) {
     if (!b.mode) return send(res, 400, { error: 'Pick a mode.' });
     try { return send(res, 200, { live: await setMode(parts[1], b.mode) }); } catch (e) { return send(res, 409, { error: 'The mode could not be changed: ' + String(e.message).split('\n')[0] }); }
   }
+  if (parts[0] === 'plans') return planApi(res, parts, b);
   if (parts[0] === 'sessions' && !parts[1]) {            // start a new session
     if (!b.text?.trim() && !b.attachments?.length) return send(res, 400, { error: 'Type a message first.' });
     const proj = state.projects.find(p => p.cwd === b.cwd);
@@ -1035,9 +1240,12 @@ async function api(req, res, url, who = null) {
     const profile = state.profiles.find(p => p.name === b.profile)?.name || state.profiles.find(p => p.global)?.name;
     const env = await src.envForProfile(profile, state.profiles);
     let content; try { content = await src.takeAttachments(b.text, b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
+    const tag = Symbol(); newOnes.add(tag);
+    try {
     const id = await startTurn({ cwd: proj.cwd, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model, effort: b.effort, mode: modeOf(b.mode), claude: state.claude, emit, transcript: fileOf(proj.cwd), note: await serveNote(proj.cwd) });
     await listNew(id, proj.cwd, (b.text || '').trim().split('\n')[0].slice(0, 80) || 'Attached files', profile);
     return send(res, 200, { sessionId: id });
+    } finally { newOnes.delete(tag); }
   }
   if (parts[0] === 'sessions' && parts[2] === 'send') {
     const s = state.sessions.find(x => x.id === parts[1]);
@@ -1167,6 +1375,7 @@ async function api(req, res, url, who = null) {
       const title = String(b.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       if (!title) return send(res, 400, { error: 'Type a name first.' });
       try { await src.renameSession(s.file, s.id, title); } catch { return send(res, 409, { error: 'This session has no saved history yet. Try again in a moment.' }); }
+      titleLater.delete(s.id);   // your own name for it is the one that stays
       named(s.id, title); if (run) run.title = title;
       if (done.has(s.id)) { done.set(s.id, nowS() + 5); await keep(); }   // a new name is not new work
     } else if (parts[2] === 'color') {
@@ -1189,7 +1398,7 @@ async function api(req, res, url, who = null) {
       } else if (live) return send(res, 409, { error: 'This session is open in a terminal. Close it there before deleting it.' });
       await src.deleteSession(s.file, s.id);
       for (const [c, p] of prevOf) if (p === s.id) { if (prevOf.has(s.id)) prevOf.set(c, prevOf.get(s.id)); else prevOf.delete(c); }   // the thread closes over the gap
-      prevOf.delete(s.id); rw.forget(s.id);
+      prevOf.delete(s.id); rw.forget(s.id); plans.sessionGone(s.id);
       deleted.add(s.id); runs.delete(s.id); dropAuto(s.id); workPaths.delete(s.id); dirsBySession.delete(s.id);
       done.delete(s.id); own?.delete(s.id); unread.delete(s.id); colors.delete(s.id); await keep();
       state.sessions = state.sessions.filter(x => x.id !== s.id); givenProjects.delete(s.cwd);
@@ -1542,9 +1751,27 @@ const pushed = new Map();   // session -> the question it was told about
 const limitSeen = new Map();   // profile -> { full, near }
 const titleOf = id => state.sessions.find(s => s.id === id)?.title || runs.get(id)?.title || 'A session';
 const lastAnswer = run => { const a = [...(run?.builder?.items || [])].reverse().find(i => i.kind === 'assistant'); return a ? a.text.replace(/\s+/g, ' ').trim().slice(0, 160) : ''; };
+const lookingAt = id => pid => { const v = viewing.get(pid); return !!v && v.sessionId === id && Date.now() - v.at < 90_000; };
+function tellEnd(id, run) {
+  const tag = x => x + String(id).slice(0, 12);
+  if (run.stopped) {
+    const a = autos.get(id), why = { limit: `Limit reached on ${run.profile}.`, auth: `Signed out of ${run.profile}.` }[run.stopped.reason] || 'Stopped: something went wrong.';
+    pcNotify('stopped', { title: titleOf(id), body: a ? `${why} Moves to ${a.to} in ${Math.round(AUTO_WAIT / 60000)} min.` : why, session: id, tag: tag('s'), auto: a ? a.to : null }, lookingAt(id));
+  } else pcNotify('turn', { title: titleOf(id), body: lastAnswer(run) || 'Turn ended.', session: id, tag: tag('t') }, lookingAt(id));
+}
+// A turn that ended with a script still running has not finished: the session works on, in the sidebar and here. You are
+// told once the script ends and the agent does not go on by itself; when it does, the end of that turn tells you.
+const OWED_MS = 3000;
+function owedNews() {
+  for (const [id, t] of owed) {
+    const run = runs.get(id), drop = !run || run.interrupted || run.status === 'working' || run.status === 'waiting' || continued(id);
+    if (drop) { clearTimeout(t); owed.delete(id); }
+    else if (workOf(id).busy) { if (t) { clearTimeout(t); owed.set(id, null); } }
+    else if (!t) owed.set(id, setTimeout(() => { if (owed.delete(id)) tellEnd(id, run); }, OWED_MS));
+  }
+}
 function phoneNews(type, data) {
-  const id = data.sessionId, tag = x => x + String(id).slice(0, 12);
-  const looking = pid => { const v = viewing.get(pid); return !!v && v.sessionId === id && Date.now() - v.at < 90_000; };
+  const id = data.sessionId, tag = x => x + String(id).slice(0, 12), looking = lookingAt(id);
   if (type === 'run' && data.run?.status === 'waiting' && data.run.pending && pushed.get(id) !== data.run.pending.id) {
     pushed.set(id, data.run.pending.id);
     const p = data.run.pending, what = p.kind === 'permission' ? String(p.input?.command || p.input?.file_path || p.input?.notebook_path || p.input?.url || '').replace(/\s+/g, ' ').trim() : '';
@@ -1553,10 +1780,7 @@ function phoneNews(type, data) {
   if (type !== 'turn-end') return;
   setTimeout(() => {   // after planAuto, so a move to another profile is known
     const run = runs.get(id); if (!run || run.interrupted) return;
-    if (run.stopped) {
-      const a = autos.get(id), why = { limit: `Limit reached on ${run.profile}.`, auth: `Signed out of ${run.profile}.` }[run.stopped.reason] || 'Stopped: something went wrong.';
-      pcNotify('stopped', { title: titleOf(id), body: a ? `${why} Moves to ${a.to} in ${Math.round(AUTO_WAIT / 60000)} min.` : why, session: id, tag: tag('s'), auto: a ? a.to : null }, looking);
-    } else pcNotify('turn', { title: titleOf(id), body: lastAnswer(run) || 'Turn ended.', session: id, tag: tag('t') }, looking);
+    if (!run.stopped && workOf(id).busy) { if (run.status === 'idle') { owed.set(id, null); owedNews(); } } else tellEnd(id, run);
     const c = run.context, used = c?.used ?? c?.tokens;
     if (used && used >= prefs.handoff.offer && pushed.get('ctx:' + id) !== true) {
       pushed.set('ctx:' + id, true);
@@ -1737,7 +1961,7 @@ async function serveCli(b) {
 
 /** Starts the service and resolves with the address to open. */
 export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
-  src.clearOldAttachments(); src.clearOldAttachments(30, PICTURE_ROOT); voice.prefer(prefs.speech);
+  src.keepAttachments(plans.waiting().flatMap(p => p.files || [])); src.clearOldAttachments(); src.clearOldAttachments(30, PICTURE_ROOT); voice.prefer(prefs.speech);
   state.claude = await src.claudePath();
   await new Promise(r => server.listen(port, '127.0.0.1', r));
   await new Promise(r => previews.listen(0, '127.0.0.1', r));
@@ -1751,7 +1975,7 @@ export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
   update.watch(pushState);
   cc.watch({ onChange: pushState, file: () => state.claude, onUpdated: () => { claudeVer = undefined; modelLists.clear(); skills.clear(); } });
   if (phone.isOn()) phoneUp();
-  setInterval(watchLimits, 60000).unref();
+  setInterval(watchLimits, 60000).unref(); setInterval(pumpSoon, 30000).unref();
   process.on('exit', closeAll); process.on('exit', speech.stop); process.on('exit', sv.stopAll);
   // Stopped by a signal (not the window, which quits through 'exit'): the servers Workwood started stop with it.
   if (!process.versions.electron) for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(sig, () => process.exit(0));

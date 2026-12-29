@@ -1,0 +1,159 @@
+// Planned sessions and the sidebar's inbox (design/round143.html).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { makePlans, planTools, treeName } from '../service/plans.mjs';
+import { sb, svc, page, until, state, session, idle, newSession, listed, test, ui } from './harness.mjs';
+
+const plan = async (o = {}) => { const r = await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Do the thing', ...o }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+const kept = () => JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'plans.json'), 'utf8'));
+const planned = async id => (await state()).plans.find(p => p.id === id);
+const clear = async () => { for (const p of (await state()).plans) if (!p.sid) await svc.call(`plans/${p.id}/remove`, {}); };
+
+test('plans: the list, what waits for what, and what goes when a session goes', () => {
+  let saved = 0; const P = makePlans(null, () => { saved++; });
+  const [a, b] = P.add([{ title: 'First', msg: 'one', cwd: '/x', project: 'x', of: 's1', from: 'Parent' }, { title: 'Second', msg: 'two', cwd: '/x', project: 'x', after: 'first', when: 'later' }]);
+  assert.match(a.id, /^plan-[0-9a-f]{8}$/); assert.equal(b.after, a.id); assert.equal(a.when, 'soon'); assert.equal(b.when, 'later'); assert.equal(saved, 1);
+  assert.equal(P.change(b.id, { after: b.id }).after, null);            // not after itself
+  P.change(b.id, { after: a.id }); P.started(a.id, 's2');
+  assert.deepEqual(P.originOf('s2'), { of: 's1', from: 'Parent' }); assert.equal(P.originOf('s1'), null);
+  assert.equal(P.change(a.id, { title: 'no' }), null); assert.equal(P.remove(a.id), false);   // started: it is a session now
+  P.sessionGone('s1'); assert.deepEqual(P.originOf('s2'), { of: null, from: 'Parent' });
+  P.sessionGone('s2'); assert.deepEqual(P.all().map(p => p.id), [b.id]);
+  assert.throws(() => P.add(Array.from({ length: 200 }, () => ({ msg: 'x', cwd: '/x', project: 'x' }))), /already 1 planned/);
+  assert.deepEqual(['gift wrap', '../../etc', '-rf', 'a..b', ' '].map(treeName), ['gift-wrap', 'etc', 'rf', 'a.b', null]);
+});
+
+test('plans: the agent\'s tools write, read and sort plans, and none starts or removes one', async () => {
+  const P = makePlans([], () => {}), tools = planTools(P, { me: () => ({ id: 's1', title: 'Parent' }), here: () => ({ cwd: '/a', name: 'alpha' }), find: n => n === 'beta' ? { cwd: '/b', name: 'beta' } : null });
+  assert.deepEqual(tools.map(t => t.name), ['plan_sessions', 'planned_sessions', 'change_plan', 'queue_planned', 'up_next', 'sessions', 'read_session', 'message_session']);
+  const call = async (n, a = {}) => { const r = await tools.find(t => t.name === n).handler(a, {}); return (r.isError ? 'ERR ' : '') + r.content[0].text; };
+  assert.equal(await call('planned_sessions'), 'Nothing is planned.');
+  assert.match(await call('plan_sessions', { sessions: [{ title: 'A', message: 'a' }, { title: 'B', message: 'b', project: 'nowhere' }] }), /^ERR There is no project "nowhere".*Nothing was planned/);
+  assert.equal(P.all().length, 0);                                       // all or nothing
+  const said = await call('plan_sessions', { sessions: [{ title: 'A', message: 'do a' }, { title: 'B', message: 'do b', project: 'beta', after: 'A' }] });
+  const [a, b] = P.all(); assert.ok(said.includes(`${a.id} · A · alpha · soon`) && said.includes(`${b.id} · B · beta · soon · after ${a.id}`), said);
+  assert.match(await call('change_plan', { id: a.id, when: 'later', why: 'can wait' }), /Changed\.[^]*later/); assert.equal(P.get(a.id).msg, 'do a');
+  assert.match(await call('planned_sessions'), /Why: can wait\n {2}do a/);
+  P.started(a.id, 's9'); assert.match(await call('change_plan', { id: a.id, title: 'x' }), /^ERR/);
+});
+
+test('plans: made, changed, kept in a file, started once under its own name, and removed', async () => {
+  assert.equal((await svc.call('plans', { cwd: '/nowhere', msg: 'x' })).status, 400);
+  const p = await plan({ title: 'Gift wrapping', msg: 'Echo this back' });
+  await svc.call('plans/' + p.id, { msg: 'Echo it twice', when: 'later' });
+  await until(() => kept().find(x => x.id === p.id)?.msg === 'Echo it twice', 'the file'); assert.equal((await planned(p.id)).when, 'later');
+  const [r, again] = await Promise.all([svc.call(`plans/${p.id}/start`, {}), svc.call(`plans/${p.id}/start`, {})]);
+  assert.deepEqual([r.status, again.status].sort(), [200, 409]);         // two presses, one session
+  const id = r.body.sessionId || again.body.sessionId, s = await idle(id);
+  assert.equal(s.items.find(i => i.kind === 'user').text, 'Echo it twice');
+  await until(async () => (await listed(id))?.title === 'Gift wrapping', 'its name');
+  assert.equal((await planned(p.id)).sid, id); assert.equal((await svc.call(`plans/${p.id}/remove`, {})).status, 409);
+  const q = await plan(); assert.equal((await svc.call(`plans/${q.id}/remove`, {})).status, 200); assert.equal((await svc.call(`plans/${q.id}/start`, {})).status, 404);
+  const e = await plan({ msg: '' }); assert.equal((await svc.call(`plans/${e.id}/start`, {})).status, 400); assert.ok(!(await planned(e.id)).sid); await clear();
+});
+
+test('plans: an agent plans with the real tool; one with a worktree starts in it, and one that cannot be made says so and stays planned', async () => {
+  const from = await newSession('PLANS for the launch'), s = await idle(from);
+  const ids = s.items.find(i => i.kind === 'plans')?.ids; assert.equal(ids?.length, 2, JSON.stringify(s.items));
+  const [gift, banner] = await Promise.all(ids.map(planned));
+  assert.deepEqual([gift.of, gift.project, gift.tree, gift.why, banner.project, banner.when, banner.after], [from, 'alpha', 'gift-wrap', 'Asked for twice', 'beta', 'later', gift.id]);
+  const bad = await svc.call(`plans/${gift.id}/start`, {});               // alpha is no git repository
+  assert.equal(bad.status, 409); assert.match(bad.body.error, /worktree gift-wrap could not be made/); assert.ok(!(await planned(gift.id)).sid);
+  const t = await plan({ cwd: sb.projects.beta, title: 'In a tree', msg: 'work apart' });
+  fs.appendFileSync(path.join(sb.projects.beta, '.git', 'info', 'exclude'), '.claude/\n');
+  await svc.call('plans/' + t.id, { tree: 'apart' });
+  const r = await svc.call(`plans/${t.id}/start`, {}); assert.equal(r.status, 200, JSON.stringify(r.body)); await idle(r.body.sessionId);
+  const dir = path.join(sb.projects.beta, '.claude', 'worktrees', 'apart');
+  assert.equal((await session(r.body.sessionId)).cwd ?? (await listed(r.body.sessionId)).cwd, dir);
+  assert.match(execFileSync('git', ['-C', dir, 'branch', '--show-current']).toString(), /^apart$/m);
+  await clear();
+});
+
+ui('window: a plan opens with its message in the box, keeps what you change, and Start sends it', async () => {
+  const p = await plan({ title: 'Launch page', msg: 'Write the page' });
+  await page.waitForSelector('#list [data-sec="plan"]'); assert.equal(await page.locator('[data-plan]').count(), 0);   // one line until opened
+  await page.click('[data-sec="plan"]'); await page.click(`[data-plan="${p.id}"]`);
+  await page.waitForSelector('.plhd:has-text("Planned")'); assert.equal(await page.inputValue('#input'), 'Write the page');
+  assert.equal(await page.locator('#title').innerText(), 'Launch page');
+  await page.fill('#input', 'Write the page twice'); await until(async () => (await planned(p.id)).msg === 'Write the page twice', 'the change');
+  await page.click('.plhd [data-plwhen="later"]'); await until(async () => (await planned(p.id)).when === 'later', 'later');
+  await page.click('#newSess'); assert.equal(await page.inputValue('#input'), '');            // the plan's words are its own
+  await page.click(`[data-plan="${p.id}"]`); assert.equal(await page.inputValue('#input'), 'Write the page twice');
+  await page.fill('#input', 'Write the page three times'); await page.press('#input', 'Enter'); await page.waitForSelector('.plhd .svd:text-is("Saved")');   // Enter keeps it and starts nothing
+  assert.deepEqual(await planned(p.id).then(x => [x.msg, x.sid]), ['Write the page three times', undefined]); await page.fill('#input', 'Write the page twice');
+  await page.click('#send'); await page.waitForSelector('.ai:has-text("Echo: Write the page twice")');
+  await page.waitForFunction(() => document.querySelector('#title').innerText === 'Launch page');
+  await page.waitForFunction(() => !document.querySelector('[data-sec="plan"]')); assert.equal(await page.inputValue('#input'), '');
+});
+
+ui('window: what an answer planned stands under it, starts from there, and the session says where it came from', async () => {
+  const from = await newSession('PLANS under the answer'); await idle(from);
+  await page.waitForSelector(`.sess[data-id="${from}"]`); await page.click(`.sess[data-id="${from}"]`);
+  await page.waitForSelector('.plb .plr >> nth=1'); assert.equal(await page.locator('.plb .plr').count(), 2);
+  await page.click('.plb .plr:has-text("Gift wrapping") [data-plgo]');
+  await page.waitForSelector('#oops:has-text("could not be made")');
+  await page.click('.plb .plr:has-text("Launch banner") [data-plgo]'); await page.waitForSelector('.plb button.plr:has-text("Launch banner")');
+  const kid = (await state()).plans.find(p => p.sid && p.of === from).sid; await idle(kid);
+  await page.click('.plb button.plr:has-text("Launch banner")'); await page.waitForSelector(`.orig [data-gose="${from}"]`);
+  await page.waitForTimeout(1300); assert.match(await page.locator('.orig').innerText(), /From PLANS under the answer/);   // no clock writes over it
+  await page.click('.orig [data-gose]'); await page.waitForFunction(id => V.sel === id, from); await clear();
+});
+
+ui('window: the Planned page lists every project\'s plans by soon and later; one is removed from its own page', async () => {
+  const a = await plan({ title: 'Soon one' }), b = await plan({ title: 'Later one', cwd: sb.projects.beta, when: 'later' });
+  await page.waitForSelector(`[data-plan="${b.id}"]`); await page.click('[data-plans]'); await page.waitForSelector('#plpg:not([hidden])');
+  assert.deepEqual(await page.locator('#plpg h2').allInnerTexts(), ['Soon', 'Later']);
+  await page.click(`#plpg [data-plopen="${b.id}"]`); await page.waitForSelector('.plhd'); await page.click('[data-plrm]');
+  await until(async () => !(await planned(b.id)), 'it to go'); await page.waitForSelector('.plhd', { state: 'hidden' });
+  await page.evaluate(() => plansOpen()); await page.click('#plpg [data-plnew]'); await page.waitForSelector('#send[data-k=soon]'); assert.equal(await page.inputValue('#input'), '');
+  assert.equal((await state()).plans.filter(p => !p.sid).length, 1);                                    // nothing is made until it is saved
+  await page.click('#sWhen [data-when=later]'); await page.fill('#input', 'Written for later'); await page.press('#input', 'Enter');
+  await page.waitForSelector('#plpg section:has(h2:text-is("Later")) .plr:has-text("Written for later")'); const l = (await state()).plans.find(p => p.msg === 'Written for later');
+  assert.ok(!l.sid && l.when === 'later' && l.set.profile); assert.ok(a); await clear();
+});
+
+ui('window: a session with a script running in the background still works, not finished; Projects fold and stay folded', async () => {
+  const id = await newSession('start BACKGROUND work'); await until(async () => (await listed(id))?.busy, 'the background work');
+  await page.evaluate(() => { V.fold.work = false; renderList(); });
+  await page.waitForSelector(`.sess:not(.quiet)[data-id="${id}"] .l2:has-text("still running")`);
+  assert.equal(await page.evaluate(id => fins().some(s => s.id === id), id), false);
+  await page.click('[data-sec="proj"]'); await page.waitForFunction(() => !document.querySelector('#list [data-grp]'));
+  await page.reload(); await page.waitForSelector('[data-sec="proj"][aria-expanded="false"]'); assert.equal(await page.locator('#list [data-grp]').count(), 0);
+  await page.click('[data-sec="proj"]'); await page.waitForSelector('#list [data-grp]');
+});
+
+ui('window: the list moving under a resting pointer opens no card, and does not take a pressed project heading away', async () => {
+  const id = await newSession('rest on this one'); await idle(id); const row = `.sess[data-id="${id}"]`; await page.waitForSelector(row);
+  await page.click('#newSess'); const card = () => page.locator('#scard').isVisible();
+  const box = await page.locator(row).last().boundingBox(), y = box.y + box.height / 2;
+  await page.mouse.move(700, 300); await page.evaluate(() => { $('list').style.visibility = 'hidden'; }); await page.mouse.move(box.x + 60, y);
+  await page.evaluate(() => { $('list').style.visibility = ''; }); await page.waitForTimeout(800); assert.equal(await card(), false);   // it came to the pointer
+  await page.mouse.move(box.x + 64, y); await page.waitForSelector('#scard:visible');                                                   // the pointer came to it
+  await page.mouse.move(700, 300); await page.waitForSelector('#scard', { state: 'hidden' });
+  await page.mouse.move(box.x + 60, y); await page.evaluate(() => { const l = $('list'); l.innerHTML = l.innerHTML; });                 // drawn anew as it got there
+  await page.waitForSelector('#scard:visible'); await page.mouse.move(700, 300); await page.waitForSelector('#scard', { state: 'hidden' });
+  const head = await page.locator('#list .grp[data-grp]').first().boundingBox(); await page.mouse.move(head.x + 60, head.y + 12); await page.mouse.down();
+  assert.equal(await page.evaluate(() => { const l = $('list'), was = l.innerHTML; A.sessions.forEach(s => { s.unread = !s.unread; }); renderList(); return was === l.innerHTML; }), true);
+  await page.mouse.move(700, 300); await page.mouse.up(); await page.waitForFunction(() => !V.holdP && fins().every(s => document.querySelector(`#list .sess:not(.quiet)[data-id="${s.id}"]`)));
+});
+
+ui('window: the arrow beside Send sets what the button does, also with an empty box; what is chosen for an opened plan stays with it', async () => {
+  await svc.call('plans/hold', { on: true }); const pick = async (text, k) => { await page.click('#newSess'); await page.waitForSelector('#send[data-k=up]'); assert.equal(await page.locator('#sWhen').isVisible(), false); await page.click('#bMoreS'); await page.click(`#mSend [data-sw="${k === 'next' ? k : 'plan'}"]`); if (k === 'later') await page.click('#sWhen [data-when=later]'); await page.waitForSelector(`#send[data-k="${k}"]`); await page.fill('#input', text); assert.ok(!(await state()).plans.some(p => p.msg === text)); await page.press('#input', 'Enter'); await page.waitForSelector(`#plpg .plr:has-text("${text}")`); return (await state()).plans.find(p => p.msg === text); };
+  try {
+    const a = await pick('Soon from the arrow', 'soon'), b = await pick('Later from the arrow', 'later'), c = await pick('Next from the arrow', 'next');
+    assert.deepEqual([a.when, !!a.q, b.when, !!c.q, a.sid, c.sid], ['soon', false, 'later', true, undefined, undefined]);
+    await page.click('#newSess'); assert.equal(await page.inputValue('#input'), ''); assert.equal(await page.getAttribute('#send', 'data-k'), 'up');
+    // begun as a plan, then started at once
+    await page.evaluate(() => planNew()); await page.waitForSelector('#send[data-k=soon]'); await page.fill('#input', 'Rather start this'); await page.click('#bMoreS'); await page.click('#mSend [data-sw=go]'); await page.waitForSelector('#send[data-k=up]'); assert.equal(await page.inputValue('#input'), 'Rather start this');
+    await page.click('#send'); await page.locator('[data-boxgo]').click({ timeout: 700 }).catch(() => {}); await page.waitForSelector('.ai:has-text("Echo: Rather start this")'); assert.ok(!(await state()).plans.some(p => p.msg === 'Rather start this'));
+    await page.evaluate(id => openPlan(id), a.id); await page.waitForSelector('.plhd'); assert.equal(await page.locator('#bMoreS').isVisible(), false);
+    await page.evaluate(() => { choose('mode', 'plan'); renderComposer(); }); await until(async () => (await planned(a.id)).set?.mode === 'plan', 'the mode to stay with it');
+    await page.click('#newSess'); await page.evaluate(id => openPlan(id), a.id); assert.equal(await page.evaluate(() => shownMode()), 'plan');
+    await page.click('.plhd [data-plboxq]'); await until(async () => (await planned(a.id)).q, 'it to be in Up next'); await page.waitForSelector('.plhd b:text-is("Up next")');
+    // the name opens the page, the arrow the list
+    await page.click('#list .secn[data-plans]'); await page.waitForSelector('#plpg:not([hidden])'); const open = () => page.locator('#list [data-plan]').count(), was = await open();
+    await page.click('#list [data-sec="plan"]'); assert.notEqual(!!was, !!await open());
+  } finally { await clear(); await svc.call('plans/hold', { on: false }); await page.click('#newSess'); await page.evaluate(() => { delete V.pick.new; }); }
+});

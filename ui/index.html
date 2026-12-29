@@ -15,15 +15,13 @@
   <div id="rzTag" hidden></div>
   <aside class="side">
     <div class="rsz" id="rszS"></div>
-    <div class="side-head"><span class="st">Sessions</span><div class="hsw"><button class="navb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="navb" id="wallBtn"><i data-i="panes"></i><span>Wall</span></button></div><span class="gap"></span><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
+    <div class="side-head"><span class="st">Sessions</span><div class="hsw"><button class="navb" id="newBtn"><i data-i="home"></i><span>Home</span></button><button class="navb" id="wallBtn"><i data-i="panes"></i><span>Wall</span></button></div><span class="gap"></span><button class="ib" id="bFind" data-tip="Search" data-tip-k="Ctrl K" aria-label="Search" data-i="search"></button><button class="ib" id="bSide" data-tip="Compact sidebar" data-tip-k="B" data-i="panel"></button></div>
     <div class="newrow"><button class="newb nsb" id="newSess"><i data-i="plus"></i><span>New session</span><kbd>Ctrl N</kbd></button></div>
-    <button class="newb srvb" id="bFind"><i data-i="search"></i><span>Search</span><kbd>Ctrl K</kbd></button>
-    <button class="newb srvb" id="bServers" hidden><i data-i="server"></i><span>Servers</span><small id="srvN"></small></button>
     <div class="prog" id="prog"></div>
     <div class="list" id="list"></div>
     <div class="upd" id="ccupd" hidden></div>
     <div class="upd" id="upd" hidden></div>
-    <div class="side-foot"><button class="flim" id="fLim" hidden></button><button class="pcb" id="pcb" hidden></button><div class="pop pcpop" id="pcpop" hidden></div><button class="ib" id="bGear" data-tip="Settings" data-i="cog"></button></div>
+    <div class="side-foot"><button class="flim" id="fLim" hidden></button><button class="pcb" id="pcb" hidden></button><div class="pop pcpop" id="pcpop" hidden></div><button class="ib" id="bServers" aria-label="Servers" hidden><i data-i="server"></i><small id="srvN"></small></button><button class="ib" id="bGear" data-tip="Settings" data-i="cog"></button></div>
   </aside>
 
   <section class="main" id="main">
@@ -53,6 +51,7 @@
       <div class="sv-scr"><div class="sv-wrap"></div></div>
       <aside class="sv-sheet tks" id="svP" aria-label="Server" hidden></aside>
     </section>
+    <section class="srvpg plpg" id="plpg" tabindex="-1" hidden><div class="sv-scr"><div class="sv-wrap"></div></div></section>
     <section class="srvpg gmpg" id="gmpg" tabindex="-1" hidden><div class="sv-scr"><div class="sv-wrap"></div></div></section>
     <div class="split" id="split">
       <section class="conv" id="conv">
@@ -73,6 +72,7 @@
           <div class="hdeck" id="hdeck" hidden></div>
           <div class="hstrip" id="hstrip" hidden></div>
           <div class="box" id="box">
+            <div class="upwarn" id="upWarn" role="status" hidden></div>
             <div class="inl" id="slash" hidden></div>
             <div class="atts" id="atts" hidden></div>
             <textarea id="input" rows="1" placeholder="Message the agent…"></textarea>
@@ -83,9 +83,9 @@
                 <div class="pop" id="mProject" hidden></div>
               </span>
               <span class="gap"></span>
-              <span class="voice" id="voice" hidden><button class="ib" id="vCancel" data-tip="Discard this dictation" data-tip-k="Esc" data-i="x"></button><span class="wave" id="wave"></span><span id="vtime">0:00</span></span>
+              <span class="seg2" id="sWhen" role="group" aria-label="When" hidden><button data-when="soon">Soon</button><button data-when="later">Later</button></span><span class="voice" id="voice" hidden><button class="ib" id="vCancel" data-tip="Discard this dictation" data-tip-k="Esc" data-i="x"></button><span class="wave" id="wave"></span><span id="vtime">0:00</span></span>
               <button class="ib" id="mic" data-tip="Dictate" data-tip-d="Click to start and stop, or hold while you speak." data-tip-k="Ctrl Shift Space" data-i="mic"></button>
-              <button class="send" id="send" data-tip="Send" data-tip-k="Enter" data-i="up"></button>
+              <button class="send" id="send" data-tip="Send" data-tip-k="Enter" data-i="up"></button><span class="slot smo" id="sMore" hidden><button class="sendmore" id="bMoreS" data-tip="Start it, or plan it" aria-label="Choose what the button does" data-i="chev-d"></button><div class="pop" id="mSend" hidden></div></span>
             </div>
           </div>
           <div class="support"><span class="slot" id="sProfile"><button class="pick" id="pProfile"></button><div class="pop" id="mProfile" hidden></div></span><span class="lim" id="lim"></span><span class="lcost" id="lcost" data-tip="The last turn" data-tip-d="Its share of the 5-hour limit. With two sessions on one profile, it counts both." hidden></span><span class="gap"></span><span class="limnote" id="limNote" data-tip-full></span><span class="mfrom" id="mFrom" hidden></span><span class="slot"><button class="pick mode" id="pMode"></button><div class="pop sm r" id="mMode" hidden></div></span><span class="slot"><button class="pick" id="pModel" data-tip="Model and effort for your next message"></button><div class="pop sm r" id="mModel" hidden></div></span><span class="cwarm" id="cWarm" hidden></span><span class="slot" id="sCtx"><button class="ctx" id="pCtx"></button><div class="pop sm r" id="mCtx" hidden></div></span></div>

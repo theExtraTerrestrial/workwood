@@ -29,12 +29,20 @@ export function describeTool(name, input = {}) {
     case 'TodoWrite': return { group: 'todo', verb: 'Updating its task list', what: '' };
     // Workwood's own tool for a session that continues others: the earlier sessions searched word for word
     case 'mcp__workwood__recall': return { group: 'recall', verb: 'Looking back', what: clip(input.query, 60) };
+    case 'mcp__workwood__plan_sessions': return { group: 'plans', verb: 'Planning', what: Array.isArray(input.sessions) ? input.sessions.length === 1 ? '1 session' : `${input.sessions.length} sessions` : '' };
+    case 'mcp__workwood__planned_sessions': return { group: 'plans', verb: 'Looking at', what: 'what is planned' };
+    case 'mcp__workwood__queue_planned': return { group: 'plans', verb: 'Putting', what: 'a planned session in Up next' };
+    case 'mcp__workwood__up_next': return { group: 'plans', verb: 'Looking at', what: 'Up next' };
+    case 'mcp__workwood__sessions': return { group: 'plans', verb: 'Looking at', what: 'the other sessions' };
+    case 'mcp__workwood__read_session': return { group: 'plans', verb: 'Reading', what: 'another session' };
+    case 'mcp__workwood__message_session': return { group: 'plans', verb: 'Writing to', what: 'another session' };
+    case 'mcp__workwood__change_plan': return { group: 'plans', verb: 'Changing', what: 'a planned session' };
     default: return { group: 'other', verb: 'Using ' + name.replace(/^mcp__/, '').replace(/__/g, ' · '), what: '' };
   }
 }
 
 // What a finished step is called, e.g. 'Ran' for 'Running'.
-const PAST = { Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
+const PAST = { Putting: 'Put', 'Writing to': 'Wrote to', Planning: 'Planned', 'Looking at': 'Looked at', Changing: 'Changed', Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
   Watching: 'Watched', 'Looking back': 'Looked back', 'Stopping a background task': 'Stopped a background task', 'Checking background output': 'Checked background output' };
 const REPORT_CHARS = 1200, ASK_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
 // What an agent said back, without the bookkeeping Claude Code appends for the main agent.
@@ -185,11 +193,14 @@ function keepPicture(part) {
   return { id };
 }
 
+// A message another session's agent wrote (message_session in plans.mjs), as the service marks it.
+export const FROM = /^\[From the session "([^"\n]*)" · ([\w-]+) · written by its agent, not by the user\]\n+/;
 export class Builder {
   constructor(seq = 0, cwd = null, { keepOutput = false } = {}) {
     this.items = []; this.context = null; this.lastTool = null; this.seq = seq; this.fresh = new Map(); this.direct = new Set(); this.shows = new Map(); this.groups = []; this.cwd = cwd; this.named = [];
     this.cmdFrom = null;                        // when the turn's first command started
     this.steps = new Map();                     // tool_use id -> the step and the item it is drawn in
+    this.planned = [];                          // the sessions this turn planned, shown under it
     this.asks = new Map();                      // tool_use id -> the questions of a card, until it is answered
     this.subKeep = SUB_KEEP;
     this.output = keepOutput ? new Map() : null; // a live turn keeps whole outputs, for "Show all output"
@@ -233,6 +244,7 @@ export class Builder {
         if (extra.totalTokens) step.tokens = extra.totalTokens;
         if (extra.totalToolUseCount) step.count = extra.totalToolUseCount;
       }
+      if (step.group === 'plans' && step.verb === 'Planning' && step.state === 'ok') this.planned.push(...new Set(text.match(/\bplan-[0-9a-f]{8}\b(?= · )/g) || []));
       if (step.group === 'recall' && step.state === 'ok') { step.report = text.length > 2400 ? text.slice(0, 2399) + '…' : text; step.hits = +(/^(\d+) of \d+ match/.exec(text)?.[1] || 0); }
       if (step.state !== 'bg') step.end = at;
       if (step.group === 'run' && step.state !== 'no') this.changed(extra.bashEditDiff?.changedFiles, ts);
@@ -313,6 +325,7 @@ export class Builder {
     let mine = null;
     const say = (text, skill) => {
       const m = /(?:^|\n+)Attached files:\n((?:- .+\n?)+)$/.exec(text), it = { kind: 'user', text: m ? text.slice(0, m.index) : text, ts };
+      { const f = FROM.exec(it.text); if (f) { it.text = it.text.slice(f[0].length); it.from = { title: f[1], id: f[2] }; } }
       if (skill) it.skill = skill;
       if (uid) it.uid = uid;
       if (this.context?.used) it.ctx = this.context.used;
@@ -432,6 +445,7 @@ export class Builder {
    * Files that are gone are left out.
    */
   flushWork() {
+    const plans = this.planned.splice(0), made = plans.length ? (this.closeText(), [this.push({ kind: 'plans', ids: plans })]) : [];
     const files = [], shown = new Map();
     for (const { file, dirs, ts, spot } of this.shows.values()) {
       for (const d of path.isAbsolute(file) ? ['/'] : dirs) {
@@ -455,9 +469,9 @@ export class Builder {
       try { const st = fs.statSync(file); if (st.isFile() && st.mtimeMs >= n.from && st.mtimeMs <= (n.to ?? Infinity)) files.push(fileEntry(file, st, n.ts)); } catch {}
     }
     this.named = []; this.cmdFrom = null;
-    if (!files.length) return [];
+    if (!files.length) return made;
     this.closeText(); this.groups.push(files);
-    return [this.push({ kind: 'work', files })];
+    return [...made, this.push({ kind: 'work', files })];
   }
   /** Everything previewable from the session: newest turn first, each file once. */
   work() {

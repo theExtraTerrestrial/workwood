@@ -12,6 +12,7 @@ import { lookAt } from './now.mjs';
 import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotification, windowFor, previewKind } from './transcript.mjs';
 import { lastCwd } from './sources.mjs';
 import { toolsFor } from './tools.mjs';
+import { PLAN_NOTE } from './plans.mjs';
 
 export const runs = new Map(); // sessionId -> run
 let liveSeq = 1_000_000;        // live items are numbered above anything read from a file
@@ -58,6 +59,10 @@ export function publicRun(r) {
     queued: (r.held || []).map(h => ({ id: h.id, text: h.text, files: (h.attachments || []).map(a => a.name) })),
   };
 }
+
+// The tools a session plans others with; the service, which keeps the plans, gives them.
+let planner = null;
+export const planWith = f => { planner = f; };
 
 /**
  * Starts a turn. Resolves with the session id as soon as the session exists
@@ -248,8 +253,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           ...(run.mode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
           pathToClaudeCodeExecutable: claude,
           // a session that continues others (a thread): its handoff, and the tool that searches the earlier sessions
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
-          ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null),
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, planner && PLAN_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
+          ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null, planner?.(run, cwd)),
           settingSources: ['user', 'project', 'local'],
           stderr: d => { if (process.env.WORKWOOD_DEBUG) process.stderr.write(d); },
           onProcessSpawned: pid => { run.pid = pid; },   // what a force stop ends, with all it started

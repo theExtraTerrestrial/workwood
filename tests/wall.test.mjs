@@ -35,10 +35,10 @@ ui('window: the Wall has a card for every session, answered from the card, and c
     await page.waitForFunction(n => document.title === `(${n}) Workwood`, n);
     await page.waitForFunction(() => window.chimed === 1);
     await page.click(`${card(perm)} [data-nact="allow"]`);
-    await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed');
+    await until(async () => /^RAN/.test(lastText(await idle(perm)) || ''), 'the command to be allowed'); await page.mouse.move(700, 200);   // off the row, which holds still under the pointer
     const deny = await newSession('PERMISSION again'); await pending(deny);
     await page.click(`${card(deny)} [data-nact="deny"]`);
-    await until(async () => /^DENIED/.test(lastText(await idle(deny)) || ''), 'the command to be denied');
+    await until(async () => /^DENIED/.test(lastText(await idle(deny)) || ''), 'the command to be denied'); await page.mouse.move(700, 200);
     assert.deepEqual(await open(), []);                                                    // nothing had to open
     const two = await newSession('ASK me something'); await pending(two);
     await page.click(`${card(two)} .wlb:has-text("Answer")`);                              // questions are answered in the session
@@ -172,6 +172,31 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
   } finally { await m.up(); await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
+ui('window: the row has the open ones, a line, then what needs you, what finished, what works; it holds still under the pointer, and Next opens the one that waits', () => wide(async () => {
+  const [work, fin, ask] = [await newSession('HOLD this one'), await newSession('finished one'), await newSession('ASK me')]; await idle(fin); await pending(ask);
+  const p = (await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Later work' })).body;
+  const row = () => page.evaluate(() => [...document.querySelectorAll('#wlDock>*')].map(e => e.dataset.id || (e.matches('.wln') ? '|' : '')).filter(Boolean)), pos = async ids => { const r = await row(); return ids.map(i => r.indexOf(i)); };
+  await toWall();
+  try {
+    await page.mouse.move(700, 200); await page.waitForFunction(ids => { const r = [...document.querySelectorAll('#wlDock [data-id]')].map(e => e.dataset.id), i = ids.map(x => r.indexOf(x)); return i[0] === 0 && i[1] > 0 && (i[2] > i[1] || i[2] < 0); }, [ask, fin, work]);
+    assert.ok(!(await row()).includes('|')); await page.waitForSelector('#wlDock [data-wplans]:has-text("planned")');
+    await page.click(`#wlDock .wlcard[data-id="${fin}"] .hit`); const f = await pane(fin); await page.waitForFunction(id => document.querySelector('#wlDock [data-id]').dataset.id === id, fin); assert.equal((await row())[1], '|');
+    // under the pointer: one that starts to wait does not push the others
+    await page.hover('#wlDock .new'); const was = (await row()).slice(2, 4), late = await newSession('ASK me too'); await pending(late); await page.waitForFunction(id => A.sessions.some(s => s.id === id && s.status === 'wait'), late);
+    assert.deepEqual((await row()).slice(2, 4), was); await page.mouse.move(700, 200); await page.waitForFunction(id => document.querySelectorAll('#wlDock [data-id]')[1]?.dataset.id === id, late);
+    // Next takes this window to the first that waits
+    await f.waitForSelector('.nxt:has-text("Finished.")'); await f.click('[data-nextup]'); await page.waitForFunction(id => WL.panes.length === 1 && WL.panes[0].id === id, ask); await (await pane(ask)).waitForSelector('#qcard:not([hidden])');
+    for (const id of [ask, late]) { await svc.call(`sessions/${id}/stop`, {}); await idle(id); }
+    // what is planned opens over the Wall; one is written, taken back and opened there
+    await page.click('#wlDock [data-wplans]'); await page.click('.wlplan [data-plnew]'); const w = await pane('new'); await w.waitForSelector('#send[data-k=soon]');
+    await w.fill('#input', 'Written on the Wall'); await w.press('#input', 'Enter'); await page.waitForSelector('#wlSay:has-text("Planned for soon")'); assert.equal(await page.evaluate(() => !!wallPane('new')), false);
+    assert.ok((await state()).plans.some(x => x.msg === 'Written on the Wall')); await page.click('#wlSay button'); const back = await pane('new'); await back.waitForFunction(() => $('input').value === 'Written on the Wall' && V.toPlan === 'soon');
+    assert.ok(!(await state()).plans.some(x => x.msg === 'Written on the Wall')); await back.fill('#input', ''); await page.evaluate(() => wallDrop('new'));
+    await page.click('#wlDock [data-wplans]'); await page.click(`.wlplan [data-plopen="${p.id}"]`); const o = await pane(p.id); await o.waitForSelector('.plhd'); assert.equal(await o.inputValue('#input'), 'Later work');
+    await o.click('.plhd [data-plrm]'); await page.waitForFunction(id => !wallPane(id), p.id);
+  } finally { await svc.call(`sessions/${work}/stop`, {}); await svc.call(`plans/${p.id}/remove`, {}); await page.click('#newSess', { timeout: 800 }).catch(() => {}); await toWall(); await offWall(); }
+}));
+
 ui('window: news about no session is on Home with its buttons, and marks Home on the Wall until it was seen there; where sessions run is chosen in Settings', () => wide(async () => {
   const pip = () => page.evaluate(() => { wallTop(); const e = document.querySelector('#wlTop .wpip'); return e && (e.classList.contains('need') ? 'need' : 'news'); });
   await page.evaluate(() => { localStorage.removeItem('ww.homeSeen'); NEWS.clear(); window.was = [updView, ccView, window.workwood, updAct]; updView = () => null; ccView = () => null; });
@@ -196,8 +221,8 @@ ui('window: news about no session is on Home with its buttons, and marks Home on
     await page.evaluate(() => { window.went = null; }); await page.click('#spage [data-env="wsl"]'); assert.equal(await page.evaluate(() => window.went), 'wsl'); await page.keyboard.press('Escape');
     // a session that waits marks no Home; when its card is under "+N", that card stands out
     await other(0); await page.setViewportSize({ width: 700, height: 800 });
+    await page.hover('#wlDock .new');   // held still under the pointer, the row takes a new one in at its end
     const id = await newSession('PERMISSION hidden'), ask = await pending(id);
-    await page.evaluate(id => { WL.row = [...WL.row.filter(x => x !== id), id]; renderWall(); }, id);
     await page.waitForSelector('#wlDock .mor.am:has-text("need")'); assert.equal(await pip(), null);
     await svc.call(`sessions/${id}/answer`, { requestId: ask.id, action: 'deny' }); await idle(id); await svc.call(`sessions/${id}/delete`, {});
   } finally { await page.evaluate(() => { [updView, ccView, window.workwood, updAct] = window.was; ENV.list = []; ENV.st = {}; closeSettings(); localStorage.removeItem('ww.homeSeen'); render(); }); await page.setViewportSize({ width: 1440, height: 900 }); await toWall(); await offWall(); }
@@ -482,6 +507,11 @@ ui('window: notifications on this PC show only what is not in front of you, glow
     // a click on it opens that session
     await w.evaluate(id => window.wwOpen(id), id);
     await w.waitForFunction(id => V.sel === id && !V.isNew, id);
+    // a turn that leaves a script running has not finished: told once, when the script has ended
+    const idB = await newSession('QUIETBG NONAME'), told = () => w.evaluate(id => window.wwNotes.filter(m => m.kind === 'turn' && m.session === id).map(m => m.body), idB);
+    await until(async () => { const s = (await state()).sessions.find(s => s.id === idB); return s?.status === 'idle' && s.busy; }, 'the script to run on after the turn');
+    await sleep(800); assert.deepEqual(await told(), []);
+    assert.equal((await svc.call(`sessions/${idB}/stop-step`, { id: 'toolu_q' })).status, 200); await until(async () => (await told()).length, 'word that it finished'); assert.deepEqual(await told(), ['Started.']);
     // in front, on that session: nothing; in front, on another: only what needs you
     await w.evaluate(() => { window.wwFront = true; window.wwNotes.length = 0; });
     p = null; const before = (await notes()).length;

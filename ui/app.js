@@ -89,6 +89,8 @@ const P={
   panes:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
   undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
   sparkles:'<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+  pad:'<path d="M7 8h10a5 5 0 0 1 4.8 6.4l-.6 2.1a2.6 2.6 0 0 1-4.5 1L15 15.500H9l-1.700 2a2.600 2.600 0 0 1-4.500-1l-.6-2.100A5 5 0 0 1 7 8z"/><path d="M8 10.500v3"/><path d="M6.500 12h3"/><path d="M15.500 11h.01"/><path d="M17.500 13h.01"/>',
+  cup:'<path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.500A3.500 3.500 0 0 0 7.200 11"/><path d="M17 6h3v1.500a3.500 3.500 0 0 1-3.200 3.500"/>',
   fish:'<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M2 7l4.5 5L2 17"/>',
   home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   sliders:'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
@@ -111,7 +113,7 @@ if(PANE&&parent.workwood)window.workwood={pickFolder:parent.workwood.pickFolder,
 const BAR=!PHONE&&!PANE&&window.workwood?.bar||null;let barWas=null;
 if(BAR)document.documentElement.classList.add('nobar',BAR.on==='darwin'?'mac':'pc');
 function barDark(){if(!BAR)return;
-  const d=document.documentElement.dataset.theme!=='light'||!$('lbx').hidden||inWall()&&!!WL.over||isHome()&&NIGHTS.includes(lookOf().kind);
+  const th=document.documentElement.dataset.theme!=='light',d=!$('lbx').hidden||inWall()&&!!WL.over||(isHome()&&!V.page?nightLook(inWall()?wallKind():lookOf().kind,th):th);
   if(d!==barWas){barWas=d;BAR.dark(d)}}
 async function api(path,body){
   const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'x-workwood-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -2648,14 +2650,16 @@ const lookTheme=()=>{const th=themePref();return `<div class="srow"><span>Light 
 function lookRows(){
   const pref=k=>localStorage.getItem(k),sw=(k,on)=>`<i class="stog ${on?'on':''}" data-set="${k}"></i>`,row=(k,n,say,on)=>`<div class="srow"><span>${n}<small>${say}</small></span>${sw(k,on)}</div>`;
   return row('lookmotion','Motion',lookMoves()?'Slow, and it rests while this window is hidden.':'The theme holds still.',lookMoves())
+    +(lookOf().kind==='none'?'':`<div class="srow"><span>Redraw the theme<small>If something in it looks old or out of place.</small></span><button class="sval" data-redraw>Redraw</button></div>`)
     +row('lookbehind','Behind sessions','The theme in the margins of a session. It moves only while that session works.',lookBehind())
+    +`<div class="srow"><span>Games<small>${GAMESAY[gamesAt()]}</small></span>${lookSeg([['home','On Home'],['top','Top right'],['off','Off']],gamesAt(),'gamesat')}</div>`
     +row('looklimits','Warn at limits','A soft light at the lower edge: amber from 80%, red at the limit.',lookLimits())
     +row('wallclock','Clock on the Wall','Shown while no session is open there.',pref('ww.wallclock')!=='never')
     +row('wallchime','Chime','A soft one, when a session needs you while the Wall shows.',pref('ww.wallchime')!=='off')
     +row('wallsound','Scene sounds','Notes as you play with the theme on the Wall.',pref('ww.wallsound')==='on')}
 function renderLook(pg){
   const {kind:k,sea}=lookOf(),pref=k=>localStorage.getItem(k);
-  const key=[k,sea?.key,themePref(),root.dataset.theme,...['ww.motion','ww.behind','ww.limits','ww.wallclock','ww.wallsound','ww.wallchime','ww.seasons'].map(pref)].join('|');
+  const key=[k,sea?.key,themePref(),root.dataset.theme,...['ww.motion','ww.behind','ww.limits','ww.wallclock','ww.wallsound','ww.wallchime','ww.seasons','ww.games'].map(pref)].join('|');
   if(pg.dataset.lkey===key&&pg.querySelector('.hbgs'))return;
   pg.dataset.lkey=key;
   pg.innerHTML=`<div class="pgh" data-knock>Look</div>
@@ -2669,7 +2673,7 @@ function renderLook(pg){
 // One picture at a time, so that a click is answered in between.
 function lookPics(el,attr){
   const next=()=>{const t=[...el.querySelectorAll(`[data-${attr}]`)].find(t=>t.dataset[attr]!=='none'&&!t.firstChild);if(!t||!t.isConnected)return;
-    const m=Scenes.thumb(t.dataset[attr]),c=document.createElement('canvas');c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0);t.append(c);setTimeout(next)};next()}
+    Scenes.thumb(t.dataset[attr],m=>{if(!t.firstChild){const c=document.createElement('canvas');c.width=m.width;c.height=m.height;c.getContext('2d').drawImage(m,0,0);t.append(c)}setTimeout(next)})};next()}
 // Rows that follow one another stand on one card. Called before anything in the page takes the focus: a row that moves loses it.
 function rowCards(pg){
   for(const x of [...pg.querySelectorAll('.srow,.phq')]){if(x.closest('.setcd'))continue;
@@ -2723,7 +2727,7 @@ const SFMORE={'Where sessions run':'windows wsl linux switch side environment','
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
-  'Light or dark':'mode theme colour color appearance','Theme':'wallpaper background scene image colour color appearance','Motion':'animation background still','Behind sessions':'theme background conversation','Clock on the Wall':'time','Chime':'sound audio','Scene sounds':'audio music','Warn at limits':'usage background',
+  'Light or dark':'mode theme colour color appearance','Theme':'wallpaper background scene image colour color appearance','Motion':'animation background still','Redraw the theme':'refresh reload cache background','Behind sessions':'theme background conversation','Clock on the Wall':'time','Chime':'sound audio','Scene sounds':'audio music','Games':'play puzzle constellation pond achievements fun hide','Warn at limits':'usage background',
   'Hours of work':'time stretches usage statistics charts','Workwood':'version update upgrade release','Claude Code':'version update upgrade release','Agent SDK':'version','Speech model':'dictation whisper','Service':'node version'};
 const sfSplit=t=>t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),sfWords=()=>sfSplit($('sfQ').value);
 const sfName=r=>{const s=r.querySelector(':scope>span:first-child,.pfn b');return s?[...s.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join('').trim():r.querySelector('[aria-label]')?.getAttribute('aria-label')||''};
@@ -3136,6 +3140,8 @@ $('spage').onclick=async e=>{
   }catch(err){oops(err.message);return}
   if(e.target.closest('#lgBack')){dropLogin(true);renderSettings();return}
   if(e.target.closest('[data-knock]')){if(lookKnock())renderSettings();return}
+  if(e.target.closest('[data-redraw]'))return lookRedraw();
+  const ga=e.target.closest('[data-gamesat]');if(ga){gamesSet(ga.dataset.gamesat);renderSettings();return}
   const lk=e.target.closest('[data-look],[data-th]');
   if(lk){if(lk.dataset.th)setTheme(lk.dataset.th);else setLook(lk.dataset.look);renderSettings();return}
   const dk=e.target.closest('[data-dk]');if(dk){try{A.prefs=await api('settings',{deskKinds:{[dk.dataset.dk]:!deskOn(dk.dataset.dk)}});renderSettings()}catch(err){oops(err.message)}return}
@@ -3954,8 +3960,8 @@ function renderServers(){
   b.dataset.tip=$('app')?.classList.contains('compact')||document.querySelector('.app.compact')?'Servers'+(up?': '+up+' running':''):'';
   if(!$('srvpop').hidden)srvPopPaint();
   srvCardPaint();
-  $('srvpg').hidden=V.page!=='servers';$('main').classList.toggle('onpage',V.page==='servers');
-  if(V.page==='servers')srvPagePaint();
+  $('srvpg').hidden=V.page!=='servers';$('main').classList.toggle('onpage',!!V.page);
+  if(V.page==='servers')srvPagePaint();renderGames();
 }
 setInterval(()=>{if(A.ready)renderServers()},60000);   // how long each has run
 
@@ -4337,9 +4343,9 @@ function newsSeen(looked){
 const newsCard=()=>`<section class="hcd h-news" aria-label="News">${homeNews().map(x=>`<div class="hr ${x.need?'need':x.bad?'bad':''}"><span class="hni">${svg(x.ic)}</span><span class="gx"><b>${esc(x.t)}</b><small data-tip="${esc(x.d)}">${esc(x.d)}</small></span><span class="hnb">${x.b}</span></div>`).join('')}</section>`;
 function renderHome(){
   const on=isHome(),d=$('dash');
-  d.hidden=!on;$('hbar').hidden=!on||PHONE||!!PANE;$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
+  d.hidden=!on;$('hbar').hidden=!on||PHONE||!!PANE;$('hGames').hidden=!gamesOn();$('main').classList.toggle('home',on);if(!PHONE&&!PANE){renderBgs();renderWall()}
   if(!on||inWall()||PHONE&&phScreen()!=='home')return;
-  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(seasonCard()?[['season',seasonCard()]]:[]),...(homeNews().length?[['news',newsCard()]]:[]),['cols',`<div class="hcols">${lookOf().kind==='belt'?todayCard().replace('</h2>','</h2>'+BELTRIB):todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
+  const parts=PHONE?phHome():[['say',`<h1 class="hh1">${homeSays()}</h1>`],...(seasonCard()?[['season',seasonCard()]]:[]),...(homeNews().length?[['news',newsCard()]]:[]),...(gamesCard()?[['games',gamesCard()]]:[]),['cols',`<div class="hcols">${lookOf().kind==='belt'?todayCard().replace('</h2>','</h2>'+BELTRIB):todayCard()}${sinceCard()}</div>`],['prof',`<div>${limitCards()}</div>`]];
   patch(d,parts.map(([k,h])=>[H.view+':'+k,h]));askSeen();if(CARD.id&&!$('scard').hidden)cardPaint();window.Scenes?.fit();
   // A section fades in when it first appears, not each time a reading redraws it.
   for(const el of d.children){if(H.seen.has(el.dataset.k))el.style.animation='none';H.seen.add(el.dataset.k)}
@@ -4351,6 +4357,7 @@ $('dash').onclick=async e=>{
   if(t.closest('[data-seaok]')){setLook(season()?.k);return}
   const nw=t.closest('.h-news');if(nw){const b=t.closest('button');if(!b)return;hideTip();const d=b.dataset;
     if(d.u)updAct(d.u);else if(d.c)ccAct(d.c);else if(d.env)envGo(d.env);else if(d.signin){openSettings(1,d.signin);startLogin(d.signin)}return}
+  if(t.closest('[data-gplay],[data-gnever]'))return gamesClick(t);
   if(t.closest('[data-limrefresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderHome();return}
   const an=t.closest('[data-nact],[data-nopt]');if(an){const x=A.sessions.find(x=>x.id===an.closest('[data-sid]').dataset.sid);if(x)answerHere(x,an);return}
   const pr=t.closest('[data-prof]');if(pr){if(PHONE)return;hideTip();openSettings(STABS.indexOf('Profiles'),pr.dataset.prof);return}
@@ -4372,9 +4379,11 @@ function reportClick(t){
 // The file is read only where there is something to draw: not on a phone, nor in the Wall's panes.
 const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Jāņi',belt:'The belt',hallow:'Halloween'};
 const LOOKSAY={dawn:'Soft light that shifts slowly, and leans to your pointer.',contour:'Lines of a map. A low hill rises under your pointer.',silk:'Folds of cloth. They ease as you pass.',mist:'Ridges in fog, with a little depth.',grid:'Fine dots that make room for your pointer. Click for a ripple, or hold to gather them.',none:'No background.',
-  neb:'Limits are black holes, projects are systems, sessions planets. Scroll to fly in, drag to stir the gas.',sky:'Projects are figures, sessions their stars. Drag from star to star; some constellations hide among them.',pond:'Sessions are the koi. Click to feed them, or play.',
+  neb:'One sky. A project lights a part of the gas, its sessions are the stars in it, and the moons are your limits.',sky:'A star chart. Projects are the constellations and sessions their stars; the bar on it chooses parchment or night.',pond:'Sessions are the koi. Click to feed them.',
   snow:'Flakes open near your pointer, and snow gathers on what lies still. Brush it off.',jani:'People round the fire, and a couple that leaps over it. Click the fire.',belt:'Pull the belt along. Click a sign on it, and it spreads over the background.',hallow:'Point at the moon, click a lantern.'};
-const NIGHTS=['neb','sky','hallow'];   // dark in the light theme too
+// Is what lies behind it dark? These are in the light theme too; the star chart on the Wall is as its own dial says.
+const NIGHTS=['neb','hallow'],chartInk=()=>{const m=localStorage.getItem('ww.chart');return m==='paper'||m==='night'?m:'auto'};
+const nightLook=(k,dark)=>NIGHTS.includes(k)||(k==='sky'&&inWall()&&chartInk()!=='auto'?chartInk()==='night':dark);
 const LOOKS=[['Calm',['dawn','contour','silk','mist','grid','none']],['With your sessions in it',['neb','sky','pond']]];
 // month and day, first and last; 1: only on Latvian time
 const SEASONS=[['snow',1201,106],['belt',424,507,1],['jani',617,625,1],['hallow',1025,1101],['belt',1111,1125,1]];
@@ -4418,6 +4427,8 @@ function setLook(k){
   lookNow()}
 const lookMoves=()=>localStorage.getItem('ww.motion')!=='off',lookBehind=()=>localStorage.getItem('ww.behind')==='on',lookLimits=()=>localStorage.getItem('ww.limits')!=='off';
 const lookSet=(what,on)=>{localStorage.setItem('ww.'+what,on?'on':'off');lookNow()};
+// Painted anew, with what the sessions are now: nothing that was kept is used again.
+const lookRedraw=()=>{if(!window.Scenes)return;sceneFeed();Scenes.redraw()};
 const lookNow=()=>{if(WL.on)wallLook();else renderHome()};
 // Before 0.32 the Wall, Home, sessions and the sidebar each had a background of their own: the Wall's is the theme now.
 {const L=localStorage,w=L.getItem('ww.bg.wall'),se=L.getItem('ww.bg.session');
@@ -4426,7 +4437,10 @@ const lookNow=()=>{if(WL.on)wallLook();else renderHome()};
   for(const k of ['ww.hbg','ww.hlive','ww.wall','ww.skylabels',...['wall','home','session','side'].flatMap(p=>['bg','motion','limits'].map(x=>`ww.${x}.${p}`))])L.removeItem(k)}
 const inbox=()=>A.sessions.filter(s=>!s.done).sort((a,b)=>b.mts-a.mts);
 let scP=null;
-const scenes=()=>scP||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='scenes.js';s.onload=()=>{sceneInit();ok()};s.onerror=()=>{scP=null;no(new Error('The background could not be read.'))};document.body.append(s)});
+const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('The background could not be read.'))};document.body.append(s)});
+// The puzzles are needed on Home too, where the theme may be none.
+let puP=null;const puzzles=()=>puP||=script('puzzles.js').catch(e=>{puP=null;throw e});
+const scenes=()=>scP||=Promise.all([puzzles(),script('painter.js')]).then(()=>Promise.all([script('chart.js'),script('nebula.js')])).then(()=>script('scenes.js')).then(sceneInit).catch(e=>{scP=null;throw e});
 const numOf=id=>{let h=7;for(const c of id)h=(h*33+c.charCodeAt(0))>>>0;return h%9973};
 // A session as the Wall tells it: one that finished and was not looked at since is done, the others that rest are quiet.
 const wallSt=s=>s.status==='wait'?'wait':s.status==='work'?'work':s.unread||NOW.ended.has(s.id)?'done':'idle';
@@ -4437,9 +4451,9 @@ function sceneFeed(){
   for(const s of inbox().sort((a,b)=>(b.status!=='idle')-(a.status!=='idle')||b.mts-a.mts)){
     if(!ps.includes(s.project)){if(ps.length>=most)continue;ps.push(s.project)}
     if((n[s.project]=(n[s.project]||0)+1)>7)continue;
-    ss.push({sid:s.id,id:numOf(s.id),p:s.project,t:s.title.length>44?s.title.slice(0,43)+'…':s.title,st:wallSt(s),h:hueOf(s.project),pf:A.profiles.findIndex(p=>p.name===s.profile)})}
+    ss.push({sid:s.id,id:numOf(s.id),p:s.project,t:s.title.length>90?s.title.slice(0,89)+'…':s.title,say:(s.status!=='idle'?s.line:s.say||H.d?.words?.[s.id]?.text)||'',st:wallSt(s),h:hueOf(s.project),pf:A.profiles.findIndex(p=>p.name===s.profile)})}
   Scenes.set({sessions:ss,projects:ps.map(p=>({n:p,l:monogram(p),h:hueOf(p)})),
-    profiles:A.profiles.map(p=>({n:p.name,u:lpOut(p)?1:Math.min(1,(p.h5||0)/100),d:Math.min(1,(p.d7||0)/100),h:hueOf(p.name),r:lpOut(p)?(lpBack(p)?'back '+lpBack(p):'at its limit'):p.r5?'resets in '+until(p.r5):''}))})}
+    profiles:A.profiles.map(p=>({n:p.name,u:lpOut(p)?1:Math.min(1,(p.h5||0)/100),d:Math.min(1,(p.d7||0)/100),h:hueOf(p.name),back:lpOut(p)?lpBack(p):'',r5:p.r5?clock(p.r5*1000):'',r:lpOut(p)?(lpBack(p)?'back '+lpBack(p):'at its limit'):p.r5?'resets in '+until(p.r5):''}))})}
 const lpOut=p=>Math.max(p.h5||0,p.d7||0)>=100;
 const lpBack=p=>{const r=p[WIN[(p.d7||0)>=100?'d7':'h5'][1]];return r?clock(r*1000):''};
 
@@ -4479,8 +4493,67 @@ m.addEventListener('wheel',e=>{const s=$('scroll');if(s.scrollHeight<=s.clientHe
 m.addEventListener('pointerleave',()=>{m.classList.remove('onbelt');window.Scenes?.brush()})}
 $('scroll').addEventListener('scroll',()=>{if(window.Scenes?.on&&Scenes.place==='home')Scenes.fit()},{passive:true});
 const seasonCard=()=>{const {sea,note}=lookOf();return !note||PHONE?'':`<div class="hcd hsea"><span>${LOOKN[sea.k]} is here until ${sea.till}.</span><button class="hbt" data-seaoff>Keep my usual theme</button><button class="ib" data-seaok aria-label="Close">${svg('x')}</button></div>`};
-$('hset').onclick=()=>openLook();$('hFind').onclick=()=>openFinder();$('hGear').onclick=e=>$('bGear').onclick(e);
+$('hset').onclick=()=>openLook();$('hGames').onclick=()=>V.page==='games'?srvPageOff():gamesOpen();$('hFind').onclick=()=>openFinder();$('hGear').onclick=e=>$('bGear').onclick(e);
 const openLook=()=>openSettings(STABS.indexOf('Look'));
+
+/* ---------- the games (design/round140.html) ----------
+   Two of them, each played on the Wall in its own scene, whatever the theme is: Constellations on the star chart, and Pond.
+   Where they are offered is one setting. Nothing about them has a date, a streak or a reminder. */
+const gamesAt=()=>{const v=localStorage.getItem('ww.games');return v==='top'||v==='off'?v:'home'},gamesOn=()=>gamesAt()!=='off'&&!PHONE&&!PANE;
+const GAMESAY={home:'New ones are shown on Home. The button at the top right is always there.',top:'Only the button at the top right of Home and the Wall.',off:'Hidden everywhere, also on the Wall.'};
+const GAMES={sky:['Constellations','Find the figure among the stars.'],pond:['Pond','Eat, grow, take the pond.']};
+function gamesSet(v){
+  localStorage.setItem('ww.games',v);if(v==='off'){if(V.page==='games')srvPageOff();if(WL.play)gameBack()}
+  if(window.Scenes?.on)Scenes.sc.games?.();renderHome();if(inWall()){wallTop();wallOver()}}
+// What a game has that is new: Pond until it was opened once, Constellations each new one until it was opened.
+const gamesSeen=()=>{const l=readKept('ww.gamesSeen');return Array.isArray(l)?l:[]};
+const gameSaw=id=>{const l=gamesSeen();if(!l.includes(id))localStorage.setItem('ww.gamesSeen',JSON.stringify([...l,id].slice(-80)))};
+function gamesNew(){
+  if(gamesAt()!=='home'||PHONE||PANE)return [];
+  if(!window.Stars){puzzles().then(()=>renderHome(),()=>{});return []}
+  const seen=gamesSeen(),T=Stars.tonight(),out=[];
+  if(T&&!seen.includes('sky:'+T.k))out.push(['sky',Stars.own.length||seen.some(x=>x.startsWith('sky:'))?'New constellation':'New game: Constellations',`“${T.q}”`]);
+  if(!seen.includes('pond')&&!(+localStorage.getItem('ww.pond')))out.push(['pond','New game: Pond',GAMES.pond[1]]);
+  return out}
+function gamesCard(){
+  const l=gamesNew();return !l.length?'':`<section class="hcd h-games" aria-label="Games">${l.map(([k,t,d])=>`<button class="gg" data-gplay="${k}"><i class="gmpic ${k}"></i><span><b>${esc(t)}</b><small>${esc(d)}</small></span></button>`).join('')}<button class="wlb q" data-gnever>Don’t show again</button></section>`}
+// Onto the Wall, over its scene. what: 'tonight' (the one to find now, or an invented one when it is found) or 'invented'.
+function gamePlay(k,what='tonight'){
+  closeAch();if(k==='pond')gameSaw(k);if(V.page)srvPageOff();
+  WL.play=k;WL.begin=what;WL.all=WL.look=WL.game=false;if(inWall())wallLook();else setHome('wall')}
+function gameBack(){if(window.Scenes?.sc?.playing?.())Scenes.sc.stop();setHome('pick');gamesOpen()}
+function gamesOpen(){if(!gamesOn())return;closePops();hideTip();V.page='games';renderList();renderServers();$('gmpg').focus()}
+const ACHD={sky:()=>achSky(),pond:()=>achPond()};
+function renderGames(){
+  const on=V.page==='games',g=$('gmpg');g.hidden=!on;$('hGames').classList.toggle('on',on);if(!on)return closeAch();
+  const h=`<div class="sv-h"><h1>Games</h1></div><div class="gm-two">${Object.entries(GAMES).map(([k,[n,d]])=>`<section class="gmc"><button class="gmpic ${k}" data-gplay="${k}" tabindex="-1" aria-hidden="true"></button><div><h2>${n}</h2><p>${d}</p><div class="ro"><button class="wlb p" data-gplay="${k}">Play</button><button class="wlb" data-gach="${k}">${svg('cup')}Achievements</button></div></div></section>`).join('')}</div>`;
+  const w=g.querySelector('.sv-wrap');if(w._h!==h){w._h=h;w.innerHTML=h}}
+function gamesClick(t){
+  const p=t.closest('[data-gplay]'),a=t.closest('[data-gach]');
+  if(p){hideTip();return gamePlay(p.dataset.gplay,p.dataset.what)}
+  if(a)return puzzles().then(()=>openAch(a.dataset.gach),e=>oops(e.message));
+  if(t.closest('[data-gnever]')){gamesSet('top');
+    const o=$('dtoast');clearTimeout(dtT);o.dataset.sid=o.dataset.ids='';o.classList.remove('plain');o.innerHTML='<span class="tx">Games are now only at the top right. Settings, Look brings them back.</span><button class="mini">Undo</button>';o.hidden=false;
+    o.querySelector('button').onclick=e=>{e.stopPropagation();o.hidden=true;gamesSet('home')};dtT=setTimeout(()=>{o.hidden=true},8000)}}
+$('gmpg').onclick=e=>gamesClick(e.target);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||V.page!=='games'||$('gmd').open||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden||document.querySelector('.fmenu:not([hidden]),.pop:not([hidden])'))return;e.stopPropagation();srvPageOff()},true);
+/* what you have done, in a panel of its own */
+const closeAch=()=>{if($('gmd').open)$('gmd').close()};
+function openAch(k){const d=$('gmd');d.setAttribute('aria-label',GAMES[k][0]+': achievements');d.innerHTML=`<header><h2>${GAMES[k][0]}</h2><button class="ib" data-gx aria-label="Close">${svg('x')}</button></header>${ACHD[k]()}`;d.scrollTop=0;if(!d.open)d.showModal()}
+const starPic=o=>{const P=o.p,m=[0,1].map(i=>(Math.min(...P.map(p=>p[i]))+Math.max(...P.map(p=>p[i])))/2),z=15/Math.max(...P.flatMap(p=>[Math.abs(p[0]-m[0]),Math.abs(p[1]-m[1])])),Q=P.map(p=>[((p[0]-m[0])*z).toFixed(1),((p[1]-m[1])*z).toFixed(1)]);
+  return `<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="${o.e.map(([a,b])=>`M${Q[a]}L${Q[b]}`).join('')}"/>${Q.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="1.7"/>`).join('')}</svg>`};
+const ZSIGN=['M0 9C0-2-2-9-6-9C-9-9-9-4-6-4M0 9C0-2 2-9 6-9C9-9 9-4 6-4','M5.2 3A5.2 5.2 0 1 1 5.2 2.99M-7-9C-5-3-3-2 0-2C3-2 5-3 7-9','M-7-9C-3-7 3-7 7-9M-7 9C-3 7 3 7 7 9M-3-7.6L-3 7.6M3-7.6L3 7.6','M-2.4-2A2.6 2.6 0 1 1-2.4-2.01M-7.6-3C-5-8 4-8 8-5M7.6 2A2.6 2.6 0 1 1 7.6 1.99M7.6 3C5 8-4 8-8 5','M-1 1A3 3 0 1 1-1 .99M-2-1.5C-6-9 5-11 4-4C3 1 1 4 2 7C3 10 6 9 7 7','M-9-7C-7-8-6-6-6-4L-6 6M-6-4C-5-8-2-8-2-4L-2 6M-2-4C-1-8 2-8 2-4L2 5C2 8 4 9 6 10M2-3C5-7 8-4 7 0C6 4 2 7-1 9','M-8 7L8 7M-8 2L-3 2C-7-2-4-8 0-8C4-8 7-2 3 2L8 2','M-9-7C-7-8-6-6-6-4L-6 6M-6-4C-5-8-2-8-2-4L-2 6M-2-4C-1-8 2-8 2-4L2 5C2 8 5 8 8 5M5.5 4.5L8.4 4.6L8.2 7.6','M-8 8L8-8M2-8L8-8L8-2M-5 0L1 6','M-8-7C-5-8-4-5-4-1L-4 4M-4-1C-3-7 1-8 1-3L1 5C1 9-2 10-4 9M1 3C2-1 7-1 7 3C7 7 2 7 1 3','M-8-2L-5-5L-2-2L1-5L4-2L8-5M-8 4L-5 1L-2 4L1 1L4 4L8 1','M-6-9C-2-4-2 4-6 9M6-9C2-4 2 4 6 9M-7 0L7 0'];
+function achSky(){
+  Stars.read();const {REAL,own,inv,SIGNS}=Stars,n=Stars.total(),cell=o=>`<li><button data-star="${o.k}" aria-label="${esc(o.n)}">${starPic(o)}</button></li>`;
+  return `<div class="hd"><h3>Your sky</h3><span>${own.length} of ${REAL.length}</span></div><ul class="g">${own.map(k=>cell(Stars.of(k))).join('')}${(Stars.all()?Stars.SECRET:[]).map(cell).join('')}${'<li class="no" aria-hidden="true"><i></i></li>'.repeat(REAL.length-own.length)}</ul><div class="nm" data-nm="own" aria-live="polite">${own.length?'':'What you find is kept here.'}</div>
+<div class="hd"><h3>Invented</h3><span>${inv.length} found</span><button class="wlb" data-gplay="sky" data-what="invented">Play one</button></div>${inv.length?`<ul class="g">${inv.map(k=>cell(Stars.of(k))).join('')}</ul>`:''}<div class="nm" data-nm="inv" aria-live="polite"></div>
+<div class="hd"><h3>The zodiac</h3><span>Every five you find turn a sign gold</span></div><ul class="zd">${SIGNS.map((s,i)=>{const g=Math.max(0,Math.min(5,n-i*5));return `<li class="${g===5?'au':''}" data-tip="${s}"><svg viewBox="-11 -12 22 24" role="img" aria-label="${s}${g===5?', gold':g?`, ${g} of 5`:''}"><path d="${ZSIGN[i]}"/></svg><u>${g&&g<5?[0,1,2,3,4].map(j=>`<i class="${j<g?'y':''}"></i>`).join(''):''}</u></li>`}).join('')}</ul>`}
+function achPond(){
+  const o=readKept('ww.pondDeeds')||{},got=Array.isArray(o.got)?o.got:[],best=+localStorage.getItem('ww.pond')||0;
+  return `<div class="nums"><div><b>${best.toLocaleString()}</b>Best score</div><div><b>${o.big?o.big+'×':'–'}</b>Largest you grew</div><div><b>${(o.ate||0).toLocaleString()}</b>Fish eaten</div></div><ul class="ac">${[['twice','Growing up','Reach twice your size'],['colour','Colour sense','Eat one project in a row until it counts five times'],['hunter','Big fish','Eat a profile that was hunting you'],['breath','Deep breath','Carry three bubbles at once'],['whole','Untouched','Win without losing a bubble'],['win','The pond is yours','Outgrow every profile']]
+    .map(([k,n,d])=>`<li class="${got.includes(k)?'ok':''}"><i>${got.includes(k)?svg('check'):''}</i><span><b>${n}</b><small>${d}</small></span></li>`).join('')}</ul>`}
+{const d=$('gmd');d.onclick=e=>{if(e.target===d||e.target.closest('[data-gx]'))return d.close();gamesClick(e.target)};
+for(const v of ['pointerover','focusin'])d.addEventListener(v,e=>{const b=e.target.closest('[data-star]');if(!b)return;const o=Stars.of(b.dataset.star)||Stars.SECRET.find(o=>o.k===b.dataset.star),inv=Stars.INV.includes(o);d.querySelector(`[data-nm=${inv?'inv':'own'}]`).innerHTML=`<b>${esc(o.n)}</b><br>${esc(o.f||(inv?`“${o.q}”`:''))}`})}
 
 /* ---------- the Wall (design/round108.html to round111.html): the whole window, over a scene ----------
    Up to three sessions stand side by side, by the window's width; one more takes the place of the one opened longest ago,
@@ -4490,13 +4563,13 @@ const openLook=()=>openSettings(STABS.indexOf('Look'));
    The cards of the open sessions come first in the row, in the order they stand; a card, or a pane by its header, is
    dragged to where it should stand (design/round122.html), and the row and the panes always follow each other. */
 const NOW={was:new Map(),ended:new Map(),busy:new Set(),ac:null},NOW_KEEP=60000;
-const WL={panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,book:false,game:false,on:false,t:0,sayT:0,state:null,shot:'',drag:null,down:null,sig:'',snap:false,order:''};
+const WL={panes:[],pins:new Set(),big:null,over:null,foc:null,tick:0,row:[],all:false,look:false,game:false,play:null,begin:null,on:false,t:0,sayT:0,state:null,shot:'',drag:null,down:null,sig:'',snap:false,order:''};
 const wallSlots=()=>Math.max(1,Math.min(3,Math.floor((innerWidth-12)/402)));
 const wallPane=id=>WL.panes.find(p=>p.id===id),wallOf=win=>WL.panes.find(p=>p.fr.contentWindow===win);
 const wallKeep=()=>localStorage.setItem('ww.wallOpen',JSON.stringify({ids:WL.panes.map(p=>p.id).filter(x=>x!=='new'),pins:[...WL.pins]}));
 const tellPane=(p,f)=>{if(p.ready)try{f(p.fr.contentWindow.WW)}catch(e){console.error(e)}};
 function sceneInit(){
-  Object.assign(Scenes.host,{open:id=>wallShow(id),prof:n=>openSettings(STABS.indexOf('Profiles'),n),say:wallSay,ui:()=>{wallTop();wallOver()},game:on=>{WL.game=on;wallTop();wallOver()},
+  Object.assign(Scenes.host,{open:id=>wallShow(id),prof:n=>openSettings(STABS.indexOf('Profiles'),n),say:wallSay,ui:()=>{wallTop();wallOver();barDark()},game:on=>{WL.game=on;wallTop();wallOver()},games:gamesOn,opened:k=>gameSaw('sky:'+k),
     env:lookEnv,rects:lookRects,
     // how far the belt was when it was last seen, and the sign spread from it
     belt:(k,v)=>{if(v)localStorage.setItem('ww.beltSeen',JSON.stringify({k,...v}));else{const o=readKept('ww.beltSeen');return o?.k===k?o:null}},
@@ -4507,8 +4580,14 @@ function sceneInit(){
       if(!t)return;e.innerHTML=`<b>${esc(t.b)}</b><span>${esc(t.s)}</span>`;e.style.left=Math.min(innerWidth-e.offsetWidth-10,x+16)+'px';e.style.top=Math.min(innerHeight-e.offsetHeight-10,y+16)+'px'}});
   Scenes.mount($('wall'),$('wlCv'));
   let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(WL.on){Scenes.resize();renderWall()}},120)})}
-const wallOpt=()=>({moving:lookMoves(),sound:localStorage.getItem('ww.wallsound')==='on',quiet:!!WL.panes.length});
-function wallLook(){if(!window.Scenes||!WL.on)return;const {kind}=lookOf();Scenes.opt(wallOpt());if(Scenes.kind!==kind){WL.book=WL.game=false;Scenes.go(kind)}renderWall()}
+const wallOpt=()=>({moving:lookMoves(),sound:localStorage.getItem('ww.wallsound')==='on',quiet:!wallFree()});
+// A game is played over whatever the theme is: its scene stands in for it, and the open sessions step aside until it is left.
+const wallKind=()=>WL.play||lookOf().kind,wallFree=()=>!WL.panes.length||!!WL.play;
+function wallLook(){if(!window.Scenes?.on||!WL.on)return;const kind=wallKind();Scenes.opt(wallOpt());if(Scenes.kind!==kind){WL.game=false;Scenes.go(kind)}renderWall();wallBegin()}
+function wallBegin(){
+  const w=WL.begin,S=window.Scenes;if(!w||!S?.on||S.place!=='wall'||S.kind!==WL.play)return;WL.begin=null;
+  if(WL.play==='sky')S.sc.play(w);else if(!S.sc.playing()){WL.game=true;S.GAME.last=null}
+  wallTop();wallOver();wallClock()}
 // What changed since the last reading: a turn that ended keeps its session marked a minute.
 function nowTrack(){
   const t=performance.now();
@@ -4526,14 +4605,14 @@ function renderWall(){
   if(WL.drag){if(WL.drag.id!=='new'&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
   if(!WL.on){WL.on=true;
     try{const o=JSON.parse(localStorage.getItem('ww.wallOpen')||'{}');for(const id of o.pins||[])WL.pins.add(id);for(const id of (o.ids||[]).slice(-wallSlots()))if(A.sessions.some(s=>s.id===id&&!s.done))wallPut(id)}catch{}
-    scenes().then(()=>{if(!inWall())return;sceneFeed();Scenes.opt(wallOpt());Scenes.start({place:'wall',el:$('wall'),canvas:$('wlCv'),top:$('wlTopCv'),kind:lookOf().kind});renderWall()},e=>wallSay(e.message));
+    scenes().then(()=>{if(!inWall())return;sceneFeed();Scenes.opt(wallOpt());Scenes.start({place:'wall',el:$('wall'),canvas:$('wlCv'),top:$('wlTopCv'),kind:wallKind()});renderWall();wallBegin()},e=>wallSay(e.message));
     WL.t=setInterval(()=>{if(WL.on)window.Scenes?.on?wallLook():renderWall()},20000)}
   if(window.Scenes)sceneFeed();
   wallDock();wallTop();wallClock();wallPanes();if(WL.all||WL.look)wallOver();barDark()}
 function wallLeave(){
   if(WL.drag){WL.drag=null;wallUnheld()}
   cardOff();WL.on=false;WL.order=WL.sig='';clearInterval(WL.t);wallKeep();for(const p of WL.panes)p.el.remove();WL.panes=[];WL.pins.clear();
-  WL.big=WL.over=WL.foc=null;WL.all=WL.look=WL.book=WL.game=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
+  WL.big=WL.over=WL.foc=null;WL.play=WL.begin=null;WL.all=WL.look=WL.game=false;$('wlOver').innerHTML='';WL.shot='';window.Scenes?.stop();renderBgs()}
 /* ---- panes ---- */
 function wallPut(id,at){
   const el=document.createElement('section');el.className='wlpane';el.innerHTML='<iframe title="Session" allow="microphone; clipboard-write; clipboard-read; autoplay"></iframe>';
@@ -4543,7 +4622,8 @@ function wallPut(id,at){
 // Dropped there, it stands between the others (at) or takes the place of the one it was dropped on (rep).
 function wallShow(id,{at,rep}={}){
   if(!inWall())setHome('wall');
-  WL.all=WL.look=WL.book=WL.game=false;if(window.Scenes?.sc?.playing?.()){Scenes.sc.stop();WL.game=false}
+  WL.all=WL.look=WL.game=false;if(window.Scenes?.sc?.playing?.()){Scenes.sc.stop();WL.game=false}
+  if(WL.play){WL.play=WL.begin=null;wallLook()}
   if(WL.over&&WL.over!==id)WL.over=null;if(WL.big&&WL.big!==id)WL.big=null;
   let p=wallPane(id);
   if(!p){
@@ -4571,11 +4651,11 @@ function wallPanes(){
   for(const id of [...WL.pins])if(!wallPane(id)||n===1)WL.pins.delete(id);
   const many=WL.panes.length>1,w=$('wall');w.classList.toggle('over',!!WL.over);$('wlPanes').classList.toggle('full',!!WL.big);
   const D=WL.drag,plan=wallPlan(),sig=plan.join()+'|'+D?.at+'|'+D?.rep,els=()=>$('wlPanes').children,was=sig!==WL.sig&&!WL.snap?new Map([...els()].map(e=>[e,e.getBoundingClientRect().left])):null;WL.sig=sig;WL.snap=false;
-  w.classList.toggle('open',!!WL.panes.length||D?.at!=null);wallSlot();
+  w.classList.toggle('open',!wallFree()||D?.at!=null);w.classList.toggle('gaming',!!WL.play&&!D);wallSlot();
   WL.panes.forEach(p=>{p.el.style.order=plan.indexOf(p.id);p.el.classList.toggle('lift',D?.at!=null&&D.id===p.id);p.el.classList.toggle('big',WL.big===p.id);p.el.classList.toggle('over',WL.over===p.id);p.el.classList.toggle('foc',many&&!WL.big&&!WL.over&&WL.foc===p.id);
     const o={pin:WL.pins.has(p.id),canPin:n>1&&(WL.pins.has(p.id)||WL.pins.size<n-1),big:WL.big===p.id,canBig:n>1,over:WL.over===p.id},k=JSON.stringify(o);if(p.ready&&p.told!==k){p.told=k;tellPane(p,x=>x.chrome(o))}});
   if(was)wallGlide(was,els(),e=>e);
-  window.Scenes?.opt({quiet:!!WL.panes.length});barDark()}
+  window.Scenes?.opt({quiet:!wallFree()});barDark()}
 /* ---- dragging: a card of the row, or a pane by its header ---- */
 // The dashed frame where it will stand.
 function wallSlot(){
@@ -4597,7 +4677,7 @@ function wallAim(){
   if(i>=0&&i<L.length)put(rest.indexOf(L[i]));else if(mine)put(L.length?rest.indexOf(L.at(-1))+1:0)}
 function wallLift(id,x,y){
   if(WL.over||WL.drag)return false;hideTip();cardOff();
-  const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=WL.book=false;wallOver();wallPanes();
+  const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=false;wallOver();wallPanes();
   if(p){p.el.style.setProperty('--l',p.el.offsetLeft+'px');p.el.style.setProperty('--w',p.el.offsetWidth+'px')}   // out of the way it keeps its size, and its place: its header still has the pointer
   const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
   document.body.classList.add('wldrag');wallCarry(x,y,true);return true}
@@ -4658,26 +4738,22 @@ function wallDock(){
   askSeen()}
 /* ---- the top row, the clock and what opens over the scene ---- */
 function wallTop(){
-  const k=window.Scenes?.kind,sc=window.Scenes?.sc,free=!WL.panes.length,play=k==='pond'&&sc?.playing?.();
+  const k=window.Scenes?.kind,sc=window.Scenes?.sc,free=wallFree(),play=k==='pond'&&sc?.playing?.(),games=gamesOn();
   const nw=newsSeen(),h=`<div class="hsw"><button class="navb" data-whome${nw.length?` data-tip="New on Home" data-tip-d="${esc(nw.map(x=>x.t).join(' · '))}" aria-label="Home. New: ${esc(nw.map(x=>x.t).join(', '))}"`:''}><i>${svg('home')}</i><span>Home</span>${nw.length?`<i class="wpip ${nw.some(x=>x.need)?'need':''}"></i>`:''}</button><button class="navb on" aria-current="page"><i>${svg('panes')}</i><span>Wall</span></button></div>`
-    +'<span class="gap"></span>'
-    +(k==='sky'&&free?`<div class="wlpill"><button class="ib" data-wundo data-tip="Undo last drawing" data-tip-k="Ctrl Z"${sc?.mine?.().length?'':' disabled'}>${svg('undo')}</button><button class="wlt ${WL.book?'on':''}" data-wbook data-tip="Star book">${svg('sparkles')}<b>${Scenes.SKY.book.length}</b><span class="wd">found</span></button></div>`:'')
-    +(k==='pond'&&free?`<div class="wlpill">${play?`<span class="wlsc"><b id="wlScore">${sc.score().toLocaleString()}</b><span class="wd"> points</span></span><button class="wlt" data-wstop>End</button>`:`<button class="wlt ${WL.game?'on':''}" data-wgame>${svg('fish')}Play</button>`}</div>`:'')
+    +(WL.play?`<div class="wlpill"><button class="wlt" data-wback>${svg('chevL')}Games</button></div>`:'')+'<span class="gap"></span>'
+    +(k==='pond'&&free&&games?`<div class="wlpill">${play?`<span class="wlsc"><b id="wlScore">${sc.score().toLocaleString()}</b><span class="wd"> points</span></span><button class="wlt" data-wstop>End</button>`:`<button class="wlt ${WL.game?'on':''}" data-wgame>${svg('fish')}Play</button>`}</div>`:'')
     +(free?'':`<div class="wlpill"><button class="wlt" data-wnone data-tip="Close all" data-tip-d="They keep running" aria-label="Close all">${svg('x')}<span class="wd">Close all</span></button></div>`)
-    +`<div class="wlpill"><button class="ib" data-wfind data-tip="Find a session" data-tip-k="Ctrl K">${svg('search')}</button><button class="ib ${WL.look?'on':''}" data-wlook data-tip="Theme">${svg('image')}</button><button class="ib" data-wset data-tip="Settings">${svg('cog')}</button></div>`;
+    +`<div class="wlpill"><button class="ib" data-wfind data-tip="Find a session" data-tip-k="Ctrl K">${svg('search')}</button>${games&&!WL.play?`<button class="ib" data-wgames data-tip="Games">${svg('pad')}</button>`:''}${WL.play?'':`<button class="ib ${WL.look?'on':''}" data-wlook data-tip="Theme">${svg('image')}</button>`}<button class="ib" data-wset data-tip="Settings">${svg('cog')}</button></div>`;
   if($('wlTop').dataset.h!==h){$('wlTop').dataset.h=h;$('wlTop').innerHTML=h}}
 function wallClock(){
-  const e=$('wlClk'),off=!!WL.panes.length||localStorage.getItem('ww.wallclock')==='never';e.hidden=off;if(off)return;
+  const e=$('wlClk'),off=!wallFree()||localStorage.getItem('ww.wallclock')==='never';e.hidden=off;if(off)return;
   const l=A.sessions.filter(s=>!s.done),w=l.filter(s=>s.status==='wait').length,k=l.filter(s=>s.status==='work').length;
   const h=`<span>${esc(new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}</span><small>${[w&&`${w} need${w>1?'':'s'} you`,k&&`${k} working`].filter(Boolean).join(' · ')||'All quiet'}</small>`;if(e.innerHTML!==h)e.innerHTML=h}
 const wlFish=(c,b='')=>`<svg class="fsh" viewBox="0 0 40 22"><path d="M38 11C32 3 18 3 10 10L2 4Q6 11 2 18L10 12C18 19 32 19 38 11Z" fill="${c}"/>${b}</svg>`;
 function wallOver(){
-  const O=$('wlOver');let h='';const Sc=window.Scenes,free=!WL.panes.length;
+  const O=$('wlOver');let h='';const Sc=window.Scenes,free=wallFree();
   if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
-  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2><div class="wlr"><span>Light or dark</span>${thSeg()}</div>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div></div>`}
-  else if(WL.book&&Sc?.kind==='sky'&&free){const H1=Sc.sc.hints(),n=Sc.sc.mine().length,K=Sc.SKY;
-    h=`<div class="wllk bk"><h2>Star book</h2><div class="sum"><span><b>${K.book.length}</b>found</span><span><b>${K.pts.toLocaleString()}</b>points</span></div><h3>Hiding tonight</h3>${H1.length?H1.map(c=>`<div class="hn">“${esc(c.hint)}”</div>`).join(''):'<div class="hn">That is all I will say about tonight.</div>'}<div class="ro">${H1.length?`<button class="wlb" data-wblink ${K.pts<10||K.blink?'disabled':''}>Show a star · 10 points</button>`:''}<button class="wlb q" data-wclear ${n?'':'disabled'}>Clear sky</button></div>`
-      +(K.book.length?`<div class="fnd">${[...K.book].reverse().map(k=>{const c=Sc.HID[k],q=i=>[(50+c.a[i][0]*26).toFixed(1),(28+c.a[i][1]*26).toFixed(1)];return `<div><svg viewBox="0 0 100 56">${c.e.map(([a,b])=>`<path d="M${q(a)}L${q(b)}"/>`).join('')}${c.a.map((_,i)=>`<circle cx="${q(i)[0]}" cy="${q(i)[1]}" r="2.2"/>`).join('')}</svg>${esc(c.n)}</div>`}).join('')}</div>`:'')+'</div>'}
+  else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2><div class="wlr"><span>Light or dark</span>${thSeg()}</div>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div>${kind==='none'?'':'<div class="wlr"><span>Something looks off?</span><button class="wlb" data-redraw>Redraw</button></div>'}</div>`}
   else if(WL.game&&Sc?.kind==='pond'&&free&&!Sc.sc.playing()){const l=Sc.GAME.last,best=Sc.GAME.best,P=Sc.projects,np=Sc.profiles.length;
     h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="pts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
@@ -4690,32 +4766,32 @@ $('wall').addEventListener('click',e=>{
   const c=q('.wlcard[data-id]'),an=q('[data-nact]');
   if(c&&an){const s=A.sessions.find(x=>x.id===c.dataset.id);if(s)answerHere(s,an);return}
   if(q('[data-wc]')&&e.detail&&ASK.click?.from<ASK.click?.t)return;   // the second click of a double click: the card it was for may have moved to the front
-  if(b=q('[data-wc]')){const id=b.dataset.wc;wallPane(id)&&!WL.all?wallDrop(id):wallShow(id);return}
+  if(b=q('[data-wc]')){const id=b.dataset.wc;wallPane(id)&&!WL.all&&!WL.play?wallDrop(id):wallShow(id);return}
   if(q('[data-wnew]'))return wallShow('new');
   if(q('[data-whome]'))return setHome('pick');
   if(q('[data-wnone]'))return wallClear();
   if(q('[data-wfind]'))return openFinder();
   if(q('[data-wset]'))return $('bGear').click();
-  if(q('[data-wundo]'))return Sc.sc.undo();
+  if(q('[data-wback]'))return gameBack();
+  if(q('[data-wgames]')){setHome('pick');return gamesOpen()}
   if(q('[data-wstop]'))return Sc.sc.stop();
   if(q('.bctl'))return;
   if(q('[data-knock]'))return void lookKnock();
   if(b=q('[data-th]')){setTheme(b.dataset.th);return wallOver()}
   if(b=q('[data-look]'))return setLook(b.dataset.look);
+  if(q('[data-redraw]'))return lookRedraw();
   if(q('[data-wmotion]'))return lookSet('motion',!lookMoves());
-  if(q('[data-wblink]'))return Sc.blink();
-  if(q('[data-wclear]')){const back=Sc.clear();return wallSay('Sky cleared',back)}
-  if(q('[data-wbegin]')){WL.game=false;return Sc.sc.begin()}
-  const was={all:WL.all,look:WL.look,book:WL.book,game:WL.game},one=k=>{for(const x in was)WL[x]=x===k&&!was[x]};
-  if(q('[data-wall-all]'))one('all');else if(q('[data-wlook]'))one('look');else if(q('[data-wbook]'))one('book');else if(q('[data-wgame]')){one('game');Sc.GAME.last=null}else if(q('[data-wgx]'))one('');
+  if(q('[data-wbegin]')){WL.game=false;gameSaw('pond');return Sc.sc.begin()}
+  const was={all:WL.all,look:WL.look,game:WL.game},one=k=>{for(const x in was)WL[x]=x===k&&!was[x]};
+  if(q('[data-wall-all]'))one('all');else if(q('[data-wlook]'))one('look');else if(q('[data-wgame]')){one('game');Sc.GAME.last=null}else if(q('[data-wgx]')){if(WL.play)return gameBack();one('')}
   else if(!q('.wllk,.wlall,.wlgame,.wlpill,.wlcard')&&(was.all||was.look))one('');else if(e.target.id==='wall'&&WL.over){tellPane(wallPane(WL.over),w=>w.shut())}else return;
   wallDock();wallTop();wallOver()});
 $('wlVeil').onclick=()=>{const p=wallPane(WL.over);if(p)tellPane(p,w=>w.shut())};
 document.addEventListener('keydown',e=>{
   if(!inWall()||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden)return;const Sc=window.Scenes,t=/^(INPUT|TEXTAREA)$/.test(e.target.tagName);
-  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&Sc?.kind==='sky'&&!WL.panes.length&&!t){e.preventDefault();Sc.sc.undo();return}
+  if(!t&&!WL.look&&!WL.all&&wallFree()&&!e.target.closest?.('.ch-strip')&&Sc?.sc?.key?.(e)){e.preventDefault();e.stopPropagation();return}
   if(e.key!=='Escape')return;
-  if(WL.look)WL.look=false;else if(WL.book)WL.book=false;else if(Sc?.sc?.playing?.()){Sc.sc.stop();return}else if(WL.game)WL.game=false;else if(WL.all)WL.all=false;else if(WL.over){tellPane(wallPane(WL.over),w=>w.shut());return}else if(WL.big){WL.big=null;wallPanes();return}else return;
+  if(WL.look)WL.look=false;else if(Sc?.sc?.playing?.()){Sc.sc.stop();return}else if(WL.game&&!WL.play)WL.game=false;else if(WL.all)WL.all=false;else if(WL.play){e.preventDefault();e.stopPropagation();return gameBack()}else if(WL.over){tellPane(wallPane(WL.over),w=>w.shut());return}else if(WL.big){WL.big=null;wallPanes();return}else return;
   e.preventDefault();e.stopPropagation();wallDock();wallTop();wallOver()},true);
 // A click meant for one request never answers another. When one is answered the next may take its place under the pointer
 // at once: the second click of a double click (or a second Enter) is then for a request nobody has read. So a click is
@@ -4923,7 +4999,7 @@ const root=document.documentElement;
 const themePref=()=>{const t=localStorage.getItem('ww.theme');return ['dark','light','auto'].includes(t)?t:'dark'};
 const sysDark=matchMedia('(prefers-color-scheme: dark)');
 const setTheme=t=>{localStorage.setItem('ww.theme',t);if(PHONE)requestAnimationFrame(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor});root.dataset.theme=t==='auto'?(sysDark.matches?'dark':'light'):t;
-  if(T?.term)T.term.options.theme=termTheme();if(!PHONE&&!PANE&&typeof WL!=='undefined'){for(const p of WL.panes)tellPane(p,w=>w.theme());if(window.Scenes?.on)Scenes.go(Scenes.kind);barDark()}};
+  if(T?.term)T.term.options.theme=termTheme();if(!PHONE&&!PANE&&typeof WL!=='undefined'){for(const p of WL.panes)tellPane(p,w=>w.theme());if(window.Scenes?.on)Scenes.theme();barDark()}};
 sysDark.addEventListener('change',()=>{if(themePref()==='auto'){setTheme('auto');renderSettings()}});
 let gearAt=-1e9;
 // The cog opens Settings itself: on About while an update waits there (the cog's dot), else on General.

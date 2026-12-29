@@ -57,7 +57,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   profile's row opens its settings. One theme is behind Home and
   the Wall, chosen with the picture at the top right or in Settings, Look: Dawn, Contour, Silk, Mist and
   Grid are calm, Plain is nothing at all, and Nebula, Constellation and Pond have your sessions in them. On the
-  Wall it answers your pointer. Sessions stay plain unless you turn on "Behind sessions", and near a limit a
+  Wall it answers your pointer. In Constellation, a star chart, a click on a project opens its page, a profile is a
+  line in the upper left, and the bar in the upper right chooses parchment, night, or as the theme.
+  Two games are behind the game pad at the top right of Home and the Wall: Constellations, where you find a
+  figure by drawing its lines without lifting the pen, and Pond. A new constellation comes the day after you
+  found the last one; it waits as long as you like, and invented ones can be played at any time. Settings, Look,
+  Games says whether new ones show on Home, or only the button, or nothing. If something in the theme
+  looks old or out of place, Redraw paints it again from nothing: it is under the picture at the top right of the Wall,
+  and in Settings, Look. Sessions stay plain unless you turn on "Behind sessions", and near a limit a
   soft light rises from the lower edge. A few times a year another theme may come by for some days; Home says
   so, and lets you keep your own.
 - Under the message box: the profile the conversation runs on, its 5-hour or 7-day limit once that

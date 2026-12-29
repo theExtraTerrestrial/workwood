@@ -47,7 +47,7 @@ after(async () => { await browser?.close(); svc?.stop(); if (sb && !process.env.
 test('the interface keeps to its text sizes', () => {
   const css = fs.readFileSync(new URL('../ui/app.css', import.meta.url), 'utf8'), odd = [];
   for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (/\.wlclk|\.wlgame \.pts|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings, the Wall's clock and score, and letters in a mark
+    if (/\.wlclk|\.skc|\.ch-|\.wlgame \.pts|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings and what is lettered on them, the Wall's clock and score, and letters in a mark
     for (const [, px] of body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) if (![11, 12, 13, 14, 15, 16, 18, 20, 24, 26].includes(+px)) odd.push(`${sel.trim()} ${px}px`);
   }
   assert.deepEqual(odd, []);
@@ -2841,6 +2841,7 @@ ui('window: a long stretch of steps shows only what happens now: the rest is a l
   // over: a time on every stretch, the longest one marked, together about what the turn took
   await page.click('.acts .act'); const T = (await page.locator('.chb .el').allInnerTexts()).map(parseFloat);
   assert.equal(T.length, 2); assert.ok(T[0] >= 1 && T[1] >= 1, T.join()); assert.equal(await page.locator('.ch.long').count(), 1);
+  assert.deepEqual(await page.locator('.ch.long').evaluate(e => [getComputedStyle(e).position, getComputedStyle(e).pointerEvents]), ['static', 'auto']);   // the star chart's styles are not for these
   await page.click('.chb:has-text("Now every view")'); await shot('done');
   assert.equal(await page.locator('.ch.open .step').count(), 12); assert.equal(await page.locator('.nfold').count(), 0);
   assert.match(await page.locator('.chend').innerText(), /Fold 12 steps\s+\d/);
@@ -4519,7 +4520,7 @@ ui('window: five quick clicks on the heading open the seasonal themes to choose 
 const beltMid = sel => page.evaluate(sel => { const c = $(sel), k = c.width / c.clientWidth, y = lookEnv(sel === 'wlCv' ? 'wall' : 'home', c.clientWidth, c.clientHeight).band, d = c.getContext('2d').getImageData((c.clientWidth / 2 - 30) * k, (y + 55 - 20) * k, 60 * k, 40 * k).data;
   let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 110) n++; return n / (d.length / 4); }, sel);
 const inLatvia = () => page.evaluate(() => { const P = Intl.DateTimeFormat.prototype, was = P.resolvedOptions; P.resolvedOptions = function () { return { ...was.call(this), timeZone: 'Europe/Riga' }; }; });
-const beltOff = async () => { await page.evaluate(() => { for (const k of ['ww.look', 'ww.lookWas', 'ww.seasons', 'ww.season', 'ww.belt', 'ww.beltSeen']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); H.view = 'pick'; localStorage.setItem('ww.home', 'pick'); }); await page.reload(); await page.waitForSelector('.sess'); };
+const beltOff = async () => { await page.evaluate(() => { for (const k of ['ww.look', 'ww.lookWas', 'ww.seasons', 'ww.season', 'ww.belt', 'ww.beltSeen', 'ww.games']) localStorage.removeItem(k); localStorage.setItem('ww.day', '2026-08-01'); H.view = 'pick'; localStorage.setItem('ww.home', 'pick'); }); await page.reload(); await page.waitForSelector('.sess'); };
 
 ui('window: the belt is woven further every day in November, its torn ends come closer in May, and the sign is there after the holiday', async () => {
   await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
@@ -4565,7 +4566,7 @@ ui('window: with the seasonal themes unlocked, the belt has its season and day t
 ui('window: a click on a sign of the belt spreads it over Home, once more takes it away; it can be pulled, and a card over it is still a card', async () => {
   await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
   try {
-    await inLatvia(); await page.evaluate(() => { localStorage.setItem('ww.day', '2026-11-25'); localStorage.setItem('ww.beltSeen', JSON.stringify({ k: 'nov-2026', u: 14 })); renderHome(); });
+    await inLatvia(); await page.evaluate(() => { localStorage.setItem('ww.day', '2026-11-25'); localStorage.setItem('ww.games', 'top'); localStorage.setItem('ww.beltSeen', JSON.stringify({ k: 'nov-2026', u: 14 })); renderHome(); });
     await page.waitForFunction(() => Scenes.on && Scenes.kind === 'belt');
     const pick = () => page.evaluate(() => readKept('ww.beltSeen').pick ?? null), m = await page.locator('#main').boundingBox(), y = m.y + m.height - 110, x = m.x + m.width - 160, shot = () => page.evaluate(() => $('hbgCv').toDataURL());
     await page.mouse.move(x, y); await page.waitForSelector('#main.onbelt');
@@ -5240,7 +5241,7 @@ ui('window: a session that waits is answered on the card its row opens, or revie
 
 const toWall = async () => { if (!await page.locator('#wall').isVisible()) { await page.click('#wallBtn'); } await page.waitForSelector('#wall:not([hidden])'); await page.waitForFunction(() => window.Scenes?.kind); };
 const offWall = async () => { await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); await page.waitForSelector('#wall', { state: 'hidden' });
-  await page.evaluate(() => { for (const k of ['ww.look', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.sky', 'ww.pond']) localStorage.removeItem(k); }); };
+  await page.evaluate(() => { for (const k of ['ww.look', 'ww.home', 'ww.wallOpen', 'ww.wallclock', 'ww.stars', 'ww.chart', 'ww.neb', 'ww.games', 'ww.gamesSeen', 'ww.pond', 'ww.pondDeeds']) localStorage.removeItem(k); window.Stars?.read(); }); };
 const open = () => page.evaluate(() => WL.panes.map(p => p.id));
 const pane = async id => { await page.waitForFunction(id => WL.panes.find(p => p.id === id)?.ready, id); return page.frames()[(await Promise.all(page.frames().map(f => f.evaluate(id => window !== top && (id === 'new' ? V.isNew : V.sel === id), id).catch(() => false)))).indexOf(true)]; };
 const wide = async f => { const size = page.viewportSize(); await page.setViewportSize({ width: 1440, height: 900 }); try { await f(); } finally { await page.setViewportSize(size); } };
@@ -5533,7 +5534,8 @@ ui('window: a new session in a short window: the projects scroll under the quest
 
 ui('window: a session\'s colour shows in the sidebar, its header, your messages and on the Wall; the tile changes it and the name', () => wide(async () => {
   const ids = []; for (const t of ['one', 'two']) { const id = await newSession('colour ' + t); await idle(id); ids.push(id); }
-  const [id, two] = ids, col = async id => (await state()).sessions.find(s => s.id === id).color, bg = (f, sel) => f.locator(sel).first().evaluate(e => getComputedStyle(e).backgroundColor);
+  const [id, two] = ids, col = async id => (await state()).sessions.find(s => s.id === id).color, bg = async (f, sel) => {   // an element redrawn just as it was found has no colour: look again
+    for (let i = 0; ; i++) { const c = await f.locator(sel).first().evaluate(e => getComputedStyle(e).backgroundColor); if (c || i > 9) return c; await sleep(50); } };
   try {
     await page.click(`.sess[data-id="${id}"]`); await page.waitForSelector('.me:has-text("colour one")');
     await page.waitForSelector('#main[data-col="project"]'); const plain = await bg(page, '.me'), head = await bg(page, '.head'), letter = await bg(page, '#hTile .tile'), line = (f, sel, k, at) => f.locator(sel).first().evaluate((e, [k, at]) => getComputedStyle(e, at)[k], [k, at]);
@@ -5562,30 +5564,27 @@ ui('window: a session\'s colour shows in the sidebar, its header, your messages 
   } finally { await page.click('#newBtn'); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
-ui('window: the Wall\'s scenes: chosen in place, still when asked, constellations found by drawing, and a game in the pond', () => wide(async () => {
+ui('window: the Wall\'s scenes: chosen in place, still when asked, the star chart\'s dial and pages, and a game in the pond', () => wide(async () => {
   await toWall();
   try {
     assert.equal(await page.evaluate(() => Scenes.kind), 'neb');
-    // the night sky is as dark in the light theme as in the dark one
-    const sky = await page.evaluate(() => { const was = themePref(), r = {}; setTheme('light');
-      for (const k of ['neb', 'sky', 'silk']) { const d = Scenes.thumb(k).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[k] = n / (d.length / 4); }
+    // the nebula's sky is as dark in the light theme as in the dark one; the star chart is parchment there
+    const sky = await page.evaluate(async () => { const was = themePref(), r = {};
+      for (const [t, k] of [['light', 'neb'], ['light', 'sky'], ['light', 'silk'], ['dark', 'sky']]) { setTheme(t); const d = (await new Promise(r => Scenes.thumb(k, r))).getContext('2d').getImageData(0, 0, 300, 164).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += (d[i] + d[i + 1] + d[i + 2]) / 3; r[t + k] = n / (d.length / 4); }
       setTheme(was); return r; });
-    assert.ok(sky.neb < 90 && sky.sky < 90 && sky.silk > 180, JSON.stringify(sky));
+    assert.ok(sky.lightneb < 90 && sky.darksky < 90 && sky.lightsky > 150 && sky.lightsilk > 180, JSON.stringify(sky));
     await page.click('[data-wlook]');
     for (const t of ['light', 'dark']) { await page.click(`#wlOver [data-th="${t}"]`); await page.waitForSelector(`html[data-theme="${t}"] #wlOver [data-th="${t}"].on`); }   // light or dark, in the picker too
     await page.click('#wlOver [data-look="sky"]'); await page.waitForFunction(() => Scenes.kind === 'sky'); await page.keyboard.press('Escape');
     await page.waitForSelector('.wllk', { state: 'detached' });
-    // a line can be taken back
-    const drag = async pts => { await page.mouse.move(...pts[0]); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
-    const star = (k, i) => page.evaluate(([k, i]) => Scenes.sc.where(`h:${k}:${i}`).slice(0, 2), [k, i]);
-    const con = await page.evaluate(() => { const q = Scenes.sc.hid.find(q => !q.c.sec); return { k: q.c.k, e: q.c.e, n: q.c.n, pts: q.c.pts }; });
-    await drag([await star(con.k, con.e[0][0]), await star(con.k, con.e[0][1])]);
-    assert.equal(await page.evaluate(() => Scenes.sc.mine().length), 1);
-    await page.keyboard.press('Control+z'); assert.equal(await page.evaluate(() => Scenes.sc.mine().length), 0);
-    for (const [a, b] of con.e) await drag([await star(con.k, a), await star(con.k, b)]);
-    await page.waitForSelector('#wlTop [data-wbook]:has-text("1")');
-    await page.click('[data-wbook]'); await page.waitForSelector(`.wllk.bk .fnd:has-text("${con.n}")`);
-    assert.equal(await page.evaluate(() => Scenes.SKY.pts), con.pts); await page.keyboard.press('Escape');
+    // the dial makes the chart parchment in the dark theme too, and back
+    await page.waitForSelector('#wall[data-ink="night"]'); await page.focus('.ch-strip'); await page.keyboard.press('ArrowLeft'); await page.waitForSelector('#wall[data-ink="paper"]');
+    assert.equal(await page.evaluate(() => localStorage.getItem('ww.chart')), 'paper'); await page.keyboard.press('ArrowRight'); await page.waitForSelector('#wall[data-ink="night"]');
+    // a project's page: its sessions, one of them opens; Esc is the whole sky again
+    const G = await page.evaluate(() => { const s = Scenes.sessions[0]; return { p: s.p, n: Scenes.sessions.filter(x => x.p === s.p).length, at: Scenes.sc.where(s.sid) }; });
+    const spot = await page.evaluate(([x, y]) => { for (let r = 30; r < 90; r += 6) for (let a = 0; a < 6.3; a += .4) { const q = [x + Math.cos(a) * r, y + Math.sin(a) * r]; Scenes.sc.hand('move', ...q); if (Scenes.sc.cursor() === 'pt' && !Scenes.sc.at(...q)) return q; } }, G.at);
+    await page.mouse.click(...spot); await page.waitForSelector('.ch-folio.on'); assert.equal(await page.locator('.ch-folio li').count(), await page.evaluate(() => Scenes.sessions.filter(s => s.p === document.querySelector('.ch-folio h2').textContent).length));
+    await page.keyboard.press('Escape'); await page.waitForSelector('.ch-folio:not(.on)', { state: 'attached' });
     // the pond's game: played, ended with Esc, scored
     await page.click('[data-wlook]'); await page.click('#wlOver [data-look="pond"]'); await page.waitForFunction(() => Scenes.kind === 'pond'); await page.keyboard.press('Escape');
     await page.click('[data-wgame]'); await page.click('[data-wbegin]'); await page.waitForFunction(() => Scenes.sc.playing()); await page.waitForSelector('#wlScore');
@@ -5598,16 +5597,132 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, constellation
   } finally { await page.evaluate(() => localStorage.removeItem('ww.motion')); await offWall(); }
 }));
 
-ui('window: on the Wall, pointing at a session\'s planet or its card opens the card the sidebar has', () => wide(async () => {
+// The puzzle on the chart, drawn star by star along a way that takes every line once.
+const starWay = () => page.evaluate(() => { const z = Scenes.sc.puzzle, d = z.P.map((_, i) => z.E.filter(e => e.includes(i)).length), go = (c, l, o) => { if (!l.length) return o;
+  for (const e of l) if (e.includes(c)) { const n = e[0] === c ? e[1] : e[0], r = go(n, l.filter(q => q !== e), [...o, n]); if (r) return r; } return null; };
+  const s = Math.max(0, d.findIndex(v => v % 2)); return go(s, z.E, [s]); });
+const starAt = n => page.evaluate(n => Scenes.sc.star(n), n);
+
+ui('window: the constellations: found by drawing every line once, kept, and the next one comes the day after', () => wide(async () => {
+  await toWall();
+  try {
+    await page.evaluate(() => setLook('sky')); await page.waitForFunction(() => Scenes.kind === 'sky');
+    // the wheel turns with the pointer, and the chart stays in view while it does
+    { const c = await page.evaluate(() => Scenes.sc.middle()), where = () => page.evaluate(() => Scenes.sc.where(Scenes.sessions[0].sid)), was = await where();
+      await page.mouse.move(c[0] + 20, c[1] - 150); await page.mouse.down(); await page.mouse.move(c[0] + 150, c[1] - 60, { steps: 8 }); assert.equal(await page.locator('#wlCv').isVisible(), true); await page.mouse.up();
+      const now = await where(); assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) > 30); }
+    const mid = await page.evaluate(() => Scenes.sc.middle()); await page.mouse.move(...mid); await page.waitForSelector('.skc.sky .on:has-text("Tonight’s constellation")'); await page.mouse.click(...mid);
+    await page.waitForSelector('.ch-play.on'); const way = await starWay(), first = await page.evaluate(() => Scenes.sc.puzzle.k), len = () => page.evaluate(() => Scenes.sc.puzzle.used.length);
+    // a line is taken back with Ctrl+Z, a right click or the button; what is drawn is there again after leaving
+    await page.mouse.click(...await starAt(way[0])); await page.mouse.click(...await starAt(way[1])); assert.equal(await len(), 1);
+    await page.keyboard.press('Control+z'); assert.equal(await len(), 0);
+    await page.mouse.click(...await starAt(way[1])); assert.equal(await len(), 1); await page.mouse.click(...mid, { button: 'right' }); assert.equal(await len(), 0);
+    await page.mouse.click(...await starAt(way[1])); await page.keyboard.press('Escape'); await page.waitForSelector('.ch-play:not(.on)', { state: 'attached' }); assert.equal(await page.evaluate(() => Stars.own.length), 0);
+    await page.evaluate(() => Scenes.sc.play()); assert.equal(await len(), 1);
+    // drawn with the button held too, resting a moment on each star
+    await page.click('.ch-play [data-p="over"]'); await page.mouse.move(...await starAt(way[0])); await page.mouse.down();
+    for (const n of way.slice(1, 3)) { await page.mouse.move(...await starAt(n), { steps: 8 }); await page.waitForTimeout(260); } await page.mouse.up(); assert.equal(await len(), 2);
+    // any two stars can be joined: a wrong drawing with no line left finds nothing
+    await page.click('.ch-play [data-p="over"]'); assert.equal(await len(), 0);
+    const wrong = await page.evaluate(() => { const z = Scenes.sc.puzzle, N = z.P.length, has = (l, a, b) => l.some(e => e.includes(a) && e.includes(b)), go = o => { if (o.length > z.E.length) return o;
+      const c = o.at(-1), done = o.slice(1).map((b, i) => [o[i], b]); for (let n = 0; n < N; n++) if (n !== c && !has(done, c, n) && (o.length > 1 || !has(z.E, c, n))) { const r = go([...o, n]); if (r) return r; } return null; }; for (let i = 0; i < N; i++) { const r = go([i]); if (r) return r; } });
+    for (const n of wrong) await page.mouse.click(...await starAt(n)); await page.waitForSelector('.ch-play .stuck'); assert.equal(await page.evaluate(() => Stars.own.length), 0);
+    await page.click('.ch-play [data-p="over"]');
+    for (const n of way) await page.mouse.click(...await starAt(n));
+    await page.waitForSelector('.ch-play h2'); assert.deepEqual(await page.evaluate(() => Stars.own), [first]);
+    await page.click('.ch-play .go'); await page.waitForSelector('.ch-play:not(.on)', { state: 'attached' });
+    assert.equal(await page.evaluate(() => Stars.tonight()), null); assert.equal(await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('ww.stars')); o.last--; localStorage.setItem('ww.stars', JSON.stringify(o)); Stars.read(); return !!Stars.tonight() && Stars.tonight().k !== o.own[0]; }), true);
+    // the first part of Aries is gold, and can be put away
+    await page.waitForSelector('.ch-gilt[aria-pressed="true"]'); await page.click('.ch-gilt'); await page.waitForSelector('.ch-gilt[aria-pressed="false"]'); assert.equal(await page.evaluate(() => Stars.total()), 1);
+    // every puzzle can be drawn: in one stroke, and none of its stars is left out
+    assert.deepEqual(await page.evaluate(() => [...Stars.REAL, ...Stars.INV].filter(o => { const d = o.p.map((_, i) => o.e.filter(e => e.includes(i)).length), seen = new Set([0]); for (let i = 0; i < o.p.length; i++) for (const [a, b] of o.e) if (seen.has(a) || seen.has(b)) { seen.add(a); seen.add(b); }
+      return d.some(n => !n) || d.filter(n => n % 2).length > 2 || seen.size !== o.p.length || !o.q || !o.n; }).map(o => o.k)), []);
+  } finally { await offWall(); }
+}));
+
+ui('window: the star chart and the nebula are painted off to the side: they put themselves together once, are there at once when you come back, and need no worker', () => wide(async () => {
+  await toWall();
+  const full = async k => { await page.waitForFunction(k => Scenes.kind === k, k); await page.evaluate(() => Scenes.sc.ready); };
+  try {
+    for (const k of ['sky', 'neb']) {
+      await page.evaluate(k => { setLook('silk'); window.Chart.forget(); window.Nebula.forget(); window.asked = []; window.run0 ||= Painter.run; Painter.run = (what, ...a) => { asked.push(what); return run0(what, ...a); }; setLook(k); }, k);
+      // the sessions can be opened before anything is painted
+      assert.ok(await page.evaluate(() => { const c = $('wlCv').getBoundingClientRect(); for (let y = 60; y < c.height - 130; y += 4) for (let x = 10; x < c.width; x += 4) if (Scenes.sc.at(x, y)) return true; return false; }));
+      await full(k); const what = k === 'sky' ? 'chart' : 'gas'; assert.equal(await page.evaluate(w => asked.filter(a => a === w).length, what), 1);
+      await page.evaluate(k => { setLook('silk'); setLook(k); }, k); await full(k); assert.equal(await page.evaluate(w => asked.filter(a => a === w).length, what), 1);   // not painted again
+    }
+    // Redraw, in the theme's pop-up and in Settings: painted again from nothing, by a worker of its own
+    await page.click('[data-wlook]');
+    for (const k of ['sky', 'neb']) { await page.evaluate(k => { setLook(k); }, k); await full(k);
+      await page.waitForFunction(() => [...document.querySelectorAll('#wlOver [data-lkth]')].every(i => i.dataset.lkth === 'none' || i.firstChild));   // the small pictures are painted too
+      const n = await page.evaluate(() => { const n = asked.length; window.sc0 = Scenes.sc; return n; });
+      await page.click('#wlOver [data-redraw]'); await page.waitForFunction(() => Scenes.sc && Scenes.sc !== sc0); await full(k); assert.equal(await page.evaluate(([n, w]) => asked.slice(n).filter(a => a === w).length, [n, k === 'sky' ? 'chart' : 'gas']), 1); }
+    await page.evaluate(() => setLook('none')); await page.waitForSelector('#wlOver [data-look="none"].on'); assert.equal(await page.locator('#wlOver [data-redraw]').count(), 0);
+    await page.evaluate(() => setLook('neb')); await full('neb'); await page.keyboard.press('Escape'); await page.waitForSelector('.wllk', { state: 'detached' });
+    await page.click('#wlTop [data-wset]'); await page.evaluate(() => { stab = 4; renderSettings(); window.sc0 = Scenes.sc; }); await page.click('#spage [data-redraw]'); await page.waitForFunction(() => Scenes.sc && Scenes.sc !== sc0); await full('neb');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#sdim', { state: 'hidden' });
+    // the small pictures of both in Settings are painted, not left blank
+    for (const k of ['sky', 'neb']) assert.ok(await page.evaluate(k => new Promise(r => Scenes.thumb(k, c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lo = 999, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } r(hi - lo > 200); })), k), k);
+    // where there is no worker the window paints it itself
+    const bare = await browser.newPage();
+    try { await bare.addInitScript(() => { delete window.OffscreenCanvas; }); await bare.goto(page.url()); await bare.waitForSelector('.sess'); await bare.evaluate(() => scenes()); assert.deepEqual(await bare.evaluate(async () => { const got = []; await Painter.run('figure', { i: 0, night: true, s: 1, fz: 1 }, (n, c) => got.push([n, c.width])).done; return got; }), [['ink', 300], ['wash', 300]]); } finally { await bare.close(); }
+  } finally { await page.evaluate(() => { if (window.run0) Painter.run = run0; }); await offWall(); }
+}));
+
+ui('window: beside a project\'s page the star chart\'s hand for today stands above the list, also in a tall window', () => wide(async () => {
+  await toWall();
+  try {
+    await page.evaluate(() => setLook('sky')); await page.waitForFunction(() => Scenes.kind === 'sky');
+    const settled = async () => { let was; await until(async () => { const q = JSON.stringify(await page.evaluate(() => [Scenes.sc.today, Scenes.sc.middle()])), same = q === was; was = q; await new Promise(r => setTimeout(r, 120)); return same; }, 'the wheel to stand still'); return page.evaluate(() => Scenes.sc.today); };
+    for (const [width, height] of [[820, 1000], [1150, 1200], [1440, 900]]) {
+      await page.setViewportSize({ width, height }); await page.waitForFunction(([w, h]) => $('wlCv').width >= w - 2 && $('wlCv').getBoundingClientRect().height <= h && Math.abs(Scenes.sc.middle()[1] - h / 2) < 90, [width, height]);
+      const rest = await settled();
+      const at = await page.evaluate(() => { const [x, y] = Scenes.sc.where(Scenes.sessions[0].sid); for (let r = 30; r < 90; r += 6) for (let a = 0; a < 6.3; a += .4) { const q = [x + Math.cos(a) * r, y + Math.sin(a) * r]; Scenes.sc.hand('move', ...q); if (Scenes.sc.cursor() === 'pt' && !Scenes.sc.at(...q)) return q; } });
+      await page.mouse.click(...at); await page.waitForSelector('.ch-folio.on'); const [x, y] = await settled();
+      const list = await page.evaluate(() => { const r = document.querySelector('.ch-folio ol').getBoundingClientRect(); return { top: r.top, right: r.right }; });
+      assert.ok(y < list.top - 10 && x > list.right, JSON.stringify({ width, height, x, y, list }));
+      await page.keyboard.press('Escape'); await page.waitForSelector('.ch-folio:not(.on)', { state: 'attached' }); const back = await settled();
+      assert.ok(Math.hypot(back[0] - rest[0], back[1] - rest[1]) < 3, 'back where it was');
+    }
+  } finally { await offWall(); }
+}));
+
+ui('window: the games have a page, a card on Home while there is something new, and one setting; they are played over any theme', () => wide(async () => {
+  const id = await newSession('while playing'); await idle(id);
+  try {
+    await page.evaluate(() => { for (const k of ['ww.games', 'ww.gamesSeen', 'ww.stars', 'ww.pond']) localStorage.removeItem(k); window.Stars?.read(); setLook('silk'); }); await page.click('#newBtn');
+    await page.waitForSelector('.h-games [data-gplay="sky"]'); await page.waitForSelector('.h-games [data-gplay="pond"]');
+    // "Don't show again" leaves the button; Undo brings the card back
+    await page.click('[data-gnever]'); await page.waitForSelector('.h-games', { state: 'detached' }); assert.equal(await page.locator('#hGames').isVisible(), true);
+    await page.click('#dtoast button'); await page.waitForSelector('.h-games');
+    // the page, and what was done in a panel of its own
+    await page.click('#hGames'); await page.waitForSelector('#gmpg .gmc >> nth=1'); await page.click('[data-gach="pond"]'); assert.equal(await page.locator('#gmd .ac li').count(), 6);
+    await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => $('gmd').open), false); assert.equal(await page.locator('#gmpg').isVisible(), true);
+    await page.click('[data-gach="sky"]'); assert.equal(await page.locator('#gmd .zd li').count(), 12); await page.click('#gmd [data-gx]');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#gmpg', { state: 'hidden' });
+    // played over another theme, with a session open: it steps aside, and is there again
+    await toWall(); await page.evaluate(id => wallShow(id), id); await pane(id); await page.click('[data-wgames]'); await page.click('.gmc .wlb[data-gplay="sky"]');
+    await page.waitForFunction(() => Scenes.kind === 'sky' && Scenes.sc.puzzle); assert.equal(await page.locator('.wlpane').isVisible(), false); assert.equal(await page.evaluate(() => WL.panes.length), 1);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForSelector('#gmpg:not([hidden])'); assert.equal(await page.evaluate(() => WL.play), null);
+    await page.click('.gmc .wlb[data-gplay="pond"]'); await page.waitForSelector('.wlgame [data-wbegin]'); await page.click(`.wlcard[data-id="${id}"] .hit`); await page.waitForFunction(() => Scenes.kind === 'silk' && !WL.play);
+    assert.equal(await page.locator('.wlpane').isVisible(), true); assert.equal(await page.evaluate(() => Scenes.kind), 'silk');
+    await page.evaluate(() => { for (const p of [...WL.panes]) wallDrop(p.id); }); await page.click('#wlTop [data-whome]'); assert.equal(await page.locator('.h-games').count(), 0);   // both were opened: nothing new
+    // Off: nowhere, on the Wall neither
+    await page.click('#hset'); await page.click('#spage [data-gamesat="off"]'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#hGames').isVisible(), false);
+    await toWall(); assert.equal(await page.locator('[data-wgames]').count(), 0); await page.evaluate(() => setLook('pond')); await page.waitForFunction(() => Scenes.kind === 'pond'); assert.equal(await page.locator('[data-wgame]').count(), 0);
+  } finally { await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); await svc.call(`sessions/${id}/delete`, {}); }
+}));
+
+ui('window: on the Wall, pointing at a session\'s star names it, a click opens it, and its card opens the card the sidebar has', () => wide(async () => {
   await toWall();
   try {
     const at = await page.evaluate(() => { for (let y = 60; y < 760; y += 4) for (let x = 10; x < innerWidth - 10; x += 4) { const s = Scenes.sc.at(x, y)?.s; if (s) return [x, y, s.sid]; } });
-    assert.ok(at); await page.mouse.move(at[0], at[1]); await page.waitForSelector('#scard:not([hidden])'); assert.equal(await page.locator('#wlTip').isVisible(), false);
-    assert.ok(await page.evaluate(() => A.sessions.some(s => s.id === $('scard').dataset.sid)));
-    await page.mouse.move(720, 700); await page.waitForSelector('#scard', { state: 'hidden' });
+    assert.ok(at); await page.mouse.move(at[0], at[1]); await page.waitForFunction(id => { const s = A.sessions.find(s => s.id === id); return [...document.querySelectorAll('.skc.neb .on')].some(e => e.textContent.includes(s.title.slice(0, 40))); }, at[2]); assert.equal(await page.locator('#wlTip').isVisible(), false);
+    await page.mouse.move(720, 60);
     const c = page.locator('#wlDock .wlcard[data-id]').first(), id = await c.getAttribute('data-id'); await c.hover(); await page.waitForSelector(`#scard[data-sid="${id}"]:not([hidden])`);
     const [card, dock] = [await page.locator('#scard').boundingBox(), await c.boundingBox()]; assert.ok(card.y + card.height <= dock.y);
     await page.mouse.move(720, 400); await page.waitForSelector('#scard', { state: 'hidden' });
+    await page.mouse.click(at[0], at[1]); await page.waitForFunction(id => WL.panes.some(p => p.id === id), at[2]);
   } finally { await offWall(); }
 }));
 

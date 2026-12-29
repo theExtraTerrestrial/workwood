@@ -31,7 +31,7 @@
     <div class="boot" id="boot" role="status"><ww-dots st="work" s="84"></ww-dots><span>Opening Workwood</span></div>
     <header class="head">
       <div class="hd"><button class="htile" id="hTile" aria-label="Name and colour" hidden></button><div class="htt"><h1 id="title"></h1><div class="plc"><div class="where" id="where"></div><span class="hpr" id="hPr"></span></div></div><button class="ib" id="bMore" data-tip="More" data-tip-d="What you pin comes first, and into the header when there is room." data-i="kebab"></button></div>
-      <div class="wlpill" id="hbar" hidden><button class="ib" id="hFind" data-tip="Find a session" data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="hset" data-tip="Look" data-tip-d="The theme, light or dark, and motion." data-i="image"></button><button class="ib" id="hGear" data-tip="Settings" data-i="cog"></button></div>
+      <div class="wlpill" id="hbar" hidden><button class="ib" id="hFind" data-tip="Find a session" data-tip-k="Ctrl K" data-i="search"></button><button class="ib" id="hGames" data-tip="Games" data-i="pad"></button><button class="ib" id="hset" data-tip="Look" data-tip-d="The theme, light or dark, and motion." data-i="image"></button><button class="ib" id="hGear" data-tip="Settings" data-i="cog"></button></div>
       <div id="tools" style="display:flex;align-items:center;gap:4px">
         <span class="hpins" id="hpins">
           <button class="ib hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
@@ -53,6 +53,7 @@
       <div class="sv-scr"><div class="sv-wrap"></div></div>
       <aside class="sv-sheet tks" id="svP" aria-label="Server" hidden></aside>
     </section>
+    <section class="srvpg gmpg" id="gmpg" tabindex="-1" hidden><div class="sv-scr"><div class="sv-wrap"></div></div></section>
     <div class="split" id="split">
       <section class="conv" id="conv">
         <div class="rail" id="rail" hidden></div>
@@ -142,6 +143,7 @@
   <div class="wlgrid"><div class="wltop" id="wlTop"></div><div class="wlpanes" id="wlPanes"></div><div class="wldock" id="wlDock"></div></div>
   <canvas class="hbgtop" id="wlTopCv" hidden></canvas><div class="wlveil" id="wlVeil"></div><div id="wlOver"></div><div class="wltip" id="wlTip" hidden></div><div class="wlsay" id="wlSay" role="status" hidden></div>
 </div>
+<dialog class="gmd" id="gmd"></dialog>
 <div class="dtoast" id="dtoast" role="status" hidden></div>
 <div class="cfly" id="cfly" hidden></div>
 <div class="scard" id="scard" hidden></div>

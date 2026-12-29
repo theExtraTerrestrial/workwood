@@ -1659,7 +1659,13 @@ async function serveStatic(res, url) {
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'max-age=86400' });
     res.end(await fs.readFile(lib.resolve(VENDOR[name]))); return true;
   }
-  if (url.pathname !== '/' + name || !['app.js', 'app.css', 'scenes.js'].includes(name)) return false;
+  // the letters of the star chart and the nebula, and the pictures on the Games page: they never change under the same name
+  const kept = /^\/(?:fonts\/[a-z0-9-]+\.woff2|games\/[a-z]+-(?:dark|light)\.jpg)$/.test(url.pathname);
+  if (kept) {
+    const file = await fs.readFile(path.join(UI, url.pathname.slice(1))).catch(() => null); if (!file) return false;
+    res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'max-age=86400' }); res.end(file); return true;
+  }
+  if (url.pathname !== '/' + name || !['app.js', 'app.css', 'scenes.js', 'nebula.js', 'chart.js', 'painter.js', 'puzzles.js'].includes(name)) return false;
   res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'no-store' });
   res.end(await fs.readFile(path.join(UI, name))); return true;
 }

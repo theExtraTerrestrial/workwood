@@ -134,8 +134,10 @@ function under(S){const {got}=L,k=C(),P=piece('page',0,.5),put=(n,a,al)=>{if(al<
  X.globalAlpha=1;if(is('rimAu')){X.save();X.translate(V.x,V.y);X.rotate(ro);gilded(S,piece('rimAu',.9,.6));X.restore()}}
 function draw(t,dt){const k=C(),ink=a=>`rgba(${k.ink},${a})`,P=HOME?[]:E.groups(),e=v=>1-Math.exp(-dt*v),T=open!=null?aside():rest();
  /* the wheel goes to where it should be; a hand on it goes first */
- V||={...T};const g=e(4.2);V.x=go(V.x,T.x,g,.04);V.y=go(V.y,T.y,g,.04);V.R=go(V.R,T.R,g,.04);if(!held)turn=go(turn,near(turn,open!=null?face()-SLOT[open]*TAU/6:game!=null?PI/2+game*PI/6:0),e(3.6));gK=go(gK,game!=null?1:0,e(4));pageK=go(pageK,open!=null?1:0,e(5));{const to=sunTo(),was=sunA;sunA=go(sunA,to,e(4.2));ro=go(ro+sunA-was,sunA-(SUN*PI/180-PI/2),e(1.6));sunK=1-ss(.02,.12,Math.abs(to-sunA))}set();
- T0now+=E.still?0:dt;if(L.full&&L.at.all==null&&T0now>DONE&&Object.values(L.at).every(a=>T0now-a>1.2))L.at={all:-9};
+ V||={...T};const g=e(4.2);V.x=go(V.x,T.x,g,.04);V.y=go(V.y,T.y,g,.04);V.R=go(V.R,T.R,g,.04);if(!held)turn=go(turn,near(turn,open!=null?face()-SLOT[open]*TAU/6:game!=null?PI/2+game*PI/6:0),e(3.6));gK=go(gK,game!=null?1:0,e(4));pageK=go(pageK,open!=null?1:0,e(5));{const to=sunTo(),was=sunA;sunA=go(sunA,to,e(4.2));ro=go(ro+sunA-was,sunA-(SUN*PI/180-PI/2),e(1.6));sunK=1-ss(.02,.12,Math.abs(to-sunA))}
+ /* on Home the wheel rises the first time, turning until today stands at the hand */
+ if(place==='home'){const u=L.at.all!=null||E.still?1:clamp((T0now-(L.at.rim??T0now))/2.6),v=(1-u)**3;V.y=T.y+T.R*.7*v;turn=-1.2*v;ro=P0-(SUN*PI/180-PI/2)+1.9*v}set();
+ T0now+=E.still?0:dt;if(L.full&&L.at.all==null&&T0now>DONE&&Object.values(L.at).every(a=>T0now-a>(place==='home'?2.7:1.2)))L.at={all:-9};
  const s=size(),S=V.R*2.16;CK.turn=turn;cogK=go(cogK,cap?.shown?.35:1,e(4));rimK=mix(rimK,rimOn||held?1:0,e(5));
  {const to=minute();CK.mins??=to;const gap=to-CK.mins;CK.mins=Math.abs(gap)<.002||gap<-60?to:CK.mins+gap*(gap>1.5?1-Math.exp(-dt*1.5):1-Math.exp(-dt*9))}goldNow(dt);
  /* while the wheel stands still, everything up to the rim is one picture */

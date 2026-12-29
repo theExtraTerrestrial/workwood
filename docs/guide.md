@@ -62,7 +62,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   Two games are behind the game pad at the top right of Home and the Wall: Constellations, where you find a
   figure by drawing its lines without lifting the pen, and Pond. A new constellation comes the day after you
   found the last one; it waits as long as you like, and invented ones can be played at any time. Settings, Look,
-  Games says whether new ones show on Home, or only the button, or nothing. If something in the theme
+  Games says whether new ones show on Home, or only the button, or nothing. The first time a theme shows on
+  Home, and on the Wall, after Workwood starts, it comes to life for a moment; everything can be used meanwhile, and
+  with Motion off it is simply there. If something in the theme
   looks old or out of place, Redraw paints it again from nothing: it is under the picture at the top right of the Wall,
   and in Settings, Look. Sessions stay plain unless you turn on "Behind sessions", and near a limit a
   soft light rises from the lower edge. A few times a year another theme may come by for some days; Home says

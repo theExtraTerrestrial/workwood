@@ -4531,7 +4531,7 @@ ui('window: the belt is woven further every day in November, its torn ends come 
     for (const [d, ...want] of [['2026-11-11', 'nov', 0, 2026], ['2026-11-25', 'nov', 14, 2026], ['2027-01-20', 'nov', 14, 2026], ['2027-04-24', 'may', 0, 2027], ['2027-05-04', 'may', 10, 2027], ['2027-08-01', 'may', 13, 2027]]) assert.deepEqual(await now(d), want, d);
     await day('2027-04-24'); await seen('may-2027', 0); assert.equal(await beltMid('hbgCv'), 0);   // far apart
     assert.equal(await page.locator('#dash .h-today .rib').count(), 1);
-    await page.waitForSelector('#dash .hsea:has-text("The belt is here until 7 May.")');
+    await page.waitForSelector('#dash .hsea:has-text("Independence is here until 7 May.")');
     await day('2027-05-03'); await seen('may-2027', 9); assert.ok(await beltMid('hbgCv') < .6);     // the threads nearly meet, and there is no sign
     await day('2027-05-05'); await seen('may-2027', 11); assert.ok(await beltMid('hbgCv') > .95);   // the holiday was not seen, but what it did is
     await day('2026-11-17'); await seen('nov-2026', 6); assert.ok(await beltMid('hbgCv') < .6);
@@ -4553,7 +4553,7 @@ ui('window: with the seasonal themes unlocked, the belt has its season and day t
     await slide('#spage [data-beltd]', 6); assert.equal(await out.innerText(), '17 November');
     await page.keyboard.press('Escape'); await page.waitForFunction(() => Scenes.on && Scenes.kind === 'belt'); await page.waitForFunction(() => Scenes.sc.hit(20, $('main').clientHeight - 110) && !Scenes.sc.hit($('main').clientWidth / 2 - 140, $('main').clientHeight - 110)); assert.ok(await beltMid('hbgCv') < .6);
     await toWall(); await page.click('[data-wlook]'); await page.waitForSelector('.wllk .bctl'); assert.equal(await page.locator('.wllk output').innerText(), '17 November');
-    await page.click('.wllk [data-belts="may"]'); await page.waitForSelector('.wllk .bctl'); assert.equal(await page.locator('.wllk output').innerText(), '7 May'); await page.waitForTimeout(300); assert.ok(await beltMid('wlCv') > .95);
+    await page.click('.wllk [data-belts="may"]'); await page.waitForSelector('.wllk .bctl'); assert.equal(await page.locator('.wllk output').innerText(), '7 May'); await page.waitForFunction(() => Scenes.age > 4); assert.ok(await beltMid('wlCv') > .95);
     await page.focus('.wllk [data-beltd]'); await page.keyboard.press('Home'); assert.equal(await page.locator('.wllk output').innerText(), '24 April');
     assert.equal(await page.evaluate(() => document.activeElement.matches('[data-beltd]')), true);   // the panel is not built anew under the slider
     await page.waitForFunction(() => !Scenes.sc.hit($('wlCv').clientWidth / 2, $('wlCv').clientHeight / 2 + 50)); await page.waitForTimeout(4500); assert.equal(await beltMid('wlCv'), 0);
@@ -4561,6 +4561,24 @@ ui('window: with the seasonal themes unlocked, the belt has its season and day t
     for (let i = 0; i < 5; i++) await page.click('.wllk h2'); await page.waitForSelector('.wllk .bctl', { state: 'detached' });
     assert.equal(await page.evaluate(() => localStorage.getItem('ww.belt')), null); await page.keyboard.press('Escape'); await offWall();
   } finally { await beltOff(); }
+});
+
+ui('window: a theme comes to life the first time it shows on Home and on the Wall, can be used meanwhile, and only then; Motion off has the finished picture', async () => {
+  await page.click('#newBtn'); await page.waitForSelector('#dash .hcd');
+  const age = () => page.evaluate(() => Scenes.age), young = async (yes, why) => { const a = await age(); assert.ok(yes ? a < 3 : a > 90, `${why}: ${a}`); };
+  try {
+    await page.evaluate(async () => { localStorage.setItem('ww.seasons', 'all'); localStorage.setItem('ww.games', 'top'); await scenes(); });
+    for (const k of ['pond', 'snow', 'jani', 'belt', 'hallow', 'silk']) {
+      await page.evaluate(k => setLook(k), k); await page.waitForFunction(k => Scenes.kind === k, k); await young(true, k);
+      if (k === 'belt') assert.ok(await page.evaluate(() => Scenes.sc.hit(20, $('main').clientHeight - 110)));   // there to be clicked from the start
+      await page.evaluate(k => { setLook('grid'); setLook(k); }, k); await young(false, k + ' again');
+    }
+    await page.evaluate(() => setLook('pond')); await toWall(); await page.waitForFunction(() => Scenes.kind === 'pond' && Scenes.place === 'wall'); await young(true, 'on the Wall');
+    await page.evaluate(() => { setLook('grid'); setLook('pond'); }); await young(false, 'on the Wall again');
+    await page.evaluate(() => lookRedraw()); await young(true, 'redrawn');
+    await page.evaluate(() => { lookSet('motion', false); setLook('snow'); }); await young(false, 'Motion off');
+    await offWall();
+  } finally { await page.evaluate(() => localStorage.removeItem('ww.motion')); await beltOff(); }
 });
 
 ui('window: a click on a sign of the belt spreads it over Home, once more takes it away; it can be pulled, and a card over it is still a card', async () => {

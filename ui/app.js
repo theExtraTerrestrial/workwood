@@ -4377,7 +4377,7 @@ function reportClick(t){
 // session when asked. Kept in this window. A seasonal theme comes by itself on its days and leaves again; choosing another
 // while it is here keeps it away until its next time. Those from Latvia come only where the clock is Latvia's.
 // The file is read only where there is something to draw: not on a phone, nor in the Wall's panes.
-const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Jāņi',belt:'The belt',hallow:'Halloween'};
+const LOOKN={dawn:'Dawn',contour:'Contour',silk:'Silk',mist:'Mist',grid:'Grid',none:'Plain',neb:'Nebula',sky:'Constellation',pond:'Pond',snow:'Snow',jani:'Midsummer',belt:'Independence',hallow:'Halloween'};
 const LOOKSAY={dawn:'Soft light that shifts slowly, and leans to your pointer.',contour:'Lines of a map. A low hill rises under your pointer.',silk:'Folds of cloth. They ease as you pass.',mist:'Ridges in fog, with a little depth.',grid:'Fine dots that make room for your pointer. Click for a ripple, or hold to gather them.',none:'No background.',
   neb:'One sky. A project lights a part of the gas, its sessions are the stars in it, and the moons are your limits.',sky:'A star chart. Projects are the constellations and sessions their stars; the bar on it chooses parchment or night.',pond:'Sessions are the koi. Click to feed them.',
   snow:'Flakes open near your pointer, and snow gathers on what lies still. Brush it off.',jani:'People round the fire, and a couple that leaps over it. Click the fire.',belt:'Pull the belt along. Click a sign on it, and it spreads over the background.',hallow:'Point at the moon, click a lantern.'};

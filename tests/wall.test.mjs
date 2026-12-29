@@ -189,6 +189,21 @@ ui('window: a planned session beside two others keeps its name, its buttons on o
   } finally { await svc.call(`plans/${p.id}/remove`, {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
 }));
 
+ui('window: what is planned, over the Wall, gives a name its room and keeps a long "after" clear of the buttons', () => wide(async () => {
+  const plan = async title => (await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Later work', title })).body;
+  const first = await plan('Security: user and employee forms accept any type, role or login'), p = await plan('Policies: limit which values a client manager may set'); await svc.call('plans/' + p.id, { after: first.id });
+  await toWall();
+  try {
+    await page.waitForFunction(id => A.plans.some(x => x.id === id && x.after), p.id);
+    await page.evaluate(id => { const p = A.plans.find(p => p.id === id); p.from = 'Multi-user account identity redesign'; p.tree = 'user-parameters-and-policies'; }, p.id);
+    await page.click('#wlDock [data-wplans]'); await page.waitForSelector('.wlplan .aft');
+    const m = await page.evaluate(id => { const r = document.querySelector(`.wlplan [data-plopen="${id}"]`).closest('.plr'), b = e => e.getBoundingClientRect().toJSON(); return { row: b(r), name: b(r.querySelector('.x')), sub: b(r.querySelector('.sub')), parts: [...r.querySelectorAll('.sub>*')].map(b), bt: b(r.querySelector('.plbt')), over: document.querySelector('.wlplan').scrollWidth - document.querySelector('.wlplan').clientWidth }; }, p.id);
+    if (process.env.SHOT) await page.locator('.wlplan').screenshot({ path: process.env.SHOT });
+    assert.ok(m.name.width > 350 && m.name.right <= m.bt.left, JSON.stringify(m)); assert.ok(m.over <= 0, JSON.stringify(m));
+    assert.ok(m.sub.top >= m.bt.bottom - 1 && m.sub.bottom <= m.row.bottom, JSON.stringify(m)); assert.ok(m.parts.every((r, i) => r.width > 0 && r.right <= m.row.right && (!i || r.left >= m.parts[i - 1].right)), JSON.stringify(m));
+  } finally { for (const x of [p, first]) await svc.call(`plans/${x.id}/remove`, {}); await toWall(); await offWall(); }
+}));
+
 ui('window: the row has the open ones, a line, then what needs you, what finished, what works; it holds still under the pointer, and Next opens the one that waits', () => wide(async () => {
   const [work, fin, ask] = [await newSession('HOLD this one'), await newSession('finished one'), await newSession('ASK me')]; await idle(fin); await pending(ask);
   const p = (await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Later work' })).body;

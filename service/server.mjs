@@ -246,11 +246,13 @@ async function goAuto(id, run) {
   } catch (e) { console.error('[workwood] continuing on another profile:', e.message); }
   pushState();
 }
+// The list may have been read again while the name was being saved: the session is looked up in the one there is now.
+function named(id, title) { const s = state.sessions.find(x => x.id === id); if (s) s.title = title; renamed.set(id, [++order, title]); }
 // A new session of a thread is named as the thread once Claude Code has saved its history.
 async function nameLater(id) {
   const title = titleLater.get(id), s = state.sessions.find(x => x.id === id);
   if (!title || !s?.file) return;
-  try { await src.renameSession(s.file, id, title); titleLater.delete(id); s.title = title; renamed.set(id, [++order, title]); pushState(); } catch {}   // not saved yet: the next list refresh tries again
+  try { await src.renameSession(s.file, id, title); titleLater.delete(id); named(id, title); pushState(); } catch {}   // not saved yet: the next list refresh tries again
 }
 const readings = usage.makeQueue((name, ev) => {
   if (ev.queued || ev.reading) reading.add(name); else reading.delete(name);
@@ -1165,7 +1167,7 @@ async function api(req, res, url, who = null) {
       const title = String(b.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       if (!title) return send(res, 400, { error: 'Type a name first.' });
       try { await src.renameSession(s.file, s.id, title); } catch { return send(res, 409, { error: 'This session has no saved history yet. Try again in a moment.' }); }
-      s.title = title; if (run) run.title = title; renamed.set(s.id, [++order, title]);
+      named(s.id, title); if (run) run.title = title;
       if (done.has(s.id)) { done.set(s.id, nowS() + 5); await keep(); }   // a new name is not new work
     } else if (parts[2] === 'color') {
       if (b.color !== '' && !COLORS.includes(b.color)) return send(res, 400, { error: 'No such colour.' });

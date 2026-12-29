@@ -10,15 +10,15 @@ import http from 'node:http';
 import https from 'node:https';
 import tls from 'node:tls';
 import crypto from 'node:crypto';
-import { makeSandbox, startService, removeSandbox } from './sandbox.mjs';
+import { makeSandbox, startService, claimPorts, removeSandbox } from './sandbox.mjs';
 
 let sb, svc, pushSrv;
-const IP = '192.168.77.5', PORT = 47000 + Math.floor(Math.random() * 900), INNER = PORT + 1000, KEYDIR = () => path.join(sb.root, 'phone');
+const IP = '192.168.77.5', PORT = await claimPorts() + 90, INNER = PORT + 1, KEYDIR = () => path.join(sb.root, 'phone');
 const NAMED = `testpc.local:${PORT}`;   // the PC by its name on the home network, as Windows answers for it
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const end = Date.now() + ms; let last;
-  while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e; } await sleep(60); }
+async function until(fn, what, ms = 20000) {
+  const end = performance.now() + ms; let last;
+  while (performance.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e; } await sleep(60); }
   throw new Error('timed out waiting for ' + what + (last instanceof Error ? ': ' + last.message : ''));
 }
 // A request to the phone port, as a phone on the Wi-Fi makes it: to the PC's address, trusting only Workwood's authority.
@@ -202,7 +202,7 @@ test('a turn that ends is told to the phone, encrypted and signed; not while the
   const r = await svc.call('sessions', { cwd: sb.projects.alpha, profile: 'live', text: 'Say hello' });
   assert.equal(r.status, 200);
   const id = r.body.sessionId;
-  const g = await until(() => mine()[0], 'a push', 15000);
+  const g = await until(() => mine()[0], 'a push', 30000);
   const m = decrypt(k, g.body);
   assert.equal(m.kind, 'turn'); assert.equal(m.session, id); assert.ok(m.title);
   assert.equal(g.headers['content-encoding'], 'aes128gcm');
@@ -244,37 +244,33 @@ test('at this PC a notification is not sent while you use it, waits a minute whi
     const t0 = performance.now(), id = (await svc.call('sessions', { cwd: sb.projects.alpha, profile: 'live', text: 'Say hello' })).body.sessionId;
     await until(async () => (await quiet()).body.held.some(h => h.session === id && h.kind === 'turn'), 'the push to wait');
     assert.equal(mine().length, 0);
-    await until(() => mine()[0], 'the push after the wait', 15000);
+    await until(() => mine()[0], 'the push after the wait', 30000);
     assert.ok(performance.now() - t0 > 3500, 'it waited');
     assert.equal(mine()[0].session, id); assert.equal((await quiet()).body.held.length, 0);
     // using the PC during its minute drops it, and its mark goes at once
     await quiet(); await turn(id, 'Steady');
     await until(async () => (await quiet()).body.held.length === 1, 'the push to wait');
     await sleep(1500); assert.equal((await here()).body.held.length, 0, 'input drops it');
-    await sleep(5000); assert.equal(mine().length, 1, 'not sent once you are back');
     // one that comes while you use the PC is not sent at all, and nothing counts down
     await here(); await turn(id, 'Busy here');
     await sleep(300);   // the push is decided just after the turn ends
     assert.equal((await here()).body.held.length, 0, 'no countdown while in use');
-    await sleep(5000); assert.equal(mine().length, 1, 'not sent while in use');
+    assert.equal(mine().length, 1, 'not sent while in use');
     // seen here while it waits: never sent, and its mark goes at once
     await quiet(); await turn(id, 'Again'); assert.equal((await quiet({ viewing: id })).body.held.length, 0);
-    await sleep(5000); assert.equal(mine().length, 1);
     // already in front of you when it comes: not sent
     await quiet({ viewing: id }); await turn(id, 'Watching'); assert.equal((await quiet({ viewing: id })).body.held.length, 0);
-    await sleep(5000); assert.equal(mine().length, 1);
     // on the Wall several are in front of you: a turn in any of them is seen
     await quiet({ viewing: ['someone-else', id] }); await turn(id, 'On the Wall'); assert.equal((await quiet({ viewing: ['someone-else', id] })).body.held.length, 0);
-    await sleep(5000); assert.equal(mine().length, 1);
     // Don't send: nothing while here
     await svc.call('settings', { pcHold: 'never' }); await here();
     await turn(id, 'Once more'); assert.equal((await here()).body.held.length, 0);
-    await sleep(5000); assert.equal(mine().length, 1);
+    await sleep(5000); assert.equal(mine().length, 1, 'none of these was sent');   // longer than one is held: nothing waited in any of them
     await svc.call('settings', { pcHold: 'wait' });
     // Away now, by hand: at once
     st = (await svc.call('presence', { away: true })).body; assert.equal(st.away, true); assert.equal(st.why, 'manual');
     const t1 = performance.now(); await turn(id, 'And again');
-    await until(() => mine().length === 2, 'the push at once', 15000); assert.ok(performance.now() - t1 < 3500, 'not held');
+    await until(() => mine().length === 2, 'the push at once', 30000); assert.ok(performance.now() - t1 < 3500, 'not held');
     // I'm here: back at once
     assert.equal((await svc.call('presence', { away: false })).body.away, false);
     // no input for longer than Away after, or the screen locked: away
@@ -292,7 +288,7 @@ test('a push service that says the subscription is gone makes Workwood forget it
   const { key } = await pair(), k = phoneKeys();
   await api(key, 'phone/me', { push: { endpoint: `http://127.0.0.1:${pushSrv.address().port}/gone`, keys: { p256dh: k.e.getPublicKey().toString('base64url'), auth: k.auth.toString('base64url') } } });
   assert.equal((await svc.call('sessions', { cwd: sb.projects.alpha, profile: 'live', text: 'Hello once more' })).status, 200);
-  await until(async () => (await api(key, 'phone/me')).body.push === false, 'the subscription to be dropped', 15000);
+  await until(async () => (await api(key, 'phone/me')).body.push === false, 'the subscription to be dropped', 30000);
 });
 
 test('revoking a phone ends its key at once; unpairing from the phone does the same', async () => {
@@ -362,7 +358,7 @@ test('turned off: the port closes and keys stop working', async () => {
   assert.equal((await api(key, 'phone/me')).status, 200, 'paired phones stay paired across off and on');
 });
 
-// The phone's layout, in a phone-sized browser on the phone port. Skipped without a Chromium (see app.test.mjs).
+// The phone's layout, in a phone-sized browser on the phone port. Skipped without a Chromium (see harness.mjs).
 function findChrome() {
   if (process.env.WORKWOOD_CHROME) return process.env.WORKWOOD_CHROME;
   const root = path.join(process.env.HOME, ...(process.platform === 'darwin' ? ['Library', 'Caches'] : ['.cache']), 'ms-playwright');
@@ -377,7 +373,7 @@ test('on the phone: tabs, a session full screen with the line under its box and 
   try {
     const code = new URL((await svc.call('phone')).body.url).searchParams.get('pair');
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true });
-    const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    const page = await ctx.newPage(); page.setDefaultTimeout(20000);
     await page.addInitScript(more => localStorage.setItem('ww.more', more), JSON.stringify({ [sb.projects.alpha]: 1, [sb.projects.beta]: 1 }));   // every session, not a project's newest three
     // a finger: Playwright has taps but no swipes
     const cdp = await ctx.newCDPSession(page);
@@ -543,7 +539,7 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     const asked = (await svc.call('sessions', { cwd: sb.projects.beta, profile: 'live', text: 'PERMISSION to go on' })).body.sessionId;
     const code = new URL((await svc.call('phone')).body.url).searchParams.get('pair');
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true });
-    const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    const page = await ctx.newPage(); page.setDefaultTimeout(20000);
     await page.addInitScript(more => { if (self !== top) return; sessionStorage.setItem('ww.addAsked', '1'); localStorage.setItem('ww.more', more); }, JSON.stringify({ [sb.projects.alpha]: 1, [sb.projects.beta]: 1 }));
     const cdp = await ctx.newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
     const sweep = async (x, y, x2) => { await touch('touchStart', [{ x, y }]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [{ x: x + (x2 - x) * i / 8, y }]); await page.waitForTimeout(16); } await touch('touchEnd', []); };
@@ -597,10 +593,13 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
       await page.evaluate(() => { document.getElementById('phPick')._h = null; }); await page.setViewportSize(size); await page.click('#phBack'); }
     // a short swipe shows Pin and Done, which stay through a redraw; at the PC the pin is there too
     await page.click('#ptabs [data-pt=sessions]');
-    const row = page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`), half = async () => { await row.waitFor(); await row.evaluate(el => el.scrollIntoView({ block: 'center' })); const b = await row.boundingBox(); await sweep(b.x + b.width - 20, b.y + 20, b.x + b.width - 140); };
+    const row = page.locator(`.sess[data-id="${sb.sessions.alphaLive}"]`), half = async () => {
+      let b, was; await until(async () => { was = b; b = await row.evaluate(el => { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }, null, { timeout: 1000 }); await sleep(100); return was && was.y === b.y; }, 'the row to stand still');
+      await sweep(b.x + b.width - 20, b.y + 20, b.x + b.width - 140); };
     await half(); await page.waitForSelector('.phund [data-phdone]'); await page.evaluate(() => render());
     await page.click('.phund [data-phpin]');
     await until(async () => (await state()).prefs.pinned.includes(sb.sessions.alphaLive), 'the pin');
+    await page.waitForFunction(id => A.prefs.pinned.includes(id), sb.sessions.alphaLive);   // drawn here too: the row goes to the top, and another comes where it was
     await half(); await page.click('.phund [data-phdone]'); await row.waitFor({ state: 'detached' });
     await page.click('[data-dtundo]'); await row.waitFor();
     // the search looks through every session
@@ -619,7 +618,8 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     await page.evaluate(l => { addWork(l); showWork(l[0].path); }, made);
     await page.frameLocator('#stage iframe').locator('h1').waitFor(); await page.waitForTimeout(300);
     const st = await page.locator('#stage').boundingBox(), name = () => page.locator('#pName').textContent(), was = await name();
-    await sweep(320, st.y + 200, 80);   // the page tells of the swipe
+    // the page tells of the swipe, when it is a quick one (under 0.7 s): sent in one go, as a busy computer can stretch steps past that
+    const y = st.y + 200; await Promise.all([touch('touchStart', [{ x: 320, y }]), touch('touchMove', [{ x: 200, y }]), touch('touchMove', [{ x: 80, y }]), touch('touchEnd', [])]);
     await page.waitForFunction(n => document.querySelector('#pName').textContent !== n, was);
     await page.frameLocator('#stage iframe').locator('h1').waitFor(); await page.waitForTimeout(300);
     await page.click('#bPoint'); const h = await page.frameLocator('#stage iframe').locator('h1').boundingBox(); await page.touchscreen.tap(h.x + 40, h.y + h.height / 2);
@@ -635,7 +635,7 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     // the PC does not answer: Home says so, and what it knew is there for the page the service worker keeps
     await page.route('**/phone/ping', r => r.abort()); await page.evaluate(() => { WW.live.close(); phLost(WW.live); });
     await page.waitForSelector('.phsay h1:has-text("Can’t reach your PC")'); await page.waitForSelector('.s-was .phr');
-    await page.unroute('**/phone/ping'); await page.waitForSelector('.phsay h1:has-text("reach")', { state: 'detached', timeout: 15000 });
+    await page.unroute('**/phone/ping'); await page.waitForSelector('.phsay h1:has-text("reach")', { state: 'detached', timeout: 30000 });
     await page.route('**/phone/ping', r => r.abort()); await page.goto(`https://127.0.0.1:${INNER}/phone-asleep.html`);
     await page.waitForSelector('.r b'); assert.match(await page.locator('h1').textContent(), /reach your PC/);
   } finally { await browser.close(); }
@@ -650,7 +650,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
       const code = new URL((await svc.call('phone')).body.url).searchParams.get('pair');
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, ...opts });
       if (init) await ctx.addInitScript(init);
-      const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+      const page = await ctx.newPage(); page.setDefaultTimeout(20000);
       await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`); await page.waitForSelector('html.ph[data-pt=home]');
       return page;
     };
@@ -723,6 +723,6 @@ test('after a restart the phone reconnects with its key, the same certificates, 
   assert.equal(again.body.vapid, me.vapid, 'the same push key, so the phone\'s subscription still holds');
   const mine = () => got.filter(g => g.path === '/push/r-' + me.id);
   assert.equal((await svc.call('sessions', { cwd: sb.projects.alpha, profile: 'live', text: 'After the restart' })).status, 200);
-  const g = await until(() => mine()[0], 'a push after the restart', 15000);
+  const g = await until(() => mine()[0], 'a push after the restart', 30000);
   assert.equal(decrypt(k, g.body).kind, 'turn');
 });

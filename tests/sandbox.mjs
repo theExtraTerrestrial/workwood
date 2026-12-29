@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -90,7 +91,7 @@ case "$n" in 7) echo '{"state":"closed","merged_at":"2026-01-01T00:00:00Z","titl
   sb.env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE|^ANTHROPIC|^WORKWOOD|^NODE_|^npm_/.test(k))),
     HOME: home, PATH: `${bin}:${process.env.PATH}`, ASDF_DATA_DIR: process.env.ASDF_DATA_DIR || path.join(REAL_HOME, '.asdf'),
     FAKE_CLAUDE_LOG: sb.log, FAKE_CLAUDE_AGENTS: sb.agents, WORKWOOD_TOKEN: 'test-token', WORKWOOD_BG_GRACE: '400', WORKWOOD_STUCK_AFTER: '1000', WORKWOOD_STT: path.join(HERE, 'fake-stt.mjs'), WORKWOOD_TTS: path.join(HERE, 'fake-tts.mjs'), WORKWOOD_GPU: 'Test GPU', WORKWOOD_TERMINAL: path.join(bin, 'terminal'),
-    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_PORT_FROM: process.env.WORKWOOD_PORT_FROM || '4700', WORKWOOD_GH_FRESH: '1' };
+    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_SERVERS_EVERY: '500', WORKWOOD_GH_FRESH: '1' };
   return sb;
 }
 
@@ -185,17 +186,35 @@ async function fakeRegistry(sb) {
   return { url: `http://127.0.0.1:${srv.address().port}`, close: () => srv.close() };
 }
 
+// A hundred ports for this test file alone, whatever else runs its tests on this computer: the last of them is held for as
+// long as the process lives, which tells the others that the hundred is taken. Above 7000 there are none a browser
+// refuses, and below 9900 Workwood gives them to servers.
+const listen = port => new Promise(r => { const s = net.createServer(); s.unref(); s.once('error', () => r(null)); s.listen(port, '127.0.0.1', () => r(s)); });
+let claimed = null;
+export const claimPorts = () => claimed ||= (async () => {
+  const first = Math.floor(Math.random() * 28);
+  for (let i = 0; i < 28; i++) {
+    const from = 7000 + (first + i) % 28 * 100;
+    if (!await listen(from + 99)) continue;
+    const got = await Promise.all(Array.from({ length: 99 }, (_, k) => listen(from + k)));
+    await Promise.all(got.map(s => s && new Promise(r => s.close(r))));
+    if (got.every(Boolean)) return from;
+  }
+  throw new Error('no hundred free ports in a row between 7000 and 9800');
+})();
+
 /** Starts the Workwood service inside the sandbox. */
 export async function startService(sb, extra = {}) {
   const fake = await fakeUsage(sb), tokens = await fakeTokens(sb), npm = await fakeRegistry(sb);
-  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_NPM_REGISTRY: npm.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+  sb.ports = await claimPorts();
+  const child = spawn(NODE, [path.join(HERE, '..', 'service', 'server.mjs')], { env: { ...sb.env, WORKWOOD_PORT_FROM: String(sb.ports), WORKWOOD_USAGE_URL: fake.url, WORKWOOD_TOKEN_URL: tokens.url, WORKWOOD_NPM_REGISTRY: npm.url, WORKWOOD_LOCK_WAIT: '2500', WORKWOOD_REFRESH_MS: '2000', ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = ''; child.stderr.on('data', d => { err += d; });
   const address = await new Promise((resolve, reject) => {
     let out = '';
     child.stdout.on('data', d => { out += d; const m = out.match(/Open: (\S+)/); if (m) resolve(m[1]); });
     child.on('exit', c => reject(new Error(`service exited (${c}): ${err}`)));
-    setTimeout(() => reject(new Error('service did not start: ' + err)), 15000);
-  });
+    setTimeout(() => reject(new Error('service did not start: ' + err)), 30000).unref();
+  }).catch(e => { child.kill(); fake.close(); tokens.close(); npm.close(); throw e; });   // left open, they would keep the test file from ever ending
   const call = async (p, body) => {
     const r = await fetch(new URL('/api/' + p, address), { method: body ? 'POST' : 'GET', headers: { 'x-workwood-token': 'test-token', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json().catch(() => ({})) };

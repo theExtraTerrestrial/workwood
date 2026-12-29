@@ -396,11 +396,13 @@ function redraw(){sc?.off?.();sc=null;window.Nebula?.forget();window.Chart?.forg
 /* a seasonal scene stands on what the window shows: when that moved, it is set up anew */
 const fit=()=>{if(on&&sc&&SEASON[kind]&&JSON.stringify(envNow(kind))!==envWas)go(kind)};
 let lt=0,raf=0;const cost=[];
-function frame(dt){const t0=performance.now();age=goes()?age+dt:99;X.clearRect(0,0,w,h);fill();sc.draw(lt/1000,dt);if(age<1&&CALM[kind]){X.globalAlpha=1-comes(0,1);fill();X.globalAlpha=1}if(sc.top&&top){const x=top.getContext('2d');x.clearRect(0,0,w,h);sc.top(lt/1000,dt,x,host.rects(place))}cost.push(performance.now()-t0);if(cost.length>240)cost.shift()}
+let ahead=0;function frame(dt){const t0=performance.now();age=goes()?age+dt:99;X.clearRect(0,0,w,h);fill();sc.draw((lt+ahead)/1000,dt);if(age<1&&CALM[kind]){X.globalAlpha=1-comes(0,1);fill();X.globalAlpha=1}if(sc.top&&top){const x=top.getContext('2d');x.clearRect(0,0,w,h);sc.top((lt+ahead)/1000,dt,x,host.rects(place))}cost.push(performance.now()-t0);if(cost.length>240)cost.shift()}
 /* on the Wall as fast as a scene asks; half of that while sessions are open and on Home, twelve a second behind a session. The
    loop ends while hidden, and when Motion is off or the system asks for less of it, unless you are playing */
 const moves=()=>on&&sc&&!document.hidden&&kind!=='none'&&(moving&&!reduce.matches||!!sc.playing?.());
 const rate=()=>place==='session'?12:age<4?60:Math.min(sc.fps||60,place==='home'||quiet&&!M.on?30:60);
+/* the next `s` seconds at once, frame by frame as they would have been: the tests do not sit through what moves */
+function pass(s){if(sc&&moves())for(let i=0;i<s*20;i++){ahead+=50;frame(.05)}}
 function loop(t){raf=0;if(!moves())return;raf=requestAnimationFrame(loop);if(t-lt<1000/rate()-3)return;const dt=Math.min(.05,Math.max(.001,(t-lt)/1000));lt=t;frame(dt)}
 const wake=()=>{if(!raf&&moves())raf=requestAnimationFrame(loop)};document.addEventListener('visibilitychange',wake);
 const still=()=>{if(moves())return wake();if(on&&sc&&!document.hidden)frame(.016)};
@@ -441,7 +443,7 @@ function start(p){if(cv&&cv!==p.canvas)rest();else if(top!==p.top)restTop();({pl
 function restTop(){if(top){top.width=top.height=0;top.hidden=true}}
 function rest(){if(cv)cv.width=cv.height=0;restTop()}
 function stop(){forget();if(sc?.playing?.())sc.stop();sc?.off?.();cancelAnimationFrame(raf);raf=0;on=false;sc=null;M.on=M.down=false;kept.clear();rest()}
-return {host,mount,set,theme,start,stop,go,redraw,get age(){return age},thumb,fit,GAME,DEEDS,inkOf,season:k=>!!SEASON[k],
+return {host,mount,set,theme,start,stop,go,redraw,pass,get age(){return age},thumb,fit,GAME,DEEDS,inkOf,season:k=>!!SEASON[k],
  get on(){return on},get place(){return place},get sc(){return sc},get kind(){return kind},get sessions(){return S},get projects(){return PR},get profiles(){return PF},cost:()=>[...cost],
  /* Home's cards lie over its scene, so the window says where the pointer is; only snow asks */
  brush(x,y){if(!on||place!=='home'||!sc?.brush)return;M.on=x!=null;if(M.on){M.x=x;M.y=y}},

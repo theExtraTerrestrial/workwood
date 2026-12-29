@@ -39,9 +39,24 @@ would run npm through the shared `node_modules` link).
 - A MINOR or MAJOR release is tagged on the merged commit (`git tag -a v0.3.0 -m "<what is new>"`) and the tag is
   pushed with `main` (`git push origin main v0.3.0`). Patches are not tagged.
 
+## Tests
+
+The tests are in files by area, which run side by side, each with its own home, service, ports and browser page
+(`tests/harness.mjs`). A full run takes under two minutes and keeps the computer busy, and other sessions run theirs too:
+
+- While working, run only the files your change touches: `npm test -- wall themes`. Run the whole suite
+  (`npm test`) once, before offering to merge, and again after a rebase that brought in other changes.
+- `service` is the service without a window; `conversation` a turn, its cards and new sessions; `reading` answers,
+  attachments, dictation, reading aloud, find and rewind, Home and Reports; `window` the sidebar, the header, threads,
+  limits and Settings; `wall` the Wall and notifications; `themes` backgrounds and games; `servers`; `phone`.
+- A new test goes in the file of its area and sets up what it needs itself: it cannot count on another file, and should
+  not on the test above it. Ports come from `sb.ports` (a hundred that are this file's alone), never a fixed number.
+- Wait for the thing itself (`until`, `waitForSelector`), not for a time. To get past an animation use
+  `Scenes.pass(seconds)`; to prove that nothing comes, check several cases and wait once at the end.
+
 ## A test that fails now and then
 
-- A failing test in `tests/app.test.mjs` leaves its evidence in `<tmp>/workwood-test-failures/<run>/<test>/` (the fake
+- A failing test (`phone`, `copy` and `uninstall` aside) leaves its evidence in `<tmp>/workwood-test-failures/<run>/<test>/` (the fake
   agent's log, the service's events and stderr, and any step of the clock; a window test adds a Playwright trace and a
   screenshot). Read that first.
 - This computer's clock steps back up to a second now and then (WSL). Code that decides by how long something took, or

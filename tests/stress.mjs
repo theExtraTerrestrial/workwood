@@ -2,7 +2,7 @@
 // Runs the tests whose names contain that text, that many times (5 unless given), while twice as many busy loops as
 // this computer has cores keep it slow: a test that only fails now and then, because something arrives later than it
 // expects, fails here far more often. Each also brings the N tests of its kind that run just before it (1 unless given),
-// since a test can fail because of what the one before it left behind; window tests start with the one that opens the window.
+// since a test can fail because of what the one before it left behind.
 // A failing window test leaves its evidence in <tmp>/workwood-test-failures/<run>/<test>/, listed at the end.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const [want, n = '5'] = args;
 if (!want) { console.error('Usage: npm run test:stress -- "<part of a test\'s name>" [runs] [--before N]'); process.exit(2); }
 const runs = Math.max(1, parseInt(n, 10) || 5);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['tests/app.test.mjs', 'tests/phone.test.mjs', 'tests/copy.test.mjs'], OPENS = 'window: shows the inbox by project';
+const FILES = fs.readdirSync(path.join(root, 'tests')).filter(f => f.endsWith('.test.mjs')).map(f => 'tests/' + f);
 
 // every test's name, in the order its file runs them
 const names = file => fs.readFileSync(path.join(root, file), 'utf8').split('\n')
@@ -30,7 +30,6 @@ for (const f of FILES) {
   // the ones before a window test are window tests: they share its page as well as the service
   const kind = t => t.startsWith('window: ');
   for (const i of hits) { pick.add(all[i]); for (let k = i - 1, got = 0; k >= 0 && got < before; k--) if (kind(all[k]) === kind(all[i])) { pick.add(all[k]); got++; } }
-  if (hits.some(i => kind(all[i]))) pick.add(all.find(t => t.startsWith(OPENS)));
 }
 if (!pick.size) { console.error(`No test's name contains "${want}".`); process.exit(2); }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

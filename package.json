@@ -16,7 +16,7 @@
     "uninstall-app": "node shell/uninstall.mjs",
     "shortcut": "node shell/need-node.cjs && node shell/windows-shortcut.mjs",
     "service": "node shell/need-node.cjs && node service/server.mjs",
-    "test": "node shell/need-node.cjs && node --test tests/app.test.mjs tests/phone.test.mjs tests/copy.test.mjs tests/uninstall.test.mjs",
+    "test": "node shell/need-node.cjs && node tests/run.mjs",
     "test:stress": "node tests/stress.mjs",
     "package": "node shell/need-node.cjs && node shell/windows-package.mjs",
     "site": "node site/build.mjs",

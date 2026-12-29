@@ -120,12 +120,14 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   function endBg(id) { const e = run.bg.get(id); if (!e) return; run.bg.delete(id); if (!run.bg.size) run.onQuiet?.(); }
   // Claude Code tells the agent about background work in notes it saves in the transcript (a monitor's events
   // reach the agent only that way); the conversation reads them from there as they are written.
-  let tailAt = null, tailBuf = '', reading = null;
+  let tailAt = null, tailBuf = '', reading = Promise.resolve();
   const transcriptFile = () => run.sessionId && transcript ? transcript(run.sessionId) : null;
   try { const f = sessionId && transcript?.(sessionId); tailAt = f && fs.existsSync(f) ? fs.statSync(f).size : 0; } catch { tailAt = 0; }
   // A resumed session's shell starts where it was left, which may be a worktree: relative names in commands are read from there.
   if (sessionId && transcript) { const f = transcript(sessionId); if (f) lastCwd(f, null).then(d => { if (d && !run.builder.shellDir) run.builder.shellDir = d; }); }
-  function readNotes() { return reading ||= (async () => {
+  // One read at a time, and each begins after it was asked for: one already going may have looked before the note was
+  // there, and the reply to it would then come first.
+  function readNotes() { return reading = reading.catch(() => {}).then(async () => {
     const file = transcriptFile(); if (!file) return;
     let size; try { size = (await fsp.stat(file)).size; } catch { return; }
     if (size < tailAt) tailAt = 0;
@@ -145,7 +147,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
       if (e && n.event) { e.events++; e.last = n.event; e.fresh = true; changed = true; }
     }
     if (changed) sayState();
-  })().finally(() => { reading = null; }); }
+  }); }
   // The end of what each background command has printed, for its line in the tray.
   async function readTails() {
     let changed = false;

@@ -17,6 +17,7 @@ const KEEP = 200_000;                          // characters of a server's outpu
 const WATCH_FOR = 10 * 60_000;                 // a folder is looked at for this long after a window last showed it
 const SAVED = path.join(os.homedir(), '.config', 'workwood', 'servers.json');
 const PORT_FROM = +process.env.WORKWOOD_PORT_FROM || 3100, PORT_STEP = 10, PORT_TO = 9900;
+const LOOK_EVERY = +process.env.WORKWOOD_SERVERS_EVERY || 3000;
 
 let saved = (() => { try { return JSON.parse(fs.readFileSync(SAVED, 'utf8')); } catch { return {}; } })();
 saved.ports ||= {};   // top -> first port of its block
@@ -29,7 +30,7 @@ let found = new Map();       // top -> [server] from the last look
 let onChange = () => {}, timer = null, looking = null;
 
 /** Starts looking every few seconds; `changed` is called when what is running changes. */
-export function watchServers(changed) { onChange = changed; if (!timer) { timer = setInterval(look, 3000); timer.unref(); } }
+export function watchServers(changed) { onChange = changed; if (!timer) { timer = setInterval(look, LOOK_EVERY); timer.unref(); } }
 /** A window shows a session working in `top`: look there for a while. */
 export function watch(top) { if (!top) return; const had = watched.has(top); watched.set(top, performance.now()); if (!had) look(); }
 // Every project's folders, for the Servers page: the checkouts sessions were made in and the folders they work in.
@@ -218,9 +219,10 @@ async function look() {
     const next = new Map([...tops].map(t => [t, []]));
     const near = d => wide.some(w => within(d, w) || within(w, d));   // in a project's folder, or the checkout a session works inside
     if ((LINUX || MAC) && (tops.size || wide.length)) {
-      const procs = await processes(); lastProcs = procs;
+      // Workwood's own, as of before the list of processes and after it: one that ends meanwhile is in the list still, and no stranger.
+      const ownPid = new Map(), mark = () => { for (const o of own.values()) if (o.child && o.state !== 'exited') ownPid.set(o.child.pid, o); };
+      mark(); const procs = await processes(); lastProcs = procs; mark();
       const kids = new Map(); for (const p of procs.values()) { if (!kids.has(p.ppid)) kids.set(p.ppid, []); kids.get(p.ppid).push(p); }
-      const ownPid = new Map(); for (const o of own.values()) if (o.child && o.state !== 'exited') ownPid.set(o.child.pid, o);
       // The processes in a watched checkout, each with its checkout's top (the most specific: a worktree inside the main checkout is its own).
       const where = new Map(), topOf = new Map();
       for (const p of procs.values()) {
@@ -440,6 +442,7 @@ export async function stop(top, id) {
     killGroup(o.child.pid, o.child.pid, 'SIGTERM');
     const t = setTimeout(() => killGroup(o.child.pid, o.child.pid, 'SIGKILL'), 5000);
     await Promise.race([o.gone, new Promise(r => setTimeout(r, 6000))]); clearTimeout(t);
+    await looking;   // one that began before it went still sees it running, and with it gone from `own` would take it for a stranger's
     own.delete(ownKey(o.top, o.name)); await look(); return;
   }
   const s = (found.get(top) || []).find(x => x.id === id);
@@ -450,7 +453,7 @@ export async function stop(top, id) {
   for (let i = 0; i < 25 && alive(p.pid); i++) await new Promise(r => setTimeout(r, 200));
   if (alive(p.pid)) killGroup(p.pid, p.pgid, 'SIGKILL');
   await new Promise(r => setTimeout(r, 200));
-  await look();
+  await looking; await look();
 }
 /** Restarts one Workwood started, or stops one found running and starts its Procfile lines in its place. */
 export async function restart(top, id, by = null) {

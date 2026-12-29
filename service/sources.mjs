@@ -81,12 +81,12 @@ export async function loadNext() {
 // and the name it was given by hand, if any (the newest "custom-title" record, as Claude Code's /rename writes),
 // and when its last reply was and for how long that reply's prompt cache is kept. The file's own time is no guide to
 // that: Claude Code adds bookkeeping lines to it (cost-state and the like) when a session is only opened.
-const metaCache = new Map(); // file -> {mts, account, title, reply}
+const metaCache = new Map(); // file -> {stamp, account, title, reply}; the stamp is the file's exact time and size: a line often comes in the second it was last read
 const OWNER = /"type":"session-owner","accountUuid":"([0-9a-f-]+)"/g;
 const TITLE = /"type":"custom-title","customTitle":("(?:[^"\\]|\\.)*")/g;
-async function metaOf(file, mts) {
+async function metaOf(file, stamp) {
   const hit = metaCache.get(file);
-  if (hit && hit.mts === mts) return hit;
+  if (hit && hit.stamp === stamp) return hit;
   let account = null, title = null, reply = null;
   try {
     const fh = await fs.open(file, 'r');
@@ -106,7 +106,7 @@ async function metaOf(file, mts) {
     } finally { await fh.close(); }
   } catch {}
   try { title = title && (JSON.parse(title).trim() || null); } catch { title = null; }
-  const meta = { mts, account, title, reply };
+  const meta = { stamp, account, title, reply };
   metaCache.set(file, meta);
   return meta;
 }
@@ -234,7 +234,7 @@ async function scanSessions() {
   await Promise.all(dirs.filter(d => d.isDirectory()).map(async d => {
     let names; try { names = await fs.readdir(path.join(PROJECTS_ROOT, d.name)); } catch { return; }
     await Promise.all(names.filter(n => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/.test(n)).map(async n => {
-      try { const st = await fs.stat(path.join(PROJECTS_ROOT, d.name, n)); files.push({ dirkey: d.name, id: n.slice(0, 36), mtimeMs: st.mtimeMs }); } catch {}
+      try { const st = await fs.stat(path.join(PROJECTS_ROOT, d.name, n)); files.push({ dirkey: d.name, id: n.slice(0, 36), mtimeMs: st.mtimeMs, size: st.size }); } catch {}
     }));
   }));
   files.sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -247,7 +247,7 @@ async function scanSessions() {
     // Claude Code still finds them to resume.
     const wt = !exists && /^(.*?)[\\/]\.claude[\\/]worktrees[\\/][^\\/]+(?:[\\/].*)?$/.exec(cwd);
     if (wt && fss.existsSync(wt[1])) { cwd = wt[1]; exists = true; }
-    out.push({ id: f.id, dirkey: f.dirkey, cwd, branch: h.branch, label: h.label, mts: Math.floor(f.mtimeMs / 1000), exists });
+    out.push({ id: f.id, dirkey: f.dirkey, cwd, branch: h.branch, label: h.label, mts: Math.floor(f.mtimeMs / 1000), stamp: f.mtimeMs + ':' + f.size, exists });
   }
   return out;
 }
@@ -263,7 +263,7 @@ export async function tagSessions(list, profiles) {
   const keep = list.filter(s => s.exists && !/[\\/]scratchpad[\\/]/.test(s.cwd)); // folders that are gone, and throwaway test runs
   return Promise.all(keep.map(async s => {
     const file = path.join(PROJECTS_ROOT, s.dirkey, s.id + '.jsonl');
-    const { account, title, reply } = await metaOf(file, s.mts);
+    const { account, title, reply } = await metaOf(file, s.stamp);
     const place = await placeOf(s.cwd);   // a session in a worktree belongs to the project the worktree was made from
     return { id: s.id, title: title || s.label || 'Untitled session', cwd: s.cwd, project: path.basename(place.root), root: place.root, top: place.top,
       branch: s.branch && s.branch !== 'HEAD' ? s.branch : null, mts: s.mts, ...(reply ? { reply } : {}), file, profile: byAccount.get(account) || fallback };

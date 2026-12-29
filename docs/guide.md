@@ -25,6 +25,17 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   slowly while a session works, and is a tick once it has finished.
   While a session is working in the app, a faint second line under its name says
   what it is doing, when Working is open.
+- The agent's browser: an agent can open a page it made, or a website, and click and type there, while you watch it
+  live in the side panel. Close the panel and a small picture stands above the message box while it browses. The first
+  time it goes to a site you are asked: allow it for the session, always in this project, or say no. Each address counts
+  by itself, so a yes for a staging site is none for the live one. Settings, Computer use has the sites you allowed, and a
+  switch to let it open any site without asking. Workwood does not ask again before a button that buys or deletes
+  something, so allow a site with that in mind. Take over uses the browser yourself, to sign in for instance; the agent waits and
+  sees nothing until you hand it back. Sign-ins are kept per project, apart from your own browser, and Settings clears them.
+  On a phone, the page takes the phone's width while you have it. The agent can work in several tabs, click a point in the
+  picture (a map, a drawing), and see which requests failed on a page you are building. It can give a site files of the
+  project or ones you attached, never hidden ones such as `.env` or `.git`. What it downloads stands under its answer, where
+  a click saves a copy; Workwood keeps downloads for 30 days. Websites cannot reach the servers on your computer through it.
 - Planned sessions: work written down for later. A plan runs nothing and uses nothing until you start it. Ask an agent
   to plan work, in this project or another one; what it planned stands under its answer, each with Start. Or plan one
   yourself, on the Planned page. Opened, a plan has its first message in the message box: what you change there is kept,

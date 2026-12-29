@@ -18,6 +18,16 @@ const now = () => Math.floor(Date.now() / 1000);
 
 export const ACCOUNTS = { live: '11111111-1111-4111-8111-111111111111', other: '22222222-2222-4222-8222-222222222222', full: '33333333-3333-4333-8333-333333333333' };
 
+export function findChrome() {
+  if (process.env.WORKWOOD_CHROME) return process.env.WORKWOOD_CHROME;
+  // Where Playwright keeps its browsers: ~/.cache on Linux, ~/Library/Caches on macOS.
+  const root = path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Caches'] : ['.cache']), 'ms-playwright');
+  const rels = ['chrome-headless-shell-linux64/chrome-headless-shell', 'chrome-linux/chrome', 'chrome-linux64/chrome',
+    'chrome-headless-shell-mac-arm64/chrome-headless-shell', 'chrome-headless-shell-mac-x64/chrome-headless-shell'];
+  try { for (const d of fs.readdirSync(root).sort().reverse()) for (const rel of rels) { const p = path.join(root, d, rel); if (fs.existsSync(p)) return p; } } catch {}
+  return null;
+}
+
 export function makeSandbox() {
   // The real path: on macOS the temp folder is behind a link (/var -> /private/var), and Claude Code and the
   // service see the resolved one.
@@ -91,7 +101,9 @@ case "$n" in 7) echo '{"state":"closed","merged_at":"2026-01-01T00:00:00Z","titl
   sb.env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE|^ANTHROPIC|^WORKWOOD|^NODE_|^npm_/.test(k))),
     HOME: home, PATH: `${bin}:${process.env.PATH}`, ASDF_DATA_DIR: process.env.ASDF_DATA_DIR || path.join(REAL_HOME, '.asdf'),
     FAKE_CLAUDE_LOG: sb.log, FAKE_CLAUDE_AGENTS: sb.agents, WORKWOOD_TOKEN: 'test-token', WORKWOOD_BG_GRACE: '400', WORKWOOD_STUCK_AFTER: '1000', WORKWOOD_STT: path.join(HERE, 'fake-stt.mjs'), WORKWOOD_TTS: path.join(HERE, 'fake-tts.mjs'), WORKWOOD_GPU: 'Test GPU', WORKWOOD_TERMINAL: path.join(bin, 'terminal'),
-    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_SERVERS_EVERY: '500', WORKWOOD_GH_FRESH: '1' };
+    WORKWOOD_UPDATE_DIR: app, WORKWOOD_UPDATE_DELAY: '100', WORKWOOD_AUTO_WAIT: '2500', WORKWOOD_SERVERS_EVERY: '500', WORKWOOD_GH_FRESH: '1',
+    // the agent's browser: the Chromium the window tests use, never downloaded, with every *.test name on this computer
+    WORKWOOD_BROWSER: findChrome() || '/nonexistent/chrome', WORKWOOD_BROWSER_SANDBOX: '0', WORKWOOD_BROWSER_ARGS: '--host-resolver-rules=MAP *.test 127.0.0.1' };
   return sb;
 }
 

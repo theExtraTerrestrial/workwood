@@ -139,6 +139,10 @@ The last test checks that nothing leaked out of the sandbox.
   page an agent made is a different site from the app and cannot reach it. It
   can load files from the session's project folder and from next to any file the
   session wrote; `.git` folders and `.env` files are refused.
+- The agent's browser (`browser.mjs`) is a headless Chromium of Workwood's own, downloaded in the
+  background after Workwood starts when it is not there yet (about 290 MB in `~/.cache/workwood/browser`). It keeps sign-ins per project in `~/.config/workwood/browser`, apart
+  from your own browser. You are asked before it opens a new site; `localhost` needs no asking, and Workwood's own
+  address never opens. This covers that browser only: commands the agent runs follow Claude Code's permissions.
 - `ui/` is the window's page: plain HTML, CSS and JavaScript, no build step.
 - `shell/main.cjs` is the Electron window; `shell/edge.mjs` is the Edge launcher.
 - `site/` is the website (`npm run site` builds it into `_site/`). `npm run shots` takes the pictures in

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { previewKind } from './transcript.mjs';
 import { recallTool, RECALL } from './handoff.mjs';
 import { PLAN_TOOLS } from './plans.mjs';
+import { BROWSER_TOOLS } from './browser.mjs';
 
 export const SHOW = 'mcp__workwood__show';
 
@@ -73,9 +74,9 @@ const showTool = where => tool('show',
 /**
  * Options for a turn. `where`: { bases, from, made }, the folders a relative name is read from, the ones it may show from,
  * and whether the session made a file; `earlier`: the sessions this one continues, or null; `plan`: the tools for planned
- * sessions (plans.mjs).
+ * sessions (plans.mjs); `browse`: the ones for the browser (browser.mjs), which ask the user themselves about each new site.
  */
-export function toolsFor(where, earlier, plan = null) {
-  return { mcpServers: { workwood: createSdkMcpServer({ name: 'workwood', version: '1.0.0', alwaysLoad: true, tools: [showTool(where), ...(earlier ? [recallTool(earlier)] : []), ...(plan || [])] }) },
-    allowedTools: [SHOW, ...(earlier ? [RECALL] : []), ...(plan ? PLAN_TOOLS : [])] };
+export function toolsFor(where, earlier, plan = null, browse = null) {
+  return { mcpServers: { workwood: createSdkMcpServer({ name: 'workwood', version: '1.0.0', alwaysLoad: true, tools: [showTool(where), ...(earlier ? [recallTool(earlier)] : []), ...(plan || []), ...(browse || [])] }) },
+    allowedTools: [SHOW, ...(earlier ? [RECALL] : []), ...(plan ? PLAN_TOOLS : []), ...(browse ? BROWSER_TOOLS : [])] };
 }

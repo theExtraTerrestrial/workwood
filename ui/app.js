@@ -39,6 +39,7 @@ const P={
   pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   kebab:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   rewind:'<path d="M11 6.5v11L3.5 12z"/><path d="M20.5 6.5v11L13 12z"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   cog:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
@@ -826,6 +827,8 @@ function askDelete(s){
 }
 $('dim').onclick=async e=>{
   const y=e.target.closest('[data-yes]');
+  const bc=e.target.closest('[data-brclear]');
+  if(bc){bc.disabled=true;try{BRD=(await api('browser/clear',{project:bc.dataset.brclear||null})).projects;renderSettings()}catch(err){oops(err.message)}$('dim').hidden=true;return}
   if(!y){if(e.target===$('dim')||e.target.closest('[data-no]'))$('dim').hidden=true;return}
   const id=y.dataset.yes;y.disabled=true;
   try{await api(`sessions/${id}/delete`,{});A.sessions=A.sessions.filter(s=>s.id!==id);$('dim').hidden=true;leave(id)}
@@ -870,7 +873,7 @@ function newSession(project,plain=false,plan=null,toPlan=null){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   if(V.nextMsg)nextBack();keepDraft();const was=draftKey();
   V.plan=plan;const up=PANE&&!plan&&UP.toPlan();V.toPlan=plan?null:toPlan||up?.to||null;if(up?.cwd)project=up.cwd;V.boxWarn=null;
-  resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(was!==draftKey())takeDraft(draftKey());V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(was!==draftKey())takeDraft(draftKey());V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.br=null;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
@@ -903,11 +906,11 @@ async function openSession(id,sending){
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;V.plan=V.toPlan=null;
   if(id!==V.sel||V.isNew)V.finSel=A.sessions.find(s=>s.id===id)?.unread?id:null;
-  if(id!==V.sel)V.trayOpen=false;V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.chAuto.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  if(id!==V.sel){V.trayOpen=false;V.br=null;if(V.side==='browser')V.side=null}V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.chAuto.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.br=null;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;takeWaiting(d,id);V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;takeWaiting(d,id);V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.br=d.browser||null;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
@@ -1235,6 +1238,7 @@ function itemPart(it,ix,since,latest){
     else if(it.kind==='bg')h=`<div class="bgn ${esc(it.of||'')} ${it.bad?'bad':''}"><i></i>${it.event?`<b>${esc(it.name||'Monitor')}</b><span class="mono">${esc(it.event)}</span>`:`<span>${esc(it.text||'')}</span>`}<time>${clock(it.ts)}</time></div>`;
     else if(it.kind==='answers')h=answeredCard(it);
     else if(it.kind==='plans')h=planBlock(it);
+    else if(it.kind==='saved')h=savedRow(it.files,it.sid||V.sel);
     else if(it.kind==='skill')h=`<div class="sknote">${svg('zap')}Loaded skill <b>${esc(it.name)}</b></div>`;
     else if(it.kind==='note'&&it.text==='Interrupted'&&V.items[ix]===it)h=`<div><div class="sys">Interrupted</div><div class="bgleft" data-bgleft="${ix}"></div></div>`;   // one element: patch() keeps the first
     else if(it.kind==='note')h=`<div class="sys">${esc(it.stop?`${it.stop==='auth'?'Paused':'Stopped'} at ${clock(it.ts)} · ${it.stop==='auth'?it.profile+' was signed out':it.stop==='limit'?'limit reached on '+it.profile:(it.text||'something went wrong')}`:it.text)}</div>`;
@@ -1342,13 +1346,13 @@ function pvList(){const out=[...V.work],has=new Set(out.map(f=>f.path));
     for(let j=o.items.length-1;j>=0;j--)if(o.items[j].kind==='work')for(const f of o.items[j].files)if(!has.has(f.path)){has.add(f.path);out.push(f)}}
   return out}
 function renderPanel(){
-  const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null;
+  const W=pvList(),i=W.findIndex(f=>f.path===V.pv),f=W[i],open=!V.isNew&&!!f&&!!A.preview,ch=!V.isNew&&V.side==='changes'&&!!V.ch?.repo,ol=!open&&!V.isNew&&V.side==='outline',cm=!open&&V.side==='compare'?compareSet():null,bw=!open&&brShown();
   const pb=$('bPreview');pb.hidden=V.isNew||!A.preview;hMute(pb,!W.length,'Nothing to preview yet','Preview what the agent made');$('pvN').innerHTML=PHONE?W.length?`<em>${W.length}</em>`:'':'Preview';pb.dataset.tipD=W.length?plural(W.length,'file'):'';pb.classList.toggle('on',open);
   const tk=!open&&!V.isNew&&V.side==='tasks'&&(bgList().length>0||!!tkStep()||!!srvTask());$('tkw').hidden=!tk;if(tk)renderTasks();else clearTimeout(tkTimer);
-  $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk;$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
+  $('panel').hidden=!open&&!ch&&!cm&&!ol&&!tk&&!bw;renderBrowser();$('pvw').hidden=!open;$('cmw').hidden=!cm;renderCompare(cm);$('olw').hidden=!ol;renderOutline();$('chw').hidden=open||!ch;renderChanges();
   if(PHONE)phPane();if(PANE)UP.over(window,!$('panel').hidden||!!V.page);
-  pwKind=open?'pv':'side';pwCanFull=!!(open||cm);applyPw();
-  $('split').classList.toggle('full',!!(open||cm)&&V.full);$('panel').classList.toggle('sheet',tk);markCards();fitSide();
+  pwKind=open||bw?'pv':'side';pwCanFull=!!(open||cm||bw);applyPw();
+  $('split').classList.toggle('full',!!(open||cm||bw)&&V.full);$('panel').classList.toggle('sheet',tk);markCards();fitSide();
   if(!open){ptOff();if(staged){staged=null;$('stage').innerHTML='';pvGone()}$('menu').hidden=true;raHead();pfStage();return}
   $('pName').textContent=f.name;$('pCnt').textContent=[W.length>1&&`${i+1} of ${W.length}`,PHONE&&KIND[f.kind]].filter(Boolean).join(' · ');
   $('pPrev').disabled=$('pNext').disabled=W.length<2;
@@ -2683,7 +2687,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey&&e.shiftKey&&!e.altKey&&!
   e.preventDefault();if(R){if(!R.done)stopVoice();return}startVoice(document.activeElement?.id==='qText'?'qText':'input')});
 
 /* ---------- settings dialog ---------- */
-const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications','Reports'],SORDER=[0,5,6,8,7,4,-1,1,2,9,3],SETIC=['sliders','user','sparkles','info','palette','chat','mic','phone','bell','cline'],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
+const STABS=['General','Profiles','Skills','About','Look','Sessions','Speech','Phone','Notifications','Reports','Computer use'],SORDER=[0,5,10,6,8,7,4,-1,1,2,9,3],SETIC=['sliders','user','sparkles','info','palette','chat','mic','phone','bell','cline','point'],LANGS=['english','latvian','russian','german','french','spanish','italian','polish','lithuanian','estonian','finnish','swedish','ukrainian'];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let stab=0,about=null,L=null,PE=null,PSel=null,PAdd=false,PD=null,PM=false; // PSel: the profile open on the Profiles page (null: the list); PM: its model menu is open; PAdd: the add form is showing; PD: its Claude Code defaults {name, d}
  // L: the sign-in terminal on screen {name, term, es, ro}; PE: a profile being renamed or asked about {name, kind}
@@ -2791,6 +2795,7 @@ function fillTab(tab,pg){
   else if(tab===8)renderNotifyPage(pg);
   else if(tab===4)renderLook(pg);
   else if(tab===9)renderReports(pg);
+  else if(tab===10)pg.innerHTML=browserPage();
   else if(tab===2){needSkills();const all=skillList(),by=['Yours','Project','Plugin','Built in'];pg.innerHTML=`<div class="pgh">Skills</div>`+(!all?'<div class="cap2">Loading skills…</div>':V.sk.err?`<div class="cap2">${esc(V.sk.err)}</div>`
     :by.map(k=>{const l=all.filter(x=>x.from===k);return l.length?`<div class="lgrp">${{Project:'This project’s',Plugin:'From plugins'}[k]||k}</div>`+l.map(x=>`<div class="srow"><span><b class="mono">/${esc(x.name)}</b>${x.about?`<small class="sk2" data-tip="${esc(x.about)}">${esc(x.about)}</small>`:''}</span></div>`).join(''):''}).join('')+`<div class="cap2">As Claude Code reports them for ${V.isNew?'a new session here':'the open session'}.</div>`)}
   else{pg.innerHTML=`<div class="pgh">About</div>`+(about?`${updRow()}
@@ -2806,7 +2811,7 @@ function fillTab(tab,pg){
    word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
 const SFMORE={'Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo',
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
-  'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
+  'Open any site without asking':'permission approve bypass free trust domain website url browser','Open the panel when the agent starts browsing':'preview live show browser','localhost':'allowed site permission','Every project':'cookies cache sign in history','Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
   'Light or dark':'mode theme colour color appearance','Theme':'wallpaper background scene image colour color appearance','Motion':'animation background still','Redraw the theme':'refresh reload cache background','Behind sessions':'theme background conversation','Clock on the Wall':'time','Chime':'sound audio','Scene sounds':'audio music','Games':'play puzzle constellation pond achievements fun hide','Warn at limits':'usage background',
   'Hours of work':'time stretches usage statistics charts','Workwood':'version update upgrade release','Claude Code':'version update upgrade release','Agent SDK':'version','Speech model':'dictation whisper','Service':'node version'};
@@ -3169,7 +3174,116 @@ function profileDetail(p,ed){
 async function saveFolders(list){
   try{A.prefs=await api('settings',{folders:list});if(A.prefs.folders.length)A.folders=A.prefs.folders;renderSettings();return true}catch(err){oops(err.message);return false}}
 async function addFolder(f){if(await saveFolders([...new Set([...(A.folders||[]),f])]))$('sFolders')?.focus()}
-function openSettings(tab=0,prof){if(PANE)return UP.settings(tab,prof);closePops();sfClear();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;$('sdim').hidden=false;renderSettings()}
+
+/* ---------- the agent's browser (design/round120.html): a live picture of its tab, in the side panel or in a small box
+   above the message box while the panel is closed. You can take it over: what you do in the picture goes to the page. ---------- */
+const brSeen=new Set();let brPast=null,brQ=[],brBusy=false,brPt=null;   // brSeen: sessions its panel has opened by itself in; brPast: an earlier step being looked at
+const brShown=()=>V.side==='browser'&&!V.pv&&!V.isNew&&!!V.br;
+const brSaved=(f,sid)=>`href="/api/browser/file?session=${encodeURIComponent(sid)}&path=${encodeURIComponent(f.path)}&token=${TOKEN}" download="${esc(f.name)}"`;
+const savedRow=(l,sid)=>`<div class="brsv">${l.map(f=>`<a class="hbt sm" ${brSaved(f,sid)} data-tip="Save a copy" data-tip-d="The agent’s browser downloaded it.">${svg('download')}<span>${esc(f.name)}</span><small>${esc(f.size)}</small></a>`).join('')}</div>`;
+const brSrc=(k,x='')=>`/api/browser/${k}?session=${encodeURIComponent(V.sel)}${x}&token=${TOKEN}`;
+const BRW={getting:['Getting the browser','gr'],ask:['Waiting','am'],work:['Live','gr'],you:['Yours','ac'],rest:['','']};
+function brSay(b){const p=V.run?.pending;
+  return b.state==='getting'?`Getting the browser, once${b.pct?` · ${b.pct}%`:'…'}`:b.state==='you'?b.mineSaved||'You have the browser. The agent sees nothing until you hand it back.':p?.kind==='site'?'Wants to open '+p.input.host:p?.kind==='hand'?p.input.why:b.state==='work'?b.now:b.now?'Finished':'Not used yet'}
+const brPlace=b=>`${svg(/^https:/.test(b.url)?'lock':'globe')}<b>${esc((()=>{try{const u=new URL(b.url);return u.host+(u.pathname==='/'?'':u.pathname)}catch{return 'No page yet'}})())}</b>`;
+const brImg=b=>b.state==='getting'||!b.open&&!b.steps.length?`<div class="brnone">${svg('globe')}</div>`:!b.open?`<img alt="" src="${brSrc('step','&n='+b.steps.at(-1).n)}">`:`<img alt="The agent’s browser, live" src="${brSrc('live')}">`;
+const brDot=b=>b.at&&(b.state==='work'||b.state==='ask')?`<i class="brcur" style="left:${b.at[0]/b.size.width*100}%;top:${b.at[1]/b.size.height*100}%">${svg('point')}</i>`:'';
+// The picture stays the same element while it streams: made anew, it would start again and flash.
+function brPic(el,b,past){const h=past!=null?`<img alt="" src="${brSrc('step','&n='+past)}">`:brImg(b),k=V.sel+h;
+  el.style.aspectRatio=b.size.width+'/'+b.size.height;el.style.setProperty('--ar',b.size.width/b.size.height);
+  if(el._k!==k){el._k=k;el.innerHTML=h+'<span></span>'}
+  el.lastChild.innerHTML=past!=null?`<span class="brpast">An earlier step<button class="qbtn" data-brlive>Back to ${b.state==='work'?'live':'now'}</button></span>`:brDot(b)}
+const brDrop=el=>{if(el._k){el._k='';el.innerHTML=''}};   // the stream ends with its picture
+function renderBrowser(){
+  const b=V.isNew?null:V.br,on=brShown(),mini=$('brMini'),small=!!b&&!on&&(b.state!=='rest'||busy())&&!(b.state==='ask'&&!b.open&&!b.steps.length);   // before there is a page, the card says it all
+  $('brw').hidden=!on;$('bBrowser').classList.toggle('on',on);
+  mini.hidden=!small;if(!small){if(mini._h){mini._h='';mini.innerHTML=''}}
+  else{const [w,c]=BRW[b.state==='rest'?'work':b.state];   // between two steps it is still at it
+    mini.className='brmini '+(c||'off');
+    if(!mini._h){mini._h=1;mini.innerHTML='<span class="mb"><span class="lv"></span><span class="brurl"></span></span><span class="brfit"></span><span class="bract"></span>'}
+    mini.querySelector('.lv').innerHTML=`<i></i>${w||'Open'}`;mini.querySelector('.brurl').innerHTML=brPlace(b);brPic(mini.querySelector('.brfit'),b);mini.querySelector('.bract').textContent=brSay(b)}
+  if(!on){brDrop($('brFit'));brPast=null;$('brKeys').hidden=true;$('brMenu').hidden=true;return}
+  const you=b.state==='you';if(brPast!=null&&(you||!b.steps.some(s=>s.n===brPast)))brPast=null;
+  $('brUrl').innerHTML=brPlace(b);$('brFull').dataset.i=V.full?'min':'max';$('brFull').dataset.tip=V.full?'Show conversation':'Full width';hydrate($('brFull').parentNode);
+  const ctl=you?'<button class="qbtn pri" data-brgo="back">Hand back</button>':`<button class="hbt sm" data-brgo="take" data-tip="Take over" data-tip-d="Use the browser yourself. The agent waits." ${b.open&&b.state!=='getting'?'':'disabled'}>${svg('point')}<span>Take over</span></button><button class="hbt sm" data-brgo="stop" data-tip="Stop the agent" ${busy()?'':'disabled'}>Stop</button>`;
+  if($('brCtl')._h!==ctl)$('brCtl').innerHTML=$('brCtl')._h=ctl;
+  $('brStg').classList.toggle('you',you);$('brKeys').hidden=!you;brPic($('brFit'),b,brPast);
+  $('brAct').className='bract '+(b.state==='ask'?'am':you?'ac':'');$('brAct').textContent=brSay(b);
+  const st=b.steps.map(s=>`<button data-brstep="${s.n}" class="${(brPast??b.steps.at(-1).n)===s.n?'on':''}" data-tip="${esc(s.text)}" aria-label="${esc(s.text)}"><img alt="" src="${brSrc('step','&n='+s.n)}"></button>`).join('');
+  $('brStrip').hidden=!b.steps.length;if($('brStrip')._h!==V.sel+st){$('brStrip')._h=V.sel+st;$('brStrip').innerHTML=st;if(brPast==null)$('brStrip').scrollLeft=1e6}
+}
+function brOpen(){V.side='browser';V.pv=null;V.full=false;brSeen.add(V.sel);renderPanel()}
+function brNews(d){if(d.sessionId!==V.sel)return;const was=V.br;V.br=d.browser;
+  if(d.browser?.state==='you'&&was)d.browser.mineSaved=d.browser.saved.length&&d.browser.saved.at(-1).path!==was.saved.at(-1)?.path?`Downloaded ${d.browser.saved.at(-1).name}. It is in the ⋮ menu.`:was.mineSaved;
+  if(d.browser&&d.browser.state==='work'&&!was&&!brSeen.has(V.sel)&&!PHONE&&!PANE&&A.prefs?.browser?.open!==false&&!V.pv&&!V.side)return brOpen();
+  if(brShown()&&$('panel').hidden||!V.br&&V.side==='browser')renderPanel();else renderBrowser()}
+$('brMini').onclick=brOpen;
+$('bBrowser').onclick=()=>brShown()?$('brClose').click():V.br&&brOpen();
+$('brClose').onclick=()=>{V.side=null;V.full=false;renderPanel()};
+$('brFull').onclick=()=>{V.full=!V.full;renderPanel()};
+$('brCtl').onclick=e=>{const k=e.target.closest('[data-brgo]')?.dataset.brgo;if(!k)return;hideTip();
+  if(k==='stop')return api(`sessions/${V.sel}/stop`,{}).catch(err=>oops(err.message));
+  brPast=null;api('browser/'+k,{session:V.sel,...(k==='take'&&PHONE?{fit:{width:$('brStg').clientWidth,height:$('brStg').clientHeight}}:{})}).then(()=>{if(k==='take')$('brKeys').focus()}).catch(err=>oops(err.message))};
+$('brStrip').onclick=e=>{const b=e.target.closest('[data-brstep]');if(!b)return;const n=+b.dataset.brstep;brPast=n===V.br.steps.at(-1).n?null:n;renderBrowser()};
+$('brMore').onclick=e=>{e.stopPropagation();const m=$('brMenu'),was=m.hidden;closePops();m.hidden=!was;if(!was)return;
+  m.innerHTML=`${V.br?.state==='you'?`<button data-brm="go">${svg('globe')}Go to an address…</button><button data-brm="pback">${svg('chev-l')}Page back</button><button data-brm="reload">${svg('refresh')}Reload</button>${V.br.tabs.length>1?'<hr>'+V.br.tabs.map(t=>`<button data-brm="tab" data-n="${t.n}" class="${t.on?'on':''}">${svg(t.on?'check':'globe')}<span class="el">${esc(t.url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'')||'Empty tab')}</span></button>`).join('')+`<button data-brm="shut">${svg('x')}Close this tab</button>`:''}<hr>`:''}${V.br?.saved.length?V.br.saved.map(f=>`<a data-brm="file" ${brSaved(f,V.sel)}>${svg('download')}<span class="el">${esc(f.name)}</span></a>`).join('')+'<hr>':''}<button data-brm="set">${svg('sliders')}Browser settings</button>${PHONE?'':`<button data-brm="clear">${svg('trash')}Clear browsing data…</button>`}`;
+  const r=$('brMore').getBoundingClientRect();m.style.top=r.bottom+4+'px';m.style.left=Math.max(8,r.right-200)+'px'};
+$('brMenu').onclick=e=>{const kb=e.target.closest('[data-brm]'),k=kb?.dataset.brm;if(!k)return;$('brMenu').hidden=true;if(k==='file')return;
+  if(k==='tab'||k==='shut')return brSend(k==='tab'?{t:'tab',n:+kb.dataset.n}:{t:'shut'});
+  if(k==='set')openSettings(STABS.indexOf('Computer use'));else if(k==='clear'){const s=selSession();askClear(s?.root||s?.cwd,s?.project)}
+  else if(k==='go'){const u=prompt('Address');if(u)brSend({t:'go',u:u.trim()})}else brSend({t:k==='pback'?'back':k})};
+document.addEventListener('click',e=>{if(!e.target.closest('#brMenu'))$('brMenu').hidden=true});
+// What you do in the picture, sent in order; while one batch is on its way, moves in between count as the last one.
+function brSend(ev){const l=brQ[brQ.length-1];if(ev.t==='move'&&l?.t==='move')brQ[brQ.length-1]=ev;else if(ev.t==='wheel'&&l?.t==='wheel'){l.dx+=ev.dx;l.dy+=ev.dy}else brQ.push(ev);
+  if(!brBusy)brFlush()}
+async function brFlush(){brBusy=true;try{while(brQ.length){const events=brQ.splice(0);await api('browser/input',{session:V.sel,events})}}catch(err){brQ=[];oops(err.message)}finally{brBusy=false}}
+const brAt=e=>{const r=$('brFit').getBoundingClientRect(),z=V.br.size;return{x:Math.round((e.clientX-r.left)/r.width*z.width),y:Math.round((e.clientY-r.top)/r.height*z.height)}};
+const brYou=()=>brShown()&&V.br.state==='you';
+$('brFit').addEventListener('click',e=>{if(e.target.closest('[data-brlive]')){brPast=null;renderBrowser()}});
+let brTouch=null;   // a finger: it taps, or it scrolls
+$('brFit').addEventListener('pointerdown',e=>{if(!brYou())return;e.preventDefault();$('brKeys').focus();$('brFit').setPointerCapture(e.pointerId);const p=brAt(e),now=performance.now();
+  if(e.pointerType==='touch'){brTouch={...p,x0:p.x,y0:p.y,moved:false};return}
+  brPt={...p,c:brPt&&now-brPt.t<400&&Math.hypot(p.x-brPt.x,p.y-brPt.y)<8?brPt.c%3+1:1,t:now};brSend({t:'down',...p,b:e.button,c:brPt.c})});
+$('brFit').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){const t=brTouch;brTouch=null;if(t&&!t.moved&&brYou()){brSend({t:'down',x:t.x0,y:t.y0,b:0,c:1});brSend({t:'up',x:t.x0,y:t.y0,b:0,c:1})}return}
+  if(brYou())brSend({t:'up',...brAt(e),b:e.button,c:brPt?.c||1})});
+$('brFit').addEventListener('pointercancel',()=>{brTouch=null});
+$('brFit').addEventListener('pointermove',e=>{if(e.pointerType==='touch'){const t=brTouch,p=t&&brYou()&&brAt(e);if(!p)return;if(!t.moved&&Math.hypot(p.x-t.x0,p.y-t.y0)<8)return;t.moved=true;brSend({t:'wheel',x:t.x0,y:t.y0,dx:t.x-p.x,dy:t.y-p.y});t.x=p.x;t.y=p.y;return}
+  if(brYou())brSend({t:'move',...brAt(e)})});
+$('brFit').addEventListener('contextmenu',e=>{if(brYou())e.preventDefault()});
+$('brFit').addEventListener('wheel',e=>{if(!brYou())return;e.preventDefault();brSend({t:'wheel',...brAt(e),dx:e.deltaX,dy:e.deltaY})},{passive:false});
+// Letters arrive as text, so a phone's keyboard, a dead key or a paste work too; the other keys go by name.
+$('brKeys').addEventListener('input',e=>{if(e.isComposing)return;const s=$('brKeys').value;$('brKeys').value='';if(s)brSend({t:'text',s})});
+$('brKeys').addEventListener('compositionend',()=>{const s=$('brKeys').value;$('brKeys').value='';if(s)brSend({t:'text',s})});
+$('brKeys').addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing||e.key==='Unidentified'||e.key==='Dead'||e.key==='Process')return;const mod=e.ctrlKey||e.metaKey;
+  if(mod&&/^v$/i.test(e.key)||!mod&&!e.altKey&&e.key.length===1||/^(Control|Shift|Alt|Meta|AltGraph|CapsLock)$/.test(e.key)||e.getModifierState('AltGraph'))return;
+  e.preventDefault();brSend({t:'key',k:[mod&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift',e.key===' '?'Space':e.key].filter(Boolean).join('+')})});
+/* Settings, Computer use */
+let BRD=null;   // the projects with browsing data, while Settings is open
+const brLoad=()=>api('browser/data').then(d=>{BRD=d.projects;const i=$('sSite'),v=i?.value,on=i&&document.activeElement===i;renderSettings();if(v||on){const n=$('sSite');if(n){n.value=v;if(on)n.focus()}}}).catch(()=>{});   // what you were typing stays
+const mb=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':n<1e9?Math.round(n/1e6)+' MB':(n/1e9).toFixed(1)+' GB';
+// The browser itself: Workwood fetches it by itself, so this only says how that goes, or lets you try again.
+function chromiumRow(){const c=A.chromium||{};return `<div class="srow"><span>Chromium<small>${c.state==='failed'?esc(c.error):'The browser agents use, apart from your own. Workwood keeps it here, about 290 MB.'}</small></span>${
+  c.state==='present'?'<span class="sstate">Ready</span>':c.state==='getting'?`<span class="sstate">Downloading${c.pct?` · ${c.pct}%`:'…'}</span>`:`<button class="sval" data-set="brget">${c.state==='failed'?'Try again':'Download'}</button>`}</div>`}
+function browserPage(){
+  const w=A.prefs?.browser||{free:false,open:true,sites:{}},name=p=>p==='*'?'In every project':'In '+(A.projects.find(x=>x.cwd===p)?.name||baseName(p));
+  if(!BRD){BRD=[];brLoad()}
+  return `<div class="pgh">Computer use</div><div class="lgrp">Browser</div>${chromiumRow()}
+    <div class="srow"><span>Open any site without asking<small>Otherwise the agent asks you the first time it goes to a site. Only for work you fully trust.</small></span><i class="stog ${w.free?'on':''}" data-set="brfree"></i></div>
+    <div class="srow"><span>Open the panel when the agent starts browsing<small>Closed, it stays closed for that session.</small></span><i class="stog ${w.open?'on':''}" data-set="bropen"></i></div>
+    <div class="lgrp">Allowed sites</div><div class="srow"><span>localhost<small>Pages on this computer.</small></span><span class="sstate">Always</span></div>${Object.entries(w.sites).flatMap(([p,l])=>l.map(r=>`<div class="srow"><span>${esc(r)}<small>${esc(name(p))}</small></span><button class="ib" data-brdel="${esc(r)}" data-brp="${esc(p)}" data-tip="Take it off the list" data-tip-d="The agent asks again." aria-label="Take ${esc(r)} off the list">${svg('x')}</button></div>`)).join('')}
+    <div class="srow"><input class="sval sin" id="sSite" spellcheck="false" autocomplete="off" aria-label="Add an allowed site" placeholder="Add a site, like example.com"><button class="sval" id="sSadd">Add</button></div>
+    ${BRD.length?`<div class="lgrp">Browsing data</div>${BRD.map(d=>`<div class="srow"><span>${esc(d.name)}<small>${mb(d.size)}</small></span><button class="sval" data-brclr="${esc(d.project)}">Clear</button></div>`).join('')}${BRD.length>1?'<div class="srow"><span>Every project</span><button class="sval" data-brclr="">Clear all</button></div>':''}`:''}`}
+const brSet=x=>api('settings',{browser:x}).then(p=>{A.prefs=p;renderSettings()}).catch(err=>oops(err.message));
+function browserClick(e){
+  const s=e.target.closest('[data-set]')?.dataset.set,w=A.prefs?.browser,d=e.target.closest('[data-brdel]'),c=e.target.closest('[data-brclr]');
+  if(s==='brget')api('browser/get',{}).then(c=>{A.chromium=c;renderSettings()}).catch(err=>oops(err.message));else if(s==='brfree')brSet({free:!w.free});else if(s==='bropen')brSet({open:!w.open});else if(d){hideTip();brSet({remove:d.dataset.brdel,project:d.dataset.brp})}
+  else if(e.target.closest('#sSadd')){const v=$('sSite').value.trim();if(v)brSet({add:v})}
+  else if(c)askClear(c.dataset.brclr||null,c.dataset.brclr&&baseName(c.dataset.brclr));else return false;
+  return true}
+function askClear(project,name){
+  $('ask').innerHTML=`<h3>${project?`Clear browsing data for ${esc(name||baseName(project))}?`:'Clear every project’s browsing data?'}</h3><p>Cookies, sign-ins, site storage and cache all go, and open pages reload. Your own browser is not touched.</p><div class="qrow"><button class="qbtn" data-no>Cancel</button><button class="qbtn pri" data-brclear="${esc(project||'')}">Clear</button></div>`;
+  $('dim').hidden=false;$('ask').querySelector('[data-no]').focus()}
+function openSettings(tab=0,prof){if(PANE)return UP.settings(tab,prof);closePops();sfClear();stab=tab;PSel=prof||null;PAdd=PM=false;PE=null;about=null;VS=null;BRD=null;$('sdim').hidden=false;renderSettings()}
 function closeSettings(){dropLogin(true);$('sdim').hidden=true}
 // Links in a terminal open in your browser. xterm's own way opens an empty window and then sends it to the link,
 // so the window was handed about:blank to open, and Windows could not.
@@ -3206,6 +3320,7 @@ $('dClose').onclick=closeSettings;
 $('sdim').addEventListener('pointerdown',e=>{if(e.target===$('sdim'))closeSettings()});
 $('stabs').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;dropLogin(true);sfClear();PE=PSel=null;PAdd=PM=false;stab=+b.dataset.st;renderSettings()};
 $('spage').onclick=async e=>{
+  if(browserClick(e))return;
   if(sfWords().length){
     const g=e.target.closest('[data-sgo]');
     if(g){hideTip();return sfOpen(+g.dataset.sgo,g.dataset.name)}
@@ -3280,6 +3395,7 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='ccgo')ccUpdate();
 };
 $('spage').addEventListener('keydown',async e=>{
+  if(e.target.id==='sSite'&&e.key==='Enter'){e.preventDefault();$('sSadd').click();return}
   {const un=e.target.closest('.nstep input');if(un){const k=un.closest('.nstep').dataset.upk,d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();upMove(k,d*UPN[k][2])}else if(e.key==='Enter')upPut(k,parseFloat(un.value));return}}
   if(e.target.id==='sNew'&&e.key==='Enter'){e.preventDefault();$('spage').querySelector('[data-add]').click();return}
   if(e.target.id==='sFolders'&&e.key==='Enter'){e.preventDefault();$('sFadd').click();return}
@@ -3493,6 +3609,13 @@ function drawCard(){
     put(`<div class="qq">Start on this plan?</div>
       <div class="qbody"><div class="planbody ai">${md(p.input.plan||'')}</div></div>
       ${decide('Approve','Keep planning','More','<button class="item" data-act="allow" data-choice="plan:ask">Approve, but ask before each edit</button>')}${typeBox('Or say what to change in the plan…')}`);
+  }else if(p.kind==='site'){
+    const h=p.input.host,w=p.input.whole,name=selSession()?.project||'this project',all=w?(h===w?`${w} and everything under it`:`all of ${w}`):'';
+    put(`<div class="qq">Let the agent use ${esc(h)}?</div>${p.input.why?`<div class="why">${esc(p.input.why)}</div>`:''}
+      ${decide('Allow this session','Deny','Allow more',`<button class="item" data-act="allow" data-choice="project">Always allow ${esc(h)} in ${esc(name)}</button>${w?`<div class="sep"></div><button class="item" data-act="allow" data-choice="session:all">Allow ${esc(all)} this session</button><button class="item" data-act="allow" data-choice="project:all">Always allow ${esc(all)} in ${esc(name)}</button>`:''}`)}${typeBox('Or tell the agent what to do instead…')}`);
+  }else if(p.kind==='hand'){
+    put(`<div class="qq">${esc(p.input.why||'The agent needs you in the browser')}</div><div class="why">On ${esc(p.input.host)}. Take over, do it, and hand it back. The agent sees nothing meanwhile.</div>
+      ${decide('Take over','Go on without','','')}${typeBox('Or tell the agent what to do instead…')}`);
   }else if(p.kind==='unknown'){
     put(`<div class="steps2"><span class="qhd">Needs you</span></div><div class="qq">The agent is asking something this app can't show properly yet</div>
       <div class="qbody"><div class="why">Here is what could be read from it:</div><div class="raw">${esc(JSON.stringify(p.input,null,1).slice(0,900))}</div></div>${typeBox('Answer in your own words…')}
@@ -3605,6 +3728,7 @@ $('qcard').onclick=async e=>{
   }else if(act==='allow')payload={action:text?'deny':'allow',choice:a.dataset.choice,text};
   else payload={action:'deny',text};
   V.ans=p.id;renderCard();renderThread();toBottom(true);$('input').focus();
+  if(p.kind==='hand'&&payload.action==='allow'&&V.br)brOpen();
   V.nextA=V.sel;V.nextF=null;try{await api(`sessions/${V.sel}/answer`,{requestId:p.id,...payload})}catch(err){V.ans=null;renderCard();renderThread();oops(err.message)}
 };
 
@@ -4227,7 +4351,7 @@ function bgClick(e){
   else if(d.bgstop){b.disabled=true;api(`sessions/${V.sel}/stop-step`,{id:d.bgstop}).catch(err=>{b.disabled=false;oops(err.message)})}
 }
 $('tray').onclick=bgClick;
-function renderQueue(){renderTray();
+function renderQueue(){renderTray();renderBrowser();
   const q=queued(),el=$('queue'),busy=V.run?.status==='working';
   el.hidden=!q.length||!$('qcard').hidden;
   if(el.hidden){el.innerHTML='';return}
@@ -5176,12 +5300,12 @@ $('bOTerm').onclick=()=>api(`sessions/${V.sel}/terminal`,{}).catch(e=>oops(e.mes
    The title goes first: when it does not fit, the pins leave from the last one up, then the two names, then Preview, into
    ⋮. A small window on the Wall has no pins and no names in its header, and under 440 px no Preview. */
 const hMute=(el,on,tip,tipOn)=>{el.classList.toggle('mute',on);el.dataset.tip=on?tip:tipOn};
-const PIN_KEYS=['changes','outline','earlier','find','view','serve','code','oterm'],PIN_MAX=3;
+const PIN_KEYS=['changes','outline','browser','earlier','find','view','serve','code','oterm'],PIN_MAX=3;
 const readPins=()=>{try{const p=JSON.parse(localStorage.getItem('ww.pins'));if(Array.isArray(p))return [...new Set(p)].filter(k=>PIN_KEYS.includes(k))}catch{}return []};
 let pins=readPins(),HFIT='',hMoreOpen=false,hDrag=null;
 const setPins=l=>{pins=l;localStorage.setItem('ww.pins',JSON.stringify(l));applyPins();hMenuPaint()};
 addEventListener('storage',e=>{if(e.key==='ww.pins'){pins=readPins();applyPins();if(!$('hmenu').hidden)hMenuPaint()}});   // the other windows on the Wall
-const pinHas=k=>k==='earlier'?!!V.thread:k==='serve'?!!SRVB:true;
+const pinHas=k=>k==='earlier'?!!V.thread:k==='browser'?!!V.br:k==='serve'?!!SRVB:true;
 function applyPins(force){
   if(PHONE)return;const s=!V.isNew&&selSession(),hd=document.querySelector('.head'),bar=pins.filter(pinHas),W=hd.clientWidth;
   if(!s||!W){HFIT='';return}
@@ -5198,7 +5322,7 @@ document.fonts?.ready.then(()=>applyPins(true));
 function hMenuPaint(){
   const s=selSession(),m=$('hmenu');if(!s)return;
   const t=view()==='term',c=V.ch,mine=pins.filter(k=>pinHas(k)&&(k!=='changes'||c?.repo));
-  const R={changes:c?.repo&&['diff','Changes',c.count?String(c.count):''],outline:['list','Outline','',V.side==='outline'&&!V.pv],earlier:V.thread&&['layers','Earlier sessions',String(V.thread.n-1)],
+  const R={changes:c?.repo&&['diff','Changes',c.count?String(c.count):''],outline:['list','Outline','',V.side==='outline'&&!V.pv],browser:V.br&&['globe','Agent’s browser','',brShown()],earlier:V.thread&&['layers','Earlier sessions',String(V.thread.n-1)],
     find:['search','Find in conversation','Ctrl F',!$('cfBar').hidden],view:[t?'chat':'term',t?'Back to the chat':'Terminal view'],serve:SRVB&&[SRVB.serve?'play':'server',SRVB.name,SRVB.meta],
     code:['code','Open in VS Code'],oterm:['ext','Open in a terminal window']};
   const row=k=>{const x=R[k];if(!x)return '';const [icon,label,meta='',on]=x,p=pins.includes(k);
@@ -5206,7 +5330,7 @@ function hMenuPaint(){
   const rest=l=>l.filter(k=>!mine.includes(k)).map(row).join(''),fold=document.querySelector('.head').classList.contains('nopv')&&!$('bPreview').hidden,none=$('bPreview').classList.contains('mute');
   m.innerHTML=[(fold?`<button data-h="preview" ${none?'disabled':''}>${svg('monitor')}Preview<span class="k">N</span></button>`:'')
       +(PST&&(PST.canBig||PST.pin)?`<button data-h="keep" aria-pressed="${PST.pin}" class="${PST.pin?'cur':''}" ${PST.canPin?'':'disabled'} data-tip="${PST.pin?'':'Another session will not take its place.'}">${svg('pin')}${PST.pin?'Kept open':'Keep open'}</button>`:''),
-    mine.map(row).join(''),rest(['changes','outline','earlier','find','view']),rest(['serve','code','oterm']),
+    mine.map(row).join(''),rest(['changes','outline','browser','earlier','find','view']),rest(['serve','code','oterm']),
     `<button data-h="rename">${svg('pencil')}Rename</button><button data-h="more" aria-expanded="${hMoreOpen}">${svg('dots')}More<span class="k">${svg(hMoreOpen?'chev-u':'chev-d')}</span></button>`
       +(hMoreOpen?`<button data-h="copyid" data-tip="${s.id}">${svg('copy')}Copy session ID<span class="k">${s.id.slice(0,8)}</span></button><button data-h="report">${svg('flag')}Report a problem…</button><button data-h="delete" class="hot">${svg('trash')}Delete…</button>`:'')].filter(Boolean).join('<hr>');
   hMenuPlace();
@@ -5228,7 +5352,7 @@ $('hmenu').onclick=e=>{
   if(k==='report')return openReport(s.id);
   if(k==='rename')return nameBox(s,$('hTile'));
   if(k==='keep')return PANE&&UP.pin(window);
-  const own={preview:'bPreview',changes:'bChanges',outline:'bOutline',earlier:'bEarlier',find:'bCFind',view:'bView',serve:'bServe',code:'bCode',oterm:'bOTerm'}[k];
+  const own={preview:'bPreview',changes:'bChanges',outline:'bOutline',browser:'bBrowser',earlier:'bEarlier',find:'bCFind',view:'bView',serve:'bServe',code:'bCode',oterm:'bOTerm'}[k];
   own?$(own).click():sessAct(k,s);
 };
 // A pinned row is dragged to its place among the pinned ones.
@@ -5334,7 +5458,7 @@ let first=true;
 function connect(){
   const es=PANE?{addEventListener:(t,f)=>{FEED[t]=f}}:new EventSource('/api/events?token='+TOKEN);
   window.WW.live=es;
-  if(!PHONE&&!PANE)for(const t of ['state','cost','run','item','handoff'])es.addEventListener(t,e=>{if(t==='state')WL.state=e.data;for(const p of WL.panes)tellPane(p,w=>w.feed(t,e.data))});
+  if(!PHONE&&!PANE)for(const t of ['state','cost','run','item','handoff','browser'])es.addEventListener(t,e=>{if(t==='state')WL.state=e.data;for(const p of WL.panes)tellPane(p,w=>w.feed(t,e.data))});
   if(PHONE)es.addEventListener('error',()=>phLost(es));
   es.addEventListener('state',e=>{
     const mine=V.isNew&&V.project&&A.projects?.find(p=>p.cwd===V.project);
@@ -5354,6 +5478,7 @@ function connect(){
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;V.nextF=id;V.nextA=null;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
   es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
+  es.addEventListener('browser',take(brNews));
   es.addEventListener('home',()=>{if(isHome()||V.isNew&&V.plain||CARD.id)loadHome()});   // what is not committed has changed since Home was told
   es.addEventListener('notify',e=>deskNote(JSON.parse(e.data)));
   es.addEventListener('handoff',take(d=>{if(d.state==='done')draftOn(d.sessionId,d.to);if(d.sessionId!==V.sel)return;

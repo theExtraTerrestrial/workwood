@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { makeSandbox, startService, readLog, assertContained, removeSandbox } from './sandbox.mjs';
+import { findChrome, makeSandbox, startService, readLog, assertContained, removeSandbox } from './sandbox.mjs';
 
 export let sb, svc, browser, page;
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -49,15 +49,6 @@ export const listed = async id => (await state()).sessions.find(x => x.id === id
 export const type = (id, data) => svc.call(`sessions/${id}/term/input`, { data });
 export const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 /* ---------- the window, driven by real clicks ---------- */
-function findChrome() {
-  if (process.env.WORKWOOD_CHROME) return process.env.WORKWOOD_CHROME;
-  // Where Playwright keeps its browsers: ~/.cache on Linux, ~/Library/Caches on macOS.
-  const root = path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Caches'] : ['.cache']), 'ms-playwright');
-  const rels = ['chrome-headless-shell-linux64/chrome-headless-shell', 'chrome-linux/chrome', 'chrome-linux64/chrome',
-    'chrome-headless-shell-mac-arm64/chrome-headless-shell', 'chrome-headless-shell-mac-x64/chrome-headless-shell'];
-  try { for (const d of fs.readdirSync(root).sort().reverse()) for (const rel of rels) { const p = path.join(root, d, rel); if (fs.existsSync(p)) return p; } } catch {}
-  return null;
-}
 export const chrome = findChrome();
 /* ---------- evidence: what a failing window test leaves behind ---------- */
 // In <tmp>/workwood-test-failures/<run>/<test>/, from that test alone: trace.zip (npx playwright show-trace trace.zip: the

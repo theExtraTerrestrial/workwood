@@ -130,7 +130,8 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
   const ids = []; for (const t of ['a', 'b', 'c', 'd']) { const id = await newSession('order ' + t); await idle(id); ids.push(id); }
   const [a, b, c, d] = ids, m = page.mouse;
   const row = () => page.evaluate(() => [...document.querySelectorAll('#wlDock .wlcard[data-id]')].map(e => e.dataset.id));
-  const mid = async (sel, dy) => { const r = await page.locator(sel).boundingBox(); return [r.x + r.width / 2, dy == null ? r.y + r.height / 2 : r.y + dy]; };
+  const mid = async (sel, dy) => { const r = await until(() => page.locator(sel).boundingBox(), sel);   // a row being drawn anew has none for a moment
+    return [r.x + r.width / 2, dy == null ? r.y + r.height / 2 : r.y + dy]; };
   const card = id => mid(`#wlDock .wlcard[data-id="${id}"]`), head = id => page.evaluate(id => { const r = wallPane(id).el.getBoundingClientRect(); return [r.x + 60, r.y + 8]; }, id);
   const still = () => page.waitForFunction(() => !document.querySelector('#wlSlot') && document.querySelector('#wall').getAnimations({ subtree: true }).every(x => x.playState !== 'running' || x instanceof CSSAnimation && x.effect.getTiming().iterations === Infinity));
   const lift = async (from, to) => { await still(); await m.move(...from); await m.down(); await m.move(from[0] + 10, from[1] - 3); await m.move(...to, { steps: 6 }); };

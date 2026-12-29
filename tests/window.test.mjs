@@ -748,7 +748,7 @@ ui('window: Settings finds a setting across its tabs, by other names too, and it
     const chime = page.locator('#spage .srow:has-text("Chime") .stog'), on = await chime.evaluate(e => e.classList.contains('on'));
     await chime.click(); await page.waitForFunction(on => [...document.querySelectorAll('#spage .srow')].find(r => sfName(r) === 'Chime').querySelector('.stog').classList.contains('on') !== on, on); await chime.click();
     // other names, more than one word, a choice's name; a word begins where a word begins
-    await find('approve'); assert.deepEqual(await rows(), ['Offer Bypass mode']);
+    await find('approve'); assert.deepEqual(await rows(), ['Offer Bypass mode', 'Open any site without asking']);
     await page.click('#spage [data-set="bypass"]'); await until(async () => (await state()).prefs?.bypass !== days, 'Bypass to change'); assert.equal(await page.inputValue('#sfQ'), 'approve');
     await page.click('#spage [data-set="bypass"]'); await until(async () => !(await state()).prefs?.bypass === !days, 'Bypass to be back');
     await find('dark MODE'); assert.deepEqual(await rows(), ['Light or dark']);
@@ -857,7 +857,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#bGear');
   await page.waitForSelector('#spage .pgh:has-text("General")');
   // General, Sessions and Speech come first; a line sets them apart from Profiles, Skills, Reports and About
-  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'Reports', 'About']);
+  assert.deepEqual(await page.locator('#stabs').evaluate(t => [...t.children].map(c => c.tagName === 'I' ? '—' : c.textContent)), ['General', 'Sessions', 'Computer use', 'Speech', 'Notifications', 'Phone', 'Look', '—', 'Profiles', 'Skills', 'Reports', 'About']);
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');

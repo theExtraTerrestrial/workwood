@@ -13,6 +13,7 @@ import { Builder, ERRORS, describeTool, failedCommand, learnWindow, parseNotific
 import { lastCwd } from './sources.mjs';
 import { toolsFor } from './tools.mjs';
 import { PLAN_NOTE } from './plans.mjs';
+import { BROWSER_NOTE } from './browser.mjs';
 
 export const runs = new Map(); // sessionId -> run
 let liveSeq = 1_000_000;        // live items are numbered above anything read from a file
@@ -63,6 +64,9 @@ export function publicRun(r) {
 // The tools a session plans others with; the service, which keeps the plans, gives them.
 let planner = null;
 export const planWith = f => { planner = f; };
+// The browser's tools, given the same way.
+let browsing = null;
+export const browseWith = f => { browsing = f; };
 
 /**
  * Starts a turn. Resolves with the session id as soon as the session exists
@@ -187,8 +191,23 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   const since = new Map();   // step -> when it was first seen running
   run.looks = setInterval(() => { readParts().catch(() => {}); }, 300);
 
+  // One card at a time: the browser can come to a new site while Claude Code asks about something else.
+  let card = Promise.resolve();
+  const inTurn = f => { const p = card.then(f); card = p.catch(() => {}); return p; };
+  /** A question of Workwood's own, about the browser: 'site' (may it open this?) or 'hand' (the user is to take it). Resolves { allow, scope, text }. */
+  run.ask = (kind, input, signal) => inTurn(() => new Promise(resolve => {
+    if (!run.q || run.interrupted || signal?.aborted) return resolve({ allow: false });
+    const id = randomUUID(), finish = r => {
+      if (run.pending?.id !== id) return; run.pending = null; run.status = 'working'; sayState();
+      resolve({ allow: r.behavior === 'allow', scope: r.scope || 'session', text: r.text || '' });
+    };
+    run.pending = { id, kind, toolName: 'browser', input, choices: [], suggestions: [], finish, tool: null };
+    run.status = 'waiting'; run.activity = kind === 'site' ? 'Asking to open ' + input.host : 'Asking you to take the browser'; sayState();
+    signal?.addEventListener('abort', () => finish({ behavior: 'deny' }));
+  }));
   // The agent wants to use a tool or ask something: park the turn until the card is answered.
-  const canUseTool = (toolName, input, { signal, suggestions, toolUseID }) => new Promise(resolve => {
+  const canUseTool = (toolName, input, { signal, suggestions, toolUseID }) => inTurn(() => new Promise(resolve => {
+    if (signal?.aborted) return resolve({ behavior: 'deny', message: 'Cancelled.' });
     const kind = toolName === 'AskUserQuestion' ? (Array.isArray(input?.questions) && input.questions.every(q => q.question && Array.isArray(q.options)) ? 'question' : 'unknown')
       : toolName === 'ExitPlanMode' ? 'plan' : 'permission';
     const choices = kind === 'permission' ? permissionChoices(suggestions) : [];
@@ -211,7 +230,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
     else if (toolUseID) sayItems(run.builder.touchStep(toolUseID, st => { st.wait = true; }));
     sayState();
     signal?.addEventListener('abort', () => finish({ behavior: 'deny', message: 'Cancelled.' }));
-  });
+  }));
 
   // The input stays open for the whole turn: the agent can ask questions, and you can write to it while it works.
   // Claude Code folds such a message into the running turn between steps, or runs it as a turn of its own right after.
@@ -253,8 +272,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           ...(run.mode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
           pathToClaudeCodeExecutable: claude,
           // a session that continues others (a thread): its handoff, and the tool that searches the earlier sessions
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, planner && PLAN_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
-          ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null, planner?.(run, cwd)),
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, planner && PLAN_NOTE, browsing && BROWSER_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
+          ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null, planner?.(run, cwd), browsing?.(run, cwd)),
           settingSources: ['user', 'project', 'local'],
           stderr: d => { if (process.env.WORKWOOD_DEBUG) process.stderr.write(d); },
           onProcessSpawned: pid => { run.pid = pid; },   // what a force stop ends, with all it started
@@ -383,7 +402,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
         endTurn(); clearInterval(run.timer); clearInterval(run.looks); clearTimeout(run.stopWatch); run.stuck = false; await readNotes().catch(() => {});
         // Nothing reads what Claude Code says from here on, so it must not go on working: it is closed, with what it still ran.
         try { run.q?.close(); } catch {}
-        run.pending = null; run.q = null; run.endedAt = performance.now(); run.lingering = false; run.bg.clear();
+        run.pending?.finish({ behavior: 'deny', message: 'The turn ended.' }); run.pending = null; run.q = null; run.endedAt = performance.now(); run.lingering = false; run.bg.clear();
         // Only a limit or a lost sign-in holds the session for you to act on; any other error ends the turn, with a note saying what went wrong.
         run.status = run.stopped && run.stopped.reason !== 'error' ? 'stopped' : 'idle';
         run.activity = null;
@@ -446,6 +465,7 @@ export function answer(sessionId, { requestId, action, choice, answers, notes, t
   const run = runs.get(sessionId), p = run?.pending;
   if (!p || p.id !== requestId) throw new Error('That question is no longer waiting.');
   const said = (text || '').trim();
+  if (p.kind === 'site' || p.kind === 'hand') return p.finish({ behavior: action === 'allow' ? 'allow' : 'deny', scope: ['project', 'session:all', 'project:all'].includes(choice) ? choice : 'session', text: said });
   if (p.kind === 'question' && action === 'answer') {
     // a note written beside a pick goes as Claude Code's annotation, which the agent reads as "question"="pick" notes: …
     const annotations = Object.fromEntries(Object.entries(notes && typeof notes === 'object' ? notes : {})

@@ -34,6 +34,7 @@
         <span class="hpins" id="hpins">
           <button class="ib hcnt" id="bChanges" data-tip="Changes" data-pin="changes"><i data-i="diff"></i><span id="chN"></span></button>
           <button class="ib" id="bOutline" data-tip="Conversation outline" data-i="list" data-pin="outline"></button>
+          <button class="ib" id="bBrowser" data-tip="The agent's browser" data-i="globe" data-pin="browser"></button>
           <button class="ib hcnt" id="bEarlier" data-tip="Earlier sessions" data-tip-d="Browse them in the outline." data-pin="earlier" data-tbrowse><i data-i="layers"></i><span id="erN"></span></button>
           <button class="ib" id="bCFind" data-tip="Find in this conversation" data-tip-k="Ctrl F" data-i="search" data-pin="find"></button>
           <button class="ib" id="bView" data-pin="view"></button>
@@ -66,6 +67,7 @@
           <button class="jump" id="jump" hidden></button>
           <div class="pop hpick" id="mHand" hidden></div>
           <div class="pop rpk" id="rwpick" hidden></div>
+          <button class="brmini" id="brMini" data-tip="Open the agent's browser" hidden></button>
           <div class="qcard" id="qcard" hidden></div>
           <div class="tray" id="tray" hidden></div>
           <div class="queue" id="queue" hidden></div>
@@ -125,6 +127,11 @@
           <div class="phead"><div class="cmpseg" id="cmSeg"></div><span class="gap"></span><button class="ib" id="cmFull" data-tip="Full width" data-i="max"></button><button class="ib" id="cmClose" data-tip="Close" data-i="x"></button></div>
           <div class="stage cms" id="cmStage"></div>
         </div>
+        <div class="pwrap" id="brw" hidden>
+          <div class="phead"><span class="brurl" id="brUrl"></span><span id="brCtl"></span><button class="ib" id="brFull" data-tip="Full width" data-i="max"></button><button class="ib" id="brMore" data-tip="More" data-i="kebab"></button><button class="ib" id="brClose" data-tip="Close" data-i="x"></button></div>
+          <div class="brstg" id="brStg"><div class="brfit" id="brFit"></div><textarea id="brKeys" aria-label="Type into the browser" autocomplete="off" autocapitalize="off" spellcheck="false" hidden></textarea></div>
+          <div class="bract" id="brAct" role="status"></div><div class="brstrip" id="brStrip"></div>
+        </div>
         <div class="pwrap" id="tkw" hidden>
           <div class="tks" id="tkS" hidden></div>
           <div class="tks" id="svS" aria-label="Server" hidden></div>
@@ -156,6 +163,7 @@
 <div class="pop sv-ask" id="srvm" role="alertdialog" aria-label="Stop?" hidden></div>
 <div class="fmenu prm" id="prm" hidden></div>
 <div class="fmenu lmenu" id="lmenu" hidden></div>
+<div class="fmenu" id="brMenu" hidden></div>
 <div class="lcard" id="lcard" hidden></div>
 <div class="dim" id="sdim" hidden><div class="dlg" id="dlg"><div class="dtabs"><h3>Settings</h3><label class="sfnd"><i data-i="search"></i><input id="sfQ" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false"><button id="sfX" aria-label="Clear the search" data-i="x" hidden></button></label><div id="stabs"></div></div><div class="pg"><button class="ib cls" id="dClose" data-tip="Close" data-tip-k="Esc" data-i="x"></button><div id="spage"></div></div></div></div>
 <div class="dim" id="fdim" hidden><div class="finder"><label class="find"><i data-i="search"></i><input id="fQ" placeholder="Find a session" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></label><div class="flist" id="fList"></div></div></div>

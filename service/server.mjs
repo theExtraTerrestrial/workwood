@@ -12,7 +12,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as src from './sources.mjs';
 import { readTranscript, readHelper, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
-import { runs, planWith, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
+import * as br from './browser.mjs';
+import { runs, planWith, browseWith, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
 import { terms, openTerm, attach, typeInto, resize, closeTerm, closeAll } from './terminals.mjs';
 import { changesFor, changeOf } from './changes.mjs';
 import * as home from './home.mjs';
@@ -85,6 +86,10 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   // Up next: it starts one when fewer than `cap` sessions work, stops at these parts of the limits, and goes on after a
   // reset by itself or waits for you
   next: { cap: whole(kept.next?.cap, 1, 20, +process.env.WORKWOOD_NEXT_CAP || 3), h5: whole(kept.next?.h5, 10, 100, 70), d7: whole(kept.next?.d7, 10, 100, 80), reset: kept.next?.reset === true, hold: kept.next?.hold === true },
+  // the agent's browser: whether it may open any site without asking, whether its panel opens by itself, and the sites
+  // always allowed, by project ('*': in every one)
+  browser: { free: kept.browser?.free === true, open: kept.browser?.open !== false,
+    sites: Object.fromEntries(Object.entries(kept.browser?.sites || {}).map(([p, l]) => [p, Array.isArray(l) ? [...new Set(l.map(br.siteRule).filter(Boolean))] : []]).filter(([, l]) => l.length)) },
   // handing off: who writes the handoff (Auto picks by how much went on), and from how many tokens of context it is offered
   handoff: { model: ho.MODELS.includes(kept.handoff?.model) ? kept.handoff.model : 'auto', effort: ho.EFFORTS.includes(kept.handoff?.effort) ? kept.handoff.effort : 'medium',
     offer: ho.OFFERS.includes(kept.handoff?.offer) ? kept.handoff.offer : 400000 } };   // your choices in the settings dialog
@@ -132,6 +137,13 @@ planWith((run, cwd) => {
     find: t => { const q = String(t).trim().replace(/[\\/]+$/, ''), full = q.startsWith('~') ? src.HOME + q.slice(1) : q;
       const p = state.projects.find(p => p.cwd === full) || state.projects.find(p => p.name.toLowerCase() === q.toLowerCase()); return p ? { cwd: p.cwd, name: p.name } : null; } });
 });
+// The agent's browser (browser.mjs): its tools for a session, and what it asks of the service.
+br.hostWith({ prefs: () => prefs.browser, emit: (type, data) => emit(type, data),
+  ownPorts: () => [server.address()?.port, previews.address()?.port, phone.PORT, phone.INNER_PORT, ...Array.from({ length: links.LANES }, (_, i) => [laneBase + i, laneIn + i]).flat()].filter(Boolean),
+  addSite: (project, rule) => { prefs.browser.sites[project] = [...new Set([...(prefs.browser.sites[project] || []), rule])]; keep(); pushState(); } });
+// Chromium itself, ready before an agent needs it: after an install, and after an update that asks for a newer one.
+const fetchBrowser = () => { const p = br.getBrowser(() => pushState()); p.then(() => pushState(), e => { noteLog(e.message); pushState(); }); return p; };
+browseWith((run, cwd) => { let root = cwd; projOf(cwd).then(p => { root = p.cwd; }).catch(() => {}); return br.browserTools(run, () => root, () => [cwd, root]); });
 const handing = new Map();   // session -> { model, effort, at }: its handoff is being written
 const titleLater = new Map(); // a new session of a thread takes the thread's name once its history exists, and a planned one its plan's
 /**
@@ -417,6 +429,7 @@ const waitingLine = p => !p ? 'Waiting for you'
   : p.kind === 'question' ? (p.input.questions.length === 1 ? '1 question for you' : `${p.input.questions.length} questions for you`)
   : p.kind === 'plan' ? 'Plan ready for review'
   : p.kind === 'unknown' ? 'Needs your answer'
+  : p.kind === 'site' ? `Wants to open ${p.input.host}` : p.kind === 'hand' ? 'Wants you to take the browser'
   : /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(p.toolName) ? 'Wants to edit a file' : p.toolName === 'Bash' ? 'Wants to run a command' : `Wants to use ${p.toolName}`;
 
 // Where Claude Code keeps a session's transcript: the folder path with every other character turned into a dash.
@@ -471,7 +484,7 @@ function numberWaits(list) {
 const snapshot = (list = state.sessions.map(decorate)) => ({
   up: standing(list),
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
 function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } pumpSoon(); owedNews(); }
@@ -951,6 +964,18 @@ async function api(req, res, url, who = null) {
     try { return send(res, 200, { skills: await list }); }
     catch (e) { skills.delete(key); return send(res, 502, { error: 'The list of skills could not be read: ' + String(e.message).split('\n')[0] }); }
   }
+  if (req.method === 'GET' && parts[0] === 'browser') {
+    const id = url.searchParams.get('session') || '';
+    if (parts[1] === 'data') return send(res, 200, { projects: await br.data() });
+    if (parts[1] === 'live') return br.watch(id, req, res) || send(res, 404, { error: 'This session has not used the browser.' });
+    if (parts[1] === 'file') {   // one of the session's downloads, to keep
+      const f = await br.savedFile(id, url.searchParams.get('path')); if (!f) return send(res, 404, { error: 'That file is gone. Downloads are kept for 30 days.' });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': (await fs.stat(f)).size, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(f)).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))}`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
+      return fss.createReadStream(f).on('error', () => res.destroy()).pipe(res);
+    }
+    const jpg = parts[1] === 'step' && br.stepShot(id, +url.searchParams.get('n')); if (!jpg) return send(res, 404, { error: 'That picture is gone.' });
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }); return res.end(jpg);
+  }
   if (req.method === 'GET' && parts[0] === 'home' && parts[1] === 'activity') return send(res, 200, await home.activity(state.sessions));
   if (req.method === 'GET' && parts[0] === 'home') return send(res, 200, await homeNow());
   if (req.method === 'GET' && parts[0] === 'sessions' && parts[2] === 'file') {
@@ -1059,7 +1084,7 @@ async function api(req, res, url, who = null) {
     // come back as idle beside items from before it ended (the next read, or the event stream, brings the rest).
     const now = { context: run?.context || t.context, model: run?.builder.model || t.model, effort: run?.effort || t.effort, mode: run?.mode || t.mode || null, run: publicRun(run) };
     const next = [...prevOf].find(([, p]) => p === s.id)?.[0], cont = next && state.sessions.find(x => x.id === next);   // handed off: where the thread goes on
-    return send(res, 200, { ...t, seq, place, ...now, costs: costsFor(t.items.filter(i => i.uid).map(i => i.uid)), thread: await threadInfo(s.id), handing: handing.get(s.id) || null, rewound: rewoundOf(s.id), continued: cont ? { id: cont.id, n: chainOf(cont.id).length } : null, defaults: await src.defaultsFor(s.cwd, run?.profile || s.profile, state.profiles) });
+    return send(res, 200, { ...t, seq, place, ...now, costs: costsFor(t.items.filter(i => i.uid).map(i => i.uid)), thread: await threadInfo(s.id), handing: handing.get(s.id) || null, browser: br.view(s.id), rewound: rewoundOf(s.id), continued: cont ? { id: cont.id, n: chainOf(cont.id).length } : null, defaults: await src.defaultsFor(s.cwd, run?.profile || s.profile, state.profiles) });
   }
   if (req.method === 'GET' && parts[0] === 'speak') {   // one sentence, read aloud: a WAV clip
     if (!speech.available()) return send(res, 404, { error: 'Read aloud is not set up yet: get Kokoro in Settings, Speech.' });
@@ -1110,11 +1135,28 @@ async function api(req, res, url, who = null) {
     } catch (e) { await srvChanged(); return send(res, 409, { error: e.message }); }
     await srvChanged(); return send(res, 200, { ok: true });
   }
+  if (parts[0] === 'browser') {
+    try {
+      if (parts[1] === 'get') { fetchBrowser().catch(() => {}); return send(res, 200, br.status()); }
+      if (parts[1] === 'take') await br.take(b.session, b.fit); else if (parts[1] === 'back') br.handBack(b.session);
+      else if (parts[1] === 'input') await br.input(b.session, Array.isArray(b.events) ? b.events : []);
+      else if (parts[1] === 'clear') { await br.clear(b.project ? String(b.project) : null); return send(res, 200, { projects: await br.data() }); }
+      else return send(res, 404, { error: 'Not found.' });
+    } catch (e) { return send(res, 409, { error: String(e.message).split('\n')[0] }); }
+    return send(res, 200, { ok: true });
+  }
   if (parts[0] === 'settings') {
     if (who && (typeof b.pin !== 'string' || Object.keys(b).some(k => k !== 'pin' && k !== 'on'))) return send(res, 403, { error: 'Not from the phone. Use Workwood on the PC for this.' });   // a phone may pin a session, nothing else here
     if ('defaultProfile' in b) prefs.defaultProfile = state.profiles.some(p => p.name === b.defaultProfile) ? b.defaultProfile : null;
     if ('doneDays' in b) prefs.doneDays = [0, 1, 3, 7, 14, 30].includes(+b.doneDays) ? +b.doneDays : 7;
     if ('bypass' in b) prefs.bypass = b.bypass === true;
+    if (b.browser && typeof b.browser === 'object') {
+      const x = b.browser, w = prefs.browser, at = typeof x.project === 'string' ? x.project : '*';
+      if ('free' in x) w.free = x.free === true;
+      if ('open' in x) w.open = x.open === true;
+      if (typeof x.add === 'string') { const r = br.siteRule(x.add); if (!r) return send(res, 400, { error: 'That is not a site. Write it like example.com, or *.example.com for all of it.' }); w.sites[at] = [...new Set([...(w.sites[at] || []), r])]; }
+      if (typeof x.remove === 'string') { w.sites[at] = (w.sites[at] || []).filter(r => r !== x.remove); if (!w.sites[at].length) delete w.sites[at]; }
+    }
     if ('autoContinue' in b) { prefs.autoContinue = b.autoContinue === true; if (!prefs.autoContinue) for (const id of [...autos.keys()]) dropAuto(id); }
     if (b.next && typeof b.next === 'object') {
       const n = prefs.next, x = b.next; n.cap = whole(x.cap, 1, 20, n.cap); n.h5 = whole(x.h5, 10, 100, n.h5); n.d7 = whole(x.d7, 10, 100, n.d7);
@@ -1396,7 +1438,7 @@ async function api(req, res, url, who = null) {
       } else if (live) return send(res, 409, { error: 'This session is open in a terminal. Close it there before deleting it.' });
       await src.deleteSession(s.file, s.id);
       for (const [c, p] of prevOf) if (p === s.id) { if (prevOf.has(s.id)) prevOf.set(c, prevOf.get(s.id)); else prevOf.delete(c); }   // the thread closes over the gap
-      prevOf.delete(s.id); rw.forget(s.id); plans.sessionGone(s.id);
+      prevOf.delete(s.id); rw.forget(s.id); br.forget(s.id); plans.sessionGone(s.id);
       deleted.add(s.id); runs.delete(s.id); dropAuto(s.id); workPaths.delete(s.id); dirsBySession.delete(s.id);
       done.delete(s.id); own?.delete(s.id); unread.delete(s.id); colors.delete(s.id); await keep();
       state.sessions = state.sessions.filter(x => x.id !== s.id); givenProjects.delete(s.cwd);
@@ -1620,6 +1662,7 @@ function phoneMayNot(method, parts) {
   if (parts[0] === 'sessions' && ['term', 'terminal', 'delete', 'rewind', 'unrewind'].includes(parts[2])) return true;
   if (parts[0] === 'profiles') return parts[2] === 'login' || (method !== 'GET' && parts[2] !== 'dismiss');
   if (parts[0] === 'voice' && parts[1] === 'better') return true;
+  if (parts[0] === 'browser') return ['data', 'clear', 'get'].includes(parts[1]);
   return ['open-editor', 'report', 'update', 'claude-code', 'default-mode', 'projects', 'presence'].includes(parts[0]) && method !== 'GET';
 }
 function endPhone(id) { for (const [res, pid] of phoneClients) if (pid === id) try { res.end(); } catch {} viewing.delete(id); }
@@ -1971,6 +2014,7 @@ export async function start(port = Number(process.env.WORKWOOD_PORT) || 0) {
   setInterval(refreshAll, +process.env.WORKWOOD_REFRESH_MS || 30000).unref();   // the tests look sooner
   setInterval(() => readings.add(state.profiles), 5 * 60000).unref();   // limits, every five minutes
   update.watch(pushState);
+  setTimeout(() => fetchBrowser().catch(() => {}), +process.env.WORKWOOD_BROWSER_WAIT || 5000).unref();   // once the window is up
   cc.watch({ onChange: pushState, file: () => state.claude, onUpdated: () => { claudeVer = undefined; modelLists.clear(); skills.clear(); } });
   if (phone.isOn()) phoneUp();
   setInterval(watchLimits, 60000).unref(); setInterval(pumpSoon, 30000).unref();

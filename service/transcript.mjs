@@ -37,12 +37,19 @@ export function describeTool(name, input = {}) {
     case 'mcp__workwood__read_session': return { group: 'plans', verb: 'Reading', what: 'another session' };
     case 'mcp__workwood__message_session': return { group: 'plans', verb: 'Writing to', what: 'another session' };
     case 'mcp__workwood__change_plan': return { group: 'plans', verb: 'Changing', what: 'a planned session' };
+    case 'mcp__workwood__browser_open': return { group: 'web', verb: 'Opening', what: clip(String(input.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), 60) };
+    case 'mcp__workwood__browser_look': return { group: 'web', verb: 'Looking at', what: 'the page' };
+    case 'mcp__workwood__browser_hand_over': return { group: 'web', verb: 'Handing', what: 'you the browser' };
+    case 'mcp__workwood__browser_act': return { group: 'web', ...({ click: { verb: 'Clicking' }, double_click: { verb: 'Double-clicking' }, drag: { verb: 'Dragging' }, upload: { verb: 'Attaching' }, switch_tab: { verb: 'Going to' }, close_tab: { verb: 'Closing' }, type: { verb: 'Filling in' }, press: { verb: 'Pressing' }, select: { verb: 'Choosing' }, hover: { verb: 'Pointing at' }, scroll: { verb: 'Scrolling' },
+      back: { verb: 'Going back' }, reload: { verb: 'Reloading' }, wait: { verb: 'Waiting for' } }[input.action] || { verb: 'Using' }),
+      what: clip(input.about || (input.action === 'upload' ? (Array.isArray(input.files) ? input.files : []).map(f => path.basename(String(f))).join(', ') : /_tab$/.test(input.action) ? 'a tab' : ['press', 'select', 'wait'].includes(input.action) ? input.text : ['scroll', 'back', 'reload'].includes(input.action) ? '' : 'the page') || '', 60) };
     default: return { group: 'other', verb: 'Using ' + name.replace(/^mcp__/, '').replace(/__/g, ' · '), what: '' };
   }
 }
 
 // What a finished step is called, e.g. 'Ran' for 'Running'.
-const PAST = { Putting: 'Put', 'Writing to': 'Wrote to', Planning: 'Planned', 'Looking at': 'Looked at', Changing: 'Changed', Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
+const PAST = { 'Double-clicking': 'Double-clicked', Dragging: 'Dragged', Attaching: 'Attached', 'Going to': 'Went to', Closing: 'Closed', Opening: 'Opened', Handing: 'Handed', Clicking: 'Clicked', 'Filling in': 'Filled in', Pressing: 'Pressed', Choosing: 'Chose', 'Pointing at': 'Pointed at', Scrolling: 'Scrolled', 'Going back': 'Went back', Reloading: 'Reloaded', 'Waiting for': 'Waited for',
+  Putting: 'Put', 'Writing to': 'Wrote to', Planning: 'Planned', 'Looking at': 'Looked at', Changing: 'Changed', Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
   Watching: 'Watched', 'Looking back': 'Looked back', 'Stopping a background task': 'Stopped a background task', 'Checking background output': 'Checked background output' };
 const REPORT_CHARS = 1200, ASK_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
 // What an agent said back, without the bookkeeping Claude Code appends for the main agent.
@@ -158,6 +165,7 @@ const isNoise = t => /^\s*(<|Caveat:|\[Request interrupted|This session is being
  * Feed messages in order; collects items:
  *   {kind:'user', text, ts} {kind:'assistant', text, ts} {kind:'tools', tools:[{verb,what,group}]}
  *   {kind:'skill', name} {kind:'note', text} {kind:'done', ms, ts}
+ *   {kind:'saved', files:[{path,name,size}]}   what the agent's browser downloaded
  *   {kind:'work', files:[{path,name,kind,v,ts}]}   previewable files written since the last one
  */
 // How much a model can hold. What Claude Code reported wins, kept on disk so it holds after a restart too; otherwise
@@ -200,6 +208,7 @@ export class Builder {
     this.items = []; this.context = null; this.lastTool = null; this.seq = seq; this.fresh = new Map(); this.direct = new Set(); this.shows = new Map(); this.groups = []; this.cwd = cwd; this.named = [];
     this.cmdFrom = null;                        // when the turn's first command started
     this.steps = new Map();                     // tool_use id -> the step and the item it is drawn in
+    this.saved = new Map();                     // what this turn's browser downloaded: path -> name and size
     this.planned = [];                          // the sessions this turn planned, shown under it
     this.asks = new Map();                      // tool_use id -> the questions of a card, until it is answered
     this.subKeep = SUB_KEEP;
@@ -245,6 +254,7 @@ export class Builder {
         if (extra.totalToolUseCount) step.count = extra.totalToolUseCount;
       }
       if (step.group === 'plans' && step.verb === 'Planning' && step.state === 'ok') this.planned.push(...new Set(text.match(/\bplan-[0-9a-f]{8}\b(?= · )/g) || []));
+      if (step.group === 'web') for (const m of text.split('\n\nPage: ')[0].matchAll(/^Saved a download \(([\d.]+ [KM]B)\): (.+[\\/]downloads-[\w-]+[\\/]([^\\/\n]+))$/gm)) this.saved.set(m[2], { path: m[2], name: m[3], size: m[1] });
       if (step.group === 'recall' && step.state === 'ok') { step.report = text.length > 2400 ? text.slice(0, 2399) + '…' : text; step.hits = +(/^(\d+) of \d+ match/.exec(text)?.[1] || 0); }
       if (step.state !== 'bg') step.end = at;
       if (step.group === 'run' && step.state !== 'no') this.changed(extra.bashEditDiff?.changedFiles, ts);
@@ -446,6 +456,7 @@ export class Builder {
    */
   flushWork() {
     const plans = this.planned.splice(0), made = plans.length ? (this.closeText(), [this.push({ kind: 'plans', ids: plans })]) : [];
+    if (this.saved.size) { this.closeText(); made.push(this.push({ kind: 'saved', files: [...this.saved.values()] })); this.saved.clear(); }
     const files = [], shown = new Map();
     for (const { file, dirs, ts, spot } of this.shows.values()) {
       for (const d of path.isAbsolute(file) ? ['/'] : dirs) {

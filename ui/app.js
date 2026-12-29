@@ -131,7 +131,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),fold:JSON.parse(localStorage.getItem('ww.fold')||'{}'),plan:null,finSel:null,more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),fold:JSON.parse(localStorage.getItem('ww.fold')||'{}'),plan:null,finSel:null,more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),chAuto:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -635,7 +635,7 @@ function foldSec(k){V.fold[k]=k==='proj'?!V.fold.proj:V.fold[k]===false;localSto
 function drawStrip(need,groups){
   const cur=!V.isNew&&!V.page&&selSession(),btn=(k,cls,inner,n,label)=>`<button class="ptile ${cls} ${V.fly===k?'open':''}" data-fly="${esc(k)}"${V.fly===k?'':` data-tip="${esc(label)}"`} aria-label="${esc(label)}">${inner}${n?`<u>${n}</u>`:''}</button>`;
   const inb=stripSets().filter(x=>x[0]!=='need'&&x[3].length);
-  fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+inb.map(([k,t,ic,l])=>btn(k,'qu '+(k==='plan'?'pln':k),ic,l.length,t)).join('')+((need.length||inb.length)&&groups.length?'<i class="stl"></i>':'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
+  fill($('list'),(need.length?btn('need','nd',svg('need'),need.length,'Needs you'):'')+inb.map(([k,t,ic,l])=>btn(k,'qu '+(k==='plan'?'pln':k),ic,l.length,t)).join('')+((need.length||inb.length)&&groups.length?'<i class="tsep"></i>':'')+groups.map(([k,g])=>btn(k,cur&&cur.status!=='wait'&&projKey(cur)===k?'here':'',
     `${tile(g.name)}</span>${groupMark(k,g)}`,0,g.name)).join(''));
   breathe($('list'));
   drawFly(need,groups);
@@ -903,7 +903,7 @@ async function openSession(id,sending){
   if(V.sel!==id){V.qLocal=[];V.qNow=null}
   resetJump();V.page=null;V.plan=V.toPlan=null;
   if(id!==V.sel||V.isNew)V.finSel=A.sessions.find(s=>s.id===id)?.unread?id:null;
-  if(id!==V.sel)V.trayOpen=false;V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
+  if(id!==V.sel)V.trayOpen=false;V.isNew=false;V.sel=id;pcReport();if(move)takeDraft(id);V.place=null;V.ans=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.loading=true;V.dismissed=null;V.openTools.clear();V.chAuto.clear();V.filesOpen.clear();V.codeOpen.clear();V.codeShut.clear();V.outOpen.clear();V.outFull.clear();V.cmdAll.clear();V.subAll.clear();V.repAll.clear();V.hd.clear();V.tkText.clear();V.task=null;V.work=[];V.pv=null;V.full=false;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
@@ -984,8 +984,7 @@ function stepHtml(x,live){
   let h=`<div class="step s-${cls} ${can&&!open?'shut':''}" data-step="${esc(x.id||'')}">`
     +(alone?partsHtml(x,on,tags,printed):itemRow(on?x.wait?'wait':'run':cls,x.ic||SIC[x.group]||'cog',words,{key:can&&x.id,open,tags,time,tip:multi?(open?'Hide':'Show')+' its parts':''}));
   // what you can do with a running command has a line of its own, so what it does can be read
-  const acts=(run&&x.task&&!x.bg?`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`:'')
-    +(run&&x.task?`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`:'')+limit+(alone&&on&&x.start?`<span class="stl">${clockEl(x.start)} in all</span>`:'');
+  const acts=(run&&x.task?stepActs(x):'')+limit+(alone&&on&&x.start?`<span class="stl">${clockEl(x.start)} in all</span>`:'');
   if(acts)h+=`<div class="sta">${acts}</div>`;
   if(open)h+=multi&&!found?partsHtml(x,on,''):x.cmd?cmdBlock(x.id,x.id,x.cmd):'';
   if(!alone)h+=printed;
@@ -1111,10 +1110,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cpcode]');
 let lbx=null;   // the pictures of the message open in the large view, and which one shows
 /* ---------- finished work folds to one line ----------
    A turn reads as your message, one line for the work, what it made, and the answer. The work is kept as chapters: a
-   short thing the agent said on the way and the steps that followed it. While the turn runs, the chapters it is done
-   with are a line each and the newest is open. With "Chapters" (Settings) a finished turn keeps a line per chapter. */
+   short thing the agent said on the way and the steps that followed it. While the turn runs it is the same line,
+   which then says what happens now. */
 const WK=new Map();       // the group drawn under a key's number -> { n, tools, says, items: their numbers, chapters }
-const chapLook=()=>A.prefs?.workLook==='chapters';
 // Said in passing: one short, plain paragraph. A longer one, a list, a table, code or a question is meant to be read, and stays in the open.
 const passing=t=>!!t&&t.length<=320&&!/\n\s*\n/.test(t.trim())&&!/(^|\n)\s*(#{1,6}\s|\||```|[-*]\s|\d+[.)]\s)/.test(t)&&!/\?\s*$/.test(t);
 const chapOpen=(g,c)=>V.openTools.has(c.key)||FD.open?.n===g.n;
@@ -1123,19 +1121,18 @@ function stepsHtml(tools,live){
   const hp=tools.filter(x=>x.group==='agent'),out=[];let run=[];const flush=()=>{if(run.length)out.push(`<div class="steps">${run.map(x=>stepHtml(x,live)).join('')}</div>`);run=[]};
   for(const x of tools){if(x.group!=='agent')run.push(x);else if(x===hp[0]){flush();out.push(helpersHtml(hp,live))}}
   flush();return out.join('')}
-/* The newest stretch of a turn in progress (design/round141.html): what runs always shows, also what an earlier stretch
-   left running (`g.pins`), and so does what failed; finished steps fill it up to three lines, so it keeps its height as
-   steps come and go. The rest is one line that says what was done, and a click has them all. */
-function nowHtml(g){
-  const all=[...g.pins,...g.tools],hp=all.filter(x=>x.group==='agent'),own=g.tools.filter(x=>x.group!=='agent');
-  const on=all.filter(x=>x.group!=='agent'&&stepOn(x)),front=on.filter(x=>x.state!=='bg'),back=on.filter(x=>x.state==='bg'),was=own.filter(x=>!stepOn(x));
-  const fine=was.filter(x=>x.state!=='bad'),show=new Set([...was.filter(x=>x.state==='bad').slice(-3),...fine.slice(-Math.max(1,3-front.length))]);
-  if(was.length-show.size<2)for(const x of was)show.add(x);
-  const old=was.filter(x=>!show.has(x)),key='now'+g.n,open=V.codeOpen.has(key)||FD.open?.n===g.n,ran=old.filter(x=>x.state!=='no');
-  const n=s=>old.filter(x=>x.state===s).length,tags=[['bad','bad','failed'],['stop','stop','stopped'],['no','stop','declined']].map(([s,c,w])=>n(s)?`<span class="stt ${c}">${n(s)} ${w}</span>`:'').join('');
-  const fold=old.length?`<div class="nfold">${itemRow('ok','chev-r',`<span class="std stg">${esc(ran.length?toolSummary(ran):plural(old.length,'step'))}</span>`,{key,open,tags,time:stepsTime(old,false),tip:open?'Show fewer':'Show them'})}</div>`:'';
-  const rows=fold+(open?was:was.filter(x=>show.has(x))).concat(front,back).map(x=>stepHtml(x,true)).join('');
-  return (hp.length?helpersHtml(hp):'')+(rows?`<div class="steps">${rows}</div>`:'')}
+/* The line of a turn in progress (design/round145.html): the one it keeps when it is done, in the same place and as high.
+   It says the newest thing, a step or a short word of the agent's (`hold`), with the turn's time beside it. `g`: the
+   stretch it opens, none before the first step. `on`: the steps that run now. */
+function workLine(g,hold,on){
+  const wait=V.run?.status==='waiting'&&!answered(),a=V.run?.activity||'Working',open=!!g&&(V.openTools.has(g.n)||FD.open?.n===g.n);
+  const say=wait?'Needs your answer':answered()?'Working':hold&&/^(Writing|Thinking|Working)$/.test(a)?plainMd(hold.text).replace(/\s+/g,' '):/^(A|\d+) helpers? (is )?working$/.test(a)?(a[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):a;
+  // one command to stop or to leave running: with more of them, each has its own buttons inside
+  const can=on.filter(x=>x.task&&!x.bg&&x.state!=='bg'&&x.group!=='agent'),bad=g?g.tools.filter(x=>x.state==='bad').length:0;
+  const head=`${g?svg('chev-r'):'<i class="nochev"></i>'}${dots(wait?'wait':'work',V.sel,18)}<span class="${wait?'wls':'wls shim'}">${esc(say)}</span>`;
+  return `<div class="w1 ${wait?'ask1':''}">${g?`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" aria-expanded="${open}">${head}</button>`:`<span class="act">${head}</span>`}${can.length===1&&!wait?stepActs(can[0]):''}<span class="wlt">${bad?`<b>${bad} failed</b>`:''}<span class="el" id="elapsed"></span>${g?`<span class="wln">${stepCount(g.tools)}</span>`:''}</span></div>`}
+const stepActs=x=>(x.bg?'':`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`)
+  +`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`;
 // Still going: not answered yet, or in the background and not over.
 const stepOn=x=>x.group==='agent'?helperOn(x):!x.state||x.state==='bg'&&!x.end&&bgList().some(t=>t.tool===x.id);
 // How long a stretch took, from its first words to the next one's: the thinking counts too.
@@ -1145,14 +1142,18 @@ const chapEnd=(key,n,ms)=>n>10?`<button class="chend" data-tools="${key}" data-o
 function chapHtml(g,c,live){
   const on=chapOpen(g,c),n=c.tools.length;
   return `<div class="ch ${on?'open':''} ${c===g.long?'long':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${stepCount(c.tools).slice(3)}</small>${chapTime(c)}</button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live)+chapEnd(c.key,n,c.ms):''}</div>`}
-// `way`: 'line' (finished), 'chapters' (finished, a line each), 'past' (chapters of the turn in progress it is done with), 'now' (its newest)
-function groupHtml(g,way,ms){
-  const live=way==='past'||way==='now',timed=g.chapters.filter(c=>c.ms>0);
+// `now`: the newest stretch of the turn in progress, with what its line says; `live`: its turn still runs
+function groupHtml(g,now,ms,live){
+  const timed=g.chapters.filter(c=>c.ms>0);
   g.long=!live&&timed.length>1?timed.reduce((a,c)=>c.ms>a.ms?c:a):null;   // where most of the time went
-  if(way==='past'||way==='chapters')return `<div class="acts chaps ${FD.open?.n===g.n?'open':''}">${g.chapters.map(c=>chapHtml(g,c,live)).join('')}</div>`;
-  if(way==='now')return `<div class="acts open cur">${nowHtml(g)}</div>`;
   const open=V.openTools.has(g.n)||FD.open?.n===g.n,n=g.tools.length,sum=g.chapters.reduce((a,c)=>a+(c.ms||0),0),t=ms||sum>=1000?dur(ms||sum):stepsTime(g.tools,false).replace(/<[^>]*>/g,''),one=g.chapters.length===1;
-  return `<div class="acts ${open?'open':''}"><button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''}${stepCount(g.tools)}</span></button>${!open?'':one?(g.chapters[0].say?`<div class="chs" data-say="${g.chapters[0].say.n}">${md(g.chapters[0].say.text)}</div>`:'')+stepsHtml(g.tools,false)+chapEnd(g.n,n,ms||sum):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,false)).join('')}</div>`}</div>`}
+  // opened while it runs, the newest chapter is open too, and stays so: nothing above what comes moves
+  if(now&&open){const c=g.chapters[g.chapters.length-1];if(!V.chAuto.has(c.key)){V.chAuto.add(c.key);V.openTools.add(c.key)}}
+  const say=c=>c.say?`<div class="chs" data-say="${c.say.n}">${md(c.say.text)}</div>`:'';
+  const body=open?one?say(g.chapters[0])+stepsHtml(g.tools,live)+(now?'':chapEnd(g.n,n,ms||sum)):`<div class="chl">${g.chapters.map(c=>chapHtml(g,c,live)).join('')}</div>`
+    // closed, it still shows its helpers, and what the agent said before it asked you something
+    :now?(V.run?.status==='waiting'?say(g.chapters[g.chapters.length-1]):'')+(now.helpers.length?helpersHtml(now.helpers):''):'';
+  return `<div class="acts ${open?'open':''} ${now?'live':''}">${now?workLine(g,now.hold,now.on):`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" data-tip="${esc(toolSummary(g.tools))}">${svg('chev-r')}<span>Worked${t?' '+t:''}${stepCount(g.tools)}</span></button>`}${body}</div>`}
 const stepCount=T=>{const h=T.filter(x=>x.group==='agent').length,n=T.length-h;return (h?' · '+plural(h,'helper'):'')+(n?' · '+plural(n,'step'):'')};
 function makeGroup(chapters){
   const g={n:(chapters[0].say||chapters[0].first).n,chapters,tools:chapters.flatMap(c=>c.tools),says:chapters.map(c=>c.say).filter(Boolean),items:new Set(chapters.flatMap(c=>c.ns))};
@@ -1165,12 +1166,10 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
   for(let k=0;k<items.length;k++){const it=items[k],was=items[k-1]?.kind;
     if(it.kind==='user'||it.kind==='bg'&&was==='assistant')cut(k);else if(was==='done'||was==='note')cut(k)}
   cut(items.length);
-  // what still runs, when the newest thing said has no steps yet: it stays in view
-  if(since<items.length){const now=out.some(o=>o.at?.way==='now'),pins=now?[]:onIn(null);
-    if(pins.length)out.push({n:'now',it:{n:'now',kind:'tools'},h:`<div class="acts open cur">${nowHtml({n:'P',tools:[],pins})}</div>`})}
+  if(since<items.length)out.on=onIn().filter(x=>x.state!=='bg');
   return out;
-  // the steps of the turn in progress that still run, but for those of the stretch `g`
-  function onIn(g){return items.slice(since+1).filter(it=>it.kind==='tools').flatMap(it=>it.tools).filter(x=>!g?.tools.includes(x)&&stepOn(x))}
+  // the steps of the turn in progress that still run
+  function onIn(){return items.slice(since+1).filter(it=>it.kind==='tools').flatMap(it=>it.tools).filter(stepOn)}
   // when an item began: a message is kept with the time it was said
   function beganAt(it){return it.kind==='tools'?Math.min(...it.tools.map(x=>x.start||Infinity)):Date.parse(it.ts||'')}
   // how long each stretch took: to where the next item begins, or to the end of its last step when that is not known
@@ -1187,16 +1186,17 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
     let chs=[],groups=0;const lines=[];
     const flush=end=>{
       const L=chs;chs=[];if(!L.length)return;
-      const real=L.filter(c=>c.tools.length);
       // words with no steps after them are not a chapter: they are said in the open
       const tail=[];while(L.length&&!L[L.length-1].tools.length)tail.unshift(L.pop());
       for(let i=0;i<L.length;i++)if(!L[i].tools.length&&L[i+1]){L[i+1].before=[...(L[i].before||[]),L[i].say,...(L[i+1].before||[])];L.splice(i--,1)}
-      let run=[];const close=way=>{if(!run.length)return;for(const c of run)c.ms=timeOf(c,a,b);const g=makeGroup(run);run=[];groups++;if(way==='now')g.pins=onIn(g);const at={it:g.chapters[0].say||g.chapters[0].first,g,way};lines.push(at);out.push({n:g.n,it:at.it,h:'',g,at})};
-      L.forEach((c,i)=>{const now=live&&end&&!tail.length&&i===L.length-1;
-        if(c.before){close(live?'past':null);for(const x of c.before)put(x,itemPart(x,items.indexOf(x),since,latest))}
-        if(now){close('past');if(c.say){put(c.say,itemPart(c.say,items.indexOf(c.say),since,latest));c={...c,say:null,ns:c.ns.filter(n=>n!==c.say.n)}}run=[c];close('now')}
-        else run.push(c)});
-      close(live?'past':null);
+      // the newest of them is on the line while the turn runs: it may be a chapter's first words, and would fold away again
+      const hold=live&&end&&V.run?.status==='working'&&tail.length?tail.pop().say:null;if(hold)out.hold=hold;
+      let run=[];const close=now=>{if(!run.length)return;for(const c of run)c.ms=timeOf(c,a,b);const g=makeGroup(run);run=[];groups++;
+        if(now){const on=onIn(),mine=run0(g);now={hold,on:on.filter(x=>x.state!=='bg'),helpers:[...on.filter(x=>x.group==='agent'&&!mine.includes(x)),...mine]};if(hold)g.items.add(hold.n);out.now=true}
+        const at={it:g.chapters[0].say||g.chapters[0].first,g,now};lines.push(at);out.push({n:g.n,it:at.it,h:'',g,at})};
+      const run0=g=>g.chapters[g.chapters.length-1].tools.filter(x=>x.group==='agent');
+      for(const c of L){if(c.before){close();for(const x of c.before)put(x,itemPart(x,items.indexOf(x),since,latest))}run.push(c)}
+      close(live&&end&&!tail.length);
       for(const c of tail)put(c.say,itemPart(c.say,items.indexOf(c.say),since,latest))};
     for(let k=a;k<b;k++){const it=items[k];if(it.n===skip)continue;
       if(it.kind==='tools'){let c=chs[chs.length-1];if(!c){c={say:null,tools:[],ns:[]};chs.push(c)}
@@ -1209,11 +1209,11 @@ function blocksOf(items,{since=Infinity,latest,skip=null}){
       if(it.kind==='work'&&!live&&ans!=null&&A.preview){const h=itemPart(it,k,since,latest);if(h){out.splice(ans,0,{n:it.n,it,h});ans++}continue}   // none when all of it was made again later
       put(it,itemPart(it,k,since,latest))}
     flush(true);
-    for(const l of lines)l.html=groupHtml(l.g,l.way||(chapLook()?'chapters':'line'),groups===1?ms:0);
+    for(const l of lines)l.html=groupHtml(l.g,l.now,groups===1?ms:0,live);
     for(let i=base;i<out.length;i++)if(out[i].at)out[i].h=out[i].at.html}
 }
 // Where an item shows in the thread: its own block, or the line it is folded into.
-const shownAt=n=>{const el=blockAt('i'+n);if(el)return el;for(const g of WK.values())if(g.items.has(n))return blockAt('i'+g.n);return null};
+const shownAt=n=>{const el=blockAt('i'+n);if(el)return el;for(const g of WK.values())if(g.items.has(n))return blockAt('i'+g.n);return n===V.held?blockAt('working'):null};
 // Opens what holds an item that is folded away (a thing said on the way, a step), so it can be gone to.
 function unfold(n){for(const g of WK.values())if(g.items.has(n)){V.openTools.add(g.n);const c=g.chapters.find(c=>c.ns.includes(n));if(c)V.openTools.add(c.key);renderThread();return true}return false}
 // What the turn that ends at (or holds) this place took of the 5 hours, or null: kept by the message that began it.
@@ -1274,7 +1274,7 @@ function renderThread(){linkLook();WK.clear();
   const nw=V.isNew,t=$('thread');
   // What you just sent is shown straight away, and gives way to the real message when the service reports it.
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
-  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw',`<div class="w1">${dots('work','',18)}<span class="shim">Starting</span></div>`]]):[];
+  const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw',`<div class="w1"><span class="act"><i class="nochev"></i>${dots('work','',18)}<span class="wls shim">Starting</span></span></div>`]]):[];
   const pln=planNow();t.hidden=nw&&!pd&&!pln;$('hello').hidden=!nw||!!pd||!!pln||isHome();renderPick0();
   if(pln&&!pd){patch(t,[['plan',planHead(pln)]]);renderRail();return}
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
@@ -1288,7 +1288,8 @@ function renderThread(){linkLook();WK.clear();
   // The turn starts at your last message: an earlier turn that was stopped leaves no end mark, and must not open again.
   const going=busy(),since=going?V.items.findLastIndex(x=>x.kind==='done'||x.kind==='note'||x.kind==='user'):Infinity;
   const skip=firstAuto(V.items,V.thread?.handoff),sv=servedIn();let day=null;
-  for(const {it,h,g} of blocksOf(V.items,{since,latest,skip})){
+  const blocks=blocksOf(V.items,{since,latest,skip});V.held=blocks.hold?.n??null;   // said on the line, with no block of its own yet
+  for(const {it,h,g} of blocks){
     // a line where the day changes, at your message; above the first one only when it was not today
     if(h&&it.kind==='user'&&it.ts){const d=dayOf(it.ts);if(d&&d!==day&&(day||d!=='Today'))parts.push(['day'+it.n,`<div class="dayline">${esc(d)}</div>`]);day=d||day}
     if(h&&(it.n===J.at||g?.items.has(J.at)))parts.push(['newline','<div class="newline">New</div>']);
@@ -1301,9 +1302,7 @@ function renderThread(){linkLook();WK.clear();
   parts.push(...pend);
   // a Stop Claude Code did not answer: it may have hung, and only closing it ends the turn
   if(V.run?.stuck)parts.push(['working',`<div class="w1 stuck">${svg('alert')}<span>Claude Code is not answering Stop</span><button class="mini stop" data-force data-tip="Force stop" data-tip-k="Esc" data-tip-d="Closes Claude Code and everything it started: commands, agents and language servers. The conversation is kept, and your next message carries on from it.">${svg('stop')}Force stop</button></div>`]);
-  else if(answered())parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">Working</span></div>`]);
-  else if(V.run?.status==='working')parts.push(['working',`<div class="w1">${dots('work',V.sel,18)}<span class="shim">${esc(/^(A|\d+) helpers? (is )?working$/.test(V.run.activity||'')?(V.run.activity[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):V.run.activity||'Working')}</span><span class="el" id="elapsed"></span></div>`]);
-  else if(V.run?.status==='waiting')parts.push(['working',`<div class="w1 ask1">${dots('wait',V.sel,18)}<span>Needs your answer</span></div>`]);
+  else if(busy()&&!blocks.now)parts.push(['working',workLine(null,blocks.hold,blocks.on||[])]);
   {const n=nextOne();if(n)parts.push(['next',`<div class="nxt"><span>${V.run?.status==='working'?'Answered. It works on.':'Finished.'}</span><button class="hbt" data-nextup="${n.id}"><span>Next: ${esc(n.title)}</span>${svg('chev-r')}</button></div>`])}
   if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
@@ -2083,7 +2082,7 @@ function cfScanAll(){
     // what the agent said on the way is found like any message; what its steps hold, only with Steps on
     const said=g.says.reduce((a,x)=>a+cfCount(plainMd(x.text),q),0),ran=cfCount(g.tools.map(cfStepText).join('\n'),q);if(!said&&!ran)continue;
     if(!steps&&ran){FD.hidden+=ran;if(!said)cfBadge(p.querySelector('.act,.chb'),ran)}
-    const h=said+(steps?ran:0)-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act,.chb'),h);else cfBadge(p.querySelector('.nfold [aria-expanded=false]'),h)}
+    const h=said+(steps?ran:0)-dom.filter(e=>e.el===p).length;if(h<=0)continue;G.push({p,h});if(!p.classList.contains('open'))cfBadge(p.querySelector('.act,.chb'),h)}
   let g=0;const put=x=>{for(let k=0;k<x.h;k++)FD.list.push({virt:true,el:x.p})};
   for(const e of dom){while(g<G.length&&G[g].p!==e.el&&G[g].p.compareDocumentPosition(e.el)&Node.DOCUMENT_POSITION_FOLLOWING)put(G[g++]);FD.list.push(e)}
   while(g<G.length)put(G[g++]);
@@ -2775,7 +2774,6 @@ function fillTab(tab,pg){
   else if(tab===5)pg.innerHTML=`<div class="pgh">Sessions</div>
     <div class="srow"><span>Clear quiet sessions<small>One untouched for this long leaves the sidebar. Search still finds it.</small></span><select class="sval" id="sDays">${[[1,'After a day'],[3,'After 3 days'],[7,'After 7 days'],[14,'After 14 days'],[30,'After 30 days'],[0,'Never']].map(([v,n])=>`<option value="${v}" ${(pf.doneDays??7)===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="srow"><span>Offer Bypass mode<small>A permission mode that never asks before edits or commands. Only for work you fully trust.</small></span><i class="stog ${pf.bypass?'on':''}" data-set="bypass"></i></div>
-    <div class="lgrp">Conversation</div><div class="srow"><span>Finished work<small>One line for the whole turn, or a line for each thing it did.</small></span><div class="seg2">${[['line','One line'],['chapters','Chapters']].map(([k,n])=>`<button data-wlook="${k}" class="${(pf.workLook||'line')===k?'on':''}">${n}</button>`).join('')}</div></div>
     <div class="lgrp">Limits</div><div class="srow"><span>Always show limits<small>Under the message box. Otherwise one shows only from 80%.</small></span><i class="stog ${pf.showLimits?'on':''}" data-set="limits"></i></div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="lgrp">Up next</div><div class="srow"><span>Sessions at once<small>Up next waits while this many are working. Sessions you start yourself count too.</small></span>${upStep('cap')}</div>
@@ -2804,7 +2802,7 @@ function fillTab(tab,pg){
 /* ---------- find a setting (design/round120.html) ----------
    What it finds are the tabs' own rows, built as their tab builds them, so each works right there. Every word must begin a
    word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
-const SFMORE={'Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo','Finished work':'steps collapse chapters',
+const SFMORE={'Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo',
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
@@ -3268,7 +3266,6 @@ $('spage').onclick=async e=>{
   if(s?.dataset.set==='phone'){try{PH=await api('phone/on',{on:!PH?.on});renderSettings()}catch(err){oops(err.message)}return}
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
   {const pr=e.target.closest('[data-phrev]');if(pr){try{PH=await api('phone/revoke',{id:pr.dataset.phrev});renderSettings()}catch(err){oops(err.message)}return}}
-  const wl=e.target.closest('[data-wlook]');if(wl){try{A.prefs=await api('settings',{workLook:wl.dataset.wlook});renderSettings();renderThread()}catch(err){oops(err.message)}return}
   {const un=e.target.closest('[data-upd]');if(un){upMove(un.closest('[data-upk]').dataset.upk,+un.dataset.upd);return}}
   if(s?.dataset.set==='upreset'){try{A.prefs=await api('settings',{next:{reset:!A.prefs?.next?.reset}});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='limits')return flipLimits();

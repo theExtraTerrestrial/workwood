@@ -331,7 +331,7 @@ ui('window: scrolled up, a mark counts the replies that arrive below, and a clic
   await page.waitForSelector('#jump.new:has-text("3 new messages")');              // only replies count
   assert.equal(await top(), 0);                                                    // the thread stayed where you were reading
   assert.equal(await page.locator('.newline').count(), 1);
-  assert.match(await page.evaluate(() => document.querySelector('.newline').nextElementSibling.textContent), /Chatter reply 1\./);   // the line it is folded into
+  assert.equal(await page.evaluate(() => WK.get(+document.querySelector('.newline').nextElementSibling.dataset.k.slice(1)).says[0].text), 'Chatter reply 1.');   // the line it is folded into
   await page.click('#jump');                                                       // lands on the first new one, or the end when they all fit
   await page.waitForFunction(() => { const s = document.getElementById('scroll'), l = document.querySelector('.newline'); return Math.abs(s.scrollTop - (l.offsetTop - 16)) < 4 || s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
   await page.waitForSelector('#jump', { state: 'hidden' });                        // read: the count is gone, and so is the mark at the bottom
@@ -861,7 +861,7 @@ ui('window: the settings dialog: tabs, default profile for new sessions, sign in
   await page.click('#stabs [data-st="6"]'); await page.waitForSelector('#spage .lgrp:has-text("Dictation")');
   await page.selectOption('#sLang', 'german');
   await page.click('#stabs [data-st="5"]'); await page.waitForSelector('#spage [data-set="bypass"]');
-  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['Conversation', 'Limits', 'Up next', 'Handoff']);
+  assert.deepEqual(await page.locator('#spage .lgrp').allInnerTexts(), ['Limits', 'Up next', 'Handoff']);
   await page.selectOption('#sDays', '14'); await until(async () => (await state()).prefs.doneDays === 14, 'the clearing time to be saved'); await page.selectOption('#sDays', '7');
   await until(async () => { const p = (await state()).prefs; return p.defaultProfile === 'other' && p.language === 'german'; }, 'the settings to be saved');
   await page.click('#stabs [data-st="0"]');

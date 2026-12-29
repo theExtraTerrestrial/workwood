@@ -246,7 +246,7 @@ ui('window: Ctrl Enter in an empty box sends the message waiting in the queue no
 ui('window: Background on a running step: it goes to the tray and the agent carries on', async () => {
   await startNew('do these STEPS in the background');
   await page.waitForSelector('.w1:has-text("Build slowly")');
-  const step = page.locator('.step:has-text("Build slowly")');
+  await page.click('.acts.live .act'); const step = page.locator('.step:has-text("Build slowly")');
   await step.locator('[data-bgstep]').click();
   await page.waitForSelector('#tray:has-text("Build slowly")');                 // the strip of what runs in the background
   await step.locator('.stt.bg').waitFor();

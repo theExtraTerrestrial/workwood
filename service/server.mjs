@@ -73,7 +73,6 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   cacheMinutes: CACHE_MINUTES.includes(kept.cacheMinutes) ? kept.cacheMinutes : 60,
   // the 5-hour and 7-day limits under the message box: always, or only one that is near
   showLimits: kept.showLimits !== false,
-  workLook: kept.workLook === 'chapters' ? 'chapters' : 'line',
   // the projects in the sidebar, top first: a new one joins at the top, and you can drag them
   projectOrder: Array.isArray(kept.projectOrder) ? kept.projectOrder.filter(x => typeof x === 'string') : [],
   // the sessions pinned to the top of their project in the sidebar
@@ -1134,7 +1133,6 @@ async function api(req, res, url, who = null) {
     if ('pcHold' in b || 'awayMin' in b) setTimeout(pcTick, 0);
     if ('cacheMinutes' in b) prefs.cacheMinutes = CACHE_MINUTES.includes(+b.cacheMinutes) ? +b.cacheMinutes : 60;
     if ('showLimits' in b) prefs.showLimits = b.showLimits === true;
-    if ('workLook' in b) prefs.workLook = b.workLook === 'chapters' ? 'chapters' : 'line';
     if (Array.isArray(b.projectOrder)) {   // those it leaves out keep their place after the ones it names
       const to = [...new Set(b.projectOrder.filter(x => typeof x === 'string' && prefs.projectOrder.includes(x)))];
       prefs.projectOrder = [...to, ...prefs.projectOrder.filter(x => !to.includes(x))];

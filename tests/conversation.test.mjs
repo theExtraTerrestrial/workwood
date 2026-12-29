@@ -254,7 +254,7 @@ ui('window: a chained command is an item for each part, the one that runs lit; d
   const lit = t => page.waitForFunction(t => document.querySelector('.step .i-run .std')?.textContent === t, t);
   try {
     const id = await newSession('CHAIN ' + gates), row = `.sess[data-id="${id}"]`; await page.waitForSelector(row); await page.click(row);
-    await lit('the tests');
+    await page.click('.acts.live .act'); await lit('the tests');
     assert.deepEqual(await rows(), ['ok: Edited app.css', 'run: Running the tests', 'next: Run npm run build', 'next: Run npm run publish']);
     assert.equal(await page.locator('.step .cbk').count(), 0, 'no command until it is asked for');
     assert.equal((await session(id)).run.activity, 'Running the tests');
@@ -266,14 +266,14 @@ ui('window: a chained command is an item for each part, the one that runs lit; d
     go(gates, 'run build'); await lit('npm run publish'); await page.waitForTimeout(400); go(gates, 'run publish');
     await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id);
     // over, it is one line; a click has its parts, and a click on one its command
-    await page.click('.acts .act'); assert.equal((await rows()).length, 1); assert.match((await rows())[0], /^ok: Edited app\.css, /);
+    assert.equal((await rows()).length, 1); assert.match((await rows())[0], /^ok: Edited app\.css, /);
     await page.focus('.step .sth'); await page.keyboard.press('Enter');
     assert.deepEqual((await rows()).slice(1), ['ok: Edited app.css', 'ok: Ran the tests', 'ok: Ran npm run build', 'ok: Ran npm run publish']);
     await page.click('.pts .sth:has-text("npm run build")'); await page.waitForSelector('.pts .cbk:has-text("npm run build")');
     // the part that failed, and what did not run for it
     const bad = path.join(gates, 'bad'); fs.mkdirSync(bad);
     const id2 = await newSession('CHAIN ' + bad), row2 = `.sess[data-id="${id2}"]`; await page.waitForSelector(row2); await page.click(row2);
-    await lit('the tests'); go(bad, 'test', 3); await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id2); await page.click('.acts .act');
+    await page.click('.acts.live .act'); await lit('the tests'); go(bad, 'test', 3); await page.waitForSelector('.ai:has-text("Chain done.")'); await idle(id2);
     assert.deepEqual(await rows(), ['ok: Edited app.css', 'bad: Running the tests failed', 'next: Did not run npm run build', 'next: Did not run npm run publish']);
     assert.equal(await page.locator('.step .stt.bad').innerText(), 'exit 3'); assert.equal(await page.locator('.step .cbo pre').innerText(), 'npm test said this');
     assert.ok(await page.evaluate(() => document.querySelector('.step .cbo').getBoundingClientRect().top < document.querySelector('.i-next').getBoundingClientRect().top), 'what it said is under the part that failed');
@@ -339,10 +339,11 @@ ui('window: helpers: a card in the turn with a sign and a bar each, a drawer wit
   await svc.call(`sessions/${id}/stop`, { all: true }); await page.waitForSelector('#tray', { state: 'hidden' });
 });
 
-ui('window: while a turn runs its steps are open: an item each, with its time, its command a click away; a failure shows its end; one command stops on its own', async () => {
+ui('window: the steps of a running turn, opened: an item each, with its time, its command a click away; a failure shows its end; one command stops on its own', async () => {
   const id = await newSession('run COMMANDS'), row = `.sess[data-id="${id}"]`;
   await page.waitForSelector(row); await page.click(row);
-  await page.waitForSelector('.step.s-run .stx');                                     // open by itself, the running one with a Stop
+  await page.waitForSelector('.acts.live .w1 .stx'); assert.equal(await page.locator('.step').count(), 0);   // one line, with a Stop for what runs
+  await page.click('.acts.live .act'); await page.waitForSelector('.step.s-run .stx');
   assert.equal(await page.locator('.step .cbk').count(), 0);
   await page.click('.step.s-bad .sth'); assert.equal(await page.locator('.step.s-bad .cbk pre').innerText(), '$ node --test tests/ 2>&1 | grep "<fail>"');   // shown as sent, not as markup
   assert.equal(await page.locator('.step.s-bad .stt').innerText(), 'exit 1');
@@ -353,6 +354,7 @@ ui('window: while a turn runs its steps are open: an item each, with its time, i
   assert.match(await page.locator('.step.s-bad .sth .el').innerText(), /^\d+\.\ds$/);
   assert.equal(await page.locator('.step.s-bad .cbo pre').innerText(), 'line 19\nline 20\nfail 2');
   assert.match(await page.locator('.step.s-run .stl').innerText(), /stops after 10m/);
+  const note = await page.locator('.step.s-run .stl').first().boundingBox(); assert.ok(note.height > 10 && note.height < 24 && note.width > 60, 'the limit is on one line: ' + JSON.stringify(note));
   // what it does has the first line to itself; the buttons and the limit are under it
   assert.equal(await page.locator('.step.s-run .sth :is(.stx,.stl)').count(), 0);
   assert.ok(await page.evaluate(() => { const r = q => document.querySelector('.step.s-run ' + q).getBoundingClientRect(); return r('.sta').top >= r('.sth').bottom; }));
@@ -363,39 +365,40 @@ ui('window: while a turn runs its steps are open: an item each, with its time, i
   assert.equal(await page.locator('.step.s-run [data-bgstep]').innerText(), 'Background');   // beside Stop, with its label
   await page.click('.step.s-run [data-stopstep]');
   await page.waitForSelector('.ai:has-text("Commands done.")');
-  await page.waitForFunction(() => !document.querySelector('.steps'));               // closed again once the turn is over
-  await page.click('.acts .act');
+  await idle(id); await page.waitForSelector('.acts.open:not(.live)');               // what you opened stays open once the turn is over
   assert.equal(await page.locator('.step.s-stop .stt').innerText(), 'stopped');
   assert.equal(await page.locator('.step.s-stop .cbo pre').innerText(), 'Terminated');
 });
 
-ui('window: a long stretch of steps shows only what happens now: the rest is a line that says what was done; finished, each stretch has its time', async () => {
+ui('window: a turn is one line, the same while it works and when it is done: nothing around it moves; opened, it stays open', async () => {
   const id = await newSession('MANYSTEPS'), row = `.sess[data-id="${id}"]`, shot = async n => { if (process.env.SHOT_STEPS) await page.screenshot({ path: process.env.SHOT_STEPS.replace('.png', `-${n}.png`) }); };
-  const rows = () => page.$$eval('.acts.cur .sth', es => es.map(e => /i-(\w+)/.exec(e.className)[1] + ': ' + [...e.querySelectorAll('b,.std,.stf')].map(x => x.textContent).join(' ')));
+  // where the line is and how high, at every change of the conversation
+  await page.evaluate(() => { const S = window.__line = []; window.__lineOb = new MutationObserver(() => { const e = document.querySelector('#thread .w1 .act, #thread .acts .act'); if (!e) return; const r = e.getBoundingClientRect(), t = document.getElementById('thread').getBoundingClientRect(); S.push([Math.round(r.top - t.top), Math.round(r.height)].join()); }); window.__lineOb.observe(document.getElementById('thread'), { childList: true, subtree: true }); });
   await page.waitForSelector(row); await page.click(row);
-  await page.waitForSelector('.acts.cur [data-step="toolu_long"].s-run');
-  // the failure stays with what it said, and so does the background work an earlier stretch started
-  const few = ['ok: Read 6 files, ran 2 commands', 'bad: Check the contrast', 'ok: Picture view 3', 'ok: Picture view 4', 'run: Open every page', 'run: Run the whole suite'];
-  assert.deepEqual(await rows(), few);
-  assert.equal(await page.locator('.acts.cur .s-bad .cbo pre').innerText(), 'contrast 3.9, needs 4.5');
-  assert.equal(await page.locator('.acts.cur [data-step="toolu_all"] .stt.bg').innerText(), 'in background');
-  await page.waitForSelector('.acts.chaps .chb:has-text("First the tests") .el'); await shot('now');
-  // a click has them all, in their order, and they stay while the turn goes on
-  await page.click('.nfold .sth'); assert.equal((await rows()).length, 14); assert.equal((await rows())[1], 'ok: Read view-1.md');
-  await page.click('.nfold .sth'); assert.deepEqual(await rows(), few); await page.click('.nfold .sth');
-  await page.click('[data-stopstep="toolu_long"]'); await page.waitForSelector('.acts.cur .s-stop'); assert.equal((await rows()).length, 14);
-  await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id);
+  await page.waitForSelector('.acts.live .w1:has-text("Open every page")'); await shot('now');
+  assert.deepEqual(await page.evaluate(() => ['.w1', '.step', '.ai', '.w1 ww-dots[st=work]', '.w1 [data-stopstep]'].map(q => document.querySelectorAll('#thread ' + q).length)), [1, 0, 0, 1, 1]);
+  assert.match((await page.locator('.wlt').innerText()).replace(/\s+/g, ' '), /^1 failed ?\d+s · 13 steps$/);
+  await page.click('.w1 [data-stopstep]');
+  await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id); await page.waitForSelector('.act:has-text("Worked")');
+  const at = await page.evaluate(() => { window.__lineOb.disconnect(); return window.__line; });
+  assert.equal(new Set(at).size, 1, 'one place and one height: ' + [...new Set(at)].join(' / ')); assert.ok(at.length > 3);
   // over: a time on every stretch, the longest one marked, together about what the turn took
   await page.click('.acts .act'); const T = (await page.locator('.chb .el').allInnerTexts()).map(parseFloat);
   assert.equal(T.length, 2); assert.ok(T[0] >= 1 && T[1] >= 1, T.join()); assert.equal(await page.locator('.ch.long').count(), 1);
   assert.deepEqual(await page.locator('.ch.long').evaluate(e => [getComputedStyle(e).position, getComputedStyle(e).pointerEvents]), ['static', 'auto']);   // the star chart's styles are not for these
   await page.click('.chb:has-text("Now every view")'); await shot('done');
-  assert.equal(await page.locator('.ch.open .step').count(), 12); assert.equal(await page.locator('.nfold').count(), 0);
+  assert.equal(await page.locator('.ch.open .step').count(), 12);
   // the stretches are a card of their own on the page, and opened steps a well in it
   const bg = await page.evaluate(() => ['#thread .chl', '#thread .ch.open>.steps', '.main'].map(q => getComputedStyle(document.querySelector(q)).backgroundColor));
   assert.equal(new Set(bg).size, 3, bg.join()); assert.ok(!bg.includes('rgba(0, 0, 0, 0)'), bg.join());
   assert.match(await page.locator('.chend').innerText(), /Fold 12 steps\s+\d/);
   await page.click('.chend'); assert.equal(await page.locator('.ch.open').count(), 0);
+  // opened while it works: the newest stretch is open, and stays so when the turn ends
+  const id2 = await newSession('MANYSTEPS'), row2 = `.sess[data-id="${id2}"]`; await page.waitForSelector(row2); await page.click(row2);
+  await page.waitForSelector('.acts.live .w1:has-text("Open every page")'); await page.click('.acts.live .act');
+  await page.waitForSelector('.ch.open [data-step="toolu_long"].s-run'); assert.equal(await page.locator('.ch.open').count(), 1); await shot('open');
+  await page.click('.ch [data-stopstep]'); await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id2);
+  assert.equal(await page.locator('.acts.open:not(.live) .ch.open .step').count(), 12);
 });
 
 ui('window: a session busy in a terminal has a locked message box', async () => {

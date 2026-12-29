@@ -1,0 +1,43 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 145 · One line, working and done</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"><style>
+:root{--page:#191e25;--card:#232a33;--well:#141920;--bub:#2e3742;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--ok:#62cb99;--hot:#f08a86}
+[data-theme=light]{--page:#ebeff4;--card:#f7f9fb;--well:#e3e8ee;--bub:#dde4ec;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--ok:#10623d;--hot:#b3322e}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:14px/1.6 Geist,"Segoe UI",system-ui,sans-serif}
+main{max-width:748px;margin:0 auto;padding:24px 24px 60px}
+button{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.top{display:flex;gap:8px;justify-content:flex-end;margin-bottom:36px}.top button{min-height:32px;padding:0 12px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim);font-size:13px}
+.me{width:fit-content;margin:0 0 28px auto;padding:9px 16px;border-radius:14px;background:var(--bub)}
+svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.line{display:flex;align-items:center;height:36px;gap:8px;font-size:13px;color:var(--dim)}
+.line>button:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:100%}.line>button:first-child:hover{color:var(--text)}
+.line .chev{color:var(--faint);transition:transform .12s}.open .line .chev{transform:rotate(90deg)}
+.say{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.on .say{color:var(--text)}
+.dot{flex:none;display:grid;grid-template-columns:repeat(3,4px);gap:2px}.dot u{width:4px;height:4px;border-radius:50%;background:var(--text);animation:d 1.6s ease-in-out infinite}.dot u:nth-child(3n+2){animation-delay:.2s}.dot u:nth-child(3n){animation-delay:.4s}.dot u:nth-child(5){background:var(--ok)}@keyframes d{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.dot u{animation:none}}.done .dot{display:none}
+.act{display:inline-flex;align-items:center;flex:none;height:26px;padding:0 9px;border-radius:7px;box-shadow:inset 0 0 0 1px rgb(var(--ln)/.18);font-size:12px}.act[hidden]{display:none}
+.sum{flex:none;color:var(--faint);font-variant-numeric:tabular-nums}.sum b{font-weight:500;color:var(--hot)}
+.chl{margin:4px 0 0;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px rgb(var(--ln)/.08)}.chl[hidden]{display:none}
+.ch+.ch{border-top:1px solid rgb(var(--ln)/.08)}.chb{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 14px 0 12px;font-size:13px;color:var(--dim)}.chb span{flex:1}.chb small{font-size:12px;color:var(--faint)}
+.steps{margin:0 8px 8px;padding:4px;border-radius:10px;background:var(--well)}.st{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;font-size:13px;color:var(--dim)}.st span{flex:1}.st i{font-style:normal;color:var(--ok)}.st.bad i{color:var(--hot)}.st.run{color:var(--text)}
+.ans{margin:14px 0 0}.ans[hidden]{display:none}
+@media(max-width:600px){.on .act,.on .sum .n{display:none}}
+</style>
+<main><div class="top"><button id="again">Play again</button><button id="theme">Light</button></div>
+<div class="me">Fix the login page</div>
+<div id="w"><div class="line"><button id="tg" aria-expanded="false"><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><i class="dot"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></i><span class="say" id="say"></span></button><button class="act" data-a>Background</button><button class="act" data-a>Stop</button><span class="sum" id="sum"></span></div><div class="chl" id="chl" hidden></div></div>
+<p class="ans" id="ans" hidden>Fixed: the login page keeps you signed in again. The cookie was set for the wrong path, so every reload signed you out.</p></main>
+<script>
+// [seconds, chapter's words] or [seconds, step, a command that can be stopped, failed]
+const T=[[1.5,'#I’ll find where it signs out'],[1,'Reading login.js'],[1,'Reading session.js'],[2,'Searching for “cookie”'],[1.5,'#Found it, fixing the cookie'],[1.5,'Editing session.js'],[2.5,'Checking the login page',1,1],[1.5,'Editing session.js'],[1.5,'#Now the tests'],[4,'Running the tests',1]];
+const $=i=>document.getElementById(i);let t0,shown='';
+$('tg').onclick=()=>{const o=$('w').classList.toggle('open');$('chl').hidden=!o;$('tg').setAttribute('aria-expanded',o)};
+function draw(){
+  const t=(performance.now()-t0)/1000;let a=0,cur=null,n=0,bad=0;const C=[];
+  for(const [d,s,cmd,f] of T){if(t<a)break;const run=t<a+d;if(s[0]==='#')C.push({s:s.slice(1),L:[]});else{n++;if(f&&!run)bad++;C.at(-1).L.push({s,run,bad:f&&!run})}if(run)cur={s:s.replace('#',''),cmd};a+=d}
+  const over=!cur,sec=Math.floor(Math.min(t,a));$('w').classList.toggle('done',over);$('w').classList.toggle('on',!over);
+  $('say').textContent=over?`Worked ${sec}s · ${n} steps`:cur.s;$('sum').innerHTML=(bad&&!over?`<b>${bad} failed</b> · `:'')+(over?'':`${sec}s<span class="n"> · ${n} step${n===1?'':'s'}</span>`);
+  document.querySelectorAll('[data-a]').forEach(b=>b.hidden=!cur?.cmd);$('ans').hidden=!over;
+  const h=C.map(c=>`<div class="ch"><div class="chb"><span>${c.s}</span><small>${c.L.length} step${c.L.length===1?'':'s'}</small></div>${c.L.length?`<div class="steps">${c.L.map(x=>`<div class="st ${x.run?'run':x.bad?'bad':''}"><span>${x.s}</span><i>${x.run?'●':x.bad?'✕':'✓'}</i></div>`).join('')}</div>`:''}</div>`).join('');
+  if(h!==shown)$('chl').innerHTML=shown=h}
+const play=()=>{t0=performance.now();draw()};$('again').onclick=play;play();setInterval(draw,100);
+$('theme').onclick=()=>{const d=document.documentElement,l=d.dataset.theme==='dark';d.dataset.theme=l?'light':'dark';$('theme').textContent=l?'Dark':'Light'};
+</script></html>

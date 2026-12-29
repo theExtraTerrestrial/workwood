@@ -180,6 +180,31 @@ ui('window: the mic button dictates into the message box, after what was typed; 
   await page.fill('#input', '');
 });
 
+ui('window: the message box follows what is dictated, unless you scrolled up in it; in a narrow window nothing of it stands outside the box', async () => {
+  const size = page.viewportSize();
+  try {
+    await page.click(`.sess[data-id="${sb.sessions.alphaLive}"]`); await page.waitForSelector('.me:has-text("Tidy the alpha readme")');
+    await page.fill('#input', Array.from({ length: 30 }, (_, i) => 'line ' + i).join('\n')); await page.evaluate(() => { document.getElementById('input').scrollTop = 0; });
+    await page.click('#mic'); await page.waitForFunction(() => /dictated words/.test(document.getElementById('input').value));
+    const left = () => page.evaluate(() => { const i = document.getElementById('input'); return i.scrollHeight - i.scrollTop - i.clientHeight; });
+    assert.ok(await left() < 4);
+    await page.evaluate(() => { showSaid(R, 'and a good deal more '.repeat(60)); }); assert.ok(await left() < 4);
+    await page.evaluate(() => { document.getElementById('input').scrollTop = 50; showSaid(R, 'and more '.repeat(200)); });
+    assert.equal(await page.evaluate(() => document.getElementById('input').scrollTop), 50);
+    await page.keyboard.press('Escape'); await page.waitForSelector('#voice', { state: 'hidden' }); await page.fill('#input', '');
+    // a new session as the Wall shows it, three side by side
+    await page.click('#newSess'); await page.waitForSelector('#sProject:not([hidden])'); await page.click('#mic'); await page.waitForSelector('#box.rec');
+    for (const w of [480, 430, 390]) {
+      const out = await page.evaluate(async w => { const c = document.querySelector('.composer'); c.style.width = w + 'px'; c.style.padding = '8px 10px 10px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const b = document.getElementById('box').getBoundingClientRect(), T = document.getElementById('vtime');
+        return { out: [...document.querySelectorAll('#box .row button, #vtime, #wave')].filter(e => e.getClientRects().length && !e.closest('.pop')).filter(e => { const r = e.getBoundingClientRect(); return r.left < b.left || r.right > b.right - 4; }).map(e => e.id), cut: T.scrollWidth > T.clientWidth, wave: document.getElementById('wave').clientWidth }; }, w);
+      assert.deepEqual(out.out, [], w + ' wide'); assert.equal(out.cut, false, 'the time is whole, ' + w + ' wide'); assert.ok(out.wave >= 15, `a waveform is left, ${w} wide: ${out.wave}`);
+      if (process.env.DICT_SHOT) await page.locator('#box').screenshot({ path: `${process.env.DICT_SHOT}-${w}.png` });
+    }
+    await page.keyboard.press('Escape'); await page.waitForSelector('#voice', { state: 'hidden' });
+  } finally { await page.evaluate(() => { document.querySelector('.composer').removeAttribute('style'); }); await page.setViewportSize(size); }
+});
+
 ui('window: dictation stays with the session it was started in: going to another one stops it, and what was said is in the first one\'s draft', async () => {
   const row = id => page.locator(`.sess[data-id="${id}"]`);
   await row(sb.sessions.alphaLive).click();

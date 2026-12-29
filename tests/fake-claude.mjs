@@ -289,6 +289,19 @@ async function turn(prompt, said = prompt, uuid) {
     text('Commands done.');
     return finish('ok');
   }
+  if (/\bCHAPTERS\b/.test(prompt)) {   // a long reply, then chapters of steps, each with a few words before it, taller together than the window
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    text(Array.from({ length: 40 }, (_, i) => `The plan, paragraph ${i + 1}.`).join('\n\n'));
+    await wait(1200);
+    say([{ type: 'tool_use', id: 'toolu_c0', name: 'Bash', input: { command: 'make ready', description: 'Get ready' } }]); stepDone('toolu_c0');   // text that runs on is one reply
+    for (let c = 1; c <= 4; c++) {
+      text(`Chapter ${c} begins.`); await wait(400);
+      for (let i = 1; i <= 14; i++) { const id = `toolu_c${c}_${i}`; say([{ type: 'tool_use', id, name: i % 2 ? 'Bash' : 'Read', input: i % 2 ? { command: 'make ' + id, description: `Part ${c}.${i}` } : { file_path: path.join(cwd, id + '.md') } }]); stepDone(id); }
+      await wait(500);
+    }
+    return finish('ok');
+  }
   if (/\bMANYSTEPS\b/.test(prompt)) {   // tests in the background, then a stretch of many quick steps, one that fails, and one that runs until you stop it
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     const pause = ms => new Promise(r => setTimeout(r, ms)), bash = (id, description, more = {}) => say([{ type: 'tool_use', id, name: 'Bash', input: { command: 'make ' + id, description, ...more } }]);

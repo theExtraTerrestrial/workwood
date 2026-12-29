@@ -2388,10 +2388,18 @@ const awayNow=()=>{const s=$('scroll');return s.scrollHeight-s.scrollTop-s.clien
 function toBottom(force){const s=$('scroll');if(force||!awayNow())s.scrollTop=s.scrollHeight;paintJump()}
 // Live updates: whether you were at the end is read before the thread is drawn, since a long arrival would otherwise
 // push the end past the follow distance and leave you behind. At the end, a new reply is brought in the way the
-// arrow brings it: its first line at the top of the view, or the end if all of it fits. Anything else follows the end.
-function follow(end,reply){
+// arrow brings it: its first line at the top of the view, or the end if all of it fits. Anything else follows the end:
+// words folded into the line of work too, since the top of that line can be far above them.
+// `parked`: the reply brought in that way and where the view was left. If you have not moved since, work that comes after
+// it takes the view along to the end again.
+let parked=null;
+const folded=n=>[...WK.values()].some(g=>g.items.has(n));
+const goesOn=it=>!!parked&&it.n>parked.n&&/^(tools|skill|assistant)$/.test(it.kind)&&Math.abs($('scroll').scrollTop-parked.top)<4;
+function follow(end,reply,on){
+  if(landing&&performance.now()>landing.until)landing=null;
+  if(on){landing=null;parked=null}
   if(landing)land();   // already bringing a reply in: it stays where it is going, whatever arrives under it
-  else if(end&&reply!=null){landing={n:reply,until:performance.now()+4000};land()}
+  else if(end&&reply!=null&&!folded(reply)){landing={n:reply,until:performance.now()+4000,auto:true};land()}
   else if(end){const s=$('scroll');s.scrollTop=s.scrollHeight}
   paintJump()}
 
@@ -2400,7 +2408,7 @@ function follow(end,reply){
    below, and a click puts the first of them at the top of the view. Only replies count: steps show as a small live dot.
    A reply stops being new once its first line has come into view. The "New" line stays until you send something. */
 const J={unseen:new Set(),at:null,below:false};
-const resetJump=()=>{J.unseen.clear();J.at=null;J.below=false;landing=null};
+const resetJump=()=>{J.unseen.clear();J.at=null;J.below=false;landing=null;parked=null};
 function noteArrival(item,isNew){   // called before the item is drawn, while the view is still where you left it
   if(V.isNew||V.loading||!awayNow())return;
   if(item.kind==='assistant'){if(isNew){if(!J.unseen.size)J.at=item.n;J.unseen.add(item.n)}}
@@ -2418,14 +2426,18 @@ function paintJump(){
 let landing=null;
 function land(){
   if(!landing)return;if(performance.now()>landing.until){landing=null;return}
-  const s=$('scroll'),el=landing.n!=null&&shownAt(landing.n),max=s.scrollHeight-s.clientHeight;
+  const s=$('scroll'),el=landing.n!=null&&!(landing.auto&&folded(landing.n))&&shownAt(landing.n),max=s.scrollHeight-s.clientHeight;
   const head=el&&el.previousElementSibling?.dataset.k==='newline'?el.previousElementSibling:el;
   const to=Math.max(0,Math.min(max,head?head.offsetTop-16:max));
-  if(Math.abs(to-s.scrollTop)>2)s.scrollTo({top:to,behavior:landing.smooth?'smooth':'auto'})}
+  if(Math.abs(to-s.scrollTop)>2)s.scrollTo({top:to,behavior:landing.smooth?'smooth':'auto'});
+  if(landing.auto)parked={n:landing.n,top:s.scrollTop}}
 $('jump').onclick=()=>{const s=$('scroll'),line=J.unseen.size&&$('thread').querySelector('[data-k="newline"]');
   landing={n:line&&line.offsetTop-16>s.scrollTop+4?J.at:null,until:performance.now()+4000,smooth:true};land()};
-new ResizeObserver(land).observe($('thread'));new ResizeObserver(land).observe($('scroll'));
-for(const ev of ['wheel','touchstart','pointerdown','keydown'])$('scroll').addEventListener(ev,()=>{landing=null},{passive:true});
+new ResizeObserver(land).observe($('thread'));
+// The message box growing (or a card over it) takes its room from the thread: near the end, the end stays as near.
+{const s=$('scroll');let was=s.clientHeight;new ResizeObserver(()=>{const h=s.clientHeight,lost=was-h,near=s.scrollHeight-s.scrollTop-was<FOLLOW;was=h;
+  if(landing)land();else if(h&&lost>0&&near&&!V.isNew&&!V.loading){s.scrollTop+=lost;paintJump()}}).observe(s)}
+for(const ev of ['wheel','touchstart','pointerdown','keydown'])$('scroll').addEventListener(ev,()=>{landing=null;parked=null},{passive:true});
 
 /* ---------- changes: the project's working tree against its last commit, read only ---------- */
 function renderChanges(){
@@ -2634,7 +2646,10 @@ const qKept=new Map();   // card -> {step: text}, dictated into a card that is n
 function setField(r,v){
   if(r.target==='input'&&r.key!==draftKey()){const d=DRAFTS.get(r.key)||{text:'',att:[]};if(v.trim()||d.att.length)DRAFTS.set(r.key,{text:v,att:d.att});else DRAFTS.delete(r.key);draftsMine.add(r.key);saveDrafts();renderList();return}
   if(r.target==='qText'&&(r.key!==draftKey()||V.q.id!==r.qid)){qKept.set(r.qid,{...qKept.get(r.qid),[r.qstep]:v});return}
-  const el=$(r.target);if(!el)return;el.value=v;if(r.target==='input')grow();else V.q.typed[r.qstep]=v}
+  const el=$(r.target);if(!el)return;
+  // the field follows what is written down, unless you scrolled up in it to read
+  const top=el.scrollTop,end=el.scrollHeight-top-el.clientHeight<30;el.value=v;
+  if(r.target==='input'){grow();el.scrollTop=end?el.scrollHeight:top}else{V.q.typed[r.qstep]=v;el.scrollLeft=el.scrollWidth}}
 function showSaid(r,guess){setField(r,[r.base.replace(/\s+$/,''),...r.fixed,guess||''].filter(Boolean).join(' '))}
 function closePiece(r){
   const a=r.from,b=r.n,spoke=r.spoke;r.from=b;r.spoke=false;r.gap=0;r.seen=b;r.guess='';
@@ -2650,6 +2665,7 @@ async function startVoice(target='input'){
     R.stream=stream;
     const ctx=new AudioContext({sampleRate:16000}),node=ctx.createScriptProcessor(4096,1,1),bars=[...$('wave').children];
     Object.assign(R,{done:false,note:'',ctx,chunks:[],off:0,n:0,from:0,seen:0,spoke:false,gap:0,fixed:[],guess:'',chain:Promise.resolve(),t0:performance.now(),base:$(target)?.value||''});
+    if(target==='input')input.scrollTop=input.scrollHeight;   // what you say is added at the end
     node.onaudioprocess=e=>{const r=R;if(!r||r.done)return;const d=new Float32Array(e.inputBuffer.getChannelData(0));r.chunks.push(d);r.n+=d.length;
       let p=0,sq=0;for(const v of d){p=Math.max(p,Math.abs(v));sq+=v*v}
       bars.forEach((b,i)=>{b.style.transform=`scaleY(${Math.max(.15,Math.min(1,p*3*(.55+.45*Math.sin(i*1.7+r.n/3000))))})`});
@@ -5477,7 +5493,7 @@ function connect(){
   es.addEventListener('run',take(d=>{if(d.sessionId!==V.sel)return;const end=!awayNow();const was=V.run?.status;V.run=d.run;if(V.ans&&d.run?.pending?.id!==V.ans)V.ans=null;
     if(was==='working'&&d.run?.status!=='working'&&d.run?.status!=='waiting'){const id=V.sel;V.nextF=id;V.nextA=null;if(V.ctx?.id===id)V.ctx=null;setTimeout(()=>api('sessions/'+id).then(x=>{if(V.sel===id&&x.place){V.place=x.place;renderHead()}}).catch(()=>{}),900)}   // the agent may have moved to a worktree
     if(d.run?.context)V.context=d.run.context;if(d.run?.model)V.used.model=d.run.model;if(d.run?.effort)V.used.effort=d.run.effort;if(d.run?.mode){V.used.mode=d.run.mode;if(V.pick[d.sessionId])delete V.pick[d.sessionId].mode}if(V.qNow&&!(d.run?.queued||[]).some(q=>q.id===V.qNow))V.qNow=null;checkSoon();changesSoon();renderThread();renderCard();renderQueue();renderComposer();renderTerm();follow(end)}));
-  es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),end=!awayNow();noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null)}));
+  es.addEventListener('item',take(d=>{if(d.sessionId!==V.sel)return;const i=V.items.findIndex(x=>x.n===d.item.n),on=goesOn(d.item),end=on||!awayNow();if(!on)noteArrival(d.item,i<0);if(i>=0)V.items[i]=d.item;else V.items.push(d.item);if(d.item.kind==='work'){addWork(d.item.files);renderPanel()}checkSoon();changesSoon();renderThread();follow(end,i<0&&d.item.kind==='assistant'?d.item.n:null,on)}));
   es.addEventListener('browser',take(brNews));
   es.addEventListener('home',()=>{if(isHome()||V.isNew&&V.plain||CARD.id)loadHome()});   // what is not committed has changed since Home was told
   es.addEventListener('notify',e=>deskNote(JSON.parse(e.data)));

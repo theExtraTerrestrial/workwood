@@ -363,6 +363,27 @@ ui('window: at the end, a long new reply is brought in with its first line at th
   const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
 });
 
+ui('window: at the end, the view follows the work: new chapters never take it back up, a long reply gives way to the work after it, and a growing message box keeps the end', async () => {
+  const left = () => page.evaluate(() => { const s = document.getElementById('scroll'); return Math.round(s.scrollHeight - s.scrollTop - s.clientHeight); });
+  await startNew('before the chapters'); await idle(await page.waitForFunction(() => V.sel).then(h => h.jsonValue())); await page.waitForSelector('.ai:has-text("Echo: before the chapters")');
+  await send('some CHAPTERS please'); const words = n => page.waitForFunction(n => V.items.some(it => it.text === `Chapter ${n} begins.`), n);
+  await page.waitForFunction(() => { const s = document.getElementById('scroll'), el = [...document.querySelectorAll('.ai')].find(e => e.textContent.startsWith('The plan,'));
+    if (!el) return false; const y = el.getBoundingClientRect().top - s.getBoundingClientRect().top; return y > 0 && y < 80; });   // read from its first line
+  await words(1); await page.waitForSelector('.acts.live [data-tools]'); assert.ok(await left() < 4, 'the work after it is followed');
+  await page.click('.acts.live>.w1 [data-tools]'); await page.waitForSelector('.acts.live.open');
+  await page.evaluate(() => { const s = document.getElementById('scroll'); s.scrollTop = s.scrollHeight;
+    window.__ups = []; let was = s.scrollTop; s.addEventListener('scroll', () => { if (s.scrollTop < was - 40 && s.scrollHeight - s.scrollTop - s.clientHeight > 4) window.__ups.push([was, s.scrollTop]); was = s.scrollTop; }); });
+  for (const n of [2, 3, 4]) { await words(n); await sleep(100); assert.ok(await left() < 4, 'at the end as chapter ' + n + ' begins'); }
+  const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
+  assert.ok(await page.evaluate(() => document.querySelector('.acts.open').offsetHeight > document.getElementById('scroll').clientHeight), 'the work is taller than the view');
+  assert.deepEqual(await page.evaluate(() => window.__ups), []);
+  await page.evaluate(() => { const s = document.getElementById('scroll'); s.scrollTop = s.scrollHeight; });
+  await page.fill('#input', 'line\n'.repeat(20)); await page.waitForFunction(() => { const s = document.getElementById('scroll'); return s.scrollHeight - s.scrollTop - s.clientHeight < 4; });
+  await page.evaluate(() => { document.getElementById('scroll').scrollTop = 0; }); await page.fill('#input', '');
+  await page.fill('#input', 'line\n'.repeat(20)); await sleep(200); assert.equal(await page.evaluate(() => document.getElementById('scroll').scrollTop), 0);   // reading further up: left alone
+  await page.fill('#input', '');
+});
+
 ui('window: the context figure opens what fills it, and can compact the conversation', async () => {
   const id = await page.locator('.sess.sel').first().getAttribute('data-id'), asked = () => readLog(sb).filter(l => l.includes(`resume=${id}`) && l.includes('model=default')).length;
   const all = path.join(sb.home, '.claude', 'projects'), file = fs.readdirSync(all).map(d => path.join(all, d, id + '.jsonl')).find(f => fs.existsSync(f));

@@ -229,8 +229,8 @@
   .send.queued{animation:pulse 1.2s ease-in-out infinite}
   #mic.live{background:var(--hot);color:#fff}
   .voice{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12px;margin-right:6px}
-  .wave{display:flex;align-items:center;gap:2.5px;height:20px}
-  .wave i{width:2.5px;height:100%;border-radius:2px;background:var(--hot);transform:scaleY(.2);animation:wv .9s ease-in-out infinite}
+  .wave{display:flex;align-items:center;gap:2.5px;height:20px;overflow:hidden}
+  .wave i{flex:none;width:2.5px;height:100%;border-radius:2px;background:var(--hot);transform:scaleY(.2);animation:wv .9s ease-in-out infinite}
   .wave i:nth-child(3n){animation-delay:-.2s}.wave i:nth-child(3n+1){animation-delay:-.5s}.wave i:nth-child(4n){animation-delay:-.7s}.wave i:nth-child(5n){animation-duration:.6s}
   @keyframes wv{50%{transform:scaleY(1)}}
 
@@ -1688,6 +1688,11 @@ html:not(.ph) .list .sess.kid{padding-left:26px}.sess.kid::before{content:"";pos
 html:not(.ph) #mSend{left:auto;right:0;width:268px}#mSend .item{min-height:46px;padding:5px 10px;border-radius:var(--r1)}#mSend .item:hover{background:var(--hov)}#mSend .item svg{flex:none;width:17px;height:17px;color:var(--dim)}#mSend .item .nm span{font-size:12px;white-space:normal}
 #mSend .item .ck{color:var(--acc)}
 #sWhen{flex:none;margin-right:6px}.box .send,.box .smo,.box .row .ib{flex:none}html:not(.ph) .box .row:has(#sWhen:not([hidden])) #sProject{min-width:0;flex:0 1 auto}html:not(.ph) .box .row:has(#sWhen:not([hidden])) #pProject{max-width:100%;min-width:0;overflow:hidden}#sWhen[hidden]{display:none}html.ph .box #sWhen{order:7;margin:0 8px 8px auto}html.ph .box:has(#sWhen:not([hidden])){flex-wrap:wrap}html.ph .box:has(#sWhen:not([hidden])) textarea{min-width:120px}
+/* dictating in a narrow window: the waveform gives way first, then the project's name; the time and the buttons stay */
+html:not(.ph) .box .voice{flex:0 1000 auto;min-width:112px}.box .voice #vCancel{flex:none}html:not(.ph) .box .wave{flex:0 1000 auto;min-width:0}#vtime{white-space:nowrap}html:not(.ph) .box #vtime{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html:not(.ph) .box .row:has(#voice:not([hidden])) #sProject{min-width:0;flex:0 1 auto}html:not(.ph) .box .row:has(#voice:not([hidden])) #pProject{max-width:100%;min-width:0;overflow:hidden}.box #pProject>*{flex:none}.box #pProject>span:last-of-type{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:460px){html:not(.ph) .box .row:has(#voice:not([hidden])) #sWhen{display:none}}
+@container (max-width:430px){html:not(.ph) .box .row:has(#voice:not([hidden])) #pProject>:not(.tile){display:none}}
 .plhr .svd{flex:none;font-size:12px;color:var(--dim)}.plhr .svd:not(:empty)::before{content:"· "}
 .grp.sec.two{padding:0!important;gap:0}.grp.sec.two:hover{background:none}.secn{display:flex;align-items:center;gap:10px;flex:1;min-width:0;height:100%;padding:0 2px 0 6px;border-radius:var(--r1);color:inherit;font:inherit;text-align:left}.secn:hover,.grp.sec.two.on .secn{background:var(--hov);color:var(--text)}.grp.sec.two button.chv{align-items:center;justify-content:center;width:30px;height:100%;border-radius:var(--r1)}.grp.sec.two button.chv:hover{background:var(--hov);color:var(--text)}.grp.sec.two .chv[aria-expanded=true] svg{transform:rotate(90deg)}
 html.ph .box .smo{order:6;align-self:flex-end}html.ph .sendmore{width:34px;height:44px;margin:0 2px 0 -4px}html.ph .sendmore svg{width:18px;height:18px}html.ph .secn{padding-left:14px}html.ph .grp.sec.two{height:44px}html.ph .grp.sec.two button.chv{width:44px}

@@ -388,6 +388,9 @@ ui('window: a long stretch of steps shows only what happens now: the rest is a l
   assert.deepEqual(await page.locator('.ch.long').evaluate(e => [getComputedStyle(e).position, getComputedStyle(e).pointerEvents]), ['static', 'auto']);   // the star chart's styles are not for these
   await page.click('.chb:has-text("Now every view")'); await shot('done');
   assert.equal(await page.locator('.ch.open .step').count(), 12); assert.equal(await page.locator('.nfold').count(), 0);
+  // the stretches are a card of their own on the page, and opened steps a well in it
+  const bg = await page.evaluate(() => ['#thread .chl', '#thread .ch.open>.steps', '.main'].map(q => getComputedStyle(document.querySelector(q)).backgroundColor));
+  assert.equal(new Set(bg).size, 3, bg.join()); assert.ok(!bg.includes('rgba(0, 0, 0, 0)'), bg.join());
   assert.match(await page.locator('.chend').innerText(), /Fold 12 steps\s+\d/);
   await page.click('.chend'); assert.equal(await page.locator('.ch.open').count(), 0);
 });

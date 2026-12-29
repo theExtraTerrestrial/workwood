@@ -1,0 +1,58 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 144 · Steps that stand off the page</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"><style>
+:root{--page:#191e25;--card:#232a33;--well:#141920;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--ok:#62cb99;--sh:0 0 transparent}
+[data-theme=light]{--page:#ebeff4;--card:#f7f9fb;--well:#e3e8ee;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--ok:#10623d;--sh:0 1px 2px rgb(20 28 40/.07),0 2px 8px rgb(20 28 40/.04)}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;margin:0 0 36px}h1{flex:1;margin:0;font-size:20px;font-weight:600}
+main{max-width:1320px;margin:0 auto;padding:36px 32px 72px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 64px;align-items:start}
+h2{display:flex;align-items:center;gap:10px;margin:0 0 2px;font-size:15px;font-weight:600}h2 em{padding:1px 7px;border-radius:5px;font:600 11px/1.6 Geist,sans-serif;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.sub{margin:0 0 18px;color:var(--faint)}.said{margin:0 0 16px;font-size:14px;line-height:1.6}.said.end{margin:18px 0 0}
+button{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#theme{min-height:32px;padding:0 12px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim)}
+svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;color:var(--dim);border-radius:8px}.row:hover{color:var(--text)}
+.row small{flex:none;font-size:12px;color:var(--faint)}time{flex:none;min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.chev{color:var(--faint);transition:transform .12s}[aria-expanded=true] .chev{transform:rotate(90deg)}[aria-expanded=true] .t{color:var(--text)}
+.st{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px 0 6px;color:var(--dim)}.st i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgb(var(--ln)/.08)}
+.st time{min-width:0;font-size:12px;color:var(--faint)}.st .ok{color:var(--ok)}.bg{flex:none;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.more{padding:4px 10px 8px 44px;font-size:12px;color:var(--faint)}
+/* today */
+.now .steps{margin:2px 0 10px}
+/* A: one card */
+.a .list{border-radius:12px;background:var(--card);box-shadow:var(--sh),0 0 0 1px rgb(var(--ln)/.08);overflow:hidden}.a .ch+.ch{border-top:1px solid rgb(var(--ln)/.08)}
+.a .row{min-height:40px;padding:0 14px 0 12px;border-radius:0}.a .row:hover{background:rgb(var(--ln)/.04)}.a .steps{margin:0 8px 8px;padding:4px;border-radius:8px;background:var(--well)}
+/* B: a timeline, the time first */
+.b .ch{position:relative;display:flow-root}.b .row{min-height:36px;gap:0}.b time{width:58px;color:var(--faint);font-size:12px}.b .dot{flex:none;position:relative;z-index:1;width:9px;height:9px;margin:0 14px;border-radius:50%;background:var(--page);box-shadow:inset 0 0 0 2px var(--faint)}
+.b .ch::before{content:"";position:absolute;left:76px;top:0;bottom:0;width:1px;background:rgb(var(--ln)/.22)}.b .ch:first-child::before{top:18px}.b .ch:last-child::before{bottom:auto;height:18px}
+.b [aria-expanded=true] .dot{background:var(--text);box-shadow:0 0 0 4px var(--page)}.b .row small{margin-left:12px}.b .ch:last-child:has(.steps)::before{height:auto;bottom:10px}
+.b .steps{margin:2px 0 12px 95px;padding:4px;border-radius:12px;background:var(--card);box-shadow:var(--sh),0 0 0 1px rgb(var(--ln)/.08)}.b .steps time{width:auto}
+/* C: a card each, what kind of work, and where the time went */
+.c .ch{border-radius:10px;background:var(--card);box-shadow:var(--sh),0 0 0 1px rgb(var(--ln)/.08)}.c .ch+.ch{margin-top:6px}.c .row{min-height:44px;padding:0 14px 0 12px;gap:10px;border-radius:10px}.c .row:hover{background:rgb(var(--ln)/.04)}
+.kinds{flex:none;display:flex;justify-content:flex-end;gap:5px;width:52px;color:var(--faint)}.bar{flex:none;width:56px;height:4px;border-radius:2px;background:rgb(var(--ln)/.1);overflow:hidden}.bar b{display:block;height:100%;border-radius:2px;background:var(--faint)}
+.c .steps{margin:0 8px;padding:4px 0 6px;border-top:1px solid rgb(var(--ln)/.08)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:24px 16px 56px}}
+@media(max-width:480px){.row small,.bar,.kinds{display:none}.ch .row{min-height:44px}.b .steps{margin-left:0;position:relative}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><main><header><h1>Steps that stand off the page</h1><button id="theme">Light</button></header><div class="grid" id="g"></div></main><script>
+const I={chev:'<path d="m9 6 6 6-6 6"/>',ok:'<path d="m5 12 5 5 9-10"/>',read:'<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>',test:'<path d="M9 3h6M10 3v7l-5 9a1.5 1.5 0 0 0 1.300 2h11.400A1.500 1.500 0 0 0 19 19l-5-9V3M8 15h8"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',run:'<path d="M4 4h16v16H4zM8 9l3 3-3 3M13 15h3"/>'};
+const svg=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+// words, steps, time, seconds, kinds of work, the steps shown when open
+const D=[
+["Understood: nothing gets merged until parts 2 and 3 are in. I'll carry on with part 2 now.",31,'1m 36s',96,['read','edit','run'],[['read','Read app.js and server.mjs','0.4s'],['edit','Edited runs.mjs','0.2s']]],
+["I've read what's there and the approved mockup. Next I'm building part 2's service side.",6,'2m 58s',178,['read','edit'],[['read','Read round141.html','0.1s'],['edit','Edited server.mjs','0.2s']]],
+["Now the window's side of part 2.",4,'3m 54s',234,['read','test'],[['test','Ran p5.py, ran the tests and more','11s'],['read','Read fake-claude.mjs and sandbox.mjs, then searched fake-claude.mjs for the reply','0.1s'],['test','Ran p6.py, then ran the tests','2m 10s',1],['read','Read run.mjs','8.1s']]],
+["The sandbox already has a session working in a terminal, and an earlier one that is done.",1,'19s',19,['read'],[['read','Read sandbox.mjs','0.1s']]],
+["Part 2 works. Next I'm running the whole suite to see what the new notes change.",9,'2m 20s',140,['test','edit'],[['test','Ran the tests','1m 52s'],['edit','Edited window.test.mjs','0.2s']]],
+["Those four come from the new setting itself: three lists of expected values and a count.",17,'6m 50s',410,['read','edit','test'],[['edit','Edited service.test.mjs','0.2s'],['test','Ran the tests','1m 49s']]],
+["Just the \"add to Home Screen\" sheet covering it. The script will dismiss it first.",4,'22s',22,['edit','run'],[['edit','Edited shots.mjs','0.1s'],['run','Ran shots.mjs','14s']]]];
+const L=[['now','Today','For comparison.'],['a','A · One card','The whole turn is one surface; opened steps sink into it.','Recommended'],['b','B · Timeline','Times lead, a line joins them, only opened steps get a card.'],['c','C · A card each','Icons say what kind of work it was, bars where the time went.']];
+const plural=n=>n+(n===1?' step':' steps'),open=Object.fromEntries(L.map(l=>[l[0],new Set([2])]));
+const steps=d=>`<div class="steps">${d[5].map(([k,t,w,bg])=>`<div class="st"><i>${svg(k)}</i><span class="t">${t}</span>${bg?'<span class="bg">in background</span>':''}<time>${w}</time>${svg('ok','ok')}</div>`).join('')}${d[1]>d[5].length?`<div class="more">and ${d[1]-d[5].length} more</div>`:''}</div>`;
+const row=(k,d)=>{const t=`<span class="t">${d[0]}</span>`,c=svg('chev','chev'),n=`<small>${plural(d[1])}</small>`,w=`<time>${d[2]}</time>`;
+  return k==='b'?w+'<span class="dot"></span>'+t+n:k==='c'?c+t+`<span class="kinds" title="${plural(d[1])}">${d[4].map(x=>svg(x)).join('')}</span><span class="bar"><b style="width:${d[3]/4.1}%"></b></span>`+w:c+t+n+w};
+const list=k=>D.map((d,i)=>`<div class="ch"><button class="row" data-k="${k}" data-i="${i}" aria-expanded="${open[k].has(i)}">${row(k,d)}</button>${open[k].has(i)?steps(d):''}</div>`).join('');
+document.getElementById('g').innerHTML=L.map(([k,h,s,r])=>`<section class="${k}"><h2>${h}${r?`<em>${r}</em>`:''}</h2><p class="sub">${s}</p><p class="said">Part 2 is approved, so I'm starting on it.</p><div class="list" id="l-${k}">${list(k)}</div><p class="said end">Parts 2 and 3 are in, and all the tests pass.</p></section>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const {k,i}=b.dataset,s=open[k];s.has(+i)?s.delete(+i):s.add(+i);const l=document.getElementById('l-'+k);l.innerHTML=list(k);l.querySelector(`[data-i="${i}"]`).focus({preventScroll:true})});
+const th=document.getElementById('theme');th.onclick=()=>{const r=document.documentElement,l=r.dataset.theme==='dark';r.dataset.theme=l?'light':'dark';th.textContent=l?'Dark':'Light'};
+</script></html>

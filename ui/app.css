@@ -1737,17 +1737,20 @@ html:not(.ph) .plc .hpr a.gh{height:16px;padding:0;gap:4px;background:none;font-
 .me{margin:0 0 20px auto;max-width:84%;padding:10px 16px;background:var(--card);border-radius:var(--r3) var(--r3) 4px var(--r3);box-shadow:var(--sh1);text-wrap:pretty}
 #thread>.tfoot+.me,#thread>.ai+.me,#thread>.wmade+.me,#thread>.acts+.me,#thread>.sys+.me{margin-top:44px}
 .ai{margin-bottom:20px}.ai h2,.ai h3{letter-spacing:-.01em}
-/* finished work is one line; opened, a line per chapter and its steps */
+/* finished work is one line; opened, a line per chapter and its steps. The lines are one card, and the steps of an
+   opened one lie in a well in it (design/round144.html) */
 .acts{margin:0 0 18px}.acts .act,.chb{display:flex;align-items:center;gap:8px;min-height:32px;max-width:100%;font-size:13px;color:var(--faint);text-align:left}.acts .act:hover,.chb:hover{color:var(--text)}
 .acts .act svg,.chb svg{width:14px;height:14px;flex:none;transition:transform .12s}.ch.open>.chb svg{transform:rotate(90deg)}.acts.open:not(.chaps) .ch:not(.open)>.chb svg{transform:none}
 .chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}
 .chb .cht{flex:1}.chb .el{flex:none;min-width:52px;text-align:right;color:var(--dim)}.ch.long>.chb .el{color:var(--text);font-weight:600}
 .chend{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin:-6px 0 10px;padding:0 30px 0 12px;border-radius:8px;font-size:12px;color:var(--faint);text-align:left}.chend:hover{color:var(--text);background:rgb(var(--ln)/.06)}.chend svg{width:14px;height:14px;flex:none}.chend .el{margin-left:auto;color:var(--text);font-weight:600}
 .nfold .sic svg{transition:transform .12s}.nfold [aria-expanded=true] .sic svg{transform:rotate(90deg)}
-.chl{margin-left:7px;padding-left:15px;border-left:1px solid var(--line2)}
-.chs{margin:2px 0 8px 22px;color:var(--dim);font-size:14px;line-height:1.6}.chs p{margin:0 0 8px}.acts>.chs{margin-left:0}
-.steps{margin:2px 0 10px}.step>:is(.sta,.cbk,.cbo,.stm,.evs,.rcl,.agm),.pts>:is(.cbk,.cbo,.stm){margin-left:46px;margin-right:8px}.acts.cur .steps{margin:0;padding:6px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1)}
-.cbk,.cbo{background:var(--well)}
+.chaps,.chl,.acts.open>.steps{border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1),0 0 0 1px var(--line)}.chl{margin-top:4px}.ch+.ch{border-top:1px solid var(--line)}
+.chb{min-height:40px;padding:0 14px 0 12px;border-radius:var(--r2)}.chb:hover{background:rgb(var(--ln)/.04)}.chb:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.ch.open>.chb{color:var(--text)}
+.chs{margin:2px 0 8px 22px;color:var(--dim);font-size:14px;line-height:1.6}.chs p{margin:0 0 8px}.acts>.chs{margin-left:0}.ch>.chs{margin:0 14px 8px 34px}
+.steps{margin:2px 0 10px}.step>:is(.sta,.cbk,.cbo,.stm,.evs,.rcl,.agm),.pts>:is(.cbk,.cbo,.stm){margin-left:46px;margin-right:8px}.acts.open>.steps{padding:6px}.acts.cur>.steps{margin:0}
+.ch>.steps{margin:0 8px 8px;padding:4px;border-radius:var(--r1);background:var(--well)}.ch>.hpc{margin:0 8px 8px;border-radius:var(--r1);background:var(--well);box-shadow:none}.ch>.chend{width:calc(100% - 16px);margin:-4px 8px 4px}
+.cbk,.cbo{background:var(--well)}.ch>.steps :is(.cbk,.cbo,.cpy,.evs){background:var(--card)}
 .w1{margin:0 0 20px;font-size:13px;color:var(--dim)}
 .tfoot{margin:-6px 0 20px}.ai .afoot{margin:6px 0 0}.tfoot button{width:28px;height:28px;border-radius:var(--r1);display:inline-grid;place-items:center;color:var(--faint)}.tfoot button:hover{background:var(--hov);color:var(--text)}.tfoot button svg{width:14px;height:14px}.tfoot button.ok{color:var(--ok)}
 .tfoot .cost{color:var(--dim)}

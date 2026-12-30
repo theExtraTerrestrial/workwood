@@ -662,11 +662,6 @@
   .oops{max-width:700px;margin:8px auto 0;padding:0 6px;font-size:12px;color:var(--hot)}
   .oops.keep{display:flex;align-items:center;justify-content:space-between;gap:8px}.oops.keep[hidden]{display:none}.oops.keep .ib{width:22px;height:22px;flex:none}.oops.keep .ib svg{width:12px;height:12px}
   /* marked done: the servers it leaves that no other session uses, with Stop */
-  .dtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:min(620px,calc(100vw - 32px));padding:9px 10px 9px 12px;background:var(--pop);border:1px solid var(--line2);border-radius:11px;box-shadow:var(--shadow);font-size:13px;color:var(--dim)}
-  .dtoast[hidden]{display:none}
-  .dtoast .ck{width:14px;height:14px;flex:none;color:var(--go)}
-  .dtoast .tx{min-width:0;line-height:1.4}.dtoast .tx b{color:var(--text);font-weight:600}.dtoast .pt{font-variant-numeric:tabular-nums;color:var(--text)}
-  .dtoast .mini{flex:none}.dtoast .ib{flex:none;width:24px;height:24px}
   .empty{color:var(--faint);font-size:13px;text-align:center;margin-top:18vh}
   .loading{display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:22vh;color:var(--faint);font-size:13px;animation:late .3s .25s both}@keyframes late{from{opacity:0}}   /* most open at once: nothing flashes */
   .pop{max-height:60vh;overflow:auto}
@@ -1017,31 +1012,26 @@
 :root:not([data-theme=light]) body{-webkit-font-smoothing:auto}
 :root:not([data-theme=light]) .ai,:root:not([data-theme=light]) .me,:root:not([data-theme=light]) .ans .aq,:root:not([data-theme=light]) .atxt{font-weight:450}
 
-/* an update is ready (design/round34.html, A): a small card just above the sidebar footer; the list makes room for it */
-.upd[hidden]{display:none}
-.upd{flex:none;margin:6px 8px 8px;background:var(--pop);border-radius:12px;padding:10px 10px 10px 12px;
-  box-shadow:0 12px 32px rgba(0,0,0,.35),0 0 0 1px var(--line2);animation:updIn .32s cubic-bezier(.2,.8,.2,1)}
-[data-theme=light] .upd{box-shadow:0 12px 32px rgba(0,0,0,.12),0 0 0 1px var(--line2)}
-@keyframes updIn{from{opacity:0;transform:translateY(6px)}}
-.upd .ut{display:flex;align-items:center;gap:8px;font-size:13px}.upd .ut b{flex:1;font-weight:650}
-.upd .uic{width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}.upd .uic svg{width:13px;height:13px;stroke-width:2}
-.upd[data-k=fail] .uic{background:color-mix(in srgb,var(--hot) 15%,transparent);color:var(--hot)}
-.upd .ux{width:22px;height:22px;border-radius:6px;color:var(--faint)}.upd .ux svg{width:12px;height:12px}
-.upd .ud{font-size:12px;color:var(--faint);margin:3px 0 9px 30px}
-.upd[data-k=busy] .ud{color:var(--warn)}.upd[data-k=fail] .ud{color:var(--hot)}
-.upd .ub{display:flex;align-items:center;gap:4px;margin-left:30px}
-.ubtn{font-weight:650;font-size:12px;border-radius:7px;padding:4px 11px;background:var(--accent);color:#0d1f1a}
-[data-theme=light] .ubtn{color:#fff}
-.ubtn:hover{filter:brightness(1.08)}
-.ubtn.ghost,[data-theme=light] .ubtn.ghost{background:none;color:var(--dim);font-weight:550;padding:4px 6px}.ubtn.ghost:hover{color:var(--text)}
-.upd[data-k=busy] .ubtn:not(.ghost){background:var(--need);color:var(--page)}
-.ubar{flex:1;height:3px;margin:6px 4px 6px 0;border-radius:2px;background:var(--line2);overflow:hidden}
-.ubar i{display:block;height:100%;width:40%;background:var(--accent);border-radius:2px;animation:ubar 1.3s ease-in-out infinite}
-@keyframes ubar{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+/* notices (design/round146.html): one card, one height, two lines. #slot holds what waits, and the list makes room for it;
+   #ntc is the brief one, in the same spot, or in its own on the Wall, the phone and beside the compact sidebar */
+.slot{position:relative;flex:none;height:54px;margin-top:6px}
+.ncard{border-radius:12px;background:var(--menu);box-shadow:var(--sh2),0 0 0 1px var(--line2);font-size:13px;line-height:1.4;animation:ntIn .2s ease-out}
+.slot .ncard{position:absolute;left:0;right:0;bottom:0;z-index:2}.slot.under .ncard{visibility:hidden}
+@keyframes ntIn{from{opacity:0}}
+#ntc{position:fixed;z-index:40;left:8px;bottom:60px;width:calc(var(--sw,296px) - 16px)}
+#ntc.over::before{content:"";position:absolute;z-index:-1;left:8px;right:8px;top:-5px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--menu) 70%,var(--side));box-shadow:0 0 0 1px var(--line2)}
+#ntc .nrow{position:relative;border-radius:12px;background:var(--menu)}
+.nrow{display:flex;align-items:center;gap:2px;height:54px;padding:0 6px 0 12px}.nrow+.nrow{border-top:1px solid var(--line)}
+.nrow p{flex:1;min-width:0;margin:0 6px 0 0}.nrow :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.nrow b{font-weight:600}
+.nrow small{font-size:12px;color:var(--faint)}.nrow small.warn{color:var(--need)}.nrow small.bad{color:var(--bad)}.nrow .spin{margin-right:8px}
+.nrow.long{height:auto;min-height:44px;padding:8px 6px 8px 14px}.nrow.long b{white-space:normal;font-weight:500;overflow-wrap:anywhere;max-height:8.4em;overflow:auto}
+.nb{flex:none;height:28px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:600;color:var(--acc)}.nb:hover{background:var(--hov)}.nb:disabled{opacity:.5}
+.nb.p{background:var(--acc);color:var(--on)}.nb.p.warn{background:var(--need);color:var(--page)}.nb.p:hover{filter:brightness(1.08)}
+.ib.nx{width:26px;height:28px;border-radius:7px;color:var(--faint)}.nx svg{width:13px;height:13px}
 #bGear.pip,#bGear.pipcc{position:relative}
 #bGear.pip::after,#bGear.pipcc::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--side,var(--bg))}
-.app:not(.compact) #bGear.pip:not(.pipcc)::after{display:none}   /* the card says it already; a new Claude Code has no card */
-.app.compact .upd{display:none}
+.app:not(.compact) #bGear.pip:not(.pipcc)::after{display:none}   /* the notice says it already */
+.app.compact .slot{display:none}
 .srow small.bad{color:var(--hot)}
 
   /* ---------- home: where you left off ---------- */
@@ -1518,12 +1508,6 @@ html.ph .rsz{display:none}
 
 /* compact: the bell, and a tile per project */
 
-/* done: over the foot of the sidebar, or in the middle when it offers to stop servers */
-.dtoast .mini{color:var(--accent);font-weight:650}
-.dtoast.plain{left:8px;bottom:52px;transform:none;width:calc(var(--sw,296px) - 16px);max-width:none;padding:7px 7px 7px 12px}
-.dtoast.plain .tx{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body:has(.app.compact) .dtoast.plain{left:60px;bottom:12px;width:280px}
-html.ph .dtoast.plain{left:12px;right:12px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom))}
 /* History's rows: put one back in the sidebar */
 .reop{display:none;flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--accent);padding:0 6px;border-radius:5px}.reop:hover{background:var(--accent-soft)}
 .frow2:hover .reop,.frow2.on .reop{display:inline}
@@ -1605,21 +1589,23 @@ ww-dots{display:inline-block;flex:none}.w1.ask1{color:var(--need)}.tfoot>ww-dots
 .boot{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:var(--dim);background:var(--page);animation:late .3s .25s both}
 /* work left running after the turn: three small dots, so it is not taken for the ring of a finished one */
 .bgc{display:block;width:14px;height:4px;background:radial-gradient(circle closest-side,var(--ok) 90%,transparent) 0 0/5px 4px round}
-.sact{position:absolute;right:4px;top:2px;display:none;border-radius:var(--r1);background:var(--side)}
-.sact span{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r1);color:var(--dim)}.sact svg{width:15px;height:15px}.sact span:hover{background:var(--hov);color:var(--text)}.sact .on{color:var(--acc)}
-.sess:hover .sact,.sess.mopen .sact{display:flex}.sess:hover :is(.l1 time,.wb),.sess.mopen :is(.l1 time,.wb){visibility:hidden}
+/* pointed at, a row has one button: a tick where the bar was (design/round147.html). The time stays, and nothing moves;
+   it has no box of its own, and is the whole end of the row. Pin is in the row's menu. */
+.sact{position:absolute;right:0;top:0;display:none}html:not(.ph) .sess .wb{margin:0 4px 0 5px}.cfly .sess{padding-right:6px}
+.sact span{display:grid;place-items:center;width:27px;height:32px;padding-right:3px;color:var(--dim)}.sact svg{width:14px;height:14px;transition:stroke-width .12s}.sact span:hover{color:var(--text)}.sact .ok:hover{color:var(--ok)}.sact span:hover svg{stroke-width:2.75}
+.sess:hover .sact,.sess.mopen .sact{display:flex}:is(.sess:hover,.sess.mopen) .wb{visibility:hidden}
 .sess.ren input{flex:1;min-width:0;height:28px;padding:0 8px;border-radius:6px;border:0;box-shadow:inset 0 0 0 1.5px var(--acc);background:var(--menu);color:var(--text);font:inherit;outline:none}
 .smore{width:100%;height:28px;padding:0 10px 0 38px;border-radius:var(--r1);font-size:12px;color:var(--faint);text-align:left}.smore:hover{background:var(--hov);color:var(--text)}
 .none.inbox0{padding:28px 16px;text-align:center;line-height:1.6;color:var(--faint)}
 /* who waits for you: one tinted panel, the longest waiting first */
 section.nd{margin:0 1px;padding:2px 0 4px;border-radius:var(--r2);overflow:hidden;background:color-mix(in srgb,var(--need-s) 45%,var(--card))}
 .grp.needs{height:34px;margin:0;padding:0 9px;color:var(--need);cursor:default}.grp.needs b{flex:1;font-weight:600}.grp.needs svg{width:18px;height:18px}.nn{font-weight:600;font-variant-numeric:tabular-nums}
-section.nd .sess{padding-left:9px;padding-right:9px;border-radius:0}section.nd :is(time,.l2){color:var(--dim)}section.nd .sact{background:var(--card)}section.nd .sess.sel{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+section.nd .sess{padding-left:9px;padding-right:9px;border-radius:0}section.nd :is(time,.l2){color:var(--dim)}section.nd .sess.sel{background:color-mix(in srgb,var(--acc) 18%,transparent)}
 /* the well (design/round134.html): the sessions on the page's colour, apart from what stands on the frame around them.
    "Needs you" keeps its title on top of it; the rest scrolls away under that. */
 [data-theme=light] :is(.side,.dlg .dtabs){--faint:#4d5764}[data-theme=light] .side .list{--faint:#5b6572}
 html:not(.ph) .side .list{margin:10px 0 0;padding:4px;border-radius:var(--r2);background:var(--page);scroll-padding-top:42px}
-html:not(.ph) .list .grp{padding-left:6px}html:not(.ph) .list .sess{padding-left:6px;padding-right:6px}html:not(.ph) .list .smore{padding-left:34px}.list .sact{background:var(--page)}
+html:not(.ph) .list .grp{padding-left:6px}html:not(.ph) .list .sess{padding-left:6px;padding-right:6px}html:not(.ph) .list .smore{padding-left:34px}
 html:not(.ph) .list .grp.needs{position:sticky;top:0;z-index:3;width:100%;padding:0 6px;border-radius:9px 9px 0 0;text-align:left;background:color-mix(in srgb,var(--need-s) 45%,var(--card))}
 /* the well's own colour around the title's corners, so no row shows there */
 html:not(.ph) .list .grp.needs::before{content:"";position:absolute;z-index:-2;left:0;right:0;top:-4px;height:16px;background:var(--page)}html:not(.ph) .list .grp.needs::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:inherit}
@@ -1640,7 +1626,7 @@ html:not(.ph) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 0 9px 9p
 .app.compact #bSide{order:-2}.app.compact .hsw{order:-1;grid-auto-flow:row}.app.compact .side-head .gap{display:none}
 .app.compact :is(.navb,.newb) span,.app.compact .newb kbd,.app.compact .flim,.app.compact .smore{display:none}
 .app.compact .side .navb{width:32px;height:32px;padding:0;justify-content:center}.app.compact :is(.newb,.side .ib){flex:none;width:36px;height:36px;padding:0;justify-content:center;gap:0}.app.compact .newrow{margin-top:4px}
-.app.compact .side-head{display:contents}.app.compact .newrow{order:0}.app.compact #bSide{margin-bottom:4px}.app.compact :is(.prog,.list){order:3}.app.compact :is(.upd,.side-foot){order:4}
+.app.compact .side-head{display:contents}.app.compact .newrow{order:0}.app.compact #bSide{margin-bottom:4px}.app.compact :is(.prog,.list){order:3}.app.compact .side-foot{order:4}
 .app.compact .list{display:flex;flex-direction:column;align-items:center;gap:4px;scrollbar-width:none}html:not(.ph) .app.compact .side .list{width:44px;margin:8px 0 0;padding:4px 0}html:not(.ph) .app.compact .list .ptile.nd{position:sticky;top:0;z-index:3;box-shadow:0 0 0 4px var(--page)}
 .app.compact .side-foot{flex-direction:column;padding-top:4px;border:0}
 /* the phone's mark is an icon like the others: its word, or the time left, is in its note */
@@ -1652,7 +1638,7 @@ html:not(.ph) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 0 9px 9p
 .ptile.nd{margin:0;padding:0;overflow:visible;color:var(--need);background:color-mix(in srgb,var(--need-s) 60%,var(--card))}.ptile.nd svg{width:18px;height:18px}
 .ptile u{position:absolute;right:-3px;top:-4px;min-width:16px;border-radius:8px;font:600 11px/16px var(--f);text-align:center;text-decoration:none;background:var(--need);color:var(--page)}
 .cfly{position:fixed;z-index:29;width:296px;max-height:70vh;overflow:auto;padding:6px;background:var(--menu);border:0;border-radius:var(--r2);box-shadow:0 0 0 1px var(--line),var(--sh2);font-size:14px;line-height:1.45;scrollbar-width:thin}
-.cfly .grp{margin:0;cursor:default}.cfly .gnew{opacity:1}.cfly .sact{background:var(--menu)}
+.cfly .grp{margin:0;cursor:default}.cfly .gnew{opacity:1}
 /* the inbox under "Needs you" (design/round143.html): Finished asks a little, Planned, Working and Projects are a line each */
 .side-head .ib{flex:none}
 .grp.sec{width:100%;height:34px;margin-top:4px;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;text-align:left}button.grp.sec:hover{background:var(--hov);color:var(--text)}.grp.sec b{flex:1;font-weight:500}.grp.sec .sm svg{width:16px;height:16px}.grp.sec small{font-variant-numeric:tabular-nums}
@@ -1980,8 +1966,6 @@ html.ph .panel.sheet{margin:0;border-radius:0;animation:none;padding-top:0}html.
 .wlsc{padding:0 8px 0 12px;white-space:nowrap}.wlsc b{display:inline-block;min-width:44px;font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
 .wlgame{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:6;width:min(440px,calc(100% - 32px));padding:22px 24px 20px;background:var(--menu);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line),var(--sh2)}.wlgame h2{margin:0 0 12px;font-size:18px;font-weight:600}.wlgame p{margin:0;color:var(--dim)}.wlgame .pts{margin-bottom:6px;font-size:40px;font-weight:600;line-height:1.1;color:var(--text)}.wlgame ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.wlgame li{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--dim)}.wlgame b{color:var(--text)}.wlgame .fsh{flex:none;box-sizing:content-box;width:40px;height:22px;padding:4px;border-radius:6px;background:#5f9e95}.wlgame .ro{display:flex;gap:8px;margin-top:18px}
 .wltip{position:absolute;z-index:3;pointer-events:none;padding:6px 11px;font-size:12px;white-space:nowrap;background:var(--menu);border-radius:var(--r1);box-shadow:0 0 0 1px var(--line),var(--sh2)}.wltip b{display:block;font-weight:600}.wltip span{color:var(--faint)}
-.wlsay{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);z-index:10;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px);padding:10px 16px;border-radius:var(--r1);background:var(--text);color:var(--page)}.wlsay button{font-weight:600;text-decoration:underline}
-.onwall .dtoast.plain{left:50%;bottom:122px;transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100vw - 32px))}
 @container wall (max-width:900px){.wlpill .wd{display:none}}
 @media (prefers-reduced-motion:reduce){.wlpane{animation:none}#wlCv,.wlpane iframe{transition:none}}
 
@@ -2302,7 +2286,6 @@ html.ph[data-pt=home] .phstrip:not([hidden]){display:flex;align-items:center;gap
 .phok{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 36px;background:var(--page);text-align:center}.phok[hidden]{display:none}.phok img{width:76px;height:76px;border-radius:18px;margin-bottom:16px}.phok h2{margin:0 0 6px;font-size:20px;font-weight:600}.phok p{margin:0;color:var(--dim);font-size:15px;line-height:1.5}.phok button{min-height:44px;margin-top:20px;padding:0 16px;border-radius:var(--r1);background:rgb(var(--ln)/.09);font-size:15px;font-weight:500}
 .phgone{padding:60px 24px;font:16px/1.5 system-ui,sans-serif}.phgone h1{font-size:20px;margin:0 0 8px}.phgone p{color:var(--dim);margin:0}
 /* said in passing, over the buttons at the bottom */
-html.ph .dtoast{left:12px;right:12px;bottom:calc(var(--tabh) + 12px);transform:none;width:auto;max-width:none;flex-wrap:wrap;font-size:14px;padding:8px 8px 8px 14px}html.ph .dtoast .mini{min-height:36px;padding:0 10px;font-size:14px}html.ph .dtoast .tx{flex:1;min-width:0}
 html.ph #vCancel{width:36px;height:36px;margin:0 0 0 4px}html.ph #vCancel svg{width:18px;height:18px}
 html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){background:none}
 /* Report a problem */
@@ -2348,7 +2331,7 @@ html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){backgrou
 .grab{display:none}
 .nobar{--wb:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)))}
 .nobar .grab{display:block;position:fixed;z-index:-1;left:0;right:0;top:0;height:50px;pointer-events:none;-webkit-app-region:drag}
-.nobar :is(button,a,input,textarea,select,summary,label,iframe,[role=button],[role=switch],[data-tip],[data-id],.rsz,.hsw,.wlpill,.pop,.fmenu,.cfly,.scard,.ncol,.dlg,.finder,.ask,.rdlg,.lbx,.wlpane,.wllk,.wlall,.wlplan,.wlgame,.dtoast){-webkit-app-region:no-drag}
+.nobar :is(button,a,input,textarea,select,summary,label,iframe,[role=button],[role=switch],[data-tip],[data-id],.rsz,.hsw,.wlpill,.pop,.fmenu,.cfly,.scard,.ncol,.dlg,.finder,.ask,.rdlg,.lbx,.wlpane,.wllk,.wlall,.wlplan,.wlgame,.ncard){-webkit-app-region:no-drag}
 .nobar .main{margin:0;border-radius:var(--r3) 0 0 0;box-shadow:none}
 .nobar .head,html.nobar:not(.ph) .main.home .head{padding-right:calc(8px + var(--wb))}
 .nobar .wltop{padding-right:var(--wb)}.nobar .wlpane.over{top:50px}
@@ -2379,3 +2362,9 @@ html.ph .head .ib:hover:not(:active),html.ph #phBack:hover:not(:active){backgrou
 #brMenu .el{margin:0;font-size:inherit;color:inherit;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.ph #brw .hbt{height:36px;padding:0 12px}html.ph .brstg{padding:0}html.ph .brstg .brfit{border-radius:0}html.ph .brmini{width:100%;margin-left:0!important}html.ph .brmini .brfit{width:100%;max-height:120px}html.ph #brFull{display:none}html.ph .brstg+.bract{white-space:normal}html.ph .brmini .brfit img{object-fit:cover;object-position:top}
 @media(prefers-reduced-motion:reduce){.brcur,.brmini.bye{transition:none}.brtap{animation-name:brtapq}@keyframes brtapq{from{opacity:1}to{opacity:0}}}
+/* where a notice stands when it is not in the sidebar */
+body:has(.app.compact) #ntc{left:72px;bottom:calc(var(--cph,0px) + 16px);width:280px}body:has(.app.compact):has(.newmode) #ntc{bottom:16px}
+body.onwall #ntc{left:50%;bottom:122px;transform:translateX(-50%);width:max-content;min-width:min(280px,calc(100vw - 32px));max-width:min(420px,calc(100vw - 32px))}
+html.ph .slot{margin:6px 8px}html.ph #ntc{left:8px;right:8px;width:auto;bottom:calc(64px + env(safe-area-inset-bottom))}
+html.ph .ncard{font-size:14px}html.ph .nb{height:40px;padding:0 12px;font-size:14px}html.ph .ib.nx{width:36px;height:40px}
+@media(prefers-reduced-motion:reduce){.ncard{animation:none}}

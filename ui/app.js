@@ -518,7 +518,7 @@ const coldAt=c=>!c?.at||!cacheMin()?null:c.at+Math.min(cacheMin()*60,c.ttl||Infi
 // said instead, with a snowflake. One that works, or has cooled, shows nothing.
 const COOL=600000;
 function whenOf(s){
-  const t=`<time>${ago(s.mts)}</time>`;if(!cacheMin())return t;
+  const t=`<time>${ago(s.mts)}</time>`;if(!cacheMin())return PHONE?t:t+'<i class="wb no"></i>';   // its place is kept: the tick stands there
   const end=s.done||s.status==='work'?null:coldAt(s.reply),l=end?warmLeft(end):0,no='<i class="wb no"></i>',d='A reply before then costs far less of your limits; after it, the next message reads the whole conversation again.';
   if(!l)return t+no;
   if(l<=COOL)return `<time class="cool" data-tip="Cools in ${hm(l)}" data-tip-d="${d}">${svg('cold')}${Math.max(1,Math.round(l/60000))}m</time>${no}`;
@@ -530,7 +530,7 @@ const whereOf=s=>{const t=treeOf(s);return t?['tree',t]:s.branch&&!/^(main|maste
    The browser gives no click when what you pressed was replaced before you let go. Such a press is noticed here and
    written to the log; when the same control stands there again, it gets its click after all. Not on a request's card:
    another request may have taken its place, and that one nobody has read. */
-const CTRL='button,a,summary,label,[role=button],[role=switch],[role=tab],[data-gnew],[data-done],[data-spin],[data-grp],[data-hpick]';
+const CTRL='button,a,summary,label,[role=button],[role=switch],[role=tab],[data-gnew],[data-done],[data-grp],[data-hpick]';
 const ctrlKey=c=>{const out=[c.dataset.tip||'',c.getAttribute('aria-label')||''];
   for(let e=c;e&&e!==document.body;e=e.parentElement){const d=Object.entries(e.dataset).filter(([k])=>!k.startsWith('tip')).map(x=>x.join('=')).sort().join('&');out.push(e.tagName+(e.id?'#'+e.id:'')+(d?'?'+d:''))}
   return out.join(' ')};
@@ -570,7 +570,7 @@ function sessRow(s,o={}){
   let say=dft?`<em class="dft">Draft</em><span>${esc(draftLine(DRAFTS.get(s.id)))}</span>`:need?`${calm('wait',s.id,12)}<em class="askl">${esc(askLabel(s.line))}</em>`
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread&&!s.busy?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   if(q&&!dft)say='';
-  const acts=`<span class="sact"><span data-spin class="${pin?'on':''}" data-tip="${pin?'Unpin':'Pin to the top of its project'}">${svg('pin')}</span><span data-done data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
+  const acts=`<span class="sact"><span data-done class="${s.done?'':'ok'}" data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
   return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''} ${q?'quiet':''} ${o.kid?'kid'+(o.last?' last':''):''}" data-id="${s.id}"><span class="sm">${need||o.inbox?tile(s.project)+'</span>':q&&s.status==='wait'?calm('wait',s.id):markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
     +`<span class="l1"><b>${esc(s.title)}</b>${cmOf(s)}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${s.from&&!o.kid?`<i class="lw" data-tip="From ${esc(s.from)}">${svg('from')}</i>`:''}${whenOf(s)}</span>`
     +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
@@ -663,7 +663,6 @@ const listClick=e=>{
   else if(b&&!b.classList.contains('ren')){
     const s=A.sessions.find(x=>x.id===b.dataset.id);cardOff();
     if(e.target.closest('[data-done]')){e.stopPropagation();closePops();hideTip();setDone(s,!s.done)}
-    else if(e.target.closest('[data-spin]')){e.stopPropagation();hideTip();setPin(s,!pinned(s))}
     else{flyOff();openSession(s.id)}
   }
 };
@@ -785,7 +784,7 @@ function leave(id){if(PANE)return UP.close(window);if(inWall()&&wallPane(id))ret
 async function setDone(s,on){
   if(!s)return;if(PANE)return UP.done(s.id,on);const here=!V.isNew&&V.sel===s.id||!!wallPane(s.id);
   try{await api(`sessions/${s.id}/done`,{on})}catch(e){return oops(e.message)}
-  s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneToast(s,here);else $('dtoast').hidden=true
+  s.done=on;s.unread=false;on?leave(s.id):render();if(on)doneNotice(s,here);else doneBack(s.id)
 }
 // A session's folder: the top of the checkout or worktree it works in, as the servers are filed.
 const sessTop=s=>s.top||s.cwd||null;
@@ -795,24 +794,57 @@ function doneServers(s){
   const top=sessTop(s),others=A.sessions.filter(x=>x.id!==s.id&&!x.done);
   return srvAll().filter(v=>srvUp(v)&&!v.setup&&v.who!=='you'&&(srvSess(v)?.id===s.id||v.top===top)
     &&!others.some(x=>srvSess(v)?.id===x.id||sessTop(x)===v.top))}
-// Marked done: a toast says so, with Undo, over the foot of the sidebar. When it leaves servers no other session uses,
-// it offers to stop them, in the middle of the window.
-let dtT;
-function doneToast(s,here){
-  const l=doneServers(s),t=$('dtoast'),undo='<button class="mini" data-dtundo>Undo</button>';clearTimeout(dtT);
-  t.dataset.sid=s.id;t.dataset.here=here?'1':'';t.classList.toggle('plain',!l.length);
-  if(!l.length){t.dataset.ids='';t.innerHTML=`<span class="tx">Done: <b>${esc(s.title)}</b></span>${undo}`;t.hidden=false;dtT=setTimeout(()=>{t.hidden=true},8000);return}
-  const names=l.map(v=>esc(v.name)+(v.ports?.length?' <span class="pt">:'+v.ports[0]+'</span>':''));
-  t.innerHTML=`${svg('check','ck')}<span class="tx"><b>${esc(s.title)}</b> is done. ${names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(', ').replace(/, ([^,]*)$/,' and $1')} ${l.length>1?'run':'runs'} on, used by no other session.</span>${undo}<button class="mini stop" data-dtstop>${svg('stop')}Stop ${l.length>1?'them':'it'}</button><button class="ib" data-dtx data-tip="Keep ${l.length>1?'them':'it'} running">${svg('x')}</button>`;
-  t.dataset.ids=l.map(v=>v.top+'\n'+v.id).join('\t');t.hidden=false;hydrate(t);dtT=setTimeout(()=>{t.hidden=true},15000)}
-$('dtoast').onmouseenter=()=>clearTimeout(dtT);
-$('dtoast').onmouseleave=()=>{dtT=setTimeout(()=>{$('dtoast').hidden=true},5000)};
-$('dtoast').onclick=async e=>{const t=$('dtoast'),b=e.target.closest('[data-dtstop],[data-dtx],[data-dtundo]');if(!b)return;
-  if('dtundo' in b.dataset){const s=A.sessions.find(x=>x.id===t.dataset.sid),here=t.dataset.here;t.hidden=true;clearTimeout(dtT);if(s){await setDone(s,false);if(here&&!s.done)openSession(s.id)}return}
-  if('dtx' in b.dataset){t.hidden=true;return}
-  b.disabled=true;const l=(t.dataset.ids||'').split('\t').filter(Boolean).map(x=>x.split('\n'));
-  const bad=(await Promise.all(l.map(([top,id])=>api('servers/stop',{top,id}).then(()=>null,err=>err.message)))).filter(Boolean);
-  t.hidden=true;if(bad.length)oops(bad[0])};
+/* ---------- notices (design/round146.html): one place, one card at a time ----------
+   Whatever wants to tell you something passes through here and never says where it stands. What waits for you (an update)
+   has a row above the sidebar's foot, #slot, and the list makes room for it; what is brief (Done, with Undo) takes that
+   same spot, #ntc, or its own on the Wall, the phone and beside the compact sidebar. The newest brief one shows; what it
+   covers comes back with the time it had left, and an edge behind the card tells that something is there. */
+const NT={l:[],run:null,at:0,t:0,over:false,hold:false,open:false};   // l: brief ones, the newest last; hold: the pointer is on what waits, so nothing takes its place
+const ntRow=(n,b)=>`<div class="nrow${n.d?'':' long'}"${n.id?` id="${n.id}" data-k="${n.k}"`:''}><p${n.tip?` data-tip="${esc(n.tip)}"`:''}><b>${esc(n.t)}</b>${n.d?`<small${n.warn?` class="${n.warn}"`:''}>${esc(n.d)}</small>`:''}</p>${b}</div>`;
+// key: a later one of the same key takes its place; t, d: its two lines (without d, t may run over a few); b: [{k,t,p,go}]
+function notice(n){ntPause();NT.l=NT.l.filter(x=>x.key!==n.key).slice(-2);NT.l.push({...n,left:n.ms||8000});drawNotices()}
+function ntDrop(key){if(!NT.l.some(x=>x.key===key))return;ntPause();if(NT.l.at(-1).key===key)NT.over=false;NT.l=NT.l.filter(x=>x.key!==key);drawNotices()}
+function ntPause(){const n=NT.run;if(!n)return;clearTimeout(NT.t);NT.run=null;n.left-=performance.now()-NT.at}
+function ntRun(){const n=NT.l.at(-1);if(!n||NT.run===n||NT.over||NT.hold)return;ntPause();NT.run=n;NT.at=performance.now();NT.t=setTimeout(()=>ntDrop(n.key),Math.max(n.left,0))}
+function drawNotices(){
+  if(!inWall()&&NT.l.some(x=>x.wall)){ntPause();NT.l=NT.l.filter(x=>!x.wall)}   // what the Wall said goes with it
+  // what waits: one row, however many there are; Show opens them all, and one under way is on its own
+  const w=[updNt(),ccNt()].filter(Boolean),sl=$('slot'),going=w.find(x=>x.k==='going');if(w.length<2)NT.open=false;if(!w.length)NT.hold=false;
+  const L=going?[going]:w,h=!w.length?'':L.length>1&&!NT.open?ntRow({t:`${L.length} updates`,d:'Workwood and Claude Code'},'<button class="nb p" data-nopen>Show</button>'):L.map(x=>ntRow(x,x.b)).join('');
+  sl.hidden=!h;if(!sl.firstChild)sl.innerHTML='<div class="ncard"></div>';fill(sl.firstChild,h);
+  const n=NT.hold?null:NT.l.at(-1),el=$('ntc');sl.classList.toggle('under',!!n&&!V.compact&&!inWall());
+  el.hidden=!n;if(!n){fill(el,'');return}
+  fill(el,ntRow(n,(n.b||[]).map(b=>`<button class="nb ${b.p?'p':''}" data-nb="${b.k}">${esc(b.t)}</button>`).join('')));
+  el.classList.toggle('over',NT.l.length>1||(!V.compact&&!inWall()&&sl.offsetHeight>0));ntRun()}
+$('ntc').onclick=e=>{const b=e.target.closest('[data-nb]'),n=NT.l.at(-1);if(b&&n)n.b.find(x=>x.k===b.dataset.nb)?.go(b)};
+// A mouse resting on a card keeps it there: a brief one stays, and one that waits is not covered just as you reach for it.
+$('ntc').onpointerenter=e=>{if(e.pointerType==='mouse'){NT.over=true;ntPause()}};
+$('ntc').onpointerleave=()=>{if(!NT.over)return;NT.over=false;const n=NT.l.at(-1);if(n)n.left=Math.max(n.left,3000);ntRun()};
+$('slot').onpointerenter=e=>{if(e.pointerType==='mouse'&&!NT.l.length)NT.hold=true};
+$('slot').onpointerleave=()=>{if(NT.hold){NT.hold=false;drawNotices()}};
+$('slot').onclick=e=>{const b=e.target.closest('[data-u],[data-c],[data-nopen]');if(!b)return;hideTip();if(b.dataset.u)updAct(b.dataset.u);else if(b.dataset.c)ccAct(b.dataset.c);else{NT.open=true;drawNotices()}};
+document.addEventListener('pointerdown',e=>{if(NT.open&&!e.target.closest('#slot')){NT.open=false;drawNotices()}});
+// Marked done, with Undo. Those done one after another count up in one card, and Undo brings them all back. Servers they
+// leave that no other session uses are named, with Stop.
+function doneNotice(s,here){
+  const was=NT.l.find(x=>x.key==='done'),of=[...(was?.of||[]).filter(x=>x.id!==s.id),{id:s.id,title:s.title,here}],srv=[...(was?.srv||[])];
+  for(const v of doneServers(s))if(!srv.some(x=>x.top===v.top&&x.id===v.id))srv.push(v);
+  sayDone(of,srv.filter(v=>srvAll().some(x=>x.top===v.top&&x.id===v.id&&srvUp(x))))}
+function sayDone(of,srv,d){
+  const n=srv.length,name=v=>v.name+(v.ports?.length?' :'+v.ports[0]:''),back=of.length>1?`${of.length-1} more`:'';
+  NT.open=false;
+  notice({key:'done',of,srv,ms:n?15000:8000,t:of.length>1?`${of.length} sessions done`:of[0].title,
+    d:d||(n>1?`${n} servers still run`:n?`${name(srv[0])} still runs`:back?`${of.at(-1).title} and ${back}`:'Done'),
+    tip:n?`${srv.map(name).join(', ')}: used by no other session`:of.map(x=>x.title).join('\n'),
+    b:[...(n?[{k:'stop',t:'Stop',p:1,go:async b=>{b.disabled=true;
+      const bad=(await Promise.all(srv.map(v=>api('servers/stop',{top:v.top,id:v.id}).then(()=>null,err=>err.message)))).filter(Boolean);
+      const now=NT.l.find(x=>x.key==='done');if(bad.length){b.disabled=false;return oops(bad[0])}
+      if(now)sayDone(now.of,now.srv.filter(v=>!srv.includes(v)),n>1?'Servers stopped':'Server stopped')}}]:[]),
+     {k:'undo',t:'Undo',go:async()=>{ntDrop('done');
+      const L=of.map(x=>[A.sessions.find(y=>y.id===x.id),x.here]).filter(x=>x[0]);for(const [x] of L)await setDone(x,false);
+      const open=L.filter(([x,h])=>h&&!x.done);for(const [x] of inWall()?open:open.slice(0,1))openSession(x.id)}}]})}
+// One of them brought back another way (Reopen, Ctrl+D): it is no longer counted.
+function doneBack(id){const n=NT.l.find(x=>x.key==='done');if(!n?.of.some(x=>x.id===id))return;const of=n.of.filter(x=>x.id!==id);of.length?sayDone(of,n.srv):ntDrop('done')}
 function endRename(save){
   const s=A.sessions.find(x=>x.id===V.renaming),name=V.renameText.replace(/\s+/g,' ').trim();V.renaming=null;
   if(save&&s&&name&&name!==s.title){s.title=name;api(`sessions/${s.id}/rename`,{title:name}).catch(e=>oops(e.message))}
@@ -3018,7 +3050,7 @@ function renderPhonePage(pg){
   }
   pg.innerHTML=head+`<div class="srow"><span>Open Workwood on your phone<small>On your home Wi-Fi · only phones you pair</small></span><i class="stog ${p.on?'on':''}" data-set="phone"></i></div>`+body;
 }
-/* ---------- updates: Workwood runs from a git checkout; when GitHub has more, a card above the sidebar footer offers a restart ---------- */
+/* ---------- updates: Workwood runs from a git checkout; when GitHub has more, a notice above the sidebar footer offers a restart ---------- */
 const U={later:localStorage.getItem('ww.updLater'),busy:false,err:''};   // later: the upstream commit you said Later to; busy: pulling, then restarting
 const canRestart=()=>!!window.workwood?.restart;
 function running(){const l=A.sessions.filter(x=>!x.outside&&!x.term);return [l.filter(x=>x.status==='work').length,l.reduce((n,x)=>n+(x.bg||0),0)]}
@@ -3033,21 +3065,18 @@ function updView(){
   const [w,b]=running(),stops=[w&&plural(w,'working agent'),b&&plural(b,'background task')].filter(Boolean).join(' and ');
   return stops?{k:'busy',t:'Update ready',d:'Restarting stops '+stops}:{k:'ready',t:'Update ready',d:plural(u.behind,'new change')};
 }
+const nX=(at,tip='Later')=>`<button class="ib nx" ${at} aria-label="${tip}" data-tip="${tip}">${svg('x')}</button>`;
+function updNt(){
+  const v=updView(),u=A.update||{};if(!v)return null;
+  const titles=(u.titles||[]).join('\n')+(u.behind>3?`\nand ${u.behind-3} more`:''),b=(k,t)=>`<button class="nb p${v.k==='busy'?' warn':''}" data-u="${k}">${t}</button>`;
+  return {...v,id:'upd',d:v.k==='busy'?v.d.replace('Restarting stops','Stops'):v.d,tip:v.k==='ready'?titles:v.d,warn:v.k==='busy'?'warn':v.k==='fail'?'bad':'',
+    b:v.k==='going'?'<i class="spin"></i>':(v.k==='fail'?b('show','Show'):v.k==='done'?(canRestart()?b('restart','Restart'):''):b('go',canRestart()?'Restart':'Update'))+nX('data-u="later"')}}
 function renderUpd(){
-  const v=updView(),el=$('upd'),u=A.update||{};
-  const ccNew=A.claudeCode?.state==='ready'&&!A.claudeCode.updating;
+  const v=updView(),ccNew=A.claudeCode?.state==='ready'&&!A.claudeCode.updating;
   $('bGear').classList.toggle('pip',!!v&&v.k!=='going');$('bGear').classList.toggle('pipcc',ccNew);
   $('bGear').dataset.tip=v&&v.k!=='going'?'Settings · '+v.t:ccNew?`Settings · Claude Code ${A.claudeCode.latest} is out`:'Settings';
-  el.hidden=!v;if(!v){el.innerHTML='';el.dataset.k='';return}
-  const titles=(u.titles||[]).join('\n')+(u.behind>3?`\nand ${u.behind-3} more`:''),go=canRestart()?'Restart':'Update';
-  const btns=v.k==='going'?'<div class="ubar"><i></i></div>'
-    :v.k==='fail'?`<button class="ubtn ghost" data-u="show">Show</button><button class="ubtn ghost" data-u="later">Later</button>`
-    :v.k==='done'?(canRestart()?`<button class="ubtn" data-u="restart">Restart</button>`:'')+`<button class="ubtn ghost" data-u="later">Later</button>`
-    :`<button class="ubtn" data-u="go">${v.k==='busy'?go+' anyway':go}</button><button class="ubtn ghost" data-u="later">Later</button>`;
-  const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-u="later" data-tip="Later">${svg('x')}</button>`}</div><div class="ud"${v.k==='ready'&&titles?` data-tip="${esc(titles)}"`:''}>${esc(v.d)}</div><div class="ub">${btns}</div>`;
-  fill(el,html);el.dataset.k=v.k;
-}
-// The same card for Claude Code: a newer one Workwood will not put in by itself (its own updates are off, or updating it
+  drawNotices()}
+// The same for Claude Code: a newer one Workwood will not put in by itself (its own updates are off, or updating it
 // failed), it being updated, and once it was updated by itself. "Later" hides it until the next version.
 const CCU={later:localStorage.getItem('ww.ccLater')||''};
 function ccView(){
@@ -3058,20 +3087,14 @@ function ccView(){
   if(c.state==='updated'&&c.byItself&&c.installed!==CCU.later)return {k:'done',t:'Claude Code updated',d:`To ${c.installed}. New messages use it.`,v:c.installed};
   return null;
 }
-function renderCcUpd(){
-  const v=ccView(),el=$('ccupd');
-  el.hidden=!v;if(!v){el.innerHTML='';el.dataset.k='';return}
-  const btns=v.k==='going'?'<div class="ubar"><i></i></div>':v.k==='done'?'<button class="ubtn ghost" data-c="later">OK</button>'
-    :`<button class="ubtn" data-c="go">Update</button>${v.k==='fail'?'<button class="ubtn ghost" data-c="show">Show</button>':''}<button class="ubtn ghost" data-c="later">Later</button>`;
-  const html=`<div class="ut"><span class="uic">${svg(v.k==='fail'?'alert':'up')}</span><b>${esc(v.t)}</b>${v.k==='going'?'':`<button class="ib ux" data-c="later" data-tip="${v.k==='done'?'Close':'Later'}">${svg('x')}</button>`}</div><div class="ud">${esc(v.d)}</div><div class="ub">${btns}</div>`;
-  fill(el,html);el.dataset.k=v.k;el.dataset.v=v.v||'';
-}
+function ccNt(){
+  const v=ccView();if(!v)return null;
+  return {...v,id:'ccupd',tip:v.d,warn:v.k==='fail'?'bad':'',b:v.k==='going'?'<i class="spin"></i>':(v.k==='done'?'':v.k==='fail'?'<button class="nb p" data-c="show">Show</button>':'<button class="nb p" data-c="go">Update</button>')+nX('data-c="later"',v.k==='done'?'Close':'Later')}}
 // On Home the same news has the same buttons, so what changes one redraws the other.
 const updNews=()=>{renderUpd();renderHome()};
 function ccAct(k){
   if(k==='go')ccUpdate();else if(k==='show')openSettings(3);
-  else if(k==='later'){CCU.later=$('ccupd').dataset.v||'';localStorage.setItem('ww.ccLater',CCU.later);renderCcUpd();renderHome()}}
-$('ccupd').onclick=e=>{const b=e.target.closest('[data-c]');if(b)ccAct(b.dataset.c)};
+  else if(k==='later'){CCU.later=ccView()?.v||'';localStorage.setItem('ww.ccLater',CCU.later);updNews()}}
 async function doUpdate(){
   U.busy=true;U.err='';updNews();
   try{await api('update/apply',{})}catch(e){U.busy=false;U.err=e.message;updNews();return}
@@ -3085,7 +3108,6 @@ function updAct(k){
   else if(k==='later'){U.err='';U.later=u.head||'-';localStorage.setItem('ww.updLater',U.later);updNews()}
   else if(k==='show')openSettings(3);
 }
-$('upd').onclick=e=>{const b=e.target.closest('[data-u]');if(b)updAct(b.dataset.u)};
 // Settings, About: where things stand, and a check right now.
 function updRow(){
   const u=A.update||{},a=u.at?ago(u.at/1000):'',when=a?` · checked ${a==='now'?'just now':a+' ago'}`:'';
@@ -3491,7 +3513,8 @@ function applyPw(f=pwLive||pwSaved(pwKind)){   // a redraw mid-drag keeps the wi
   const s=$('split').style;
   if(f)s.setProperty('--pw',`min(${(f*100).toFixed(2)}%, max(${RZ.panel.min}px, calc(100% - ${RZ.panel.conv}px)))`);else s.removeProperty('--pw')}
 if(sideW)sideW=Math.max(RZ.side.min,sideW);   // one saved when the sidebar could be narrower
-function applySw(){const a=document.querySelector('.app');if(sideW)a.style.setProperty('--sw',sideW+'px');else a.style.removeProperty('--sw');a.classList.toggle('snug',!!sideW&&sideW<RZ.side.snug)}
+new ResizeObserver(()=>document.documentElement.style.setProperty('--cph',$('input').closest('.composer').offsetHeight+'px')).observe($('input').closest('.composer'));   // what stands above the message box: a notice, the phone's preview
+function applySw(){const a=document.querySelector('.app');if(sideW)document.documentElement.style.setProperty('--sw',sideW+'px');else document.documentElement.style.removeProperty('--sw');a.classList.toggle('snug',!!sideW&&sideW<RZ.side.snug)}
 let sidePref=localStorage.getItem('ww.side')||'auto';
 const autoCompact=()=>{if(innerWidth<1000)return true;
   if($('panel').hidden||$('split').classList.contains('full'))return false;
@@ -3499,7 +3522,7 @@ const autoCompact=()=>{if(innerWidth<1000)return true;
   return rest-pwPx(rest)<RZ.panel.conv};     // a side panel must leave the conversation room to read
 function fitSide(){const c=!PHONE&&(sidePref==='compact'||(sidePref==='auto'&&autoCompact()));if(c===V.compact)return;
   V.compact=c;document.querySelector('.app').classList.toggle('compact',c);hideTip();
-  $('bSide').innerHTML=svg(c?'panel-open':'panel');$('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('wallBtn').dataset.tip=c?'Wall':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';$('bFind').dataset.tip=c?'Search':'';$('bFind').dataset.tipK=c?'Ctrl K':'';flyOff();renderList()}
+  $('bSide').innerHTML=svg(c?'panel-open':'panel');$('bSide').dataset.tip=c?'Show the full sidebar':'Compact sidebar';$('newBtn').dataset.tip=c?'Home':'';$('wallBtn').dataset.tip=c?'Wall':'';$('newSess').dataset.tip=c?'New session':'';$('newSess').dataset.tipK=c?'Ctrl N':'';$('bFind').dataset.tip=c?'Search':'';$('bFind').dataset.tipK=c?'Ctrl K':'';flyOff();renderList();drawNotices()}
 function setSide(p){sidePref=p;localStorage.setItem('ww.side',p);fitSide()}
 const toggleSide=()=>{const a=autoCompact();setSide(V.compact?(a?'full':'auto'):(a?'auto':'compact'))};
 $('bSide').onclick=toggleSide;
@@ -4930,8 +4953,7 @@ function gamesClick(t){
   if(p){hideTip();return gamePlay(p.dataset.gplay,p.dataset.what)}
   if(a)return puzzles().then(()=>openAch(a.dataset.gach),e=>oops(e.message));
   if(t.closest('[data-gnever]')){gamesSet('top');
-    const o=$('dtoast');clearTimeout(dtT);o.dataset.sid=o.dataset.ids='';o.classList.remove('plain');o.innerHTML='<span class="tx">Games are now only at the top right. Settings, Look brings them back.</span><button class="mini">Undo</button>';o.hidden=false;
-    o.querySelector('button').onclick=e=>{e.stopPropagation();o.hidden=true;gamesSet('home')};dtT=setTimeout(()=>{o.hidden=true},8000)}}
+    notice({key:'games',t:'Games are at the top right',d:'Settings, Look brings them back',b:[{k:'undo',t:'Undo',go:()=>{ntDrop('games');gamesSet('home')}}]})}}
 $('gmpg').onclick=e=>gamesClick(e.target);
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||V.page!=='games'||$('gmd').open||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden||document.querySelector('.fmenu:not([hidden]),.pop:not([hidden])'))return;e.stopPropagation();srvPageOff()},true);
 /* what you have done, in a panel of its own */
@@ -4998,7 +5020,7 @@ function nowTrack(){
 function renderWall(){
   nowTrack();
   const wait=A.sessions.filter(s=>s.status==='wait'&&!s.done).length,tt=document.querySelector('title'),want=wait?`(${wait}) Workwood`:'Workwood';if(tt.textContent!==want)tt.textContent=want;   // the window's title counts what waits
-  const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);
+  const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);drawNotices();
   if(!on){if(WL.on)wallLeave();return barDark()}
   if(WL.drag){if(wallSess(WL.drag.id)&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
   if(!WL.on){WL.on=true;
@@ -5178,7 +5200,7 @@ function wallOver(){
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
   if(O.dataset.h===h&&O.innerHTML)return;const top=O.querySelector('.wlplan')?.scrollTop;O.dataset.h=h;O.innerHTML=h;if(top&&WL.plan)O.firstChild.scrollTop=top;
   if(WL.look&&Sc){beltSync();lookPics(O,'lkth')}}
-function wallSay(t,undo){const y=$('wlSay');y.hidden=false;y.innerHTML=`<span>${esc(t)}</span>${undo?'<button>Undo</button>':''}`;if(undo)y.querySelector('button').onclick=()=>{undo();y.hidden=true};clearTimeout(WL.sayT);WL.sayT=setTimeout(()=>{y.hidden=true},undo||t.length>60?7000:2400)}
+function wallSay(t,undo){if(inWall())notice({key:'wall',wall:true,t,ms:undo||t.length>60?7000:2400,b:undo?[{k:'undo',t:'Undo',go:()=>{ntDrop('wall');undo()}}]:[]})}
 $('wall').addEventListener('click',e=>{
   cardOff();
   const q=s=>e.target.closest(s),Sc=window.Scenes;let b;hideTip();
@@ -5311,7 +5333,7 @@ function drawn(f){try{f()}catch(e){console.error(e);pageNote(`error: ${e.message
 function render(){
   const nw=V.isNew,s=selSession();
   if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
-  for(const f of [renderList,...(PANE?[]:[renderUpd,renderCcUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
+  for(const f of [renderList,...(PANE?[]:[renderUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';$('bMore').hidden=nw||!s;
   $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());$('main').classList.toggle('planmode',!!planNow());
   applyPins();
@@ -5572,7 +5594,6 @@ function phInit(){
   const find=document.createElement('label');find.className='phfind';find.innerHTML=`${svg('search')}<input id="phQ" placeholder="Find any session" aria-label="Find any session" autocomplete="off" spellcheck="false">`;$('list').before(find);
   $('phQ').oninput=e=>{phQ=e.target.value.trim();renderList();$('list').scrollTop=0};
   const off=document.createElement('div');off.id='phOffBar';off.className='phoffb';off.hidden=true;off.setAttribute('role','status');off.innerHTML='<i class="spin"></i>Can’t reach your PC, trying again';document.querySelector('.head').after(off);
-  new ResizeObserver(()=>document.documentElement.style.setProperty('--cph',$('input').closest('.composer').offsetHeight+'px')).observe($('input').closest('.composer'));   // with a point in the message, the preview ends above it
   const d=document.createElement('div');d.id='phDim';d.className='phdim';d.hidden=true;d.innerHTML='<div class="phdr" id="phDr"></div>';document.body.appendChild(d);
   d.addEventListener('pointerdown',e=>{if(e.target===d)phClose()});$('phDr').onclick=phDrawerClick;
   const s=document.createElement('div');s.id='phSet';s.className='phset';$('main').appendChild(s);s.onclick=phSetClick;s.addEventListener('change',phSetChange);

@@ -34,7 +34,12 @@ ui('window: session menu: rename in place, open in a terminal', async () => {
 
 ui('window: done takes a session out of the sidebar; search finds it, and it can come back', async () => {
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
-  await page.click(row); await page.hover(row); await page.click(`${row} [data-done]`);
+  // pointed at, the row has one button, clear of the time, which stays where it was
+  await page.click(row); await page.mouse.move(700, 300); const time = () => page.locator(`${row} time`).boundingBox(), was = await time(); await page.hover(row);
+  assert.deepEqual(await time(), was); assert.equal(await page.locator(`${row} time`).isVisible(), true); assert.equal(await page.locator(`${row} .sact > *`).count(), 1);
+  const tick = await page.locator(`${row} [data-done]`).boundingBox(); assert.ok(tick.x >= was.x + was.width, 'clear of the time');
+  if (process.env.SHOT_TICK) { await page.hover(`${row} [data-done]`); await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT_TICK }); }
+  await page.click(`${row} [data-done]`);
   await page.waitForFunction(r => !document.querySelector(r), row);
   assert.notEqual(await page.locator('#title').innerText(), 'Readme tidy-up'); // moved on to another session
   assert.equal((await listed(id)).done, true);
@@ -59,13 +64,27 @@ ui('window: Done can be undone, and Find has what is done, with Reopen', async (
   const id = sb.sessions.alphaLive, row = `.sess[data-id="${id}"]`;
   await page.click(row); await page.waitForFunction(id => V.sel === id && !V.loading, id);
   await page.keyboard.press('Control+d');
-  await page.waitForSelector('#dtoast.plain:visible'); await page.click('#dtoast [data-dtundo]');
+  await page.waitForSelector('#ntc:has-text("Readme tidy-up")'); await page.click('#ntc [data-nb=undo]');
   await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);     // back, and open again
-  assert.equal(await page.locator('#dtoast').isHidden(), true);
+  assert.equal(await page.locator('#ntc').isHidden(), true);
   await page.keyboard.press('Control+d'); await page.waitForFunction(r => !document.querySelector(r), row);
   await page.click('#bFind'); await page.fill('#fQ', 'readme tidy'); await page.waitForSelector(`#fList [data-find="${id}"] [data-reop]`);
   await page.hover(`#fList [data-find="${id}"]`); await page.click(`#fList [data-find="${id}"] [data-reop]`);
   await page.waitForSelector(row + '.sel:not(.isdone)'); assert.equal((await listed(id)).done, false);
+});
+
+ui('window: sessions done one after another are one notice, and its Undo brings them all back', async () => {
+  const a = await newSession('done one'), b = await newSession('done two'); await idle(a); await idle(b); const row = id => `.sess[data-id="${id}"]`;
+  await page.click(row(a)); await page.waitForFunction(id => V.sel === id && !V.loading, a); await page.keyboard.press('Control+d'); await page.waitForFunction(r => !document.querySelector(r), row(a));
+  await page.click(row(b)); await page.waitForFunction(id => V.sel === id && !V.loading, b); await page.keyboard.press('Control+d');
+  await page.waitForSelector('#ntc:has-text("2 sessions done")'); await page.click('#ntc [data-nb=undo]');
+  await page.waitForSelector(row(b)); await page.waitForSelector(row(a) + '.sel'); assert.deepEqual([(await listed(a)).done, (await listed(b)).done], [false, false]);
+  // beside the compact sidebar it stands above the message box; a reload in that shape works too
+  await page.evaluate(() => { setSide('compact'); }); await page.reload(); await page.waitForSelector('.app.compact .main');
+  await page.waitForFunction(() => A.ready && !V.loading); await page.evaluate(() => notice({ key: 't', t: 'Done', d: 'x' })); await page.waitForSelector('#ntc:visible');
+  assert.ok(await page.evaluate(() => $('ntc').getBoundingClientRect().bottom <= document.querySelector('.composer').getBoundingClientRect().top), 'above the box');
+  if (process.env.SHOT_COMPACT) await page.screenshot({ path: process.env.SHOT_COMPACT });
+  await page.evaluate(() => { ntDrop('t'); setSide('full'); });
 });
 
 ui('window: what needs you is on top, the longest waiting first, and goes back to its project once answered; projects stay where you drag them', async () => {
@@ -295,7 +314,7 @@ ui('window: the model menu lists Claude Code\'s models, older ones under More mo
     fs.writeFileSync(cj, cjWas);
     await page.waitForSelector('#bGear.pipcc');
     await page.waitForSelector('#ccupd[data-k=ready]:has-text("Claude Code 2.1.400 is out")');   // and the sidebar says so
-    assert.match(await page.locator('#ccupd').innerText(), /Its own updates are off \(autoUpdates is false in ~\/\.claude\.json\)/);
+    assert.match(await page.locator('#ccupd p').getAttribute('data-tip'), /Its own updates are off \(autoUpdates is false in ~\/\.claude\.json\)/);
     assert.notEqual(await page.locator('#bGear').evaluate(g => getComputedStyle(g, '::after').display), 'none');
     await page.click('#bGear');
     await page.waitForSelector('#sCC:has-text("2.1.400 is out")');

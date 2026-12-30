@@ -1,0 +1,78 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 146 · One place for every notice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"><style>
+:root{--side:#0b0e12;--page:#191e25;--card:#232a33;--menu:#2e3641;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--on:#17142f;--ok:#62cb99;--sh:0 2px 6px rgb(0 0 0/.3),0 12px 32px rgb(0 0 0/.4)}
+[data-theme=light]{--side:#d3dbe5;--page:#ebeff4;--card:#f7f9fb;--menu:#fdfeff;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--on:#fff;--ok:#10623d;--sh:0 2px 6px rgb(20 28 40/.08),0 12px 32px rgb(20 28 40/.16)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--page);color:var(--text);font:13px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:left}button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:1080px;margin:0 auto;padding:24px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.bar>button,.seg{height:32px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim)}.bar>button{padding:0 12px}.bar>button:hover{color:var(--text)}
+.seg{display:flex;padding:2px}.seg button{padding:0 12px;border-radius:6px}.seg .on{background:var(--menu);color:var(--text)}.gap{flex:1}
+/* the window */
+.win{position:relative;display:flex;height:620px;margin:0 auto;border-radius:14px;overflow:hidden;background:var(--side);box-shadow:0 0 0 1px rgb(var(--ln)/.14)}
+.side{position:relative;display:flex;flex-direction:column;width:296px;flex:none;padding:10px 8px 8px}
+.list{flex:1;min-height:0;overflow:hidden;padding:6px 4px;border-radius:12px;background:var(--page)}
+.list h4{margin:8px 10px 4px;font-size:13px;font-weight:600}
+.s{display:flex;align-items:center;height:32px;padding:0 6px 0 10px;border-radius:8px;color:var(--dim)}.s:hover{background:rgb(var(--ln)/.07)}.s span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.s button{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:var(--faint)}.s button:hover{color:var(--ok);background:rgb(var(--ln)/.08)}
+.foot{display:flex;align-items:center;gap:10px;height:52px;flex:none;padding:8px 10px 0;color:var(--dim)}.foot b{flex:1;font-weight:600;color:var(--text)}
+.pg{flex:1;margin:8px 8px 8px 0;border-radius:14px;background:var(--page);display:flex;flex-direction:column;justify-content:flex-end;padding:20px}.pg i{height:92px;border-radius:14px;background:var(--card)}
+/* the slot: one card, one height. A lasting card takes room in the list; a brief one takes its place, or lies over the list */
+.slot{position:relative;flex:none;z-index:5}.slot.has{height:60px}
+.n{position:absolute;left:0;right:0;bottom:0;border-radius:12px;background:var(--menu);box-shadow:var(--sh),0 0 0 1px rgb(var(--ln)/.2);animation:in .2s ease-out}@keyframes in{from{opacity:0}}
+/* something waits underneath */
+.has.busy .n::before{content:"";position:absolute;z-index:-1;left:8px;right:8px;top:-5px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--menu) 70%,var(--side));box-shadow:0 0 0 1px rgb(var(--ln)/.24)}.n .row{border-radius:12px;background:var(--menu)}
+@media(prefers-reduced-motion:reduce){.n{animation:none}}
+.row{display:flex;align-items:center;gap:2px;height:54px;padding:0 6px 0 12px}.row+.row{border-top:1px solid rgb(var(--ln)/.12)}
+.row p{flex:1;min-width:0;margin:0 6px 0 0;line-height:1.4}.row :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.row b{font-weight:600}.row small{font-size:12px;color:var(--faint)}
+.b{flex:none;height:28px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:600;color:var(--acc)}.b:hover{background:rgb(var(--ln)/.08)}.b.p{background:var(--acc);color:var(--on)}
+.x{flex:none;display:grid;place-items:center;width:26px;height:28px;border-radius:7px;color:var(--faint)}.x:hover{color:var(--text)}.x svg{width:13px;height:13px}
+/* compact: beside the narrow bar, above the message box */
+.compact .side{width:56px}.compact :is(.s span,.s button,.list h4,.foot b){display:none}.compact .s{justify-content:center;padding:0}.compact .s::before{content:"";width:22px;height:22px;border-radius:6px;background:rgb(var(--ln)/.16)}.compact .foot{justify-content:center;padding:8px 0 0}
+.compact .slot{position:absolute;left:76px;bottom:128px;width:280px;height:0}
+/* the Wall: in the middle, above the row of sessions */
+.wallp{flex-direction:column;padding:12px;gap:12px}.wallp :is(.side,.pg){display:none}.panes{display:none;flex:1;gap:12px}.panes i{flex:1;border-radius:14px;background:var(--page)}.dock{display:none;gap:8px;height:84px}.wallp .panes,.wallp .dock{display:flex}
+.dock div{flex:1;padding:10px 12px;border-radius:10px;background:var(--card);display:flex;align-items:start;gap:6px;color:var(--dim);min-width:0}.dock span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dock .x{margin:-4px -6px 0 0}
+.wallp>.slot{position:absolute;left:50%;bottom:108px;width:min(340px,calc(100% - 24px));height:0;transform:translateX(-50%)}
+/* the phone */
+.phone{width:375px;max-width:100%;border-radius:32px}.phone .side{width:100%;padding:16px 8px 0}.phone .pg{display:none}.phone .s{height:44px;font-size:14px}.phone .s button{width:44px;height:44px}.phone .foot{justify-content:space-around;height:58px;padding:0}.phone .foot>*{display:none}.phone .foot::before{content:"Home";}.phone .foot::after{content:"Sessions";color:var(--acc)}.phone .n{font-size:14px}.phone .b{height:40px}.phone .x{width:36px;height:40px}.phone .slot{margin-bottom:6px}
+@media(max-width:700px){.win:not(.phone) .pg{display:none}main{padding:12px}}
+</style>
+<main><div class="bar"><div class="seg" id="seg"><button data-p="" class="on">Sidebar</button><button data-p="compact">Compact</button><button data-p="wallp">Wall</button><button data-p="phone">Phone</button></div><span class="gap"></span>
+<button data-t="upd">Update ready</button><button data-t="cc">Claude Code</button><button data-t="done">Done</button><button data-t="srv">Done, servers running</button><button id="theme">Light</button></div>
+<div class="win" id="win"><div class="side"><div class="list" id="list"></div><div class="foot"><b>live</b><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div></div><div class="pg"><i></i></div><div class="panes"><i></i><i></i></div><div class="dock" id="dock"></div></div></main>
+<script>
+const $=i=>document.getElementById(i),X='<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',OK='<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
+const ALL=['Fix the login page','Tidy the readme','Faster search','New price table','Refactor the parser','Checkout on the phone','Add a changelog','Plan the launch','Dark mode for emails','Clean up old tests'];
+const S=ALL.map((t,i)=>({t,i})),done=new Set;let place='';
+const slot=document.createElement('div');slot.className='slot';slot.setAttribute('role','status');
+const N={upd:null,cc:null,open:false,over:false,brief:null,t:0};   // brief: the sessions just done, and the servers they left
+const row=(t,d,b)=>`<div class="row"><p><b>${t}</b><small>${d}</small></p>${b}</div>`,x=k=>`<button class="x" data-a="x" data-k="${k}" aria-label="Later">${X}</button>`;
+const UP={upd:()=>row('Update ready','2 new changes',`<button class="b p" data-a="x" data-k="upd">Restart</button>${x('upd')}`),cc:()=>row('Claude Code is out','Version 2.1.400',`<button class="b p" data-a="x" data-k="cc">Update</button>${x('cc')}`)};
+let shown='';
+// The one place that decides what shows: something brief first, then what waits.
+function notices(){
+  const on=['upd','cc'].filter(k=>N[k]),quiet=place==='wallp'||place==='compact',b=N.brief;let h='';
+  if(b){const n=b.ids.length,v=b.srv;h=row(n>1?`${n} sessions done`:ALL[b.ids[0]],v?(v>1?`${v} servers still run`:'web :3000 still runs'):n>1?ALL[b.ids.at(-1)]+' and '+(n>2?`${n-1} more`:ALL[b.ids[0]]):'Done',`${v?'<button class="b p" data-a="stop">Stop</button>':''}<button class="b" data-a="undo">Undo</button>`)}
+  else if(on.length&&!quiet)h=on.length>1&&!N.open?row('2 updates ready','Workwood and Claude Code','<button class="b p" data-a="open">Show</button>'):on.map(k=>UP[k]()).join('');
+  slot.classList.toggle('has',!!on.length&&!quiet);slot.classList.toggle('busy',!!b);
+  if(h!==shown){shown=h;const same=slot.firstChild&&h;if(same)slot.firstChild.innerHTML=h;else slot.innerHTML=h&&`<div class="n">${h}</div>`}}
+function clock(){clearTimeout(N.t);if(N.brief&&!N.over)N.t=setTimeout(()=>{N.brief=null;notices()},N.brief.srv?15000:8000)}
+slot.onmouseenter=()=>{N.over=true;clock()};slot.onmouseleave=()=>{N.over=false;clock()};
+slot.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='open')N.open=true;if(a==='x'){N[b.dataset.k]=null;N.open=false}
+  if(a==='undo'){for(const i of N.brief.ids)done.delete(i);N.brief=null;draw()}
+  if(a==='stop')N.brief.srv=0;
+  clock();notices()};
+function finish(i,srv){done.add(i);N.open=false;const b=N.brief||={ids:[],srv:0};b.ids.push(i);b.srv+=srv?1:0;draw();clock();notices()}
+const show={upd:()=>{N.upd=1;notices()},cc:()=>{N.cc=1;notices()},done:()=>next(0),srv:()=>next(1)};
+function next(v){let s=S.find(s=>!done.has(s.i));if(!s){done.clear();N.brief=null;s=S[0]}finish(s.i,v)}
+function draw(){const L=S.filter(s=>!done.has(s.i));
+  $('list').innerHTML='<h4>shop</h4>'+L.map(s=>`<div class="s"><span>${s.t}</span><button data-d="${s.i}" aria-label="Mark done">${OK}</button></div>`).join('');
+  $('dock').innerHTML=L.slice(0,4).map(s=>`<div><span>${s.t}</span><button class="x" data-d="${s.i}" aria-label="Mark done">${OK}</button></div>`).join('')}
+function put(p){place=p;$('win').className='win '+p;p==='wallp'?$('win').append(slot):document.querySelector('.foot').before(slot);
+  notices();for(const b of $('seg').children)b.classList.toggle('on',b.dataset.p===p)}
+document.onclick=e=>{const b=e.target.closest('[data-p],[data-t],[data-d]');if(!b)return;const d=b.dataset;'p' in d?put(d.p):d.t?show[d.t]():finish(+d.d)};
+$('theme').onclick=()=>{const r=document.documentElement,l=r.dataset.theme==='dark';r.dataset.theme=l?'light':'dark';$('theme').textContent=l?'Dark':'Light'};
+draw();N.upd=1;put('');
+</script></html>

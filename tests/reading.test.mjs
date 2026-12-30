@@ -744,7 +744,7 @@ ui('window: a project shows its three newest quiet sessions, "n more" the rest; 
     await page.waitForFunction(([a, b]) => !document.querySelector(a) && document.querySelector(b), [row(ids[0]), row(ids[4])]);
     assert.match(await page.locator(more).innerText(), /^\d+ more$/);
     await page.click(more); await page.waitForSelector(row(ids[0])); assert.equal(await page.locator(more).innerText(), 'Show fewer');
-    await page.hover(row(ids[0])); await page.click(`${row(ids[0])} [data-spin]`);
+    await page.click(row(ids[0]), { button: 'right' }); await page.click('#smenu [data-do=pin]');
     await until(async () => (await state()).prefs.pinned.includes(ids[0]), 'the pin to be saved');
     await page.click(more); await page.waitForFunction(([k, id]) => document.querySelector(`#list .grp[data-grp="${k}"]`).nextElementSibling.dataset.id === id, [sb.projects.alpha, ids[0]]);
     await page.click(row(ids[0]), { button: 'right' }); await page.click('#smenu button:has-text("Unpin")');

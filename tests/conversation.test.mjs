@@ -14,15 +14,32 @@ ui('window: an update shows as a card above the sidebar footer; Update pulls it,
   fs.appendFileSync(path.join(sb.app, 'package-lock.json'), '\n');
   assert.equal((await svc.call('update/check', {})).body.state, 'ready');
   await page.waitForSelector('#upd:visible');
-  assert.match(await page.locator('#upd .ut').innerText(), /Update ready/);
-  assert.match(await page.locator('#upd .ud').innerText(), /2 new changes|Restarting stops/);
-  const box = await page.locator('#upd').boundingBox(), foot = await page.locator('.side-foot').boundingBox();
+  assert.match(await page.locator('#upd b').innerText(), /Update ready/);
+  assert.match(await page.locator('#upd small').innerText(), /2 new changes|Stops/);
+  const box = await page.locator('#slot .ncard').boundingBox(), foot = await page.locator('.side-foot').boundingBox();
   const list = await page.locator('#list').boundingBox();
   assert.ok(box.y + box.height <= foot.y && list.y + list.height <= box.y, 'the card sits above the footer, below the list');
+  // a session marked done takes the same place, exactly, with an edge behind it; the list does not move, and the update comes back
+  await page.evaluate(() => { const s = id => ({ id, title: 'Made up ' + id, cwd: '/nowhere/' + id }); doneNotice(s('x1')); doneNotice(s('x2')); });
+  await page.waitForSelector('#ntc.over:has-text("2 sessions done")');
+  assert.deepEqual(await page.locator('#ntc').boundingBox(), box, 'in the same place');
+  assert.deepEqual(await page.locator('#list').boundingBox(), list, 'the list stands still'); assert.equal(await page.locator('#upd').isVisible(), false);
+  if (process.env.SHOT_NOTICE) await page.screenshot({ path: process.env.SHOT_NOTICE });
+  await page.evaluate(() => doneBack('x1')); await page.waitForSelector('#ntc:has-text("Made up x2")');   // one brought back is no longer counted
+  await page.evaluate(() => { NT.l[0].left = 0; NT.run = null; ntRun(); });
+  await page.waitForSelector('#ntc', { state: 'hidden' }); await page.waitForSelector('#upd:visible');
+  // the pointer on the update: a brief one waits until it leaves, so Restart does not change under it
+  await page.hover('#upd b'); await page.evaluate(() => notice({ key: 't', t: 'Later', d: 'x' })); assert.equal(await page.locator('#ntc').isHidden(), true);
+  await page.mouse.move(700, 300); await page.waitForSelector('#ntc:has-text("Later")'); await page.evaluate(() => ntDrop('t'));
+  // two updates are one row, until Show
+  await page.evaluate(() => { window.ccWas = A.claudeCode; A.claudeCode = { state: 'ready', latest: '9.9.9' }; renderUpd(); });
+  await page.waitForSelector('#slot:has-text("2 updates")'); assert.deepEqual(await page.locator('#list').boundingBox(), list);
+  await page.click('#slot [data-nopen]'); await page.waitForSelector('#upd:visible'); await page.waitForSelector('#ccupd:visible'); assert.deepEqual(await page.locator('#list').boundingBox(), list);
+  await page.evaluate(() => { A.claudeCode = window.ccWas; renderUpd(); });
   // no window around the page (a browser tab), so it updates and then asks for a restart by hand
   await page.click('#upd [data-u=go]');
-  await page.waitForSelector('#upd .ut:has-text("Updated")');
-  assert.match(await page.locator('#upd .ud').innerText(), /Restart Workwood to use it/);
+  await page.waitForSelector('#upd b:has-text("Updated")');
+  assert.match(await page.locator('#upd small').innerText(), /Restart Workwood to use it/);
   assert.equal(head(), tip);
   await page.click('#upd [data-u=later]');
   await page.waitForSelector('#upd', { state: 'hidden' });

@@ -167,7 +167,8 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
     // Close all shows the background; Undo puts them back as they stood; a draft being typed is kept
     await (await pane(d)).fill('#input', 'half a thought'); await page.evaluate(id => { WL.pins.add(id); renderWall(); }, a);
     await page.click('[data-wnone]'); await both([]); assert.deepEqual(await row(), before); assert.equal(await page.locator('[data-wnone]').count(), 0);
-    await page.click('#wlSay button'); await both([a, d, c]); assert.deepEqual(await page.evaluate(() => [...WL.pins]), [a]);
+    if (process.env.SHOT_WLN) await page.screenshot({ path: process.env.SHOT_WLN });
+    await page.click('#ntc button'); await both([a, d, c]); assert.deepEqual(await page.evaluate(() => [...WL.pins]), [a]);
     const fd = await pane(d); await fd.waitForFunction(() => document.getElementById('input').value === 'half a thought'); await fd.fill('#input', '');
     await page.click('[data-wnone]'); await both([]);
   } finally { await m.up(); await page.click('#newBtn', { timeout: 500 }).catch(() => {}); await toWall(); await offWall(); for (const id of ids) await svc.call(`sessions/${id}/delete`, {}); }
@@ -221,8 +222,8 @@ ui('window: the row has the open ones, a line, then what needs you, what finishe
     for (const id of [ask, late]) { await svc.call(`sessions/${id}/stop`, {}); await idle(id); }
     // what is planned opens over the Wall; one is written, taken back and opened there
     await page.click('#wlDock [data-wplans]'); await page.click('.wlplan [data-plnew]'); const w = await pane('new'); await w.waitForSelector('#send[data-k=soon]');
-    await w.fill('#input', 'Written on the Wall'); await w.press('#input', 'Enter'); await page.waitForSelector('#wlSay:has-text("Planned for soon")'); assert.equal(await page.evaluate(() => !!wallPane('new')), false);
-    assert.ok((await state()).plans.some(x => x.msg === 'Written on the Wall')); await page.click('#wlSay button'); const back = await pane('new'); await back.waitForFunction(() => $('input').value === 'Written on the Wall' && V.toPlan === 'soon');
+    await w.fill('#input', 'Written on the Wall'); await w.press('#input', 'Enter'); await page.waitForSelector('#ntc:has-text("Planned for soon")'); assert.equal(await page.evaluate(() => !!wallPane('new')), false);
+    assert.ok((await state()).plans.some(x => x.msg === 'Written on the Wall')); await page.click('#ntc button'); const back = await pane('new'); await back.waitForFunction(() => $('input').value === 'Written on the Wall' && V.toPlan === 'soon');
     assert.ok(!(await state()).plans.some(x => x.msg === 'Written on the Wall')); await back.fill('#input', ''); await page.evaluate(() => wallDrop('new'));
     await page.click('#wlDock [data-wplans]'); await page.click(`.wlplan [data-plopen="${p.id}"]`); const o = await pane(p.id); await o.waitForSelector('.plhd'); assert.equal(await o.inputValue('#input'), 'Later work');
     await o.click('.plhd [data-plrm]'); await page.waitForFunction(id => !wallPane(id), p.id);
@@ -453,7 +454,7 @@ ui('window: a warm cache shows as a small clock by the session and in the compos
   await svc.call('settings', { cacheMinutes: 0 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 0);
   await at(22, 'body');
-  await page.waitForFunction(r => !document.querySelector(r + ' .wb, ' + r + ' .cool') && document.querySelector('#cWarm').hidden, row);
+  await page.waitForFunction(r => !document.querySelector(r + ' .wb:not(.no), ' + r + ' .cool') && document.querySelector('#cWarm').hidden, row);
   await svc.call('settings', { cacheMinutes: 60 });
   await page.waitForFunction(() => A.prefs.cacheMinutes === 60);
 });

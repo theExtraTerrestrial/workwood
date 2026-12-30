@@ -12,12 +12,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   not. Below are the projects, each with all its open sessions, where one of the above is only a small mark. Projects,
   Planned and Working fold with a click and stay as you left them; with the projects folded, the session you have open
   still shows. Projects keep their place; drag a heading to move one, and a new project joins at the top. A session leaves the sidebar
-  when you mark it done (the Done button, the tick on its row, or Ctrl+D), or by
+  when you mark it done (the Done button, the tick on its row when you point at it, or Ctrl+D), or by
   itself after 7 days untouched (Settings, "Clear quiet sessions"). Work it left
   running (a dev server, a background task) keeps it in until you mark it done;
   marked done, it leaves and the servers go on (on the Servers page). When the
   servers it started, or that run in its folder, are used by no other session in
-  the inbox, a toast names them with Stop. Marking one done always offers Undo. New work in a done
+  the inbox, the notice names them with Stop. Marking one done always offers Undo; several in a row are one
+  notice ("3 sessions done") and one Undo. Notices share one place above the sidebar's foot, one at a time: a brief one
+  covers a waiting update for a few seconds, and an edge behind it tells that something is there. New work in a done
   session brings it back. Sessions started in a terminal appear only while
   they are running or waiting. Ctrl+K finds any session by its name or project; History, at the
   foot of the sidebar, lists the ones that are done, each with Reopen. The compact sidebar has a

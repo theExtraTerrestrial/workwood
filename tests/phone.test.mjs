@@ -611,7 +611,13 @@ test('on the phone: Home answers, a row swiped shows Pin and Done, Back goes one
     await until(async () => (await state()).prefs.pinned.includes(sb.sessions.alphaLive), 'the pin');
     await page.waitForFunction(id => A.prefs.pinned.includes(id), sb.sessions.alphaLive);   // drawn here too: the row goes to the top, and another comes where it was
     await half(); await page.click('.phund [data-phdone]'); await row.waitFor({ state: 'detached' });
-    await page.click('[data-dtundo]'); await row.waitFor();
+    // an update waits in the same place on the list, and Done covers it
+    await page.evaluate(() => { window.updWas = A.update; A.update = { state: 'ready', behind: 2, head: 'x' }; renderUpd(); });
+    await page.waitForSelector('#ntc.over:visible');
+    const spots = await page.evaluate(() => ['#ntc', '#slot .ncard'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); })); assert.equal(spots[0], spots[1]);
+    if (process.env.SHOT_PHN) await page.screenshot({ path: process.env.SHOT_PHN });
+    await page.evaluate(() => { A.update = window.updWas; renderUpd(); });
+    await page.click('#ntc [data-nb=undo]'); await row.waitFor();
     // the search looks through every session
     await page.fill('#phQ', 'no such thing'); await page.waitForSelector('#list .none'); await page.fill('#phQ', '');
     // Back: the sheet, then the session, then the screen it was opened from

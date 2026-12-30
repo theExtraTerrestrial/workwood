@@ -216,12 +216,12 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
     await page.click(row); await page.keyboard.press('Control+d');
     await page.waitForSelector(row, { state: 'detached' });
     await page.waitForTimeout(300);
-    assert.equal(await page.locator('#dtoast [data-dtstop]').count(), 0, 'another session uses it');
+    assert.equal(await page.locator('#ntc [data-nb=stop]').count(), 0, 'another session uses it');
     // the last one there marked done: the toast offers to stop what it leaves, and Stop does
     await page.click(row2); await page.keyboard.press('Control+d');
-    await page.waitForSelector('#dtoast:visible:has-text("Another look at the site is done. worker runs on, used by no other session.")');
-    await page.click('#dtoast [data-dtstop]:has-text("Stop it")');
-    await page.waitForSelector('#dtoast', { state: 'hidden' });
+    await page.waitForSelector('#ntc:visible small:has-text("worker"):has-text("still runs")');
+    await page.click('#ntc [data-nb=stop]');
+    await page.waitForSelector('#ntc:has-text("Server stopped") [data-nb=undo]'); assert.equal(await page.locator('#ntc [data-nb=stop]').count(), 0);
     await until(async () => !(await here())?.list.some(x => x.name === 'worker' && x.state !== 'exited'), 'the worker to stop', 30000);
   } finally {
     for (const p of pids) try { process.kill(-p); } catch {}

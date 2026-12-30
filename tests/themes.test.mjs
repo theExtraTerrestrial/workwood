@@ -301,7 +301,7 @@ ui('window: the games have a page, a card on Home while there is something new, 
     await page.waitForSelector('.h-games [data-gplay="sky"]'); await page.waitForSelector('.h-games [data-gplay="pond"]');
     // "Don't show again" leaves the button; Undo brings the card back
     await page.click('[data-gnever]'); await page.waitForSelector('.h-games', { state: 'detached' }); assert.equal(await page.locator('#hGames').isVisible(), true);
-    await page.click('#dtoast button'); await page.waitForSelector('.h-games');
+    await page.click('#ntc button'); await page.waitForSelector('.h-games');
     // the page, and what was done in a panel of its own
     await page.click('#hGames'); await page.waitForSelector('#gmpg .gmc >> nth=1'); await page.click('[data-gach="pond"]'); assert.equal(await page.locator('#gmd .ac li').count(), 6);
     await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => $('gmd').open), false); assert.equal(await page.locator('#gmpg').isVisible(), true);

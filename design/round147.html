@@ -1,0 +1,36 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 147 · One tick on hover</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"><style>
+:root{--side:#0b0e12;--page:#191e25;--menu:#2e3641;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--ok:#62cb99;--warm:#e08a52;--sh:0 2px 6px rgb(0 0 0/.3),0 18px 50px rgb(0 0 0/.5)}
+[data-theme=light]{--side:#d3dbe5;--page:#ebeff4;--menu:#fdfeff;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--ok:#10623d;--warm:#c2571b;--sh:0 2px 6px rgb(20 28 40/.08),0 16px 48px rgb(20 28 40/.2)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100vh;background:var(--side);color:var(--text);font:14px/1.45 Geist,"Segoe UI",system-ui,sans-serif}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:left}button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:56px;padding:56px 20px}section{width:296px}h2{margin:0 0 12px 10px;font-size:14px;font-weight:600}.old h2{color:var(--faint);font-weight:400}
+#theme{position:fixed;right:16px;top:14px;height:30px;padding:0 12px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim);font-size:13px}
+.list{min-height:300px;padding:8px 4px;border-radius:12px;background:var(--page)}.g{display:flex;align-items:center;gap:10px;height:32px;padding:0 6px;font-weight:600}.g i{width:18px;height:18px;border-radius:5px;background:#8a4632;color:#fff;font:600 10px/18px Geist,sans-serif;text-align:center}
+.s{position:relative;display:flex;align-items:center;gap:10px;height:32px;padding:0 6px;border-radius:8px;color:var(--dim);cursor:pointer}.s.hv{background:rgb(var(--ln)/.07)}
+.m{width:18px;display:grid;place-items:center;flex:none;color:var(--faint)}.m i{width:9px;height:9px;border-radius:50%;background:var(--ok)}.s b{flex:1;min-width:0;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.term{color:var(--faint);display:grid}
+time{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}.w{width:4px;height:14px;border-radius:2px;background:var(--warm);margin-left:-1px;flex:none}
+.act{position:absolute;display:none}.hv .act{display:flex}.act button{display:grid;place-items:center;color:var(--dim);border-radius:8px}.act button:hover{background:rgb(var(--ln)/.12);color:var(--text)}
+/* today: both, over the time */
+.old .act{right:4px;top:2px;background:var(--page)}.old .act button{width:28px;height:28px}.old .hv :is(time,.w){visibility:hidden}
+/* suggested: the tick takes the bar's place; the time stays where it was */
+.new .s{gap:8px;padding-right:4px}.new .w{margin:0 6px 0 5px}.new .hv .w{visibility:hidden}/* no box of its own: the tick turns green and a little bolder, and all of the row's end is the button */
+.new .act{right:0;top:0}.new .act button,.new .act button:hover{width:27px;height:32px;padding-right:1px;background:none}.new .act svg{transition:stroke-width .12s,color .12s}.new .act button:hover svg{color:var(--ok);stroke-width:2.75}.new .term{margin-right:-1px}
+.menu{position:fixed;width:200px;padding:6px;border-radius:12px;background:var(--menu);box-shadow:var(--sh),0 0 0 1px rgb(var(--ln)/.14);font-size:13px}.menu button{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border-radius:8px}.menu button:hover{background:rgb(var(--ln)/.08)}.menu svg{color:var(--dim)}
+</style>
+<button id="theme">Light</button><main><section class="old"><h2>Today</h2><div class="list"></div></section><section class="new"><h2>Suggested</h2><div class="list"></div></section></main><div class="menu" id="menu" hidden></div>
+<script>
+const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`,PIN=I('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'),OK=I('<path d="M20 6 9 17l-5-5"/>'),TERM=I('<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2"/>'),PEN=I('<path d="M4 20h4L19 9l-4-4L4 16z"/>');
+const ALL=[{t:'Refactor the parser',at:'now',run:1,term:1},{t:'Fix the login page',at:'4m'},{t:'Faster search',at:'5m'},{t:'Checkout on the phone',at:'12m'},{t:'New price table for the shop',at:'25m'},{t:'Plan the launch',at:'1h',cold:1}];
+let S=[...ALL.map(x=>({...x}))],hv=0;const $=i=>document.getElementById(i),L=[...document.querySelectorAll('.list')];
+function draw(){S.sort((a,b)=>!!b.pin-!!a.pin||ALL.findIndex(x=>x.t===a.t)-ALL.findIndex(x=>x.t===b.t));
+  L.forEach((l,k)=>l.innerHTML='<div class="g"><i>S</i>shop</div>'+S.map((s,i)=>`<div class="s" data-i="${i}"><span class="m">${s.run?'<i></i>':s.pin?PIN:''}</span><b>${s.t}</b>${s.term?`<span class="term">${TERM}</span>`:''}<time>${s.at}</time><span class="w" ${s.cold?'style="background:none"':''}></span><span class="act">${k?'':`<button data-a="pin" aria-label="Pin" title="Pin">${PIN}</button>`}<button data-a="done" aria-label="Mark done" title="Mark done">${OK}</button></span></div>`).join(''));mark()}
+const mark=()=>document.querySelectorAll('.s').forEach(r=>r.classList.toggle('hv',+r.dataset.i===hv));
+// Pointing at a row points at the same one in the other list, to compare.
+document.onmousemove=e=>{const r=e.target.closest('.s');if(r&&+r.dataset.i!==hv){hv=+r.dataset.i;mark()}};
+const act=(a,i)=>{if(a==='pin')S[i].pin=!S[i].pin;if(a==='done'){S.splice(i,1);if(!S.length)S=ALL.map(x=>({...x}))}draw()};
+document.onclick=e=>{const b=e.target.closest('[data-a]');$('menu').hidden=true;if(b)act(b.dataset.a,+(b.closest('.s')||$('menu')).dataset.i)};
+document.oncontextmenu=e=>{const r=e.target.closest('.s');if(!r)return;e.preventDefault();const m=$('menu'),i=+r.dataset.i;m.dataset.i=i;m.innerHTML=`<button data-a="pin">${PIN}${S[i].pin?'Unpin':'Pin'}</button><button>${PEN}Rename</button><button data-a="done">${OK}Mark done</button>`;m.hidden=false;m.style.left=Math.min(e.clientX,innerWidth-210)+'px';m.style.top=Math.min(e.clientY,innerHeight-120)+'px'};
+$('theme').onclick=()=>{const r=document.documentElement,l=r.dataset.theme==='dark';r.dataset.theme=l?'light':'dark';$('theme').textContent=l?'Dark':'Light'};draw();
+</script></html>

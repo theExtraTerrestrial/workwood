@@ -107,6 +107,11 @@ const keep = () => src.writeKept({ colors: Object.fromEntries(colors), done: Obj
 const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.has(c)) return true; return false; };
 /** The sessions of a thread, oldest first, ending with `id`. */
 function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevOf.get(id); p && !seen.has(p); p = prevOf.get(p)) { seen.add(p); out.unshift(p); } return out; }
+/** The newest session of the thread `id` is in: the one the lists show. */
+function newestOf(id) { const seen = new Set([id]); for (let on = true; on;) { on = false; for (const [c, p] of prevOf) if (p === id && !deleted.has(c) && !seen.has(c)) { seen.add(c); id = c; on = true; break; } } return id; }
+// The session one was planned by. A thread keeps it when it goes on in a new session, on either side: the plan names
+// the sessions as they were then.
+function originFor(id) { for (const x of chainOf(id).reverse()) { const o = plans.originOf(x); if (o) return { ...o, of: o.of && newestOf(o.of) }; } return null; }
 // The pull requests the sessions before this one in its thread named, oldest first: a session started from a handoff
 // goes on with them, mostly by number. Those sessions are finished, so each is read once (again only if it grew).
 const prsOfFile = new Map();   // file -> { size, repo, prs, pic: the newest thing it made for you to look at }
@@ -352,8 +357,8 @@ function decorate(s) {
   if (handing.has(s.id)) { status = 'work'; line = 'Writing the handoff'; }
   return { id: s.id, title: titleLater.get(s.id) || s.title, color: colors.get(s.id) || '', project: s.project, cwd: s.cwd, branch: s.branch, mts: s.mts, reply: s.reply || null,
     root: s.root || s.cwd, top: s.top || s.cwd, ...(rows.get(s.id)?.v || {}), profile: run?.profile || s.profile, status, line, outside, term, locked: (outside || term) && !!live && live.status !== 'idle',
-    unread: status === 'idle' && unread.has(s.id), ...(plans.originOf(s.id) || {}), done: isDone(s, status), ...workOf(s.id),
-    auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length } : {}),
+    unread: status === 'idle' && unread.has(s.id), ...(originFor(s.id) || {}), done: isDone(s, status), ...workOf(s.id),
+    auto: autos.has(s.id) ? { to: autos.get(s.id).to, at: autos.get(s.id).at, wait: AUTO_WAIT } : null, ...(prevOf.has(s.id) ? { thread: chainOf(s.id).length, first: chainOf(s.id)[0] } : {}),
     ...(mine && run.status === 'waiting' && run.pending ? { ask: askOf(run.pending) } : {}) };
 }
 // What a sidebar row says besides its name: the agent's last words in a line, and the worktree it moved into, if it did.
@@ -484,7 +489,7 @@ function numberWaits(list) {
 const snapshot = (list = state.sessions.map(decorate)) => ({
   up: standing(list),
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, of: p.of && newestOf(p.of), name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
 function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } pumpSoon(); owedNews(); }
@@ -1437,8 +1442,9 @@ async function api(req, res, url, who = null) {
         await closeTerm(s.id);
       } else if (live) return send(res, 409, { error: 'This session is open in a terminal. Close it there before deleting it.' });
       await src.deleteSession(s.file, s.id);
+      const next = newestOf(s.id), heir = next !== s.id ? next : prevOf.get(s.id) || null;   // what it planned is its thread's
       for (const [c, p] of prevOf) if (p === s.id) { if (prevOf.has(s.id)) prevOf.set(c, prevOf.get(s.id)); else prevOf.delete(c); }   // the thread closes over the gap
-      prevOf.delete(s.id); rw.forget(s.id); br.forget(s.id); plans.sessionGone(s.id);
+      prevOf.delete(s.id); rw.forget(s.id); br.forget(s.id); plans.sessionGone(s.id, heir);
       deleted.add(s.id); runs.delete(s.id); dropAuto(s.id); workPaths.delete(s.id); dirsBySession.delete(s.id);
       done.delete(s.id); own?.delete(s.id); unread.delete(s.id); colors.delete(s.id); await keep();
       state.sessions = state.sessions.filter(x => x.id !== s.id); givenProjects.delete(s.cwd);

@@ -167,7 +167,7 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
     await page.waitForSelector('#srvm:visible:has-text("You started it in a terminal")');
     await page.keyboard.press('Escape'); assert.equal(await page.locator('#srvm').isHidden(), true);
     await page.click(`${yours} [data-srvstop]`); await page.click('#srvm [data-srvyes]');
-    await page.waitForSelector(yours, { state: 'detached', timeout: 30000 });
+    await page.waitForSelector(`${card} .sv-row:has-text(":${theirs}")`, { state: 'detached', timeout: 30000 });   // gone, not only stopping
     await page.waitForSelector('#svP', { state: 'hidden' });   // its drawer goes with it
     // Stop all, then Serve from the page; Esc leaves the drawer, then the page; a session's name opens it
     await page.click(`${card} [data-srvstopall]`);
@@ -195,11 +195,31 @@ ui('window: servers: one press on Serve starts them, the list and the drawer fol
     await page.click('#smenu [data-do="serve"]');
     await page.waitForSelector(`${pop('worker')} [data-srvgo]`);
     await page.mouse.click(5, 5);
-    assert.equal(await page.locator('.sv-card').count(), 0);
-    await send('SERVE serve worker'); await idle(id);
-    await page.waitForSelector('.sv-card:visible header:has-text("Serving")', { timeout: 30000 });
-    await page.waitForSelector('.sv-card .sv-row:has-text("worker") .sv-st.run');
-    assert.equal(await page.evaluate(() => { const c = document.querySelector('.sv-card'), a = [...document.querySelectorAll('#thread .ai')].pop(); return !!(c.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }), true, 'above the answer');
+    const line = '.sv-line:visible', under = () => page.evaluate(() => { const c = document.querySelector('.sv-line'); let e = c?.nextElementSibling; while (e && !e.matches('.ai')) e = e.nextElementSibling; return e?.textContent || ''; });
+    assert.equal(await page.locator('.sv-line').count(), 0);
+    await send('SERVE serve worker');
+    await until(async () => (await here())?.list.find(x => x.name === 'worker' && x.state !== 'exited'), 'the worker', 30000);
+    assert.deepEqual(await page.evaluate(() => [!!document.querySelector('#elapsed'), !!document.querySelector('.sv-line')]), [true, false], 'none while it works');
+    await idle(id);
+    await page.waitForSelector(`${line} .sl-top:has-text("Serving"):has-text("worker")`, { timeout: 30000 });
+    assert.match(await under(), /Served \(0\): worker: running/, 'above the answer');
+    assert.ok((await page.locator(line).boundingBox()).height <= 44, 'one line');
+    // a turn that only restarts it has no news: the line stays
+    await send('SERVE serve --restart worker'); await sleep(300); await idle(id);
+    await page.waitForFunction(() => [...document.querySelectorAll('#thread .ai')].filter(x => /Served \(0\)/.test(x.textContent)).length === 2);
+    assert.equal(await page.evaluate(() => { const l = document.querySelector('.sv-line'), a = [...document.querySelectorAll('#thread .ai')].filter(x => /Served \(0\)/.test(x.textContent)); return !!(l.compareDocumentPosition(a[0]) & Node.DOCUMENT_POSITION_FOLLOWING); }), true, 'still at the first turn');
+    // one that leaves a server stopped has: the line moves there, says so, and its rows say why
+    await send('SERVE serve broken'); await sleep(300); await idle(id);
+    await page.waitForSelector(`${line} .sl-top .bad:has-text("broken stopped")`, { timeout: 30000 });
+    await until(async () => /Served \(1\): broken: exited/.test(await under()), 'the line at the turn with the error');
+    assert.equal(await page.locator(`${line} .sl-top [data-srvgo]:has-text("Start again")`).count(), 1);
+    await page.click(`${line} [data-svline]`, { position: { x: 20, y: 20 } });
+    await page.waitForSelector(`${line} .sl-r:has-text("broken") .bad:has-text("no such table")`);
+    await page.waitForSelector(`${line} .sl-r:has-text("worker"):has-text("Running")`);
+    await page.click(`${line} .sl-r:has-text("worker") [data-srvd]`); await page.waitForSelector('#svS:visible h2:has-text("worker")');
+    await page.click('#svS [data-srvx]'); await page.waitForSelector('#svS', { state: 'hidden' });
+    await page.click(`${line} [data-svline]`, { position: { x: 20, y: 20 } });
+    await page.waitForSelector('.sl-rows', { state: 'detached' });
     await until(async () => (await here())?.list.find(x => x.name === 'worker' && x.state !== 'exited'), 'the worker', 30000);
 
     // marked done while another session in the inbox works in the same folder: the worker is still used, no offer

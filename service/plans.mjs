@@ -75,10 +75,10 @@ export function makePlans(kept, save, changed = () => {}) {
     /** Whether an agent had this session started: it may not start or write to others. */
     byAgent: sid => list.some(p => p.sid === sid && p.by === 'agent'),
     started(id, sid) { const p = get(id); if (p) { p.sid = sid; p.startedAt = at(); if (!p.q) delete p.by; for (const k of ['q', 'set', 'files', 'err', 'no']) delete p[k]; put(); } },
-    /** A session is gone: its plan goes with it, and the plans it made stand on their own (they keep its name). */
-    sessionGone(sid) {
+    /** A session is gone: its plan goes with it, and the plans it made are its thread's (`heir`), or stand on their own (they keep its name). */
+    sessionGone(sid, heir = null) {
       const was = list.length; let hit = false;
-      list = list.filter(p => p.sid !== sid); for (const p of list) if (p.of === sid) { p.of = null; hit = true; }
+      list = list.filter(p => p.sid !== sid); for (const p of list) if (p.of === sid) { p.of = heir; hit = true; }
       if (hit || list.length !== was) put();
     },
     /** The session a session was planned by: { of, from }, or null. */

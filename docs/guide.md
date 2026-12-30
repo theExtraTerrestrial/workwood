@@ -45,7 +45,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   yourself, on the Planned page. Opened, a plan has its first message in the message box: what you change there is kept,
   and Start sends it. Each is for Soon or Later, and an agent can sort them when you ask (what matters, what has to
   finish first). A plan can ask for a git worktree of its own, made when it starts. The session it becomes says at its
-  top which session it came from, and stands under that one in the same project. Agents plan with Workwood's
+  top which session it came from, and stands under that one in the same project, as does what still waits to start. Point
+  at the session on top and press the arrow at its left to fold them to one line, such as "2 working · 1 up next". Agents plan with Workwood's
   `plan_sessions`, `planned_sessions` and `change_plan` tools; none of them starts one. With `remove_planned` an agent
   removes a plan it made itself, in that session or an earlier one of its thread, when you do not want it or it is no
   longer needed, and tells you so. Any other plan, one you wrote or changed too, it removes only when you say yes to it. So
@@ -336,7 +337,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   - The agent in such a project is told to use `workwood serve` instead of
     starting servers itself: `workwood serve [name…]` starts them and waits
     until they are up, printing their addresses; `--status`, `--logs <name>
-    [lines]`, `--restart [name…]` and `--stop [name…]` do the rest. Servers
+    [lines]`, `--restart [name…]` and `--stop [name…]` do the rest. Above the
+    answer of the turn that started them, a line has the folder's servers as
+    they are now; click it for a row each. Servers
     Workwood started keep running after the session; quitting Workwood asks
     first, then stops them.
 - Terminal view: the chat / terminal switch (in ⋮, or pinned to the header) shows the session's

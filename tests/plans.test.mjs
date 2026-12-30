@@ -20,6 +20,7 @@ test('plans: the list, what waits for what, and what goes when a session goes', 
   assert.deepEqual(P.originOf('s2'), { of: 's1', from: 'Parent' }); assert.equal(P.originOf('s1'), null);
   assert.equal(P.change(a.id, { title: 'no' }), null); assert.equal(P.remove(a.id), false);   // started: it is a session now
   P.sessionGone('s1'); assert.deepEqual(P.originOf('s2'), { of: null, from: 'Parent' });
+  P.change(b.id, {}); const [c] = P.add([{ msg: 'three', cwd: '/x', project: 'x', of: 's5' }]); P.sessionGone('s5', 's6'); assert.equal(P.get(c.id).of, 's6'); P.remove(c.id);   // its thread goes on
   P.sessionGone('s2'); assert.deepEqual(P.all().map(p => p.id), [b.id]);
   assert.throws(() => P.add(Array.from({ length: 200 }, () => ({ msg: 'x', cwd: '/x', project: 'x' }))), /already 1 planned/);
   assert.deepEqual(['gift wrap', '../../etc', '-rf', 'a..b', ' '].map(treeName), ['gift-wrap', 'etc', 'rf', 'a.b', null]);
@@ -133,6 +134,27 @@ ui('window: what an answer planned stands under it, starts from there, and the s
   await page.click('.plb button.plr:has-text("Launch banner")'); await page.waitForSelector(`.orig [data-gose="${from}"]`);
   await page.waitForTimeout(1300); assert.match(await page.locator('.orig').innerText(), /From PLANS under the answer/);   // no clock writes over it
   await page.click('.orig [data-gose]'); await page.waitForFunction(id => V.sel === id, from); await clear();
+});
+
+ui('window: a session stands under the one that planned it, also when either went on in a new session', async () => {
+  const from = await newSession('PLANS for a family'), ids = (await idle(from)).items.find(i => i.kind === 'plans').ids;
+  const gift = (await Promise.all(ids.map(planned))).find(p => p.project === 'alpha');
+  await svc.call('plans/' + gift.id, { tree: '' });   // alpha is no git repository
+  // what waits is in the family too; it folds to a line that counts it, and opens from there
+  const fam = `#list .fam:has(.sess[data-id="${from}"])`, row = `${fam} .kid[data-plan="${gift.id}"]`;
+  await page.waitForSelector(`${row}:has-text("Planned")`);
+  await page.hover(`${fam} .par`); await page.click(`${fam} .famf`);
+  await page.waitForSelector(`${fam} .fams:has-text("1 planned")`); assert.equal(await page.locator(row).count(), 0);
+  await page.click(`${fam} .fams`); await page.waitForSelector(row);
+  const r = await svc.call(`plans/${gift.id}/start`, {}); assert.equal(r.status, 200, JSON.stringify(r.body)); const kid = r.body.sessionId; await idle(kid);
+  const goOn = async id => { assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low', text: 'go on' })).status, 200);
+    return (await until(async () => { const l = (await state()).sessions.find(s => s.thread && s.id !== id && !s.done && was.every(x => x !== s.id)); return l; }, 'the next session', 60000)).id; };
+  const was = (await state()).sessions.map(s => s.id);
+  const under = (up, id) => page.waitForFunction(([up, id]) => { const l = [...document.querySelectorAll('#list .sess[data-id]')], k = l.find(e => e.dataset.id === id && e.classList.contains('kid')); return !!k && k.previousElementSibling?.dataset.id === up; }, [up, id], { timeout: 30000 });
+  await under(from, kid);
+  const next = await goOn(from); was.push(next); await idle(next); await under(next, kid);
+  const kid2 = await goOn(kid); await idle(kid2); await under(next, kid2);
+  assert.equal((await planned(ids.find(x => x !== gift.id))).of, next, 'what still waits is the thread\'s too'); await clear();
 });
 
 ui('window: the Planned page lists every project\'s plans by soon and later; one is removed from its own page', async () => {

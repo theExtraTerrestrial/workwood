@@ -132,7 +132,7 @@ const A={profiles:[],sessions:[],projects:[],next:null,ready:false,fresh:false,p
 const V={sel:null,isNew:false,items:[],run:null,context:null,loading:false,     // what the window shows
   project:null,profile:null,mk:false,find:'',
   used:{model:'',effort:'',mode:''},pick:{},def:{model:'',effort:'',mode:''},   // what the open session last ran on; what you chose instead, per session ('new' for one not started)
-  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),fold:JSON.parse(localStorage.getItem('ww.fold')||'{}'),plan:null,finSel:null,more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),chAuto:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
+  shut:JSON.parse(localStorage.getItem('ww.shut')||'{}'),fold:JSON.parse(localStorage.getItem('ww.fold')||'{}'),fam:new Set(JSON.parse(localStorage.getItem('ww.fam')||'[]')),plan:null,finSel:null,more:JSON.parse(localStorage.getItem('ww.more')||'{}'),hd:new Map(),tkText:new Map(),openTools:new Set(),chAuto:new Set(),codeOpen:new Set(),codeShut:new Set(),outOpen:new Set(),outFull:new Map(),cmdAll:new Set(),subAll:new Set(),repAll:new Set(),trayOpen:false,page:null,seenEv:{},task:null,
   q:{id:null,step:0,picks:{},typed:{},show:{},auto:null},dismissed:null,busy:false,
   work:[],pv:null,full:false,
   pend:null,                                                                       // a message you just sent, shown at once until the service reports it back
@@ -571,19 +571,31 @@ function sessRow(s,o={}){
     :s.status==='work'?`<span>${esc(s.line||'Working')}</span>`:s.unread&&!s.busy?`<span>${esc(s.say||'Finished')}</span>`:n?`<span>${n} still running</span>`:'';
   if(q&&!dft)say='';
   const acts=`<span class="sact"><span data-done class="${s.done?'':'ok'}" data-tip="${s.done?'Reopen':'Mark done'}"${s.done?'':' data-tip-k="Ctrl D"'}>${svg(s.done?'refresh':'check')}</span></span>`;
-  return `<button class="sess ${s.status} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''} ${q?'quiet':''} ${o.kid?'kid'+(o.last?' last':''):''}" data-id="${s.id}"><span class="sm">${need||o.inbox?tile(s.project)+'</span>':q&&s.status==='wait'?calm('wait',s.id):markOf(s)||(pin?svg('pin'):'')}</span><span class="txt">`
+  return `<button class="sess ${s.status} ${o.fam?'par':''} ${need?'need':''} ${say?'two':''} ${n?'left':''} ${sel?'sel':''} ${s.unread?'unread':''} ${s.done?'isdone':''} ${s.id===V.menuFor?'mopen':''} ${q?'quiet':''} ${o.kid?'kid'+(o.last?' last':''):''}" data-id="${s.id}"><span class="sm">${need||o.inbox?tile(s.project)+'</span>':q&&s.status==='wait'?calm('wait',s.id):markOf(s)||(pin?svg('pin'):'')}</span>${o.fam?`<span class="famf" data-fam="${esc(famKey(s))}" data-tip="${o.shut?'Show':'Fold'} its sessions">${svg(o.shut?'chev-r':'chev-d')}</span>`:''}<span class="txt">`
     +`<span class="l1"><b>${esc(s.title)}</b>${cmOf(s)}${s.thread?`<span class="thr" data-tip="${s.thread} sessions, one thread">${s.thread<=4?'<i></i>'.repeat(s.thread):s.thread}</span>`:''}${here?`<em class="xb" data-tip="In a terminal">${svg('term')}</em>`:''}${!say&&w?`<i class="lw">${svg(w[0])}</i>`:''}${s.from&&!o.kid?`<i class="lw" data-tip="From ${esc(s.from)}">${svg('from')}</i>`:''}${whenOf(s)}</span>`
     +(say?`<span class="l2">${say}${w?`<span class="br">${svg(w[0])}<i>${esc(w[1])}</i></span>`:''}</span>`:'')+`</span>${acts}</button>`;
 }
+// A session and those it planned are a family (design/round149.html). What still waits to start is in it too, and it folds
+// to one line that counts them; the one you have open stays.
+const famKey=s=>s.first||s.id;   // a thread keeps its fold when it goes on in a new session
+function famRows(s,kids,plans){
+  if(!kids.length&&!plans.length)return sessRow(s);
+  const shut=V.fam.has(famKey(s)),on=x=>!V.isNew&&x.id===V.sel||x.id===V.renaming,rest=shut?kids.filter(x=>!on(x)):[],show=shut?kids.filter(on):kids,tail=shut?rest.length+plans.length:plans.length;
+  const n={need:0,work:0,done:0,idle:0};for(const x of rest)n[x.status==='wait'?'need':worksOn(x)?'work':x.unread?'done':'idle']++;
+  const q=plans.filter(p=>p.q).length,part=(k,ic,t)=>k?`<span>${ic}${k} ${t}</span>`:'';
+  return `<div class="fam">${sessRow(s,{fam:true,shut})}${show.map((x,i)=>sessRow(x,{kid:true,last:!tail&&i===show.length-1})).join('')}`
+    +(!tail?'':shut?`<button class="sess kid last fams" data-fam="${esc(famKey(s))}" aria-expanded="false">${part(n.need,calm('wait'),n.need>1?'need you':'needs you')}${part(n.work,calm('work'),'working')}${part(n.done,calm('done'),'finished')}${part(n.idle,'','resting')}${part(q,svg('planned'),'up next')}${part(plans.length-q,q?'':svg('planned'),'planned')}</button>`
+      :plans.map((p,i)=>planRow(p,{kid:true,last:i===plans.length-1})).join(''))+'</div>'}
 // Of a project's quiet sessions the three newest show; what works, is unread, pinned or open always does.
 const RESTING=3;
 function groupRows(k,l){
   l=[...l].sort((a,b)=>pinned(b)-pinned(a));
-  const vis=l.filter((s,i)=>i<RESTING||s.status!=='idle'||s.unread||leftOver(s)||pinned(s)||DRAFTS.has(s.id)||s.id===V.renaming||(!V.isNew&&s.id===V.sel)),m=l.length-vis.length;
-  // a session started from another one of these stands under it
+  let vis=l.filter((s,i)=>i<RESTING||s.status!=='idle'||s.unread||leftOver(s)||pinned(s)||DRAFTS.has(s.id)||s.id===V.renaming||(!V.isNew&&s.id===V.sel));
+  const need=new Set(vis);for(const s of need){const up=s.of&&l.find(x=>x.id===s.of);if(up)need.add(up)}vis=l.filter(s=>need.has(s));const m=l.length-vis.length;
+  // a session started from another one of these stands under it, and brings it along when it would rest
   const L=V.more[k]?l:vis,kidOf=s=>{let p=s;for(let i=0;i<9&&p?.of;i++){const up=L.find(x=>x.id===p.of);if(!up)break;p=up}return p!==s?p.id:null};
   const top=L.filter(s=>!kidOf(s)).map(s=>[s,L.filter(x=>x!==s&&kidOf(x)===s.id)]);
-  return (PHONE?L.map(s=>sessRow(s)):top.map(([s,kids])=>sessRow(s)+kids.map((x,i)=>sessRow(x,{kid:true,last:i===kids.length-1})).join(''))).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
+  return (PHONE?L.map(s=>sessRow(s)):top.map(([s,kids])=>famRows(s,kids,plansNow().filter(p=>p.of&&(p.of===s.id||kids.some(x=>x.id===p.of))&&(p.cwd===k||p.project===s.project))))).join('')+(m?`<button class="smore" data-smore="${esc(k)}">${V.more[k]?'Show fewer':m+' more'}</button>`:'');
 }
 // Its title is beside its rows, not around them, so it stays on top of the list while they and the projects scroll away under it.
 function needsYouPart(need){
@@ -623,7 +635,7 @@ const fins=()=>A.sessions.filter(s=>s.status==='idle'&&!s.busy&&!s.done&&(s.unre
 const secHead=(k,t,ic,n,open)=>`<button class="grp sec" data-sec="${k}" aria-expanded="${!!open}"><span class="sm">${ic}</span><b>${t}</b><small>${n}</small><span class="chv">${svg('chev-r')}</span></button>`;
 // Planned: its name opens the page, its arrow the list under it.
 const planSec=(n,open)=>`<div class="grp sec two ${V.page==='plans'?'on':''}"><button class="secn" data-plans><span class="sm">${svg('planned')}</span><b>Planned</b><small>${n}</small></button><button class="chv" data-sec="plan" aria-expanded="${!!open}" aria-label="${open?'Fold':'List'} what is planned">${svg('chev-r')}</button></div>`;
-const planRow=p=>`<button class="sess idle ${V.plan===p.id&&V.isNew&&!V.page?'sel':''}" data-plan="${p.id}"><span class="sm">${tile(p.project)}</span></span><span class="txt"><span class="l1"><b>${esc(p.name)}</b>${p.from?`<i class="lw" data-tip="From ${esc(p.from)}">${svg('from')}</i>`:''}<time>${p.q?'Up next':ago(p.at)}</time></span></span></button>`;
+const planRow=(p,o={})=>`<button class="sess idle ${o.kid?'quiet kid'+(o.last?' last':''):''} ${V.plan===p.id&&V.isNew&&!V.page?'sel':''}" data-plan="${p.id}"><span class="sm">${o.kid?svg('planned'):tile(p.project)+'</span>'}</span><span class="txt"><span class="l1"><b>${esc(p.name)}</b>${p.from&&!o.kid?`<i class="lw" data-tip="From ${esc(p.from)}">${svg('from')}</i>`:''}<time>${p.q?'Up next':o.kid?'Planned':ago(p.at)}</time></span></span></button>`;
 const PLANROWS=4;
 function planPart(fly){const l=plansNow();return l.slice(0,PLANROWS).map(planRow).join('')+(fly||l.length>PLANROWS?`<button class="smore" data-plans>${l.length>PLANROWS?`All ${l.length}`:'Open the Planned page'}</button>`:'')}
 function inboxPart(){
@@ -656,6 +668,7 @@ const listClick=e=>{
   if(e.target.closest('[data-needtop]'))return $('list').scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   const sc=e.target.closest('[data-sec]'),pl=e.target.closest('[data-plan]');
   if(sc)return foldSec(sc.dataset.sec);if(pl){flyOff();return openPlan(pl.dataset.plan)}if(e.target.closest('[data-plans]')){flyOff();return plansOpen()}
+  const fm=e.target.closest('[data-fam]');if(fm){e.stopPropagation();hideTip();const k=fm.dataset.fam;V.fam.has(k)?V.fam.delete(k):V.fam.add(k);localStorage.setItem('ww.fam',JSON.stringify([...V.fam]));return renderList()}
   const g=e.target.closest('[data-grp]'),b=e.target.closest('[data-id]');
   if(e.target.closest('[data-gnew]')){e.stopPropagation();hideTip();const k=g?g.dataset.grp:V.fly;flyOff();startSession(k)}
   else if(e.target.closest('[data-smore]')){const k=e.target.closest('[data-smore]').dataset.smore;if(V.more[k])delete V.more[k];else V.more[k]=1;localStorage.setItem('ww.more',JSON.stringify(V.more));renderList()}
@@ -1325,14 +1338,14 @@ function renderThread(){linkLook();WK.clear();
   // the steps of the turn in progress are open while it runs, unless you closed them; they close when it ends.
   // The turn starts at your last message: an earlier turn that was stopped leaves no end mark, and must not open again.
   const going=busy(),since=going?V.items.findLastIndex(x=>x.kind==='done'||x.kind==='note'||x.kind==='user'):Infinity;
-  const skip=firstAuto(V.items,V.thread?.handoff),sv=servedIn();let day=null;
+  const skip=firstAuto(V.items,V.thread?.handoff),sv=servedIn(since);let day=null;
   const blocks=blocksOf(V.items,{since,latest,skip});V.held=blocks.hold?.n??null;   // said on the line, with no block of its own yet
   for(const {it,h,g} of blocks){
     // a line where the day changes, at your message; above the first one only when it was not today
     if(h&&it.kind==='user'&&it.ts){const d=dayOf(it.ts);if(d&&d!==day&&(day||d!=='Today'))parts.push(['day'+it.n,`<div class="dayline">${esc(d)}</div>`]);day=d||day}
     if(h&&(it.n===J.at||g?.items.has(J.at)))parts.push(['newline','<div class="newline">New</div>']);
     if(h)parts.push(['i'+(g?g.n:it.n),h]);
-    if(sv!=null&&g?.items.has(sv))parts.push(['srvd','<section class="sv-card" data-keep hidden></section>']);
+    if(sv!=null&&g?.items.has(sv))parts.push(['srvd','<section class="sv-line" data-keep hidden></section>']);
   }
   if(V.cont&&!V.handing)parts.push(['cont',`<div class="tstub"><span>Handed off · <b>continues in Session ${V.cont.n}</b></span><span class="gap"></span><button data-tgo="${esc(V.cont.id)}">Open</button></div>`]);
   if(V.handing)parts.push(['handing',`<div class="wtg" role="status">${dots('work','',18)}<span>Writing the recap for a new session<small>${V.nextMsg?'What you wrote goes with it.':'You can already write what comes next.'} ${esc(hLabel(V.handing))}</small></span></div>`]);
@@ -1344,7 +1357,7 @@ function renderThread(){linkLook();WK.clear();
   {const n=nextOne();if(n)parts.push(['next',`<div class="nxt"><span>${V.run?.status==='working'?'Answered. It works on.':'Finished.'}</span><button class="hbt" data-nextup="${n.id}"><span>Next: ${esc(n.title)}</span>${svg('chev-r')}</button></div>`])}
   if(!V.items.length&&!V.run&&!pd&&!V.thread)parts.splice(0,parts.length,['empty','<div class="empty">Nothing in this session yet.</div>']);
   if(V.rw){const k=parts.findIndex(([key])=>key==='i'+V.rw.n),r=rwInfo(V.rw.n);if(k>=0&&r)parts.splice(k,0,['rwcut',`<div class="rwcut"><b>${plural(r.turns,'turn')}</b>${r.gain?' · −'+kTok(r.gain):''}</div>`])}
-  patch(t,parts);srvCardPaint();drawLanes();fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
+  patch(t,parts);srvLinePaint();drawLanes();fillBgLeft();markGone();tick();fitThumbs();markCards();cfSoon();renderRail();if(V.side==='outline')renderOutline();raPaint();
 }
 // After you answered, or when it has finished: the next one that waits for you, a click away. Nothing opens by itself.
 function nextOne(){
@@ -4225,12 +4238,40 @@ function srvPopPaint(){
   m.style.left=Math.max(8,Math.min(at===$('bMore')?r.left:r.right-m.offsetWidth,innerWidth-m.offsetWidth-8))+'px';m.style.top=(up?Math.max(8,r.top-m.offsetHeight-6):r.bottom+6)+'px';
 }
 $('bServe').onclick=()=>{if($('bServe').dataset.do==='serve')return srvServe(V.place.top);$('srvpop').hidden?srvPopOpen():(closePops(),renderServe())};
-// Where the agent served (`workwood serve`): the folder's servers as they are now, above its answer. The last time only.
-const SERVED=/(^|[;&|\n]\s*)workwood\s+serve(?!\s+(--status|--logs|--stop))\b/;
-const servedIn=()=>{for(let i=V.items.length-1;i>=0;i--){const it=V.items[i];if(it.kind==='tools'&&it.tools.some(x=>x.cmd&&SERVED.test(x.cmd)&&x.state!=='bad'))return it.n}return null};
-function srvCardPaint(){const el=$('thread').querySelector('.sv-card');if(!el)return;const top=V.place?.top,h=top&&A.servers?.[top],l=h?srvItems(top):[];
+/* Where the agent served (`workwood serve`): one line above that turn's answer, with the folder's servers as they are now
+   (design/round148.html). There is one in a conversation, at the last turn that had news: servers it started, on which
+   ports, or one it left stopped. A turn that only restarts them ends as it began and leaves the line where it was, and
+   the turn in progress (from `since`) has none. Returns the last steps of that turn. */
+const SERVED=/(^|[;&|\n]\s*)workwood\s+serve(?!\s+(--status|--logs|--stop))\b/,UNSERVED=/(^|[;&|\n]\s*)workwood\s+serve\s+--stop\b/;
+function servedIn(since=Infinity){
+  let at=null,steps=null,was='',served=false,bad=false;const now=new Map();   // name -> what `workwood serve` last said of it
+  const end=()=>{const is=[...now].map(x=>x.join(' ')).sort().join('\n');if(served&&(at==null||is!==was||bad))at=steps;was=is;steps=null;served=bad=false};
+  for(let i=0;i<V.items.length&&i<=since;i++){const it=V.items[i];
+    if(it.kind==='user'||it.kind==='done'||it.kind==='note'){end();continue}
+    if(it.kind!=='tools')continue;steps=it.n;
+    for(const x of it.tools){
+      if(!x.cmd?.includes('workwood'))continue;const on=SERVED.test(x.cmd);if(!on&&!UNSERVED.test(x.cmd))continue;
+      let said=false;
+      for(const l of (x.out||'').split('\n')){
+        const off=/^Stopped (.+)\.$/.exec(l),m=/^(\S+): (?:up at \S+:(\d+)|(running)|exited with code -?\d+|not listening on \d+ yet)$/.exec(l);
+        if(off)for(const n of off[1].split(', '))now.delete(n);
+        else if(m){said=true;now.set(m[1],m[2]||m[3]||'bad')}}
+      if(on&&(said||x.state!=='bad'))served=true;
+      if(on&&said)bad=[...now.values()].includes('bad')}}
+  if(since===Infinity)end();
+  return at}
+const SVO=new Set();   // the sessions whose line is open
+function srvLinePaint(){const el=$('thread').querySelector('.sv-line');if(!el)return;const top=V.place?.top,h=top&&A.servers?.[top],l=h?srvItems(top):[];
   el.hidden=!l.length;if(!l.length)return;
-  morph(el,`<header>${svg('server')}<b>${l.some(s=>s.st==='start')?'Starting the servers':l.some(s=>s.st==='run')?'Serving':'Not running now'}</b><small>${esc(srvFolder(top,h.root))}</small></header><div class="sv-grid">${l.map(s=>srvRow(s)).join('')}</div>`)}
+  const open=SVO.has(V.sel),is=(...k)=>l.filter(s=>k.includes(s.st)),up=is('run'),go=is('start'),err=is('err'),on=[...up,...go],max=3;
+  const port=s=>{const p=s.st==='run'&&s.ports[0];return p?`<a class="pt" href="${portHref(p)}" target="_blank" rel="noopener" data-tip="Open ${PHONE?location.hostname:'localhost'}:${p}">:${p}</a>`:''};
+  const again=s=>s.restart&&srvSetup(top)!=='doing'?`<button class="hbt sm q" data-srvgo="${esc(s.key)}">${s.st==='err'?'Start again':'Start'}</button>`:'';
+  const few=err.length?(on.length||''):on.length>1?'+'+(on.length-1):'';   // where it is narrow: one server, or how many beside the one that stopped
+  const sum=on.slice(0,max).map((s,i)=>`<span class="${i||err.length?'wide':''}"><span>${esc(s.name)}</span>${port(s)}</span>`).join('')+(on.length>max?`<span class="wide n">+${on.length-max}</span>`:'')+(few?`<span class="few n">${few}</span>`:'')
+    +(err.length>1?`<span class="bad">${err.length} stopped</span>`:err.map(s=>`<span class="bad"><span>${esc(s.name)} stopped</span></span>`).join(''));
+  morph(el,`<div class="sl-top"><button class="sl-go" data-svline aria-expanded="${open}" aria-label="Servers in ${esc(srvFolder(top,h.root))}"></button>${svg('server')}<b>${go.length?'Starting':up.length?'Serving':'Not running'}</b><small class="wide">${esc(srvFolder(top,h.root))}</small><span class="sl-it">${open?'':sum}</span>${!open&&err.length===1?again(err[0]):''}${svg(open?'chev-u':'chev-d')}</div>`
+    +(open?`<div class="sl-rows">${l.map(s=>`<div class="sl-r ${tkKey()==='s:'+s.key?'on':''}" data-k="${esc(s.key)}"><button class="sl-go" data-srvd="${esc(s.key)}" aria-label="${esc(s.name)}"></button><span class="sv-st ${s.st}"><i></i></span><span class="nm"><b>${esc(s.name)}</b>${port(s)}</span><small class="${s.st==='err'?'bad':''}">${s.st==='err'?esc('Stopped: '+(s.why||'it ended with code '+s.code)):SRVST[s.st]}</small>${s.st==='run'?(s.ports[0]?`<a class="hbt sm q" href="${portHref(s.ports[0])}" target="_blank" rel="noopener">Open</a>`:''):s.st==='start'||s.st==='end'?'':again(s)}</div>`).join('')}</div>`:''))}
+$('thread').addEventListener('click',e=>{if(!e.target.closest('[data-svline]'))return;SVO.has(V.sel)?SVO.delete(V.sel):SVO.add(V.sel);srvLinePaint()});
 
 /* ---------- the drawer ---------- */
 function srvSheet(el,s){
@@ -4283,7 +4324,7 @@ function renderServers(){
   const h=(err?'<i class="dot" data-tip="One stopped with an error"></i>':'')+(up||'');if($('srvN')._h!==h){$('srvN')._h=h;$('srvN').innerHTML=h}
   b.dataset.tip='Servers'+(up?': '+up+' running':'');
   if(!$('srvpop').hidden)srvPopPaint();
-  srvCardPaint();
+  srvLinePaint();
   renderPlans();$('srvpg').hidden=V.page!=='servers';$('main').classList.toggle('onpage',!!V.page);
   if(V.page==='servers')srvPagePaint();renderGames();
 }

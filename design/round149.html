@@ -1,0 +1,32 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 149 · Linked sessions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap"><style>
+:root{--side:#0b0e12;--page:#191e25;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--ok:#62cb99;--warm:#e08a52}
+[data-theme=light]{--side:#d3dbe5;--page:#ebeff4;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--ok:#10623d;--warm:#c2571b}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100vh;background:var(--side);color:var(--text);font:14px/1.45 Geist,"Segoe UI",system-ui,sans-serif}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:left}button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block}
+#theme{position:fixed;right:16px;top:14px;height:30px;padding:0 12px;border-radius:8px;background:rgb(var(--ln)/.09);color:var(--dim);font-size:13px}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:48px;padding:64px 20px}section{width:310px}h2{margin:0 0 12px 10px;font-size:14px;font-weight:600}.old h2{color:var(--faint);font-weight:400}
+.list{min-height:236px;padding:8px 4px;border-radius:12px;background:var(--page)}.g{display:flex;align-items:center;gap:10px;height:32px;padding:0 6px;font-weight:600}.g i{width:18px;height:18px;border-radius:5px;background:#4a5a9c;font:600 10px/18px Geist,sans-serif;text-align:center;color:#fff}
+.s{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 8px 0 6px;border-radius:8px;color:var(--dim)}.s:hover{background:rgb(var(--ln)/.07)}.s.sel{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--text)}
+.m{width:18px;display:grid;place-items:center;flex:none;color:var(--faint)}.m i{width:9px;height:9px;border-radius:50%;background:var(--ok)}.s b{flex:1;min-width:0;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.s time,.s small{font-size:12px;color:var(--faint);white-space:nowrap}.s em{font:600 11px Geist,sans-serif;color:var(--faint)}
+.w{width:4px;height:14px;border-radius:2px;background:var(--warm)}.kid{padding-left:26px}
+.kid::before{content:"";position:absolute;left:14px;top:-1px;height:18px;width:9px;border:solid rgb(var(--ln)/.28);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:6px}.kid:not(.last)::after{content:"";position:absolute;left:14px;top:10px;bottom:0;border-left:1.5px solid rgb(var(--ln)/.28)}
+.lit .kid::before,.lit .kid::after{border-color:var(--acc)}
+.fold{position:absolute;left:4px;top:4px;width:22px;height:24px;display:none;place-items:center;border-radius:6px;color:var(--dim)}.par:hover .fold,.fold:focus-visible{display:grid}.par:hover .m>*{visibility:hidden}.fold:hover{background:rgb(var(--ln)/.12)}.shut .fold svg{transform:rotate(-90deg)}
+.sum{gap:14px;font-size:13px}.sum span{display:flex;align-items:center;gap:7px}.sum i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+</style><button id="theme">Light</button><main>
+<section class="old"><h2>Before</h2><div class="list" data-v="old"></div></section><section class="old"><h2>Fixed on this branch</h2><div class="list" data-v="fix"></div></section><section><h2>Suggested</h2><div class="list" data-v="new"></div></section><section><h2>Suggested, folded</h2><div class="list" data-v="new" data-shut="1"></div></section></main><script>
+const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`,DN=I('<path d="m6 9 6 6 6-6"/>'),PL=I('<path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/>');
+const W='<i></i>',warm='<span class="w"></span>',A='Multi-user account identity redesign',L='Login 0: user and employee forms',J='Build the job card for exports';
+const row=(c,m,t,r)=>`<button class="s ${c}"><span class="m">${m}</span><b>${t}</b>${r}</button>`,g='<div class="g"><i>R</i>realizacija</div>',o=row('','','Invoice export wording','<time>2h</time>');
+function draw(el){const v=el.dataset.v,shut=!!el.dataset.shut,par=r=>row('','',A,'<em>9</em><time>27m</time>'+warm);
+  el.innerHTML=g+(v==='old'?row('',W,L,'<time>now</time>')+par()+row('kid last sel',W,J,'<time>now</time>')+o
+   :v==='fix'?par()+row('kid',W,L,'<time>now</time>')+row('kid last sel',W,J,'<time>now</time>')+o
+   :`<div class="fam ${shut?'shut':''}"><div class="s par" tabindex="0"><button class="fold" aria-label="${shut?'Show':'Fold'} its sessions" aria-expanded="${!shut}">${DN}</button><span class="m"></span><b>${A}</b><em>9</em><time>27m</time>${warm}</div>`
+    +(shut?`<button class="s kid last sum" data-open><span><i></i>2 working</span><span>${PL}1 up next</span></button>`:row('kid',W,L,'<time>now</time>')+row('kid sel',W,J,'<time>now</time>')+row('kid last',PL,'Login 0b: bring the security branch','<time>Up next</time>'))+'</div>'+o)}
+document.querySelectorAll('.list').forEach(draw);
+document.onclick=e=>{const b=e.target.closest('.fold,[data-open]');if(b){const l=b.closest('.list');l.dataset.shut?delete l.dataset.shut:l.dataset.shut=1;draw(l)}};
+document.onmouseover=e=>{const f=e.target.closest('.fam');document.querySelectorAll('.fam').forEach(x=>x.classList.toggle('lit',x===f))};
+document.getElementById('theme').onclick=e=>{const r=document.documentElement,l=r.dataset.theme==='dark';r.dataset.theme=l?'light':'dark';e.target.textContent=l?'Dark':'Light'};
+</script></html>

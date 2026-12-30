@@ -1647,6 +1647,10 @@ html:not(.ph) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 0 9px 9p
 .shr{height:1px;margin:8px 6px 4px;border:0;background:var(--line)}html:not(.ph) .list .grp.sec+.grp[data-grp]{margin-top:2px}html:not(.ph) .list .grp.sec{padding-right:8px}
 html:not(.ph) .sess.quiet .l1 b{font-weight:400}html:not(.ph) .sess.quiet:not(.sel,.isdone):not(.idle) .l1 b{color:var(--dim)}html:not(.ph) .sess.quiet.unread:not(.sel) .l1 b{color:var(--dim)}
 html:not(.ph) .list .sess.kid{padding-left:26px}.sess.kid::before{content:"";position:absolute;left:14px;top:-1px;height:18px;width:9px;border:solid rgb(var(--ln)/.28);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:6px}.sess.kid:not(.last)::after{content:"";position:absolute;left:14px;top:10px;bottom:0;border-left:1.5px solid rgb(var(--ln)/.28)}
+/* a session and those it planned (design/round149.html): pointed at, its lines light up and the parent's mark is its fold */
+.fam:hover .sess.kid::before,.fam:hover .sess.kid::after{border-color:var(--acc)}
+.famf{position:absolute;left:0;top:0;width:32px;height:32px;display:none;place-items:center;color:var(--dim)}.famf svg{width:14px;height:14px}.famf:hover{color:var(--text)}.sess.par:hover .famf{display:grid}.sess.par:hover>.sm>*{visibility:hidden}
+.sess.fams{gap:14px;font-size:13px}.sess.fams span{display:flex;align-items:center;gap:7px;white-space:nowrap}.sess.fams svg{width:14px;height:14px}
 .ptile.fin{color:var(--ok)}.ptile.fin u{background:var(--ok)}.ptile.qu:not(.fin) u{background:var(--menu);color:var(--dim)}.ptile.qu svg{width:18px;height:18px}.ptile.qu>.pdot{position:static;box-shadow:none}.ptile.qu{overflow:visible}.tsep{flex:none;width:24px;height:1px;margin:4px 0;background:var(--line)}
 /* the foot: the servers beside Settings, with how many run; a dot instead when it is narrow */
 .app:not(.compact) .side-foot>#bServers{width:auto;min-width:40px;padding:0 9px}#bServers{position:relative;display:flex;align-items:center;justify-content:center;gap:5px}#bServers[hidden]{display:none}#bServers i[data-i]{display:flex}#bServers svg{width:18px;height:18px}#bServers small{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ok)}#bServers small:empty{display:none}#bServers small .dot{background:var(--bad)}
@@ -2058,8 +2062,15 @@ html:not(.ph) .pane .newmode .head{position:relative;height:52px;padding:0 8px 0
 .sv-ph{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 6px 4px 10px}.sv-ph .gap{flex:1}.sv-lb{padding:10px 10px 6px;font-size:12px;color:var(--faint)}
 .sv-all{display:flex;align-items:center;gap:10px;width:100%;height:40px;margin-top:6px;padding:0 12px 0 10px;border-radius:var(--r1);font-weight:500;text-align:left}.sv-all:hover{background:var(--hov)}.sv-all svg{color:var(--dim)}.sv-all span{flex:1}.sv-all small{font-size:12px;font-weight:400;color:var(--dim)}
 .pop.sv-ask{position:fixed;bottom:auto;width:300px;z-index:40;padding:16px;border:0;border-radius:var(--r2);background:var(--menu);box-shadow:0 0 0 1px var(--line),var(--sh2);font-size:14px}.sv-ask b{font-weight:600}.sv-ask p{margin:6px 0 14px;font-size:13px;line-height:1.45;color:var(--dim)}
-/* where the agent served */
-.sv-card{margin:4px 0 20px;padding:4px 8px 8px;border-radius:var(--r3);background:var(--card);box-shadow:var(--sh1);line-height:1.45}.sv-card header{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;font-size:14px}.sv-card header b{font-weight:600}.sv-card header svg{color:var(--dim)}.sv-card header small{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:4px}
+/* where the agent served (design/round148.html): one line, all of it opens the rows; a port opens its page */
+.sv-line{container:svl/inline-size;margin:4px 0 20px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1);font-size:13px;line-height:1.45}
+.sl-top{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:var(--r2);white-space:nowrap}.sl-top:hover,.sl-r:hover{background:var(--hov)}.sl-top>svg{color:var(--dim)}.sl-top>b{font-weight:600}.sl-top>small{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--faint)}
+.sl-go{position:absolute;inset:0;border-radius:inherit}.sv-line :is(a,.hbt){position:relative}
+.sl-it{display:flex;align-items:center;gap:16px;flex:1;min-width:0;margin-left:8px}.sl-it>span{display:flex;gap:4px;min-width:0}.sl-it>span>span{overflow:hidden;text-overflow:ellipsis}.sl-it .n{flex:none;color:var(--faint)}.sv-line .bad{color:var(--bad)}
+.sv-line .pt{flex:none;color:var(--dim);text-decoration:none;font-variant-numeric:tabular-nums}.sv-line .pt:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.sl-rows{padding:0 6px 6px}.sl-r{position:relative;display:grid;grid-template-columns:8px minmax(110px,auto) minmax(0,1fr) auto;align-items:center;gap:12px;min-height:36px;padding:0 4px 0 10px;border-radius:var(--r1)}.sl-r.on{background:var(--sel)}.sl-r .nm{display:flex;gap:4px;min-width:0}.sl-r b{font-weight:500}.sl-r small{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-line .few{display:none}@container svl (max-width:480px){.sv-line .wide{display:none}.sv-line .few{display:flex}.sl-it{gap:12px}.sl-r{grid-template-columns:8px auto minmax(0,1fr) auto}}
+.ph .sl-top,.ph .sl-r{min-height:44px}
 /* the page */
 .srvpg{position:absolute;inset:0;z-index:20;display:flex;background:var(--page);outline:none;font-size:14px}
 .sv-scr{flex:1;min-width:0;overflow:auto;container:svpg/inline-size}.sv-wrap{max-width:920px;margin:0 auto;padding:40px 32px 48px}

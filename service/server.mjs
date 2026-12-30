@@ -1574,10 +1574,16 @@ async function servePreview(req, res, pathname, sandboxed) {
     // the window itself may read a picture's points, to send the part of it you pointed at; no other site may
     const from = req.headers.origin; if (from && [`http://127.0.0.1:${server.address()?.port}`, `http://localhost:${server.address()?.port}`].includes(from)) { head['access-control-allow-origin'] = from; head.vary = 'origin'; }
     // A page shown in the window's preview gets helpers added at its end, as it is sent: find (Ctrl+F) and, with read
-    // aloud on, read aloud. The file is untouched.
-    const qs = new URL(req.url, 'http://localhost').searchParams, add = [qs.has('find') && 'preview-find.js', qs.has('pt') && 'preview-point.js', qs.has('ra') && 'preview-read.js'].filter(Boolean);
-    if (/\.html?$/i.test(file) && add.length) {
-      const body = Buffer.concat([await fs.readFile(file), ...await Promise.all(add.map(async n => Buffer.from(`\n<script>${await helper(n)}</script>\n`)))]);
+    // aloud on, read aloud. One shown small (a thumbnail) gets one at its start instead, before its own scripts, that keeps
+    // it from scrolling the conversation around it. The file is untouched.
+    const qs = new URL(req.url, 'http://localhost').searchParams, add = [qs.has('find') && 'preview-find.js', qs.has('pt') && 'preview-point.js', qs.has('ra') && 'preview-read.js'].filter(Boolean), still = qs.has('still');
+    if (/\.html?$/i.test(file) && (add.length || still)) {
+      let page = await fs.readFile(file);
+      if (still) {   // after the doctype, or the page would be drawn by the rules of old ones; read byte for byte, so its letters stay as they are
+        const t = page.toString('latin1'), at = /^(?:\xef\xbb\xbf)?(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<!doctype[^>]*>/i.exec(t)?.[0].length || (t.startsWith('\xef\xbb\xbf') ? 3 : 0);
+        page = Buffer.concat([page.subarray(0, at), Buffer.from(`<script>${await helper('preview-still.js')}</script>`), page.subarray(at)]);
+      }
+      const body = Buffer.concat([page, ...await Promise.all(add.map(async n => Buffer.from(`\n<script>${await helper(n)}</script>\n`)))]);
       delete head['accept-ranges']; head['content-length'] = body.length; res.writeHead(200, head);
       return res.end(req.method === 'HEAD' ? undefined : body);
     }

@@ -1258,7 +1258,7 @@ const folderOf=f=>{const cwd=selSession()?.cwd||'',d=f.path.slice(0,f.path.lastI
 const SANDBOX='allow-scripts allow-forms allow-same-origin allow-popups allow-modals';
 function thumb(f,url=fileUrl(f)){
   const u=esc(url);
-  return f.kind==='page'?`<iframe src="${u}" loading="lazy" tabindex="-1" sandbox="allow-scripts allow-same-origin" title=""></iframe>`
+  return f.kind==='page'?`<iframe src="${u}&amp;still" loading="lazy" tabindex="-1" sandbox="allow-scripts allow-same-origin" title=""></iframe>`
     :f.kind==='image'?`<img src="${u}" loading="lazy" alt="">`
     :f.kind==='video'?`<video src="${u}#t=0.5" preload="metadata" muted></video><span class="play">${svg('play')}</span>`
     :svg('file');

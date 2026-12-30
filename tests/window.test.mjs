@@ -576,6 +576,26 @@ ui('window: a session that goes on from another opens at its own end, not at the
   await page.click('.rcc [data-rstay]'); await page.waitForSelector('.rcc', { state: 'detached' });
 });
 
+ui('window: a page in a thumbnail that brings something of its own into view does not move the conversation, nor take the focus', async () => {
+  const size = page.viewportSize();
+  await startNew('please build a MOCKUP'); await page.waitForSelector('.hero.n3'); const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
+  const file = await page.locator('.hero .hc:has-text("light.html")').getAttribute('data-open');
+  try {
+    await page.setViewportSize({ width: size.width, height: 520 });   // the thumbnail begins above what is in view
+    const calls = ["b.scrollIntoView({ block: 'start' })", 'b.scrollIntoViewIfNeeded()', 'b.focus()', "location.hash = 'b'"];
+    for (const call of calls) {
+      fs.writeFileSync(file, `<!doctype html><button id="b">top</button><div style="height:3000px"></div><script>const b = document.getElementById('b'), told = []; onhashchange = () => told.push(location.hash);
+        setTimeout(() => { ${call}; setTimeout(() => { document.body.dataset.did = document.compatMode + told; }, 200); }, 300);</script>`);
+      await page.evaluate(id => openSession(id), sb.sessions.alphaLive); await page.waitForSelector('.me:has-text("alpha readme")');
+      await page.evaluate(id => openSession(id), id); await page.waitForSelector('.hero.n3'); await page.locator('#input').focus();
+      const body = page.frameLocator('.hero .hc:has-text("light.html") iframe').locator('body[data-did]'); await body.waitFor({ state: 'attached' });
+      assert.equal(await body.getAttribute('data-did'), 'CSS1Compat' + (call.includes('hash') ? '#b' : ''), call);   // drawn as the file says, and told of its #name once
+      const at = await page.evaluate(() => { const s = document.getElementById('scroll'); return { room: s.scrollHeight - s.clientHeight, gap: s.scrollHeight - s.scrollTop - s.clientHeight, on: document.activeElement.id }; });
+      assert.ok(at.room > 100 && at.gap < 4 && at.on === 'input', `${call}: ${JSON.stringify(at)}`);
+    }
+  } finally { await page.setViewportSize(size); }
+});
+
 ui('window: an earlier session of a thread shows its files from where it may: a picture it made outside the project loads, and opens', async () => {
   await startNew('MOCKUP OUTSIDE');
   await page.waitForSelector('.ai:has-text("Both directions are ready")');

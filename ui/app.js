@@ -258,7 +258,8 @@ const PVPATH=/^(?:~?\/|\.{1,2}\/)?[^\s:`'"<>|*?]+\.(?:html?|svg|png|jpe?g|gif|we
 // In a code span or link anything path-shaped counts; in plain text it needs a folder in it and a file's extension.
 const EDPATH=/^(?!-)(?:~?\/|\.{1,2}\/)?[\w@.+-]+(?:\/[\w@.+-]+)*\/?(?::\d+(?::\d+)?)?$/,EDLIKE=p=>EDPATH.test(p)&&!/^\d+([.:]\d+)*$/.test(p)&&(p.includes('/')||/\.[A-Za-z]\w{0,7}(?::\d+(?::\d+)?)?$/.test(p));
 const TXPATH=/(<a\b[\s\S]*?<\/a>|<[^>]+>)|(?<![\w\/.~:@+-])((?:~|\.{1,2})?\/?[\w@.+-]+(?:\/[\w@.+-]+)+\.[A-Za-z]\w{0,7}(?::\d+(?::\d+)?)?)(?![\w\/])/g;
-const pathTag=(tag,p,inner)=>PVPATH.test(p)?`<${tag} class="fl" data-fpath="${esc(p)}">${inner}</${tag}>`:EDLIKE(p)&&!PHONE?`<${tag} class="ep" data-epath="${esc(p)}">${inner}</${tag}>`:null;
+let noPaths=false;   // a plan's text has no session yet to open its files from
+const pathTag=(tag,p,inner)=>noPaths?null:PVPATH.test(p)?`<${tag} class="fl" data-fpath="${esc(p)}">${inner}</${tag}>`:EDLIKE(p)&&!PHONE?`<${tag} class="ep" data-epath="${esc(p)}">${inner}</${tag}>`:null;
 // A web address in a reply. A GitHub pull request or issue is a chip with its state (asked of gh by the service); a
 // port on this PC is the tray's chip, green while something answers there (on the phone it goes through the PC, see
 // service/links.mjs); anything else is a link. All open in your browser.
@@ -388,7 +389,7 @@ function md(src){
     for(const it of items){
       while(stack.length>1&&it.d<stack.at(-1).d)h+=`</li></${stack.pop().t}>`;
       const top=stack.at(-1);
-      if(!top||it.d>top.d){h+=`<${it.t}>`;stack.push({d:it.d,t:it.t})}
+      if(!top||it.d>top.d){h+=`<${it.t}${it.n>1?` start="${it.n}"`:''}>`;stack.push({d:it.d,t:it.t})}
       else if(it.t!==top.t){h+=`</li></${top.t}><${it.t}>`;top.t=it.t}
       else h+='</li>';
       h+='<li>'+inline(it.x);
@@ -402,7 +403,7 @@ function md(src){
     else if(!line.trim())flush();
     else if((m=line.match(/^#{1,6}\s+(.*)/))){flush();out.push('<h4>'+inline(m[1])+'</h4>')}
     else if((m=line.match(/^([ \t]*)(?:[-*•]|(\d+)[.)])\s+(.*)/))){const t=m[2]?'ol':'ul',d=m[1].replace(/\t/g,'    ').length;
-      if(para.length||table||(list&&d===0&&list.t!==t))flush();if(!list)list={t,i:[]};list.i.push({d,t,x:m[3]})}
+      if(para.length||table||(list&&d===0&&list.t!==t))flush();if(!list)list={t,i:[]};list.i.push({d,t,x:m[3],n:+m[2]||0})}
     else if(/^\s*\|.*\|\s*$/.test(line)){if(para.length||list)flush();const cs=line.trim().slice(1,-1).split('|').map(c=>c.trim());if(!/^\s*\|[\s:|-]+\|\s*$/.test(line))(table=table||[]).push(cs);else if(table)table.al=cs.map(c=>/^:-/.test(c)&&!/:$/.test(c)?'l':/[^:]:$/.test(c)&&!/^:/.test(c)?'r':'')}
     else if(list&&/^\s+\S/.test(line))list.i[list.i.length-1].x+=' '+line.trim();
     else{if(list||table)flush();para.push(line)}
@@ -917,7 +918,7 @@ const lastProfileIn=cwd=>{const p=A.sessions.filter(s=>(s.root||s.cwd)===cwd&&s.
 function newSession(project,plain=false,plan=null,toPlan=null){
   if(!V.isNew&&R&&!R.done)stopVoice();   // dictation stays with the session it was started in
   if(V.nextMsg)nextBack();keepDraft();const was=draftKey();
-  V.plan=plan;const up=PANE&&!plan&&UP.toPlan();V.toPlan=plan?null:toPlan||up?.to||null;if(up?.cwd)project=up.cwd;V.boxWarn=null;
+  V.plan=plan;V.pEdit=plan&&!A.plans.find(p=>p.id===plan)?.msg.trim()?plan:null;const up=PANE&&!plan&&UP.toPlan();V.toPlan=plan?null:toPlan||up?.to||null;if(up?.cwd)project=up.cwd;V.boxWarn=null;
   resetJump();V.page=null;V.isNew=true;V.plain=plain;V.sel=null;if(was!==draftKey())takeDraft(draftKey());V.pend=null;V.qLocal=[];V.qNow=null;V.place=null;V.skOpen=false;V.q.auto=null;V.items=[];V.run=null;V.context=null;V.used={model:'',effort:'',mode:''};V.last=null;if(V.pick.new){delete V.pick.new.model;delete V.pick.new.effort}V.dismissed=null;V.work=[];V.pv=null;V.full=false;V.br=null;V.ch=null;V.side=null;V.chFile=null;V.chDiff=null;
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
@@ -1327,7 +1328,7 @@ function renderThread(){linkLook();WK.clear();
   if(V.pend&&V.items.filter(it=>it.kind==='user').length>=V.pend.need)V.pend=null;
   const pd=V.pend,pend=pd?[['pend',`<div class="me">${picCards(pd.pics||[],pd.text||pd.files.length)}${ptText(pd.text)}${pd.files.length?`<div class="matt">${pd.files.map(n=>`<span class="fch">${svg('file')}${esc(n)}</span>`).join('')}</div>`:''}</div>`]].concat(V.run?.status==='working'&&!nw&&!V.loading?[]:[['pendw',`<div class="w1"><span class="act"><i class="nochev"></i>${dots('work','',18)}<span class="wls shim">Starting</span></span></div>`]]):[];
   const pln=planNow();t.hidden=nw&&!pd&&!pln;$('hello').hidden=!nw||!!pd||!!pln||isHome();renderPick0();
-  if(pln&&!pd){patch(t,[['plan',planHead(pln)]]);renderRail();return}
+  if(pln&&!pd){patch(t,[['plan',planHead(pln)],...(planEdits()?[]:[['plrd',planRead(pln)]])]);renderRail();return}
   if(nw&&!pd){renderRail();return}   // a session not started has no turns: clear the rail left by the one you were reading
   if(nw||V.loading){patch(t,pd?pend:[['loading',`<div class="loading">${dots('work','',56)}<span>Opening the session</span></div>`]]);renderRail();return}
   const parts=[],latest=new Map();
@@ -2594,6 +2595,7 @@ async function shrink(file){
   return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
 }
 async function addFiles(files){
+  if(planView()?.q)return;   // locked: what you agreed to is what starts
   for(const f of [...files]){
     if(V.att.length>=10){oops('Attach at most 10 files at a time.');break}
     const where=window.workwood?.pathFor?.(f)||'';let blob=f,type=f.type,pic=PICS.includes(type);
@@ -3847,7 +3849,7 @@ function fitShelf(){const s=document.querySelector('.support');if(!s?.clientWidt
 const fitSoon=()=>{cancelAnimationFrame(shelfT);shelfT=requestAnimationFrame(fitShelf)};
 {const o=new ResizeObserver(fitShelf);o.observe($('box'));o.observe(document.querySelector('.support'))}   // the box is gone while a card waits for you
 function renderComposer(){
-  boxWarn();
+  planBox();boxWarn();
   const nw=V.isNew,s=selSession(),working=!nw&&V.run&&(V.run.status==='working'||V.run.status==='waiting'),locked=!nw&&s?.locked&&!working;
   $('sProject').hidden=!nw||!!V.plan;
   $('box').classList.toggle('off',!!locked);
@@ -4011,16 +4013,18 @@ $('mModel').onclick=e=>{e.stopPropagation();if(e.target.closest('[data-mmore]'))
 $('mFrom').onclick=e=>{if(e.target.closest('[data-usedef]'))useDefault()};
 
 const input=$('input');
-const grow=()=>{input.style.height='auto';input.style.height=Math.min(220,input.scrollHeight)+'px'};
+// In a plan it is as tall as its text, and the page scrolls.
+const grow=()=>{const s=$('scroll'),y=s.scrollTop,all=planEdits();input.style.height='auto';input.style.height=(all?input.scrollHeight:Math.min(220,input.scrollHeight))+'px';if(all)s.scrollTop=y};
+addEventListener('resize',()=>{if(planEdits())grow()});
 input.addEventListener('input',grow);
 input.addEventListener('input',()=>{slSel=0;renderSlash()});
 input.addEventListener('input',fitSend);
-input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))return;if(escEsc(e))return;
+input.addEventListener('keydown',e=>{if(rwPickKey(e))return;if(slashKey(e))return;if(planKey(e))return;if(escEsc(e))return;
   if(e.key==='Tab'&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();const l=modeList().map(x=>x[0]).filter(v=>v!=='bypassPermissions'),i=l.indexOf(shownMode());pickMode(l[(i+1)%l.length]);return}   // as in Claude Code
   if(e.key==='ArrowUp'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&queued().length&&input.selectionStart===0&&input.selectionEnd===0){e.preventDefault();takeBack();return}
   // Ctrl Enter with nothing typed: the first message waiting in the queue goes now, as its Send now does
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&!hasDraft()){const m=queued().find(m=>!m.tmp);if(m){e.preventDefault();if(V.qNow!==m.id)sendQueuedNow(m.id);return}}
-  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(V.isNew&&V.plan)return void(R?.target==='input'?stopVoice():planKept());if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn, nor starts what is planned
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!isWorking()||hasDraft()||R?.target==='input')$('send').click()}});   // Enter never stops a turn
 // Esc stops the turn, as in Claude Code, when nothing nearer takes it: a menu, dialog, card, the skill list, dictation, reading
 // aloud, a find bar or another text field. What you typed stays. Whether anything was open is read before Esc closes it.
 // Shift Esc stops also what the agent left running in the background, or only that once the turn is over.
@@ -4546,25 +4550,25 @@ async function sendText(text,asProfile,attachments){
 }
 
 /* ---------- planned sessions: written down now, started later (design/round143.html) ---------- */
-// One opens like a new session, with its message in the box: what you change there is kept in the plan, and Start sends it.
+// One opens as a page to read (design/round150.html): its message as formatted text, which a click or Edit turns into the
+// message box itself, in that place and without its frame. What you change there is kept in the plan, and Start sends it.
 const planAtt=new Map(),planGoing=new Set();   // plan -> files added to it in this window; plans being started
 let plT=0,plOut=null;
 function openPlan(id){
   const p=(A.plans||[]).find(x=>x.id===id);if(!p)return;if(p.sid)return openSession(p.sid);
   if(inWall())return wallShow(id);if(PHONE)PT='new';if(V.plan===id&&V.isNew&&!V.page)return;
-  if(V.page)V.page=null;newSession(p.cwd,true,id);renderServers()}
+  if(V.page)V.page=null;newSession(p.cwd,true,id);$('scroll').scrollTop=0;renderServers()}
 const planDraft=id=>({text:(plOut?.id===id?plOut.msg:null)??(A.plans||[]).find(p=>p.id===id)?.msg??'',att:planAtt.get(id)||planFiles((A.plans||[]).find(p=>p.id===id))});
 const planFiles=p=>(p?.files||[]).map(({name,type,path})=>({name,type,path}));
 function planKeep(id){
   if(V.plan!==id||planGoing.has(id))return;const had=planAtt.get(id);planAtt.set(id,V.att);const p=(A.plans||[]).find(x=>x.id===id),msg=$('input').value;
   if(p&&!p.sid&&(had||planFiles(p)).map(a=>a.name).join()!==V.att.map(a=>a.name).join()){planSays('Saving…');api('plans/'+id,{attachments:boxOut('',V.att)[1]}).then(()=>planSays('Saved'),e=>{planSays('');oops(e.message)})}
   if(!p||p.sid||msg===p.msg||!msg.trim()&&p.msg.trim())return;   // an emptied box is not a plan to do nothing: the message stays
-  p.msg=msg;plOut={id,msg};planSays('Saving…');clearTimeout(plT);plT=setTimeout(planPut,400)}
+  p.msg=msg;plOut={id,msg};planSays('Saving…');clearTimeout(plT);plT=setTimeout(planPut,400);if(planView()&&!planEdits())renderThread()}
 async function planPut(){clearTimeout(plT);const o=plOut;if(!o)return;plOut=null;try{await api('plans/'+o.id,{msg:o.msg});if(V.plan===o.id&&!plOut)planSays('Saved')}catch{if(V.plan===o.id)planSays('Not saved')}}
 // What you change in an opened plan is kept as you go, and the line above says so.
 let plSaid={};
 function planSays(t){plSaid={id:V.plan,t};const e=document.querySelector('.plhd .svd');if(e)e.textContent=t}
-async function planKept(){keepDraft();await planPut();if(V.plan)planSays('Saved')}
 const planSet=()=>{const id=V.isNew&&V.plan;if(!id||planGoing.has(id))return;const set={profile:V.profile,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode},p=A.plans.find(x=>x.id===id);if(p)p.set=set;api('plans/'+id,{set}).then(()=>{if(V.plan===id)planSays('Saved')},e=>oops(e.message))};
 const planLeft=id=>{if(plOut?.id===id){plOut=null;clearTimeout(plT)}};   // its last words go with Start
 addEventListener('pagehide',planPut);
@@ -4586,10 +4590,52 @@ let plErr='',plET=0,plFresh='';const plSay=m=>{plErr=m;planRepaint();clearTimeou
 const agoLong=t=>{const a=ago(t);return /^\d/.test(a)?a+' ago':a};
 // The session something came from: a button while that session is still there, else its name.
 const originBtn=(s,pre='')=>!s.from?'':A.sessions.some(x=>x.id===s.of)?`<button class="fromb" data-gose="${s.of}">${svg('from')}<span>${pre}${esc(s.from)}</span></button>`:`<span class="fromb">${svg('from')}<span>${pre}${esc(s.from)}</span></span>`;
+// A saved plan on its page, not one just started; and whether its text is being changed. In Up next it is locked.
+const planView=()=>V.pend?null:planNow(),planEdits=()=>{const p=planView();return !!p&&!p.q&&V.pEdit===p.id};
+// Agents often begin a paragraph with WHERE: or DO:. Those words are shown as a heading; the text itself stays as it is.
+const planMd=src=>String(src).split(/(```[\s\S]*?```)/).map((s,i)=>i%2?s:s.replace(/(^|\n[ \t]*\n)([A-Z][A-Z ]{1,23}):[ \t]*(?:([a-z])(?=[a-z]*[ ,]))?/g,(m,a,w,c)=>/^(API|URL|UI|UX|CSS|SQL|HTML|HTTPS?|JSON|JS|DB|CLI|PR|CI|ID|SSO)$/.test(w)?m:`${a}#### ${w[0]+w.slice(1).toLowerCase()}\n${(c||'').toUpperCase()}`)).join('');
+function planRead(p){noPaths=true;try{return `<div class="ai plrd">${p.msg.trim()?md(planMd(p.msg)):`<p class="none">${p.q?'It has no text.':'Nothing written yet.'}</p>`}</div>`}finally{noPaths=false}}
+// The message box stands in the page while a plan is open, for its text and files, and under the conversation otherwise.
+function planBox(){
+  const p=planView(),ed=planEdits(),b=$('box'),s=$('scroll'),was=b.parentNode===s;
+  $('main').classList.toggle('planmode',!!p);$('main').classList.toggle('pledit',ed);$('main').classList.toggle('pllock',!!p?.q);
+  if(p&&!was){$('thread').after(b);(PHONE?$('plAct'):document.querySelector('.support')).before($('upWarn'))}
+  else if(!p&&was){$('hstrip').after(b);b.prepend($('upWarn'))}
+  $('plAct').hidden=!p;if(!p){if(was)grow();return}
+  // changed by an agent or in another window: what is read is what Start sends
+  if(!ed&&R?.target!=='input'&&input.value!==planDraft(p.id).text)takeDraft(draftKey());
+  if(ed&&!input.style.height.startsWith(input.scrollHeight+''))grow();
+  const no=hasDraft()?'':'disabled';
+  fill($('plAct'),(p.q?`<button class="hbt" data-plunq="${p.id}">Not now</button>`:`<button class="hbt" data-plboxq ${no}>Up next</button>`)+`<button class="hbt pri" data-plstart ${no}>${svg('up')}Start</button>`)}
+/** Opens the text for changes, with the cursor at `at` and that line at the height `y` on the screen, or goes back to reading. */
+function planEdit(on,at=0,y=null){
+  const p=planView();if(!p||on&&p.q||on===planEdits())return;
+  if(on){V.pEdit=p.id;renderThread();planBox();
+    const v=input.value;input.value=v.slice(0,at);input.style.height='auto';const h=input.scrollHeight;input.value=v;grow();
+    input.focus({preventScroll:true});input.setSelectionRange(at,at);if(y!=null)$('scroll').scrollTop+=input.getBoundingClientRect().top+h-parseFloat(getComputedStyle(input).lineHeight)/2-y;return}
+  if(R?.target==='input')stopVoice()?.then?.(()=>fitSend());
+  V.skOpen=false;renderSlash();input.blur();V.pEdit=null;if(!input.value.trim())takeDraft(draftKey());   // an emptied one keeps its text
+  planPut();renderThread();planBox()}
+// Enter is a new line here, and Esc goes back to reading.
+function planKey(e){if(!planEdits())return false;
+  if(e.key==='Escape'&&!e.isComposing){if(R&&!R.done)return true;e.preventDefault();e.stopPropagation();planEdit(false);return true}
+  return e.key==='Enter'}
+// Where in the text you clicked: the letters before the pointer are counted, since the formatting leaves out only signs.
+const letters=t=>{let s='';const at=[];for(const m of t.matchAll(/[\p{L}\p{N}]/gu)){s+=m[0].toLowerCase()[0];at.push(m.index)}return {s,at}};
+function planSpot(el,x,y){
+  const all=letters(input.value),key=n=>letters(n.textContent).s,k=key(el);if(!k)return 0;
+  let from=-1;for(const n of el.closest('.plrd').querySelectorAll('p,li,h4,pre,td,th')){if(key(n)===k)from=all.s.indexOf(k,from+1);if(n===el)break}
+  if(from<0)from=all.s.indexOf(k.slice(0,30));if(from<0)return 0;
+  const c=document.caretRangeFromPoint?.(x,y);let n=0;
+  if(c&&el.contains(c.startContainer)){const r=document.createRange();r.selectNodeContents(el);r.setEnd(c.startContainer,c.startOffset);n=letters(r.toString()).s.length}
+  const i=from+n;return n&&i>=from+k.length?all.at[i-1]+1:all.at[i]??input.value.length}
+$('thread').addEventListener('click',e=>{const r=e.target.closest('.plrd');if(!r||String(getSelection())||e.target.closest('a,button,summary,input'))return;
+  const el=e.target.closest('p,li,h4,pre,td,th');el&&!el.classList.contains('none')?planEdit(true,planSpot(el,e.clientX,e.clientY),e.clientY):planEdit(true)});
+$('scroll').addEventListener('mousedown',e=>{if(planEdits()&&(e.target===$('scroll')||e.target===$('thread'))&&e.offsetX<e.target.clientWidth)planEdit(false)});   // beside the text, not on the scroll bar
 const planAfter=p=>{const a=p.after&&(A.plans||[]).find(x=>x.id===p.after);return a&&(!a.sid||A.sessions.some(s=>s.id===a.sid&&(s.status!=='idle'||s.busy)))?a:null};
 const whenSeg=p=>`<span class="seg2 plwhen" role="group" aria-label="When">${[['soon','Soon'],['later','Later']].map(([k,t])=>`<button data-plwhen="${k}" data-pid="${p.id}" class="${p.when===k?'on':''}" aria-pressed="${p.when===k}">${t}</button>`).join('')}</span>`;
 // Above the box of a planned session: who planned it, when, and why.
-const planHead=p=>`<div class="plhd"><div class="plhr">${svg('planned')}<b>${p.q?'Up next':'Planned'}</b><span class="by"><span>${p.from?'by '+esc(p.from):'by you'}</span><span>· ${esc(agoLong(p.at))}</span></span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':`<button class="hbt q" data-plboxq>Add to Up next</button>`}${p.q?`<button class="hbt q" data-plunq="${p.id}">Not now</button>`:whenSeg(p)}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)}</p>`:''}${p.why?`<p>${esc(p.why)}</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}</div>`;
+const planHead=p=>`<div class="plhd"><div class="plhr"><b>${p.q?'Up next':'Planned'}</b><span class="by">${p.from?originBtn(p,'by '):'<span>by you</span>'}<span>· ${esc(agoLong(p.at))}</span></span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':whenSeg(p)+`<button class="hbt pled" data-pledit>${planEdits()?'Done':'Edit'}</button>`}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)} “Not now” lets you change it.</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}${p.why?`<p class="plwy">${esc(p.why)}</p>`:''}</div>`;
 const startBtn=p=>`<button class="hbt plgo" data-plgo="${p.id}" ${planGoing.has(p.id)?'disabled':''}>${planGoing.has(p.id)?'Starting…':'Start'}</button>`;
 // Why the next one has not started, or that it is about to.
 function upSay(){
@@ -4633,8 +4679,8 @@ G.addEventListener('pointerup',plDrop);G.addEventListener('pointercancel',plDrop
 G.addEventListener('keydown',e=>{const g=e.target.closest?.('[data-plgrip]'),d={ArrowUp:-1,ArrowDown:1}[e.key];if(!g||!d)return;e.preventDefault();const id=g.dataset.plgrip,l=upNow().map(p=>p.id),i=l.indexOf(id),j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];plOrder(l);planRepaint();G.querySelector(`[data-plgrip="${id}"]`)?.focus()});
 }
 document.addEventListener('click',e=>{if(plWarn&&!e.target.closest?.('[data-plgo],[data-plany],[data-plq]')){plWarn=null;planRepaint()}});
-document.addEventListener('click',e=>{const t=e.target.closest?.('[data-plwall],[data-plback],[data-plany],[data-plq],[data-plunq],[data-plhold],[data-plboxq],[data-plgo],[data-plrm],[data-plopen],[data-plwhen],[data-plnew],[data-gose]');if(!t)return;const d=t.dataset;hideTip();
-  if('plboxq' in d)return void boxPlan('next');if(d.plwall){const l=[V.sel,...d.plwall.split(',')];PANE?UP.show(l):wallTeam(l)}else if(d.plback)planBack(d.plback.split(','));else if(d.plgo)planStart(d.plgo);else if(d.plany)planStart(d.plany,true);else if(d.plq){plWarn=null;planQueue(d.plq)}else if(d.plunq)planApi(d.plunq,'unqueue');else if(d.plhold)api('plans/hold',{on:d.plhold==='1'}).catch(err=>plSay(err.message));else if(d.plrm)planRemove(d.plrm);else if(d.plopen)PANE?UP.plan(d.plopen):openPlan(d.plopen);else if('plnew' in d)planNew();
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-plwall],[data-plback],[data-plany],[data-plq],[data-plunq],[data-plhold],[data-plboxq],[data-pledit],[data-plstart],[data-plgo],[data-plrm],[data-plopen],[data-plwhen],[data-plnew],[data-gose]');if(!t)return;const d=t.dataset;hideTip();
+  if('plboxq' in d)return void boxPlan('next');if('pledit' in d)return planEdit(!planEdits());if('plstart' in d)return $('send').click();if(d.plwall){const l=[V.sel,...d.plwall.split(',')];PANE?UP.show(l):wallTeam(l)}else if(d.plback)planBack(d.plback.split(','));else if(d.plgo)planStart(d.plgo);else if(d.plany)planStart(d.plany,true);else if(d.plq){plWarn=null;planQueue(d.plq)}else if(d.plunq)planApi(d.plunq,'unqueue');else if(d.plhold)api('plans/hold',{on:d.plhold==='1'}).catch(err=>plSay(err.message));else if(d.plrm)planRemove(d.plrm);else if(d.plopen)PANE?UP.plan(d.plopen):openPlan(d.plopen);else if('plnew' in d)planNew();
   else if(d.plwhen){const p=A.plans.find(p=>p.id===d.pid);if(p){p.when=d.plwhen;render();api('plans/'+p.id,{when:p.when}).catch(err=>oops(err.message))}}
   else if(d.gose){if(PHONE)PT='session';openSession(d.gose)}});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||V.page!=='plans'||!$('sdim').hidden||!$('fdim').hidden||!$('dim').hidden||document.querySelector('.fmenu:not([hidden]),.pop:not([hidden])'))return;e.stopPropagation();srvPageOff()},true);
@@ -5376,7 +5422,7 @@ function render(){
   if(s?.unread&&!nw&&!document.hidden&&!(PHONE&&PT!=='session')){s.unread=false;api(`sessions/${s.id}/seen`,{}).catch(()=>{})}   // you are looking at it
   for(const f of [renderList,...(PANE?[]:[renderUpd]),renderThread,renderHome,renderCard,renderQueue,renderComposer,renderPanel,renderTerm,renderHead,raSeen])drawn(f);
   $('tools').style.visibility=nw||!s?'hidden':'visible';$('bMore').hidden=nw||!s;
-  $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());$('main').classList.toggle('planmode',!!planNow());
+  $('main').classList.toggle('newmode',nw&&!V.pend&&!planNow());$('main').classList.toggle('planmode',!!planView());
   applyPins();
   if(PHONE)phRender();
 }
@@ -5627,9 +5673,9 @@ function phInit(){
   const more=document.createElement('button');more.className='ib';more.id='phMore';more.setAttribute('aria-label','More');more.innerHTML=svg('dots');$('tools').append(more);more.onclick=e=>{e.stopPropagation();phOpen('more')};
   $('bPreview').setAttribute('aria-label','Preview what it made');
   // the line under the box: a tap opens the sheet; on a profile that is full, the one with most room is a tap away
-  const pill=document.createElement('div');pill.className='phline';pill.id='phPill';pill.innerHTML='<button class="phlb" id="phLine"></button><button class="phuse" id="phUse" hidden></button>';document.querySelector('.support').after(pill);
+  const pill=document.createElement('div');pill.className='phline';pill.id='phPill';pill.innerHTML='<button class="phlb" id="phLine"></button><button class="phuse" id="phUse" hidden></button>';document.querySelector('.support').after(pill);document.querySelector('.support').before($('plAct'));
   $('phLine').onclick=e=>{e.stopPropagation();phOpen('main')};const use=$('phUse');
-  use.onclick=e=>{e.stopPropagation();const n=use.dataset.to;if(!n)return;if(V.isNew){V.profile=n;loadDefaults()}else choose('profile',n);render()};
+  use.onclick=e=>{e.stopPropagation();const n=use.dataset.to;if(!n)return;if(V.isNew){V.profile=n;planSet();loadDefaults()}else choose('profile',n);render()};
   const pick=document.createElement('div');pick.id='phPick';pick.className='phpick';$('conv').querySelector('.composer').before(pick);
   pick.onclick=e=>{const b=e.target.closest('[data-np]');if(b){V.project=b.dataset.np;render();loadDefaults();$('input').focus()}else if(e.target.closest('[data-npo]')){e.stopPropagation();$('pProject').click()}};
   const find=document.createElement('label');find.className='phfind';find.innerHTML=`${svg('search')}<input id="phQ" placeholder="Find any session" aria-label="Find any session" autocomplete="off" spellcheck="false">`;$('list').before(find);
@@ -5838,7 +5884,7 @@ async function phDrawerClick(e){
     else if(k==='pin'&&s)setPin(s,!pinned(s));
     else if(k==='done'&&s){const on=!s.done;await setDone(s,on);if(on)phGo(phFrom)}
     return}
-  if(d.dprof){if(V.isNew){V.profile=d.dprof;await loadDefaults()}else{choose('profile',d.dprof)}render()}
+  if(d.dprof){if(V.isNew){V.profile=d.dprof;planSet();await loadDefaults()}else{choose('profile',d.dprof)}render()}
   else if('dm' in d){choose('model',d.dm);renderComposer()}
   else if('de' in d){choose('effort',d.de);renderComposer()}
   else if(d.dmode){await pickMode(d.dmode)}

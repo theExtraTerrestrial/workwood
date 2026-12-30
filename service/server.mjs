@@ -110,8 +110,9 @@ function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevO
 /** The newest session of the thread `id` is in: the one the lists show. */
 function newestOf(id) { const seen = new Set([id]); for (let on = true; on;) { on = false; for (const [c, p] of prevOf) if (p === id && !deleted.has(c) && !seen.has(c)) { seen.add(c); id = c; on = true; break; } } return id; }
 // The session one was planned by. A thread keeps it when it goes on in a new session, on either side: the plan names
-// the sessions as they were then.
-function originFor(id) { for (const x of chainOf(id).reverse()) { const o = plans.originOf(x); if (o) return { ...o, of: o.of && newestOf(o.of) }; } return null; }
+// the sessions as they were then. It goes by the name the lists show now; the one it had then only once it is gone.
+function originNow({ of, from }) { const id = of && newestOf(of); return { of: id, from: id && state.sessions.find(s => s.id === id)?.title || from }; }
+function originFor(id) { for (const x of chainOf(id).reverse()) { const o = plans.originOf(x); if (o) return originNow(o); } return null; }
 // The pull requests the sessions before this one in its thread named, oldest first: a session started from a handoff
 // goes on with them, mostly by number. Those sessions are finished, so each is read once (again only if it grew).
 const prsOfFile = new Map();   // file -> { size, repo, prs, pic: the newest thing it made for you to look at }
@@ -489,7 +490,7 @@ function numberWaits(list) {
 const snapshot = (list = state.sessions.map(decorate)) => ({
   up: standing(list),
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, of: p.of && newestOf(p.of), name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, ...originNow(p), name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
 function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } pumpSoon(); owedNews(); }

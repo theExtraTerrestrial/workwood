@@ -106,21 +106,46 @@ ui('window: an agent removes a plan with the real tool; it leaves the card under
   assert.match(await rm({ id: banner, asked: true }), /^Removed: Launch banner/); await page.waitForFunction(() => !document.querySelector('.plb'));
 });
 
-ui('window: a plan opens with its message in the box, keeps what you change, and Start sends it', async () => {
+ui('window: a plan opens to be read, keeps what you change, and Start sends it', async () => {
   const p = await plan({ title: 'Launch page', msg: 'Write the page' });
   await page.waitForSelector('#list [data-sec="plan"]'); assert.equal(await page.locator('[data-plan]').count(), 0);   // one line until opened
   await page.click('[data-sec="plan"]'); await page.click(`[data-plan="${p.id}"]`);
   await page.waitForSelector('.plhd:has-text("Planned")'); assert.equal(await page.inputValue('#input'), 'Write the page');
   assert.equal(await page.locator('#title').innerText(), 'Launch page');
-  await page.fill('#input', 'Write the page twice'); await until(async () => (await planned(p.id)).msg === 'Write the page twice', 'the change');
+  assert.equal(await page.locator('.plrd').innerText(), 'Write the page'); assert.equal(await page.locator('#input').isVisible(), false);
+  await page.click('[data-pledit]'); await page.fill('#input', 'Write the page twice'); await until(async () => (await planned(p.id)).msg === 'Write the page twice', 'the change');
   await page.click('.plhd [data-plwhen="later"]'); await until(async () => (await planned(p.id)).when === 'later', 'later');
   await page.click('#newSess'); assert.equal(await page.inputValue('#input'), '');            // the plan's words are its own
   await page.click(`[data-plan="${p.id}"]`); assert.equal(await page.inputValue('#input'), 'Write the page twice');
-  await page.fill('#input', 'Write the page three times'); await page.press('#input', 'Enter'); await page.waitForSelector('.plhd .svd:text-is("Saved")');   // Enter keeps it and starts nothing
-  assert.deepEqual(await planned(p.id).then(x => [x.msg, x.sid]), ['Write the page three times', undefined]); await page.fill('#input', 'Write the page twice');
-  await page.click('#send'); await page.waitForSelector('.ai:has-text("Echo: Write the page twice")');
+  await page.click('.plrd p'); await page.fill('#input', 'Write the page'); await page.press('#input', 'End'); await page.press('#input', 'Enter'); await page.keyboard.type('three times');   // Enter is a new line and starts nothing
+  await page.press('#input', 'Escape'); await page.waitForSelector('.plrd:has-text("three times")'); await page.waitForSelector('.plhd .svd:text-is("Saved")');
+  assert.deepEqual(await planned(p.id).then(x => [x.msg, x.sid]), ['Write the page\nthree times', undefined]);
+  await page.click('[data-pledit]'); await page.fill('#input', ''); await page.click('[data-pledit]'); assert.match(await page.locator('.plrd').innerText(), /three times/);   // an emptied one keeps its text
+  await page.click('[data-pledit]'); await page.fill('#input', 'Write the page twice'); await page.click('[data-plstart]'); await page.waitForSelector('.ai:has-text("Echo: Write the page twice")');
   await page.waitForFunction(() => document.querySelector('#title').innerText === 'Launch page');
   await page.waitForFunction(() => !document.querySelector('[data-sec="plan"]')); assert.equal(await page.inputValue('#input'), '');
+});
+
+ui('window: a plan is read as formatted text, a click changes it at that place, and in Up next it is locked', async () => {
+  const msg = 'Do it well.\n\nWHERE: your own tree, not `main`. See `app/models/order.rb`.\n\nFirst these:\n1. Look at the list\n2. Look at the list again\n\nThen this:\n3. Fix the form\n\nAPI: stays\n\nDO: ' + 'write a little more. '.repeat(120) + '\n\nThe very last words.';
+  const p = await plan({ title: 'A long one', msg }); await svc.call('plans/hold', { on: true });
+  try {
+    await page.waitForFunction(id => A.plans.some(x => x.id === id), p.id); await page.evaluate(id => openPlan(id), p.id); await page.waitForSelector('.plrd');
+    assert.deepEqual(await page.locator('.plrd h4').allInnerTexts(), ['Where', 'Do']); assert.match(await page.locator('.plrd').innerText(), /Your own tree, not main[^]*API: stays/);
+    assert.deepEqual(await page.locator('.plrd ol').evaluateAll(l => l.map(x => x.start)), [1, 3]); assert.equal(await page.locator('.plrd [data-fpath],.plrd [data-epath]').count(), 0);
+    assert.equal(await page.evaluate(() => $('scroll').scrollTop), 0); assert.equal(await page.inputValue('#input'), msg);   // the text itself is as it was written
+    const at = async (sel, words) => {   // a click on the first letter of these words
+      const xy = await page.locator(sel).last().evaluate((el, w) => { el.scrollIntoView({ block: 'center' }); const t = [...function* f(n) { if (n.nodeType === 3) yield n; for (const c of n.childNodes) yield* f(c); }(el)].find(n => n.data.includes(w)), r = document.createRange(), i = t.data.indexOf(w); r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getBoundingClientRect(); return [b.left + 1, b.top + b.height / 2]; }, words);
+      await page.mouse.click(...xy); await page.waitForSelector('.pledit #input'); return page.evaluate(() => { const i = $('input'); return [i.value.slice(i.selectionStart, i.selectionStart + 12), i.scrollHeight <= i.clientHeight + 1]; }); };
+    assert.deepEqual(await at('.plrd li:has-text("again")', 'list'), ['list again\n\n', true]); await page.keyboard.press('Escape'); await page.waitForSelector('.plrd');
+    assert.deepEqual(await at('.plrd > p', 'last'), ['last words.', true]);
+    const seen = await page.evaluate(() => { const s = $('scroll'), r = $('input').getBoundingClientRect(), b = s.getBoundingClientRect(); return r.bottom > b.top && r.bottom < b.bottom + 60 && s.scrollTop > 0; }); assert.ok(seen, 'the place you clicked is still in sight');
+    await page.locator('#scroll').evaluate(s => { s.scrollTop = 0; }); const col = await page.locator('#thread').boundingBox(); await page.mouse.click(col.x - 26, col.y + 200); await page.waitForSelector('.plrd');   // beside the text
+    await svc.call('plans/' + p.id, { msg: 'Changed elsewhere' }); await page.waitForSelector('.plrd:has-text("Changed elsewhere")'); assert.equal(await page.inputValue('#input'), 'Changed elsewhere');   // what is read is what starts
+    await page.click('#plAct [data-plboxq]'); await page.waitForSelector('#plAct [data-plunq]'); assert.equal(await page.locator('[data-pledit]').count(), 0);
+    await page.click('.plrd p'); assert.equal(await page.locator('#input').isVisible(), false); await page.click('#plAct [data-plunq]'); await page.waitForSelector('[data-pledit]');
+    await page.click('#newSess'); await page.waitForSelector('.composer > #box #input:visible'); assert.equal(await page.inputValue('#input'), ''); assert.equal(await page.locator('#plAct').isVisible(), false);   // a new one is written in the message box
+  } finally { await clear(); await svc.call('plans/hold', { on: false }); }
 });
 
 ui('window: what an answer planned stands under it, starts from there, and the session says where it came from', async () => {
@@ -154,7 +179,12 @@ ui('window: a session stands under the one that planned it, also when either wen
   await under(from, kid);
   const next = await goOn(from); was.push(next); await idle(next); await under(next, kid);
   const kid2 = await goOn(kid); await idle(kid2); await under(next, kid2);
-  assert.equal((await planned(ids.find(x => x !== gift.id))).of, next, 'what still waits is the thread\'s too'); await clear();
+  const left = ids.find(x => x !== gift.id); assert.equal((await planned(left)).of, next, 'what still waits is the thread\'s too');
+  // a plan and a session both name the one they came from as it is called now, and the plan's own page leads to it
+  assert.equal((await svc.call(`sessions/${next}/rename`, { title: 'Family under a new name' })).status, 200);
+  await until(async () => (await planned(left)).from === 'Family under a new name' && (await listed(kid2)).from === 'Family under a new name', 'its new name');
+  await page.evaluate(id => openPlan(id), left);
+  await page.click('.plhd .by [data-gose]:has-text("by Family under a new name")'); await page.waitForFunction(id => V.sel === id && !V.isNew, next); await clear();
 });
 
 ui('window: the Planned page lists every project\'s plans by soon and later; one is removed from its own page', async () => {
@@ -207,7 +237,7 @@ ui('window: the arrow beside Send sets what the button does, also with an empty 
     await page.evaluate(id => openPlan(id), a.id); await page.waitForSelector('.plhd'); assert.equal(await page.locator('#bMoreS').isVisible(), false);
     await page.evaluate(() => { choose('mode', 'plan'); renderComposer(); }); await until(async () => (await planned(a.id)).set?.mode === 'plan', 'the mode to stay with it');
     await page.click('#newSess'); await page.evaluate(id => openPlan(id), a.id); assert.equal(await page.evaluate(() => shownMode()), 'plan');
-    await page.click('.plhd [data-plboxq]'); await until(async () => (await planned(a.id)).q, 'it to be in Up next'); await page.waitForSelector('.plhd b:text-is("Up next")');
+    await page.click('#plAct [data-plboxq]'); await until(async () => (await planned(a.id)).q, 'it to be in Up next'); await page.waitForSelector('.plhd b:text-is("Up next")');
     // the name opens the page, the arrow the list
     await page.click('#list .secn[data-plans]'); await page.waitForSelector('#plpg:not([hidden])'); const open = () => page.locator('#list [data-plan]').count(), was = await open();
     await page.click('#list [data-sec="plan"]'); assert.notEqual(!!was, !!await open());

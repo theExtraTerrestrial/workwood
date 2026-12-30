@@ -395,6 +395,12 @@ test('on the phone: tabs, a session full screen with the line under its box and 
     const plan = (await svc.call('plans', { cwd: sb.projects.alpha, title: 'Gift wrapping', msg: 'Add gift wrapping' })).body;
     await page.click('#ptabs [data-pt=sessions]'); await page.click('#list [data-sec=plan]'); await page.click(`#list [data-plan="${plan.id}"]`);
     await page.waitForSelector('.plhd'); assert.equal(await page.inputValue('#input'), 'Add gift wrapping'); assert.equal(await page.locator('#title').innerText(), 'Gift wrapping');
+    // read first; the buttons are where the message box is otherwise, and the line under them opens the sheet
+    assert.equal(await page.locator('.plrd').innerText(), 'Add gift wrapping'); assert.equal(await page.locator('#input').isVisible(), false);
+    assert.ok(await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = r('#plAct'), l = r('#phLine'); return a.right <= innerWidth && r('[data-plstart]').height >= 44 && l.bottom > a.bottom && l.bottom <= innerHeight; }));
+    await page.click('#phLine'); await page.waitForSelector('#phDr:has-text("Profile and model")'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan-sheet.png' }); await page.evaluate(() => phClose()); await page.waitForSelector('#phDr', { state: 'hidden' });
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan.png' });
+    await page.click('[data-pledit]'); await page.fill('#input', 'Add gift wrapping\nand a card'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan-edit.png' }); await page.click('[data-pledit]'); await page.waitForSelector('.plrd:has-text("and a card")');
     assert.equal(await page.locator('#phPick').isHidden(), true); await page.click('.plhd [data-plrm]'); await page.waitForSelector('.plhd', { state: 'hidden' });
     // planned from a new session, by the arrow beside the send button: everything stays on the screen
     await page.click('.phback'); await page.click('#ptabs [data-pt=new]'); await page.fill('#input', 'Planned on the phone'); await page.click('#bMoreS'); await page.click('#mSend [data-sw=plan]'); await page.click('#sWhen [data-when=later]'); assert.ok(await page.evaluate(() => [$('sWhen'), $('send'), $('bMoreS')].every(b => b.getBoundingClientRect().right <= innerWidth))); await page.click('#send');

@@ -1,0 +1,83 @@
+<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Round 150 · Reading a saved plan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono&display=swap"><style>
+:root{--side:#0b0e12;--page:#191e25;--bar:#222831;--ln:200 220 245;--text:#e9edf2;--dim:#bac3cf;--faint:#98a3b1;--acc:#aaa2ff;--on:#17152b;--ok:#62cb99}
+[data-theme=light]{--side:#d3dbe5;--page:#ebeff4;--bar:#f8fafc;--ln:28 40 56;--text:#1c232c;--dim:#47515e;--faint:#5b6572;--acc:#5449c4;--on:#fff;--ok:#10623d}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;padding:8px;background:var(--side);color:var(--text);font:14px/1.45 Geist,"Segoe UI",system-ui,sans-serif}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block}
+.win{height:100%;display:flex;flex-direction:column;border-radius:12px;background:var(--page);overflow:hidden}
+.top{flex:none;display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid rgb(var(--ln)/.12)}.top i{width:28px;height:28px;border-radius:7px;background:#17688c;color:#fff;font:600 12px/28px Geist,sans-serif;text-align:center}.top div{flex:1;min-width:0}.top b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top small{font-size:12px;color:var(--dim)}
+.h{height:30px;padding:0 10px;border-radius:8px;color:var(--dim);font-size:13px;white-space:nowrap;flex:none}.h:hover{background:rgb(var(--ln)/.09);color:var(--text)}
+.scr{flex:1;overflow-y:auto;scrollbar-gutter:stable both-edges}.col{max-width:700px;min-height:100%;margin:0 auto;padding:28px 20px 40px;display:flex;flex-direction:column}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--dim);font-size:13px}.by b{color:var(--text);font-weight:600}.by .o{display:flex;align-items:center;gap:5px;min-width:0}.by .o:hover{color:var(--text)}.by .o svg{width:12px;height:12px}.gap{flex:1}
+.seg{display:flex;padding:2px;border-radius:8px;background:rgb(var(--ln)/.07)}.seg button{height:26px;padding:0 10px;border-radius:6px;font-size:12px;color:var(--dim)}.seg .on{background:rgb(var(--ln)/.13);color:var(--text)}
+#ed{width:52px;padding:0;text-align:center;background:rgb(var(--ln)/.09);color:var(--text)}
+.why{margin:14px 0 22px;padding-bottom:20px;border-bottom:1px solid rgb(var(--ln)/.12);font-size:17px;line-height:1.45;font-weight:500;text-wrap:pretty}
+#read,#src{font-size:15px;line-height:1.65}#read{cursor:text}#read>*{margin:0 0 14px;overflow-wrap:anywhere}#read h3{margin:24px 0 6px;font-size:15px;font-weight:600}#read ol{padding-left:24px}#read li{margin:0 0 8px;padding-left:4px}#read li::marker{color:var(--faint)}#read code{font:13px "Geist Mono",ui-monospace,monospace;padding:1px 5px;border-radius:5px;background:rgb(var(--ln)/.1)}
+#src{display:block;width:calc(100% + 32px);margin:-12px -16px 0;padding:12px 16px;border:0;border-radius:10px;background:rgb(var(--ln)/.05);box-shadow:inset 0 0 0 1px rgb(var(--ln)/.14);color:var(--text);font-family:inherit;resize:none;overflow:hidden;outline:0}
+.att{display:flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;color:var(--dim);font-size:13px}.file{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:8px;background:rgb(var(--ln)/.07)}.ic{width:32px;height:32px;display:grid;place-items:center;border-radius:8px}.ic:hover{background:rgb(var(--ln)/.09);color:var(--text)}
+.dock{position:relative;flex:none;width:calc(100% - 24px);max-width:716px;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:8px;border-radius:16px;background:var(--bar);box-shadow:inset 0 0 0 1px rgb(var(--ln)/.12);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-radius:9px;font-weight:500}.pk:hover,.pk[aria-expanded=true]{background:rgb(var(--ln)/.09)}.pk svg{width:15px;height:15px;color:var(--dim)}.pk .cv{width:12px;height:12px;opacity:.7}.u{color:var(--dim);font-weight:400}.u b{color:var(--text);font-weight:600}.pk .u{margin-left:6px}
+.act{display:flex;gap:6px}.act button{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;font-weight:600;font-size:14px}.nx{background:rgb(var(--ln)/.09)}.nx:hover{background:rgb(var(--ln)/.15)}.go{background:var(--acc);color:var(--on)}.line{display:none}
+.pop{position:absolute;bottom:calc(100% + 8px);z-index:3;padding:6px;border-radius:14px;background:var(--bar);box-shadow:0 12px 40px rgb(0 0 0/.35),inset 0 0 0 1px rgb(var(--ln)/.14)}.pr{display:grid;grid-template-columns:16px 1fr auto auto;align-items:center;gap:12px;width:100%;min-width:300px;height:44px;padding:0 12px;border-radius:9px;text-align:left;color:var(--dim)}.pr b{color:var(--text);font-weight:500}.pr:hover{background:rgb(var(--ln)/.07)}.pr.on{background:color-mix(in srgb,var(--acc) 15%,transparent)}.pr.on svg{color:var(--acc)}
+.lb{margin:12px 6px 6px;font-size:13px;color:var(--dim)}.pop .lb:first-child{margin-top:6px}.sg{display:flex;border-radius:10px;background:rgb(var(--ln)/.06)}.sg button{flex:1;height:36px;padding:0 12px;border-radius:10px;color:var(--dim);font-weight:500;font-size:13px}.sg .on{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--text)}
+#dim{position:fixed;inset:0;z-index:4;background:rgb(0 0 0/.5)}#sheet{position:absolute;inset:auto 0 0;padding:10px 14px 22px;border-radius:24px 24px 0 0;background:var(--bar);font-size:15px}#sheet::before{content:"";display:block;width:36px;height:4px;margin:0 auto 14px;border-radius:2px;background:rgb(var(--ln)/.25)}#sheet>b{display:block;margin:0 4px 12px;font-size:17px;font-weight:600}#sheet .pr{height:56px;min-width:0}#sheet .sg button{height:44px;padding:0;font-size:14px}
+body.two{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:24px;padding:16px 24px 16px 16px}#ph{align-self:center;width:390px;height:min(100%,800px);border:0;border-radius:32px;box-shadow:0 0 0 1px rgb(var(--ln)/.2)}
+@media(max-width:1239px){body.two{display:block;padding:8px}#ph{display:none}}
+@media(max-width:640px){body,body.two{padding:0}.win{border-radius:0}.by .gap{flex:1 0 100%}.by .seg{margin-right:auto}.pk,.dock>.gap{display:none}.dock{flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:22px;overflow:hidden}.act{gap:8px;padding:8px 8px 0}.act button{flex:1;height:46px;border-radius:15px;font-size:15px}.act .go{flex:1.6}.line{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;text-align:left}.line svg{width:14px;height:14px}.line .n{display:flex;align-items:center;gap:5px;font-weight:500}}
+</style><div class="win"><div class="top"><i>S</i><div><b>Let customers change an order after paying</b><small>shop</small></div><button class="h" id="theme">Light</button></div>
+<div class="scr" id="scr"><div class="col"><div class="by"><b>Planned</b><button class="o"><svg viewBox="0 0 24 24"><path d="M4 4v7a4 4 0 0 0 4 4h12m-5-5 5 5-5 5"/></svg>by Order form rules</button><span>· 4h ago</span><span id="sv" role="status"></span><span class="gap"></span><span class="seg"><button class="on">Soon</button><button>Later</button></span><button class="h" id="ed">Edit</button><button class="h">Remove</button></div>
+<div class="why">Customers write to support for every small change, and half of those orders have not been packed yet.</div>
+<div id="read" title=""></div><textarea id="src" hidden spellcheck="false" aria-label="The plan"></textarea>
+<div class="att"><span class="file"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>order-page.png</span><button class="ic" data-e hidden aria-label="Attach a file"><svg viewBox="0 0 24 24"><path d="m21 11-9 9a6 6 0 0 1-8.500-8.500l9-9a4 4 0 0 1 5.700 5.700l-9 9a2 2 0 0 1-2.900-2.900l8.300-8.200"/></svg></button><button class="ic" data-e hidden aria-label="Dictate"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button></div></div></div>
+<div class="dock" id="dock"></div></div><div id="dim" hidden><div id="sheet"></div></div>
+<script>
+let text=`Let a customer change their own order until it is packed. This came up while fixing the order form (branch order-form-rules). Starting this session is the go to build this only.
+
+WHERE: your own worktree, from the local branch main. Check that \`Order#open?\` exists there; if it does not, stop and tell the user. Never push or deploy.
+
+What a customer can do today, signed in, with an order that is paid and not packed:
+1. Change the delivery address, but only through support. The form exists at \`/orders/:id/address\` and is shown to staff alone.
+2. Cancel the whole order and place it again, which loses any discount that has ended since.
+
+Not tried, only read in code; confirm it first:
+3. The warehouse list is made once an hour, so a change in that hour may not reach the packer.
+
+DO: start with the warehouse list, since it decides how late a change may come. Then open the address form to the order's own customer, and add changing the amount of an item. A change that costs more is paid before it counts; one that costs less is refunded to the same card.
+
+CHECK: one request test for each of the two forms, and one for an order that was packed a moment before. Look at both pages at phone width.
+
+Commit on your branch, report briefly, and ask before merging.`;
+const $=i=>document.getElementById(i),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;'),inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+// Each block knows where it starts in the text, so a click opens the editor at that place.
+function draw(){let at=0,h='',list=0;const end=()=>{if(list){h+='</ol>';list=0}};
+  for(const l of text.split('\n')){const p=at;at+=l.length+1;if(!l.trim()){end();continue}
+    let m;if(m=/^(\d+)\. (.*)/.exec(l)){if(!list){h+=`<ol start="${m[1]}">`;list=1}h+=`<li data-p="${p}">${inl(m[2])}</li>`;continue}end();
+    if(m=/^#+ (.*)/.exec(l)){h+=`<h3 data-p="${p}">${inl(m[1])}</h3>`;continue}
+    if(m=/^([A-Z][A-Z ]{1,24}): *(.*)/.exec(l)){const r=m[2];h+=`<h3 data-p="${p}">${m[1][0]+m[1].slice(1).toLowerCase()}</h3>`+(r?`<p data-p="${p}">${inl(r[0].toUpperCase()+r.slice(1))}</p>`:'');continue}
+    h+=`<p data-p="${p}">${inl(l)}</p>`}end();$('read').innerHTML=h}
+const fit=()=>{const y=$('scr').scrollTop;$('src').style.height='0';$('src').style.height=$('src').scrollHeight+'px';$('scr').scrollTop=y};
+function edit(on,p=0,y){$('read').hidden=on;$('src').hidden=!on;document.querySelectorAll('[data-e]').forEach(x=>x.hidden=!on);$('ed').textContent=on?'Done':'Edit';if(!on){$('sv').textContent='';return draw()}
+  const s=$('src');s.value=text.slice(0,p);fit();const top=s.scrollHeight;s.value=text;fit();s.focus({preventScroll:true});s.setSelectionRange(p,p);
+  if(y!=null)$('scr').scrollTop+=s.getBoundingClientRect().top+top-36-y}   // the place you clicked stays under the pointer
+const ic=(p,c='')=>`<svg class="${c}" viewBox="0 0 24 24">${p}</svg>`,US=ic('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M6.500 18.500a6 6 0 0 1 11 0"/>'),SH=ic('<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/>'),CV=ic('<path d="m6 9 6 6 6-6"/>','cv'),UP=ic('<path d="M12 19V5m-6 6 6-6 6 6"/>');
+const P=[['work',12,20],['personal',48,63],['spare',3,8]],C={p:'work',m:'Opus',e:'High',a:'Ask'},O={m:['Fable','Opus','Sonnet','Haiku'],e:['Low','Med','High','Max'],a:['Ask','Edits','Auto','Plan']},T={m:'Model',e:'Effort',a:'Before edits and commands'};let open=null;
+const lim=()=>{const p=P.find(x=>x[0]===C.p);return `<span class="u">5h <b>${p[1]}%</b></span><span class="u">7d <b>${p[2]}%</b></span>`};
+const profs=()=>P.map(([n,a,b])=>`<button class="pr ${n===C.p?'on':''}" data-k="p" data-v="${n}">${US}<b>${n}</b><span class="u">5h <b>${a}%</b></span><span class="u">7d <b>${b}%</b></span></button>`).join('');
+const sg=k=>`<div class="lb">${T[k]}</div><div class="sg">${O[k].map(v=>`<button class="${v===C[k]?'on':''}" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div>`;
+function dock(){const pk=(k,h)=>`<button class="pk" data-o="${k}" aria-expanded="${open===k}">${h}${CV}</button>`;
+  $('dock').innerHTML=pk('p',`${US}${C.p}${lim()}`)+'<span class="gap"></span>'+pk('a',SH+C.a)+pk('m',`${C.m} · ${C.e}`)+`<div class="act"><button class="nx">Up next</button><button class="go">${UP}Start</button></div>`
+    +`<button class="line" data-o="sheet" aria-label="Profile and model"><span class="n">${US}${C.p}</span>${lim()}<span class="gap"></span><span class="n">${SH}${C.m} · ${C.e}</span></button>`
+    +(open&&open!=='sheet'?`<div class="pop" style="${open==='p'?'left:0':'right:0'}">${open==='p'?profs():open==='a'?sg('a'):sg('m')+sg('e')}</div>`:'');
+  $('dim').hidden=open!=='sheet';if(open==='sheet')$('sheet').innerHTML='<b>Profile and model</b>'+profs()+sg('m')+sg('e')+sg('a')}
+document.addEventListener('click',e=>{const o=e.target.closest('[data-o]'),k=e.target.closest('[data-k]');if(k){C[k.dataset.k]=k.dataset.v;if(open==='p'||open==='a')open=null}else if(o)open=open===o.dataset.o?null:o.dataset.o;else if(e.target.closest('.pop,#sheet')||!open)return;else open=null;dock()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;dock()}});
+if(self===top||!location.hash)if(innerWidth>=1240&&location.hash!=='#phone'){document.body.classList.add('two');const f=document.createElement('iframe');f.id='ph';f.title='On the phone';f.src=location.href.split('#')[0]+'#phone';document.body.append(f)}
+dock();draw();
+$('ed').onclick=()=>edit($('src').hidden);$('src').oninput=e=>{text=e.target.value;fit();$('sv').textContent='· Saved'};
+$('read').onclick=e=>{if(String(getSelection())||e.target.closest('a'))return;const b=e.target.closest('[data-p]');edit(true,b?+b.dataset.p:text.length,b&&b.getBoundingClientRect().top)};
+$('src').onkeydown=e=>{if(e.key==='Escape')edit(false)};$('scr').onclick=e=>{if(!$('src').hidden&&(e.target===$('scr')||e.target.className==='col'))edit(false)};
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b)[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b))};
+$('theme').onclick=e=>{const r=document.documentElement,l=r.dataset.theme==='dark';r.dataset.theme=l?'light':'dark';e.target.textContent=l?'Dark':'Light';$('ph')?.contentWindow.postMessage(r.dataset.theme,'*')};onmessage=e=>{if(e.data==='light'||e.data==='dark')document.documentElement.dataset.theme=e.data};if(location.hash==='#phone')$('theme').hidden=true;
+onresize=()=>$('src').hidden||fit();
+</script></html>

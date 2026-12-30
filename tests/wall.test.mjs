@@ -183,7 +183,7 @@ ui('window: a planned session beside two others keeps its name, its buttons on o
     await page.waitForFunction(() => WL.panes.length === 3); const o = await pane(p.id); await o.waitForSelector('.plhd');
     await o.evaluate(() => { const p = A.plans.find(p => p.id === V.plan); p.from = 'Multi-user account identity redesign'; planSays('Saved'); renderThread(); });
     await o.waitForFunction(() => innerWidth < 430);
-    const m = await o.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect().toJSON(); return { w: innerWidth, title: b('#title'), x: b('#ptools [data-px]'), by: b('.plhr .by'), h: b('.plhr b'), row: ['[data-plboxq]', '.plwhen', '[data-plrm]'].map(s => b('.plhr ' + s)) }; });
+    const m = await o.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect().toJSON(); return { w: innerWidth, title: b('#title'), x: b('#ptools [data-px]'), by: b('.plhr .by'), h: b('.plhr b'), row: ['.plwhen', '[data-pledit]', '[data-plrm]'].map(s => b('.plhr ' + s)) }; });
     assert.ok(m.title.width > 150, JSON.stringify(m)); assert.ok(m.x.right <= m.w, JSON.stringify(m));
     assert.ok(Math.abs(m.by.top - m.h.top) < 6, JSON.stringify(m)); const mid = m.row.map(r => r.top + r.height / 2);
     assert.ok(Math.max(...mid) - Math.min(...mid) < 2 && m.row[0].top >= m.h.bottom && m.row[2].right <= m.w, JSON.stringify(m));

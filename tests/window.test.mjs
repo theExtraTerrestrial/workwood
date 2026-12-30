@@ -468,6 +468,9 @@ ui('window: hand off from the context menu or with /handoff; the thread reads as
   await page.waitForSelector('.pst .me:has-text("a HANDOFF_SLOW test")'); await page.waitForSelector('.rcc .rwt:has-text("Shall I write the tests next?")');
   await page.click('.rcc [data-rct="all"]'); await page.waitForSelector('.rcc:has-text("A parser that is easy to change."):has-text("The old API stays.")');
   await page.click('.rcc [data-hand]'); await page.waitForSelector('.hoff:has-text("Keep the old API")'); await page.click('.rcc [data-hand]');
+  // a long path in it breaks onto the next line, and does not run over the picture beside it
+  await page.click('.rcc [data-rct="last"]'); await page.waitForSelector('.rcb > ul li');
+  assert.ok(await page.evaluate(() => { const r = document.querySelector('.rcb'), one = r.classList.contains('one'), li = r.querySelector('li'), was = li.innerHTML; r.classList.remove('one'); li.innerHTML = '<code>db/migrate/20261230170854_' + 'widen_notification_run_recipients_'.repeat(6) + '.rb</code>'; const u = r.querySelector('ul'), ok = u.scrollWidth <= u.clientWidth && li.firstChild.getBoundingClientRect().right <= u.getBoundingClientRect().right + 1; li.innerHTML = was; r.classList.toggle('one', one); return ok; }));
   // staying leaves it as it was; handed off again, a message sent while the recap is written begins the new session
   await page.click('.rcc [data-rstay]'); await page.waitForSelector('.rcc', { state: 'detached' });
   await page.waitForSelector('#thread>.me:has-text("a HANDOFF_SLOW test")'); assert.equal(await page.evaluate(() => V.thread), null);

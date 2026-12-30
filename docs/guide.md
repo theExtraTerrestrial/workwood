@@ -42,8 +42,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   a click saves a copy; Workwood keeps downloads for 30 days. Websites cannot reach the servers on your computer through it.
 - Planned sessions: work written down for later. A plan runs nothing and uses nothing until you start it. Ask an agent
   to plan work, in this project or another one; what it planned stands under its answer, each with Start. Or plan one
-  yourself, on the Planned page. Opened, a plan has its first message in the message box: what you change there is kept,
-  and Start sends it. Each is for Soon or Later, and an agent can sort them when you ask (what matters, what has to
+  yourself, on the Planned page. Opened, a plan is a page to read. Click the text, or Edit, to change it in the same place;
+  Esc or Done goes back, what you change is kept, and Start sends it. In Up next it is locked until you press Not now. Each is for Soon or Later, and an agent can sort them when you ask (what matters, what has to
   finish first). A plan can ask for a git worktree of its own, made when it starts. The session it becomes says at its
   top which session it came from, and stands under that one in the same project, as does what still waits to start. Point
   at the session on top and press the arrow at its left to fold them to one line, such as "2 working · 1 up next". Agents plan with Workwood's
@@ -57,8 +57,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   next or Plan. The button's icon shows which; for a plan, a switch in the box picks Soon or Later. Enter does the same as the
   button, and nothing is made before that. "Plan a session", on the Planned page, opens the same box set to Plan; "New
   session" opens it set to start.
-  In an opened plan every change is kept as you make it, the profile, model and mode too; Enter starts
-  nothing, only the Start button does. In the sidebar the name Planned opens the page and its arrow unfolds the list. On the
+  In an opened plan every change is kept as you make it, the profile, model and mode too; only the Start
+  button, at the bottom beside them, starts it. In the sidebar the name Planned opens the page and its arrow unfolds the list. On the
   Wall the stack at the end of the row opens the same page as a panel, a plan opens as a window, and one saved there closes
   its window and offers Undo.
 - Up next: planned sessions that start by themselves, in the order you drag them into on the Planned page. The next one

@@ -128,7 +128,7 @@ export function planTools(plans, { me, here, find, family = () => [me().id], may
       'Write down one or more sessions for later. Nothing runs: the user reads each one and starts it, or not. The user sees them in the sidebar, on the Planned page and under your answer, so do not repeat their messages.',
       { sessions: z.array(z.object({
           title: z.string().min(1).describe('A short name, as in the sidebar.'),
-          message: z.string().min(1).describe('The first message of that session. Its agent knows nothing of this conversation: say what to do, where, what to leave alone and how to check it.'),
+          message: z.string().min(1).describe('The first message of that session. Its agent knows nothing of this conversation: say what to do, where, what to leave alone and how to check it. The user reads it as a page before starting it: write Markdown, with short headings, lists for steps, and code, paths and names in backticks.'),
           project: z.string().optional().describe('Another project, by name or folder. Leave out for this one.'),
           after: z.string().optional().describe('The title of another session in this call, or the id of a planned one, that has to finish first.'), ...fields })).min(1).max(12) },
       async ({ sessions }) => {

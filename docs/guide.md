@@ -42,7 +42,12 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   and Start sends it. Each is for Soon or Later, and an agent can sort them when you ask (what matters, what has to
   finish first). A plan can ask for a git worktree of its own, made when it starts. The session it becomes says at its
   top which session it came from, and stands under that one in the same project. Agents plan with Workwood's
-  `plan_sessions`, `planned_sessions` and `change_plan` tools; none of them starts or removes one.
+  `plan_sessions`, `planned_sessions` and `change_plan` tools; none of them starts one. With `remove_planned` an agent
+  removes a plan it made itself, in that session or an earlier one of its thread, when you do not want it or it is no
+  longer needed, and tells you so. Any other plan, one you wrote or changed too, it removes only when you say yes to it. So
+  you can ask an agent to go through everything that is planned, and say which of those it names may go. Workwood does not
+  check the words; the agent is told the rule and judges your answer. A plan in Up next, or one that a plan in Up next
+  waits for, only you can remove, and a session an agent started removes only its own.
 - Planning one yourself: the arrow beside the send button of a new session sets what the button does: Start now, Add to Up
   next or Plan. The button's icon shows which; for a plan, a switch in the box picks Soon or Later. Enter does the same as the
   button, and nothing is made before that. "Plan a session", on the Planned page, opens the same box set to Plan; "New

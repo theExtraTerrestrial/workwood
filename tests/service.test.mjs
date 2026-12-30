@@ -396,7 +396,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   const log = readLog(sb).slice(before);
   assert.ok(log.some(l => /model=haiku effort=low .*persist=no/.test(l)), log.join('|'));   // the writer: the model picked, saved nowhere
   assert.ok(log.includes('writer saw ["first we split the parser","no, keep the old API"]'), log.join('|'));
-  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session,mcp__workwood__browser_open,mcp__workwood__browser_look,mcp__workwood__browser_act,mcp__workwood__browser_hand_over'), log.join('|'));    // the new session has the recall tool, allowed without asking
+  assert.ok(log.includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__remove_planned,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session,mcp__workwood__browser_open,mcp__workwood__browser_look,mcp__workwood__browser_act,mcp__workwood__browser_hand_over'), log.join('|'));    // the new session has the recall tool, allowed without asking
   const all = log.join('\n'), note = all.slice(all.indexOf('<handoff>'), all.indexOf('</handoff>'));
   assert.match(note, /## Decided\n- Keep the old API\./); assert.match(note, /## Your messages, word for word\n.*first we split the parser\n.*no, keep the old API/);
   assert.match(all, /This session continues an earlier session of the same work[^\n]*mcp__workwood__recall/);
@@ -409,7 +409,7 @@ test('handoff: a separate model writes it from the history, a new session goes o
   // every later turn of the new session starts with the handoff and the tool too
   before = readLog(sb).length;
   await svc.call(`sessions/${next}/send`, { text: 'and now? https://github.com/acme/shop/pull/31' }); await idle(next);
-  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session,mcp__workwood__browser_open,mcp__workwood__browser_look,mcp__workwood__browser_act,mcp__workwood__browser_hand_over'), readLog(sb).slice(before).join('|'));
+  assert.ok(readLog(sb).slice(before).some(l => l.includes(`resume=${next}`)) && readLog(sb).slice(before).includes('mcp workwood allowed=mcp__workwood__show,mcp__workwood__recall,mcp__workwood__plan_sessions,mcp__workwood__planned_sessions,mcp__workwood__change_plan,mcp__workwood__remove_planned,mcp__workwood__queue_planned,mcp__workwood__up_next,mcp__workwood__sessions,mcp__workwood__read_session,mcp__workwood__message_session,mcp__workwood__browser_open,mcp__workwood__browser_look,mcp__workwood__browser_act,mcp__workwood__browser_hand_over'), readLog(sb).slice(before).join('|'));
   assert.ok(readLog(sb).slice(before).includes('<handoff>'));
   // handed off again: the writer reads the handoff the session began from; the thread holds three
   before = readLog(sb).length;

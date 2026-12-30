@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makePlans, planTools, treeName } from '../service/plans.mjs';
-import { sb, svc, page, until, state, session, idle, newSession, listed, test, ui } from './harness.mjs';
+import { sb, svc, page, until, state, session, idle, newSession, listed, lastText, test, ui } from './harness.mjs';
 
 const plan = async (o = {}) => { const r = await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Do the thing', ...o }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
 const kept = () => JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'plans.json'), 'utf8'));
@@ -25,9 +25,9 @@ test('plans: the list, what waits for what, and what goes when a session goes', 
   assert.deepEqual(['gift wrap', '../../etc', '-rf', 'a..b', ' '].map(treeName), ['gift-wrap', 'etc', 'rf', 'a.b', null]);
 });
 
-test('plans: the agent\'s tools write, read and sort plans, and none starts or removes one', async () => {
+test('plans: the agent\'s tools write, read and sort plans, and none starts one', async () => {
   const P = makePlans([], () => {}), tools = planTools(P, { me: () => ({ id: 's1', title: 'Parent' }), here: () => ({ cwd: '/a', name: 'alpha' }), find: n => n === 'beta' ? { cwd: '/b', name: 'beta' } : null });
-  assert.deepEqual(tools.map(t => t.name), ['plan_sessions', 'planned_sessions', 'change_plan', 'queue_planned', 'up_next', 'sessions', 'read_session', 'message_session']);
+  assert.deepEqual(tools.map(t => t.name), ['plan_sessions', 'planned_sessions', 'change_plan', 'remove_planned', 'queue_planned', 'up_next', 'sessions', 'read_session', 'message_session']);
   const call = async (n, a = {}) => { const r = await tools.find(t => t.name === n).handler(a, {}); return (r.isError ? 'ERR ' : '') + r.content[0].text; };
   assert.equal(await call('planned_sessions'), 'Nothing is planned.');
   assert.match(await call('plan_sessions', { sessions: [{ title: 'A', message: 'a' }, { title: 'B', message: 'b', project: 'nowhere' }] }), /^ERR There is no project "nowhere".*Nothing was planned/);
@@ -37,6 +37,29 @@ test('plans: the agent\'s tools write, read and sort plans, and none starts or r
   assert.match(await call('change_plan', { id: a.id, when: 'later', why: 'can wait' }), /Changed\.[^]*later/); assert.equal(P.get(a.id).msg, 'do a');
   assert.match(await call('planned_sessions'), /Why: can wait\n {2}do a/);
   P.started(a.id, 's9'); assert.match(await call('change_plan', { id: a.id, title: 'x' }), /^ERR/);
+});
+
+test('plans: an agent removes what its thread planned, and with your yes any other; never one started, starting or in Up next', async () => {
+  let free = true; const P = makePlans([], () => {}), going = new Set(), tools = planTools(P, { me: () => ({ id: 's2', title: 'Now' }), family: () => ['s1', 's2'], here: () => null, find: () => null, starting: id => going.has(id), mayStart: () => free });
+  const rm = async (id, o = {}) => { const r = await tools.find(t => t.name === 'remove_planned').handler({ id, ...o }, {}); return (r.isError ? 'ERR ' : '') + r.content[0].text; };
+  const add = (title, o = {}) => P.add([{ title, msg: 'do ' + title, cwd: '/a', project: 'alpha', of: 's2', ...o }])[0];
+  const a = add('A'), b = add('B', { after: a.id }), c = add('C', { of: 's1' });
+  const said = await rm(a.id); assert.match(said, /^Removed: A\./); assert.ok(said.includes(`waiting for it and can now start without it:\n${b.id} · B · alpha · soon`), said);
+  assert.equal(P.get(a.id), null); assert.equal(P.get(b.id).after, null); assert.match(await rm(a.id), /^ERR There is no plan/);
+  assert.equal(await rm(c.id), 'Removed: C. Tell the user.');            // an earlier session of the thread planned it
+  for (const [o, why] of [[{ of: 's9', from: 'Other' }, 'Another session planned'], [{ of: null, from: 'Gone' }, 'Another session planned'], [{ of: null }, 'The user wrote']]) {
+    const x = add('X', o); assert.ok((await rm(x.id)).startsWith(`ERR ${why} X, so it needs the user's yes`)); assert.ok(P.get(x.id));
+    free = false; assert.match(await rm(x.id, { asked: true }), /^ERR .*itself started by an agent/); free = true; assert.ok(P.get(x.id));   // its first message was an agent's, not yours
+    assert.equal(await rm(x.id, { asked: true }), 'Removed: X. Tell the user.'); assert.equal(P.get(x.id), null);
+  }
+  free = false; assert.match(await rm(add('Own').id), /^Removed: Own/); free = true;
+  going.add(b.id); assert.match(await rm(b.id), /^ERR B has already been started/); going.clear();
+  const d = add('D', { after: b.id }); P.enqueue(d.id);
+  assert.match(await rm(d.id, { asked: true }), /^ERR D is in Up next/); assert.match(await rm(b.id, { asked: true }), /^ERR D is in Up next and waits for B/); assert.equal(P.get(d.id).after, b.id);
+  P.started(b.id, 's5'); assert.match(await rm(b.id), /^ERR B has already been started/); assert.ok(P.get(b.id));
+  const e = add('E'); P.change(e.id, { msg: 'do E', when: 'later' }, true); assert.ok(!P.get(e.id).edited);   // sorted by you, its words as they were
+  P.change(e.id, { msg: 'my own words' }, true); P.change(e.id, { why: 'x' }); assert.match(await rm(e.id), /^ERR The user has changed E[^]*my own words/); assert.ok(P.get(e.id));
+  assert.match(await rm(e.id, { asked: true }), /^Removed: E/);
 });
 
 test('plans: made, changed, kept in a file, started once under its own name, and removed', async () => {
@@ -69,6 +92,17 @@ test('plans: an agent plans with the real tool; one with a worktree starts in it
   assert.equal((await session(r.body.sessionId)).cwd ?? (await listed(r.body.sessionId)).cwd, dir);
   assert.match(execFileSync('git', ['-C', dir, 'branch', '--show-current']).toString(), /^apart$/m);
   await clear();
+});
+
+ui('window: an agent removes a plan with the real tool; it leaves the card under the answer, and one you changed stays until you say so', async () => {
+  const from = await newSession('PLANS to remove'), [gift, banner] = (await idle(from)).items.find(i => i.kind === 'plans').ids;
+  const rm = async o => { const r = await svc.call(`sessions/${from}/send`, { text: 'TOOL remove_planned ' + JSON.stringify(o) }); assert.equal(r.status, 200, JSON.stringify(r.body)); return lastText(await idle(from)); };
+  await page.waitForSelector(`.sess[data-id="${from}"]`); await page.click(`.sess[data-id="${from}"]`); await page.waitForSelector('.plb .plr >> nth=1');
+  assert.match(await rm({ id: gift }), /^Removed: Gift wrapping[^]*Launch banner/); assert.equal((await planned(banner)).after, null);
+  await page.waitForFunction(() => document.querySelectorAll('.plb .plr').length === 1);
+  await svc.call('plans/' + banner, { msg: 'In my words' }); assert.match(await rm({ id: banner }), /^ERR The user has changed Launch banner[^]*In my words/); assert.ok(await planned(banner));
+  const mine = await plan({ title: 'Yours' }); assert.match(await rm({ id: mine.id }), /^ERR The user wrote Yours/); assert.match(await rm({ id: mine.id, asked: true }), /^Removed: Yours/); assert.ok(!(await planned(mine.id)));
+  assert.match(await rm({ id: banner, asked: true }), /^Removed: Launch banner/); await page.waitForFunction(() => !document.querySelector('.plb'));
 });
 
 ui('window: a plan opens with its message in the box, keeps what you change, and Start sends it', async () => {

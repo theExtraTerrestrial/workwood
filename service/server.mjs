@@ -132,7 +132,7 @@ const projOf = async cwd => { const pl = await src.placeOf(cwd); return { cwd: p
 planWith((run, cwd) => {
   let here = { cwd, name: path.basename(cwd) }; projOf(cwd).then(p => { here = p; }).catch(() => {});
   return planTools(plans, {
-    family: () => chainOf(run.sessionId), mayStart: () => !chainOf(run.sessionId).some(plans.byAgent), queue: p => queueFor(run, p), upNext: () => upNextText(run), others: othersFor(run),
+    family: () => chainOf(run.sessionId), mayStart: () => !chainOf(run.sessionId).some(plans.byAgent), starting: id => startingPlan.has(id), queue: p => queueFor(run, p), upNext: () => upNextText(run), others: othersFor(run),
     me: () => ({ id: run.sessionId, title: state.sessions.find(s => s.id === run.sessionId)?.title || run.title || '' }), here: () => here,
     find: t => { const q = String(t).trim().replace(/[\\/]+$/, ''), full = q.startsWith('~') ? src.HOME + q.slice(1) : q;
       const p = state.projects.find(p => p.cwd === full) || state.projects.find(p => p.name.toLowerCase() === q.toLowerCase()); return p ? { cwd: p.cwd, name: p.name } : null; } });
@@ -616,8 +616,8 @@ async function planApi(res, [, id, act], b) {
   if (startingPlan.has(id)) return send(res, 409, { error: 'It is starting.' });
   if (act === 'remove') { plans.remove(id); return send(res, 200, { ok: true }); }
   if (act === 'unqueue') { plans.dequeue(id); return send(res, 200, { ok: true }); }
-  if (act === 'queue') { plans.change(id, { ...(typeof b.text === 'string' ? { msg: b.text } : {}), ...(files ? { files } : {}), ...(proj ? { cwd: proj.cwd, project: proj.name } : {}) }); try { enqueue(p); } catch (e) { return send(res, e.status || 409, { error: e.message }); } return send(res, 200, { ok: true }); }
-  if (act !== 'start') return send(res, 200, plans.change(id, { ...b, files, project: proj?.name, set: b.set && typeof b.set === 'object' ? setOf(b.set) : null }));
+  if (act === 'queue') { plans.change(id, { ...(typeof b.text === 'string' ? { msg: b.text } : {}), ...(files ? { files } : {}), ...(proj ? { cwd: proj.cwd, project: proj.name } : {}) }, true); try { enqueue(p); } catch (e) { return send(res, e.status || 409, { error: e.message }); } return send(res, 200, { ok: true }); }
+  if (act !== 'start') return send(res, 200, plans.change(id, { ...b, files, project: proj?.name, set: b.set && typeof b.set === 'object' ? setOf(b.set) : null }, true));
   try { return send(res, 200, { sessionId: await launch(p, b, proj?.cwd) }); } catch (e) { if (!e.status) throw e; return send(res, e.status, { error: e.message }); }
 }
 // The profile a plan starts on: the one picked for it, else the project's last, else your default.

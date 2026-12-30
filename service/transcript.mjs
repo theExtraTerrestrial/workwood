@@ -37,6 +37,7 @@ export function describeTool(name, input = {}) {
     case 'mcp__workwood__read_session': return { group: 'plans', verb: 'Reading', what: 'another session' };
     case 'mcp__workwood__message_session': return { group: 'plans', verb: 'Writing to', what: 'another session' };
     case 'mcp__workwood__change_plan': return { group: 'plans', verb: 'Changing', what: 'a planned session' };
+    case 'mcp__workwood__remove_planned': return { group: 'plans', verb: 'Removing', what: 'a planned session' };
     case 'mcp__workwood__browser_open': return { group: 'web', verb: 'Opening', what: clip(String(input.url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), 60) };
     case 'mcp__workwood__browser_look': return { group: 'web', verb: 'Looking at', what: 'the page' };
     case 'mcp__workwood__browser_hand_over': return { group: 'web', verb: 'Handing', what: 'you the browser' };
@@ -49,7 +50,7 @@ export function describeTool(name, input = {}) {
 
 // What a finished step is called, e.g. 'Ran' for 'Running'.
 const PAST = { 'Double-clicking': 'Double-clicked', Dragging: 'Dragged', Attaching: 'Attached', 'Going to': 'Went to', Closing: 'Closed', Opening: 'Opened', Handing: 'Handed', Clicking: 'Clicked', 'Filling in': 'Filled in', Pressing: 'Pressed', Choosing: 'Chose', 'Pointing at': 'Pointed at', Scrolling: 'Scrolled', 'Going back': 'Went back', Reloading: 'Reloaded', 'Waiting for': 'Waited for',
-  Putting: 'Put', 'Writing to': 'Wrote to', Planning: 'Planned', 'Looking at': 'Looked at', Changing: 'Changed', Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
+  Putting: 'Put', 'Writing to': 'Wrote to', Planning: 'Planned', 'Looking at': 'Looked at', Changing: 'Changed', Removing: 'Removed', Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Searching: 'Searched', 'Looking up': 'Looked up', 'Running an agent': 'Ran an agent', 'Updating its task list': 'Updated its task list',
   Watching: 'Watched', 'Looking back': 'Looked back', 'Stopping a background task': 'Stopped a background task', 'Checking background output': 'Checked background output' };
 const REPORT_CHARS = 1200, ASK_CHARS = 1200, SUB_KEEP = 30, EVENTS_KEEP = 20;
 // What an agent said back, without the bookkeeping Claude Code appends for the main agent.

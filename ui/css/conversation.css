@@ -1,4 +1,4 @@
-/* owns: split conv scroll col me ai mpics mpic matt daysep newline tfoot rail jump macts dayline rwcut rwgone
+/* owns: split conv scroll col me ai mpics mpic matt daysep newline tfoot rail jump macts sentfrom dayline rwcut rwgone
          #thread afoot sys bgleft peek planbody waitrow term tnote xterm-viewport thr brk sg sgh sgr rcl hoff hmeta
          tstub acts ans apage apicks apk aown atxt steps2 psh esr pst ess wls rcc rcb rpic rwt wtg rsb jn sth2 brs
          mfl #conv wkn wktot ath aq fch rs ep cdb */
@@ -15,6 +15,7 @@
 .mpic:hover{box-shadow:0 0 0 1.5px var(--faint)}
 .mpic img{width:100%;height:100%;object-fit:cover;display:block}
 .matt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.me .matt:not(:first-child){margin-top:8px}
+.sentfrom{display:block;margin:0 0 6px;font-size:12px;color:var(--dim)}
 .matt .fch{padding-right:8px;white-space:nowrap}
 .ai.pre{margin-bottom:14px}
 

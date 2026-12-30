@@ -114,7 +114,20 @@ let hung = false;   // HANG: it answers nothing more
 let stopTask = null, bgAlive = false, waitedOn = null, onInterrupt = null;   // a step that can be moved to the background; a turn that outlives an interrupt
 const sys = (subtype, o = {}) => out({ type: 'system', subtype, ...o, session_id: sessionId, uuid: randomUUID() });
 // a turn Claude Code starts by itself when background work moves on: the note it saves for the agent, then a reply
-const notice = (inner, reply) => {
+// (asked first, as Claude Code does, whether the hook on prompts lets it: refused, nothing is saved and no turn runs)
+let promptHook = null;
+const notice = async (inner, reply) => {
+  if (reply && promptHook) {
+    const request_id = randomUUID(), said = await new Promise(resolve => { waiting.set(request_id, resolve);
+      out({ type: 'control_request', request_id, request: { subtype: 'hook_callback', callback_id: promptHook, input: { hook_event_name: 'UserPromptSubmit', session_id: sessionId, cwd, prompt: `<task-notification>\n${inner}\n</task-notification>` } } }); });
+    if (said.decision === 'block') {
+      log('wake refused');
+      sys('init', { cwd, tools: [], mcp_servers: [], model: RAN_ON, permissionMode: mode, slash_commands: [], apiKeySource: 'none', output_style: 'default' });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 1, duration_api_ms: 0, num_turns: 0, result: 'UserPromptSubmit operation blocked by hook', session_id: sessionId, total_cost_usd: 0, usage: {}, modelUsage: {},
+        permission_denials: [], uuid: randomUUID(), origin: { kind: 'task-notification' } });
+      return;
+    }
+  }
   record({ type: 'user', uuid: randomUUID(), message: { role: 'user', content: `<task-notification>\n${inner}\n</task-notification>` }, origin: { kind: 'task-notification' } });
   if (!reply) return;
   sys('init', { cwd, tools: [], mcp_servers: [], model: RAN_ON, permissionMode: mode, slash_commands: [], apiKeySource: 'none', output_style: 'default' });
@@ -443,6 +456,23 @@ async function turn(prompt, said = prompt, uuid) {
     if (/\bENDS\b/.test(prompt)) setTimeout(() => { fs.appendFileSync(shr, '212 of 212 photos\n'); close('task_shr', 'toolu_shr', 'Shrink the photos', 'completed', 'All 212 photos are done.'); }, 2500);
     return;
   }
+  if (/\bHELPERBG\b/.test(prompt)) {   // a helper left running after the turn; it ends once the file helper-ends is in the project, and its report wakes the agent
+    record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
+    bgAlive = true;
+    say([{ type: 'tool_use', id: 'toolu_hb', name: 'Agent', input: { description: 'Read the parser', prompt: 'Read it', subagent_type: 'Explore', run_in_background: true } }]);
+    sys('background_tasks_changed', { tasks: [{ task_id: 'task_hb', task_type: 'local_agent', description: 'Read the parser' }] });
+    sys('task_started', { task_id: 'task_hb', tool_use_id: 'toolu_hb', description: 'Read the parser', task_type: 'local_agent', subagent_type: 'Explore', is_backgrounded: true });
+    result('toolu_hb', 'Async agent launched successfully.\nagentId: task_hb', { isAsync: true, agentId: 'task_hb' });
+    text('A helper reads the parser.'); finish('ok');
+    const go = path.join(cwd, 'helper-ends'), look = setInterval(() => {
+      if (!fs.existsSync(go)) return;
+      clearInterval(look); fs.rmSync(go); bgAlive = false;
+      sys('task_notification', { task_id: 'task_hb', tool_use_id: 'toolu_hb', status: 'completed', output_file: '', summary: 'Agent "Read the parser" completed' });
+      sys('background_tasks_changed', { tasks: [] });
+      notice('<task-id>task_hb</task-id>\n<tool-use-id>toolu_hb</tool-use-id>\n<status>completed</status>\n<summary>Agent "Read the parser" completed</summary>\n<result>It has two parts.</result>', 'The old agent goes on.');
+    }, 50);
+    return;
+  }
   if (/\bQUIETBG\b/.test(prompt)) {   // one server left running after the turn, quiet until it is stopped
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     const dir = path.join(home, '.tasks', sessionId); fs.mkdirSync(dir, { recursive: true });
@@ -695,6 +725,7 @@ readline.createInterface({ input: process.stdin }).on('close', () => { if (!hung
   if (process.env.FAKE_CLAUDE_TRACE) log('IN ' + line.slice(0, 300));
   if (m.type === 'control_request') {
     const ok = (response = {}) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
+    if (m.request.subtype === 'initialize') promptHook = m.request.hooks?.UserPromptSubmit?.[0]?.hookCallbackIds?.[0] || null;
     if (m.request.subtype === 'initialize' && m.request.appendSystemPrompt) log('appended ' + m.request.appendSystemPrompt);
     if (m.request.subtype === 'initialize' && m.request.sdkMcpServers?.length) log(`mcp ${[].concat(m.request.sdkMcpServers).join(',')} allowed=${arg('--allowedTools') || ''}`);
     if (m.request.subtype === 'initialize') return ok({ commands: [

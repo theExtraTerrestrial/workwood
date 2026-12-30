@@ -67,6 +67,10 @@ export const planWith = f => { planner = f; };
 // The browser's tools, given the same way.
 let browsing = null;
 export const browseWith = f => { browsing = f; };
+// Where news of background work goes once its session was handed off (server.mjs): takes the note, or says false when the
+// session is still the one that goes on.
+let passOn = null;
+export const passWith = f => { passOn = f; };
 
 /**
  * Starts a turn. Resolves with the session id as soon as the session exists
@@ -102,7 +106,16 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   };
   // While the agent waits for its helpers, that is what it is doing.
   const helpersWord = () => { let n = 0; for (const { step: x } of run.builder.steps.values()) if (x.group === 'agent' && !x.state && !x.bg && run.builder.steps.get(x.id)?.by == null) n++; return n ? n === 1 ? 'A helper is working' : `${n} helpers working` : null; };
-  run.resume = more => { wakeUp('Reading your message'); run.add(more, true); };
+  run.resume = more => { wakeUp(parseNotification(more?.[0]?.text) ? 'Background update' : 'Reading your message'); run.add(more, true); };
+  // Claude Code is about to wake the agent for its background work. When the thread went on in a newer session, this one
+  // sleeps on: the note is shown here and goes to that session, and the turn is refused before the model is asked.
+  let passing = false;
+  const beforePrompt = async ({ prompt }) => {
+    const n = parseNotification(prompt);
+    if (!n || !passOn?.(run.sessionId, prompt)) return {};
+    passing = true; sayItems(run.builder.notify(n));
+    return { decision: 'block', reason: 'The work goes on in a newer session, which gets this.' };
+  };
 
   /* ---- background work: what still runs after its step returned ---- */
   const kindOf = (t, st) => st?.group === 'monitor' ? 'monitor' : /agent/.test(t.task_type || '') || st?.group === 'agent' ? 'agent' : 'shell';
@@ -150,7 +163,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
       if (!line.includes('<task-notification>') || !line.includes('"type":"user"')) continue;
       let m; try { m = JSON.parse(line); } catch { continue; }
       const c = m.message?.content, text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('\n') : '';
-      const n = parseNotification(text); if (!n) continue;
+      const n = parseNotification(text); if (!n || given.has(m.uuid)) continue;   // one passed on to this session is shown already
       sayItems(run.builder.notify(n, m.timestamp));
       const e = run.bg.get(n.task);
       if (e && n.event) { e.events++; e.last = n.event; e.fresh = true; changed = true; }
@@ -235,21 +248,21 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
   // The input stays open for the whole turn: the agent can ask questions, and you can write to it while it works.
   // Claude Code folds such a message into the running turn between steps, or runs it as a turn of its own right after.
   let endTurn, ended = false; run.finished = new Promise(r => { endTurn = () => { ended = true; wake?.(); r(); }; });
-  const inbox = []; let wake = null;
+  const inbox = [], given = new Set(); let wake = null;   // `given`: the ids of all messages Claude Code got from here
   run.sent = new Set();
   // What you write while it works waits here, where you can still take it back or change it, until the agent
   // finishes the step it is on; then Claude Code gets it, and reads it before its next step (or right after the turn).
   run.held = held.length ? held : existing?.held || [];   // left over from a turn you stopped: they still go
   const handOver = () => { const h = run.held.splice(0); for (const m of h) run.add(m.content); return h.length; };
   run.add = (more, fresh = false) => {
-    const uuid = randomUUID(); run.sent.add(uuid);
+    const uuid = randomUUID(); run.sent.add(uuid); given.add(uuid);
     inbox.push({ type: 'user', message: { role: 'user', content: more }, parent_tool_use_id: null, uuid, priority: 'next' });
     wake?.();
     if (fresh) run.turnUid = uuid;   // a turn of its own; words added to a turn at work count with it
     sayItems(run.builder.user(more, new Date().toISOString(), uuid)); sayState();
   };
   // The prompt's id is chosen here, and Claude Code saves the message under it: a rewind names it.
-  const uid = run.turnUid = randomUUID();
+  const uid = run.turnUid = randomUUID(); given.add(uid);
   async function* prompt() {
     yield { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, uuid: uid };
     while (!ended) {
@@ -275,6 +288,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           systemPrompt: { type: 'preset', preset: 'claude_code', append: [SHOW_NOTE, planner && PLAN_NOTE, browsing && BROWSER_NOTE, note, thread?.note].filter(Boolean).join('\n\n') },
           ...toolsFor({ bases: () => [run.builder.shellDir, cwd], from: () => [cwd, ...readable, os.tmpdir()], made: f => run.builder.made(f) }, thread?.earlier || null, planner?.(run, cwd), browsing?.(run, cwd)),
           settingSources: ['user', 'project', 'local'],
+          hooks: { UserPromptSubmit: [{ hooks: [beforePrompt] }] },
           stderr: d => { if (process.env.WORKWOOD_DEBUG) process.stderr.write(d); },
           onProcessSpawned: pid => { run.pid = pid; },   // what a force stop ends, with all it started
         } });
@@ -293,7 +307,7 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           if (!got || got.done) break;
           follows = false;
           const m = got.value;
-          if (run.lingering && !m.parent_tool_use_id && (m.type === 'assistant' || m.type === 'user' || (m.type === 'system' && m.subtype === 'init'))) await wakeUp('Background update');
+          if (run.lingering && !passing && !m.parent_tool_use_id && (m.type === 'assistant' || m.type === 'user' || (m.type === 'system' && m.subtype === 'init'))) await wakeUp('Background update');
           if (m.session_id && !run.sessionId) {
             run.sessionId = m.session_id; runs.set(run.sessionId, run);
             resolve(run.sessionId);
@@ -362,7 +376,8 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
           } else if (m.type === 'result') {
             // Resuming a session with work left over from a closed Claude Code, it reports that work first, with a result
             // of its own that ran no turn. Your message has not been answered yet: that result does not end the turn.
-            if (m.origin?.kind === 'task-notification' && !m.num_turns) continue;
+            // A wake-up refused because the thread went on elsewhere ends the same way.
+            if (m.origin?.kind === 'task-notification' && !m.num_turns) { passing = false; continue; }
             for (const [name, u] of Object.entries(m.modelUsage || {})) learnWindow(name, u.contextWindow);
             const win = Object.values(m.modelUsage || {}).map(u => u.contextWindow).filter(Boolean).sort((a, b) => b - a)[0];
             if (win && run.context) run.context = { ...run.context, window: win };
@@ -383,10 +398,10 @@ export function startTurn({ sessionId, cwd, profile, env, text, content = text, 
             const kept = run.interrupted && !run.stopped && run.bg.size > 0;
             if (kept) { sayItems([run.builder.push({ kind: 'note', text: 'Interrupted' })]); run.interrupted = false; }
             // What you wrote meanwhile and the agent has not read yet runs as a turn of its own, straight away.
-            const given = run.stopped || run.interrupted || kept ? 0 : handOver();
+            const handed = run.stopped || run.interrupted || kept ? 0 : handOver();
             // The queue count leaves out a message Claude Code has already taken off its queue to run next (as it has after
             // /compact): one handed over that no result has answered yet still has a turn coming.
-            const more = given || Math.max(m.queued_turn_count ?? 0, run.sent.size, inbox.length);
+            const more = handed || Math.max(m.queued_turn_count ?? 0, run.sent.size, inbox.length);
             if (run.stopped || run.interrupted) break;
             if (more > 0) { follows = true; run.activity = 'Reading your message'; sayState(); continue; }
             if (!run.bg.size) break;

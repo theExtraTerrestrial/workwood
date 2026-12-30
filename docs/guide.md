@@ -233,7 +233,8 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   works any time, and words after it become the new session's first message.
 - Threads: the sessions of a handoff read as one conversation, listed once in
   the sidebar by the newest, which also counts the servers and background work
-  the earlier ones left running. The one before shows above, dimmed; older ones wait behind a line. The outline groups the
+  the earlier ones left running. When such work ends, the newest session gets
+  the news and goes on with it; the earlier ones stay asleep. The one before shows above, dimmed; older ones wait behind a line. The outline groups the
   turns by session and searches all of them; picking an old turn shows its
   session on its own, with "Back to now".
 - Each step is an item: an icon, what it does in a few plain words ("Edited app.css,

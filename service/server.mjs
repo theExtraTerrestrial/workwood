@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as src from './sources.mjs';
 import { readTranscript, readHelper, outputFromTranscript, forgetEarly, PICTURE_ROOT, PICTURE_ID, previewKind, fileEntry } from './transcript.mjs';
 import * as br from './browser.mjs';
-import { runs, planWith, browseWith, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
+import { runs, planWith, browseWith, passWith, startTurn, answer, setMode, stop, stopStep, backgroundStep, liveOutput, taskOutput, publicRun, listCommands, listModels, addToTurn, unqueue, sendNow, contextOf, rewindFilesOf } from './runs.mjs';
 import { terms, openTerm, attach, typeInto, resize, closeTerm, closeAll } from './terminals.mjs';
 import { changesFor, changeOf } from './changes.mjs';
 import * as home from './home.mjs';
@@ -194,7 +194,7 @@ const emit = (type, data) => {
   if (type === 'bg-failed') act.record('something left running failed', data.sessionId);
   if (type === 'run') pushState();                                   // the sidebar follows every change of a live turn
   if (type === 'turn-end') { unread.add(data.sessionId); keep(); }   // until a window says it was seen
-  if (type === 'bg-failed') { unread.add(data.sessionId); keep(); pushState(); }   // something left running failed after the turn
+  if (type === 'bg-failed') { unread.add(newestOf(data.sessionId)); keep(); pushState(); }   // something left running failed after the turn
   if (type === 'turn-end') setTimeout(() => { refreshAll(); refreshLive(); }, 800); // titles, owners and usage may have changed
   if (type === 'turn-end') { const p = state.profiles.find(x => x.name === runs.get(data.sessionId)?.profile); if (p) setTimeout(() => readings.add([p]), 1500); }
   if (type === 'turn-end') costEnd(data.sessionId);
@@ -202,6 +202,7 @@ const emit = (type, data) => {
   if (type === 'turn-end') { noteStop(runs.get(data.sessionId)); planAuto(runs.get(data.sessionId)); nameLater(data.sessionId); nextStopped(data.sessionId, runs.get(data.sessionId)); }
   if (type === 'run' && data.run?.status !== 'stopped') dropAuto(data.sessionId);   // a new turn, however it began, answers the wait
   if (type === 'run' || type === 'turn-end') phoneNews(type, data);
+  if (type === 'run' && data.run?.status === 'working' && news.has(data.sessionId)) giveNews(data.sessionId);
 };
 
 // What a turn took of the 5 hours: the reading its profile had as it began, against the first one after it ended. Other work
@@ -796,6 +797,7 @@ function rewound(s) {
   forgetEarly(s.file); counted.delete(s.id); ho.dropWaiting(s.id);   // a handoff written before tells of turns that are gone
   const run = runs.get(s.id);
   if (run) { run.context = null; run.endedAt = null; }   // the last turn in memory may be one that was taken out
+  news.delete(s.id);
   setTimeout(() => { refreshAll(); }, 100); pushState();
 }
 const rewoundOf = id => { const k = rw.kept(id); return k ? { turns: k.turns, undone: k.undone, text: k.text, filesError: k.filesError || null } : null; };
@@ -812,6 +814,7 @@ async function wentOn(s, id, h, at, profile) {
   await listNew(id, at, s.title, profile);
   if (runs.get(id)?.status === 'idle') nameLater(id);   // its first turn ended before it was listed
   done.set(s.id, Math.max(nowS(), s.mts)); unread.delete(s.id); await keep();
+  giveNews(s.id);
 }
 // The handoff that waits for this session's next message. Work done here since (in a terminal, say) makes it out of date.
 function waitingFor(s) {
@@ -820,6 +823,37 @@ function waitingFor(s) {
   return h;
 }
 const goingOn = new Set();   // sessions whose thread is being carried on by a message just now
+// What a session left running in the background moves on (a helper ends, a monitor sees something) after the session was
+// handed off: the one that goes on from it gets the news, and the old agent is not woken. While the handoff is written,
+// or waits for your message, the news waits too: for the new session, or for this one when it stays.
+const news = new Map();   // session -> [{ from, note }] to give it
+const between = id => handing.has(id) || goingOn.has(id) || !!waitingFor(state.sessions.find(x => x.id === id));
+passWith((id, note) => {
+  if (!continued(id) && !between(id)) return false;
+  news.set(id, [...(news.get(id) || []), { from: id, note }]);
+  setImmediate(() => giveNews(id)); return true;
+});
+async function giveNews(held) {
+  const id = newestOf(held), l = news.get(held); if (!l) return;
+  if (id !== held) { news.delete(held); news.set(id, [...(news.get(id) || []), ...l]); }
+  if (between(id)) return;
+  const run = runs.get(id), s = state.sessions.find(x => x.id === id), working = r => !!r?.q && !r.lingering;
+  // stopped by you just now, at a limit, signed out or open in a terminal: it gets the news with its next turn
+  const profile = state.profiles.find(p => p.name === (run?.profile || s?.profile))?.name;
+  if (working(run) ? run.interrupted : !s || !profile || run?.status === 'stopped' || limitAt(profile) || decorate(s).outside || terms.has(id)) return;
+  const all = news.get(id); news.delete(id);
+  const content = all.map(n => ({ type: 'text', text: n.note + (n.from === id ? '' : '\n\nThis was started in an earlier session of this thread. That session does not go on, so the news comes to you.') }));
+  if (working(run)) return run.add(content);
+  try {
+    const env = await src.envForProfile(profile, state.profiles), at = await workDir(s), mode = run?.mode || (await readTranscript(s.file, 1, s.cwd).catch(() => null))?.mode, note = await serveNote(at);
+    touch(id); keep();
+    await startTurn({ sessionId: id, cwd: at, profile, env, text: '', content, readable: [src.ATTACH_ROOT], mode: modeOf(mode || 'default') || undefined, claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(id), note });
+    pushState();
+  } catch (e) {
+    news.set(id, [...all, ...(news.get(id) || [])]);
+    if (working(runs.get(id))) giveNews(id); else noteLog('news not given: ' + String(e.message).split('\n')[0], id);   // a turn that began meanwhile takes it
+  }
+}
 async function handOff(s, b) {
   const pref = ho.MODELS.includes(b.model) ? b.model : prefs.handoff.model, effort = ho.EFFORTS.includes(b.effort) ? b.effort : prefs.handoff.effort;
   const run = runs.get(s.id), profile = run?.profile || s.profile, use = b.use || {};
@@ -846,7 +880,7 @@ async function handOff(s, b) {
     emit('handoff', { sessionId: s.id, state: 'done', to: id }); pushState();
   } catch (e) {
     handing.delete(s.id);
-    emit('handoff', { sessionId: s.id, state: 'failed', error: String(e.message).split('\n')[0] }); pushState();
+    emit('handoff', { sessionId: s.id, state: 'failed', error: String(e.message).split('\n')[0] }); pushState(); giveNews(s.id);
   }
 }
 // What the window needs to show a session as part of its thread: the sessions before it, each with its date, how many
@@ -1079,8 +1113,10 @@ async function api(req, res, url, who = null) {
     if (run && (run.status !== 'idle' || run.q || (run.endedAt != null && performance.now() - run.endedAt < 5000))) {
       // The current turn (or one that ended a moment ago, before the window had opened it) is still in memory:
       // show it from there, not from what has reached the file so far.
-      const live = run.builder.items.map(({ open, ...it }) => it), firstUser = live.find(i => i.kind === 'user');
-      if (firstUser) for (let i = t.items.length - 1; i >= 0; i--) if (t.items[i].kind === 'user' && t.items[i].text === firstUser.text) { t.items = t.items.slice(0, i); break; }
+      const live = run.builder.items.map(({ open, ...it }) => it), firstUser = live.find(i => i.kind === 'user' || i.kind === 'bg' && i.uid);
+      // a turn that began with news passed on from an earlier session has no message of yours: it is found by its id
+      if (firstUser?.kind === 'bg') { const i = t.items.findIndex(x => x.uid === firstUser.uid); if (i >= 0) t.items = t.items.slice(0, i); }
+      else if (firstUser) for (let i = t.items.length - 1; i >= 0; i--) if (t.items[i].kind === 'user' && t.items[i].text === firstUser.text) { t.items = t.items.slice(0, i); break; }
       t.items = t.items.concat(live);
     }
     for (const it of t.items) if (it.stop && !it.profile) it.profile = s.profile;   // a stop read back from the file: on the profile the session ran on
@@ -1339,7 +1375,7 @@ async function api(req, res, url, who = null) {
     if (!s) return send(res, 404, { error: 'No such session.' });
     const run = runs.get(s.id);
     if (handing.has(s.id)) return send(res, 409, { error: 'The handoff is already being written.' });
-    if (b.drop) { await ho.dropWaiting(s.id); emit('handoff', { sessionId: s.id, state: 'dropped' }); return send(res, 200, { ok: true }); }   // stay in this session after all
+    if (b.drop) { await ho.dropWaiting(s.id); emit('handoff', { sessionId: s.id, state: 'dropped' }); giveNews(s.id); return send(res, 200, { ok: true }); }   // stay in this session after all
     if (run && (run.status === 'working' || run.status === 'waiting')) return send(res, 409, { error: 'This session is still working. Hand off once the turn is over.' });
     if (terms.has(s.id) || (state.live.get(s.id) && state.live.get(s.id).status !== 'idle')) return send(res, 409, { error: 'This session is open in a terminal.' });
     if (!s.file || !fss.existsSync(s.file)) return send(res, 409, { error: 'This session has no saved history yet.' });

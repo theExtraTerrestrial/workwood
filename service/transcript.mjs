@@ -346,7 +346,7 @@ export class Builder {
     for (const p of parts) {
       if (p.type !== 'text' || !p.text) continue;
       const n = parseNotification(p.text);
-      if (n) { out.push(...this.notify(n, ts)); continue; }
+      if (n) { const l = this.notify(n, ts); if (uid) l[0].uid = uid; out.push(...l); continue; }
       if (/^\[Request interrupted/.test(p.text)) out.push(this.push({ kind: 'note', text: 'Interrupted' }));
       else {
         const s = slash(p.text);

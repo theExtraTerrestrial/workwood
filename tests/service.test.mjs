@@ -1471,6 +1471,44 @@ test('done: work left running keeps a session in the inbox until you mark it don
   await svc.call(`sessions/${next}/done`, {});
 });
 
+test('thread: a helper that ends after the handoff wakes the session that goes on, never the old one', async () => {
+  const helperEnds = async id => fs.writeFileSync(path.join((await listed(id)).cwd, 'helper-ends'), '');
+  const withHelper = async () => { const id = await newSession('start HELPERBG work'); await until(async () => { const s = await session(id); return s.run?.lingering && s.run.bg.length === 1; }, 'the helper left running'); return id; };
+  const handOff = async (id, text) => assert.equal((await svc.call(`sessions/${id}/handoff`, { model: 'haiku', effort: 'low', ...(text ? { text } : {}) })).status, 200);
+  const nextOf = id => until(async () => (await state()).sessions.find(s => s.thread === 2 && s.first === id)?.id, 'the new session');
+  const isNews = i => i.kind === 'bg' && i.task === 'task_hb', got = async id => (await session(id)).items.filter(isNews).length;
+  const slept = async id => {
+    const s = await session(id); assert.ok(!JSON.stringify(s.items).includes('The old agent goes on.')); assert.notEqual(s.run?.status, 'working');
+    const l = await listed(id); assert.deepEqual([l.done, l.unread, l.status], [true, false, 'idle']);
+  };
+  // the new session is idle: the news starts a turn there, shown once, as a note and not as your message
+  const a = await withHelper(); await handOff(a, 'go on'); const a2 = await nextOf(a); await idle(a2);
+  await helperEnds(a);
+  await until(async () => { const s = await session(a2), i = s.items.findIndex(isNews); return i >= 0 && s.items.slice(i).some(x => x.kind === 'assistant') && s.run.status === 'idle'; }, 'the turn the news started');
+  assert.equal(await got(a2), 1);
+  assert.ok(!(await session(a2)).items.some(i => i.kind === 'user' && /task-notification|earlier session of this thread/.test(i.text)));
+  await slept(a);
+  // the new session works: it gets the news in that turn
+  const b = await withHelper(); await handOff(b, 'go on HOLD 3s'); const b2 = await nextOf(b);
+  await helperEnds(b); await until(async () => await got(b2) === 1, 'the news in the working session'); await idle(b2); await slept(b);
+  // the recap waits for you: so does the news, and the recap stays; it goes to the session your message starts
+  const c = await withHelper(); await handOff(c); await until(async () => (await session(c)).thread?.waiting, 'the recap');
+  const refused = () => readLog(sb).filter(l => l.includes('wake refused')).length, was = refused();
+  await helperEnds(c); await until(() => refused() > was, 'the wake-up to be refused');
+  assert.ok((await session(c)).thread.waiting); assert.equal((await session(c)).run.status, 'idle');
+  await svc.call(`sessions/${c}/send`, { text: 'carry on' }); const c2 = await nextOf(c);
+  await until(async () => await got(c2) === 1, 'the news in the new session'); await idle(c2); await slept(c);
+  // you stay in the session after all: it gets the news itself
+  const d = await withHelper(); await handOff(d); await until(async () => (await session(d)).thread?.waiting, 'the recap');
+  const before = refused(); await helperEnds(d); await until(() => refused() > before, 'the wake-up to be refused');
+  assert.equal((await svc.call(`sessions/${d}/handoff`, { drop: true })).status, 200);
+  await until(async () => { const s = await session(d); return s.items.findLastIndex(i => i.kind === 'assistant') > s.items.findLastIndex(isNews) && s.items.some(isNews) && s.run.status === 'idle'; }, 'the turn in the session that stays');
+  // a session that was not handed off is woken as ever
+  const e = await withHelper(); await helperEnds(e);
+  await until(async () => JSON.stringify((await session(e)).items).includes('The old agent goes on.'), 'the session to wake'); await idle(e);
+  for (const id of [a2, b2, c2, d, e]) await svc.call(`sessions/${id}/done`, {});
+});
+
 test('inbox: a finished turn is unread until seen; untouched sessions clear themselves; outside sessions show only while they run', async () => {
   const id = await newSession('read me later'); await idle(id);
   await until(async () => (await listed(id)).unread, 'the unread mark');

@@ -30,7 +30,7 @@
   }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--side);color:var(--text);font:13px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow:hidden}
+body{color:var(--text);font:13px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow:hidden}
 button,input{font:inherit;color:inherit;background:none;border:0;padding:0}
 button{cursor:pointer}
 .mono{font-family:var(--mono)}
@@ -114,7 +114,6 @@ kbd{font:inherit;font-size:11px;color:var(--faint)}
 body.page-rsz{cursor:col-resize;user-select:none}body.page-rsz iframe,body.page-rsz webview{pointer-events:none}
 #rzTag{position:fixed;top:58px;z-index:90;padding:2px 8px;border-radius:6px;background:var(--pop);box-shadow:0 0 0 1px var(--line2),0 4px 14px rgba(0,0,0,.3);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #rzTag.l{transform:translateX(-100%)}#rzTag.snap{color:var(--accent)}
-html.page-phone .rsz{display:none}
 .app{background:var(--side)}
 ww-dots{display:inline-block;flex:none}
 .boot{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:var(--dim);background:var(--page);animation:late .3s .25s both}

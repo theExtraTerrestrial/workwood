@@ -11,14 +11,12 @@
 #smenu{width:max-content;min-width:200px}
 #smenu .k{margin-left:auto;padding-left:10px;color:var(--faint);font-size:11px}
 #smenu .k{font-family:var(--mono)}
-.dlg{width:760px;height:540px;max-width:92vw;max-height:92vh;background:var(--pop);border:1px solid var(--line2);border-radius:16px;box-shadow:var(--shadow);display:flex;overflow:hidden}
-.dlg .dtabs{width:160px;flex:none;border-right:1px solid var(--line);padding:12px 8px}
-.dlg .dtabs h3{font-size:13px;font-weight:600;margin:2px 8px 10px}
-.dlg .dtabs button{display:block;width:100%;text-align:left;padding:6px 9px;border-radius:8px;color:var(--dim);font-size:13px}
-.dlg .dtabs button:hover{background:rgba(128,128,128,.10)}
-.dlg .dtabs button.on{background:rgba(128,128,128,.16);color:var(--text)}
-.dlg .pg{flex:1;min-width:0;padding:10px 12px;overflow:auto;position:relative}
-.dlg .cls{position:absolute;right:8px;top:8px}
+.dlg{max-width:92vw;max-height:92vh;display:flex;overflow:hidden}
+.dlg .dtabs{flex:none;border-right:1px solid var(--line)}
+.dlg .dtabs h3{font-weight:600}
+.dlg .dtabs button{width:100%;text-align:left;color:var(--dim)}
+.dlg .pg{flex:1;min-width:0;overflow:auto}
+.dlg .cls{position:absolute;}
 .pgh{font-size:13px;font-weight:600;padding:4px 8px 6px}
 .mock{position:fixed;left:12px;bottom:14px;max-width:260px;z-index:20;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:20px;background:var(--surface2);color:var(--dim);font-size:12px;border:1px dashed var(--line2)}
 .mock:hover{color:var(--text)}
@@ -42,8 +40,8 @@ button.svt{cursor:pointer}button.svt:hover{background:rgba(128,128,128,.12)}
 .pacts.sconf{background:color-mix(in srgb,var(--hot) 8%,transparent);border-radius:9px;padding:8px 10px;font-size:12px}
 .pacts.sconf>span{flex:1;min-width:180px}
 @media (max-width:640px){
-  .dlg{flex-direction:column}.dlg .dtabs{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.dlg .dtabs h3,.dlg .dtabs .nsep{display:none}
-  .dlg #stabs{display:flex;flex-wrap:wrap;gap:2px}.dlg .dtabs button{width:auto;padding:4px 8px}.dlg .pg{min-height:0}
+  .dlg{flex-direction:column}.dlg .dtabs{border-right:0;}.dlg .dtabs h3,.dlg .dtabs .nsep{display:none}
+  .dlg #stabs{display:flex;flex-wrap:wrap;gap:2px}.dlg .dtabs button{width:auto}.dlg .pg{min-height:0}
   .pmini{grid-template-columns:16px 34px 32px}
   .peff{flex-wrap:wrap}.peff>span:first-child{flex:1 1 100%}.peff .eseg{width:100%}.pset .eseg button{padding:0}
 }
@@ -62,8 +60,7 @@ button.svt{cursor:pointer}button.svt:hover{background:rgba(128,128,128,.12)}
 .hbgt.on .bgth{box-shadow:0 0 0 2px var(--menu),0 0 0 4px var(--acc)}.bgsay{padding:0 8px 12px;font-size:12px;color:var(--faint);min-height:28px}
 .hbgt b{font-weight:550;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hbgt.on b{color:var(--text)}
 /* Settings: a line between your settings and Profiles, Skills, About; group labels within a page */
-.dlg .dtabs .nsep{display:block;height:1px;background:var(--line);margin:8px 9px}
-#spage .lgrp{padding:11px 8px 2px}#spage .pgh+.lgrp{padding-top:6px}
+.dlg .dtabs .nsep{display:block;height:1px;background:var(--line)}
 
 /* Settings › Phone */
 .phb{display:flex;gap:6px;flex:none}
@@ -131,5 +128,5 @@ button.svt{cursor:pointer}button.svt:hover{background:rgba(128,128,128,.12)}
   .dlg .dtabs{width:auto;padding:8px;border-bottom:1px solid var(--line);flex:none}.dlg .dtabs button{gap:6px;height:28px;padding:0 8px;font-size:13px}.dlg .dtabs button svg{display:none}.dlg .dtabs{padding-right:44px}.dlg .cls{right:8px;top:8px}.dlg .pg{padding:0 14px 20px}
   #spage .pgh{min-height:48px}#spage .pmini{grid-template-columns:20px 34px 34px}#spage .srow:has(.lseg,.eseg,.seg2){flex-wrap:wrap}#spage .srow:has(.lseg,.eseg,.seg2)>span:first-child{flex:1 1 100%}#spage .hbgs{grid-template-columns:repeat(3,1fr)}
 }
-#smenu .cols button{flex:none;width:28px;height:28px;padding:0;border-radius:9px;background:var(--smk)}
+#smenu .cols button{flex:none;padding:0;background:var(--smk)}
 #smenu .cols{gap:6px;padding:6px 8px}#smenu .cols button{width:22px;height:22px;border-radius:7px}

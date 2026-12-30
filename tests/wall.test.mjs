@@ -138,6 +138,8 @@ ui('window: a card dragged up opens its session where it is dropped, a pane is m
   const both = async want => { await still(); assert.deepEqual(await open(), want); assert.deepEqual((await row()).slice(0, want.length), want); };
   await toWall();
   try {
+    // all four have just finished, so their cards stay in the row: a turn this short can be over before the page hears of it
+    await page.evaluate(ids => ids.forEach(id => NOW.ended.set(id, performance.now())), ids);
     const [first, last] = await page.evaluate(() => { const r = document.getElementById('wlPanes').getBoundingClientRect(); return [[r.x + 80, r.y + 300], [r.right - 80, r.y + 300]]; });
     const before = await row();
     await lift(await card(a), first); await page.waitForSelector('#wlSlot:has-text("Opens here")'); await m.up(); await both([a]); await pane(a);

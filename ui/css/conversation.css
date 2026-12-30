@@ -5,10 +5,9 @@
 .split{flex:1;display:flex;min-height:0}
 .conv{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .scroll{flex:1;overflow:auto;padding:28px 24px 8px}
-.col{max-width:700px;margin:0 auto}
-.me{margin:0 0 22px auto;width:fit-content;max-width:82%;font-size:14px;line-height:1.7;background:var(--surface);border-radius:14px 14px 4px 14px;padding:10px 14px}
-.ai{margin-bottom:22px;font-size:14px;line-height:1.7}
-.ath{background-size:cover;background-position:center}
+.col{margin:0 auto}
+.me{width:fit-content;font-size:14px;line-height:1.7;}
+.ai{font-size:14px;line-height:1.7}
 /* pictures you sent: small cards in your message, opened large on a click */
 .mpics{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}.me .mpics.gap{margin-bottom:10px}
 .mpic{width:48px;height:48px;flex:none;border-radius:10px;overflow:hidden;padding:0;box-shadow:0 0 0 1px var(--line2);background:repeating-conic-gradient(rgba(128,128,128,.10) 0 25%,transparent 0 50%) 0 0/16px 16px;cursor:zoom-in;transition:box-shadow .12s}
@@ -23,7 +22,7 @@
 .newmode .scroll{display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px}
 
 /* terminal */
-.term{flex:1;min-width:0;background:var(--term);color:var(--term-text);padding:20px 24px;overflow:auto;font-size:13px;line-height:1.65;white-space:pre-wrap}
+.term{flex:1;min-width:0;background:var(--term);color:var(--term-text);}
 .term .o{color:#f2b14a}.term .g{color:#4cd3a2}.term .d{color:#6b6f77}
 .full .conv,.full .term{display:none}
 .steps2{display:flex;align-items:center;gap:6px;margin-bottom:2px}
@@ -37,7 +36,7 @@
 .waitrow{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin-bottom:10px}
 .waitrow i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--text);animation:spin .8s linear infinite;flex:none}
 /* working indicator */
-.tfoot{font-size:12px;color:var(--faint);margin:-12px 0 20px}
+.tfoot{color:var(--faint)}
 .scroll{padding-right:46px}
 .newmode .scroll{padding-right:24px}
 /* rail of turns */
@@ -75,9 +74,9 @@ code.ep.ok:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 @media (hover:none){
   .cdb .cpy{opacity:1}
 }
-.ai table{border-collapse:collapse;margin:0 0 10px;font-size:13px}.ai th,.ai td{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left;vertical-align:top}.ai td code,.ai th code{overflow-wrap:anywhere}
+.ai table{border-collapse:collapse;margin:0 0 10px;font-size:13px}.ai th,.ai td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.ai td code,.ai th code{overflow-wrap:anywhere}
 /* a table never widens the conversation: long code in a cell breaks, and anything still too wide scrolls inside its own box */
-.ai .tw{max-width:100%;overflow-x:auto;margin:0 0 10px}.ai .tw table{margin:0}
+.ai .tw{max-width:100%;overflow-x:auto}.ai .tw table{margin:0}
 .me{white-space:pre-wrap;overflow-wrap:anywhere}
 /* a question card you answered: the live card's shape, settled — grey names, full width, the other questions stacked behind */
 .ans{margin:0 0 22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px 12px;font-size:13px;line-height:1.5}
@@ -93,10 +92,8 @@ code.ep.ok:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .aown{margin-top:8px;padding:6px 4px 6px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2)}
 .aown i{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:1px}
 .atxt{max-height:160px;overflow:auto;overscroll-behavior:contain;padding-right:6px;white-space:pre-wrap;overflow-wrap:anywhere}
-.acts{margin:-12px 0 16px}
-.acts .act{margin-top:0;cursor:pointer;background:none;border:0;font:inherit;font-size:12px}
-.acts .act:hover{color:var(--dim)}
-.acts .act svg{transition:transform .12s}.acts.open .act svg{transform:rotate(90deg)}
+.acts .act{margin-top:0;cursor:pointer;background:none;border:0;font:inherit}
+.acts.open .act svg{transform:rotate(90deg)}
 .planbody{margin-bottom:10px;font-size:13px;line-height:1.55}
 .jump{position:absolute;left:calc(50% - 11px);top:-36px;transform:translateX(-50%);z-index:3;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:6px;
     background:var(--pop);color:var(--dim);box-shadow:0 6px 22px rgba(0,0,0,.35),0 0 0 1px var(--line2);font-size:12px;font-weight:600;white-space:nowrap;animation:jumpin .15s ease-out}
@@ -179,8 +176,8 @@ code.ep.ok:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .macts button.ok,.tfoot button.ok{color:var(--accent)}
 /* an answer's Copy: at the end of the turn's foot line, always there, faint */
 .tfoot{display:flex;align-items:center;gap:6px}
-.tfoot button{width:22px;height:20px;margin-left:2px}
-.ai .afoot{margin:2px 0 0 -2px}.ai .afoot time{margin:0 4px 0 2px;font-variant-numeric:tabular-nums;cursor:default}.ai .afoot button{margin-left:0}.tfoot button svg{width:12.5px;height:12.5px}
+.tfoot button{margin-left:2px}
+.ai .afoot time{margin:0 4px 0 2px;font-variant-numeric:tabular-nums;cursor:default}.ai .afoot button{margin-left:0}
 .rwcut{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:12px;color:var(--faint)}
 .rwcut::before,.rwcut::after{content:"";flex:1;border-top:1px dashed var(--line2)}
 .rwcut b{color:var(--dim);font-weight:650}
@@ -196,7 +193,6 @@ code.ep.ok:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 html:not(.page-phone) .scroll{scrollbar-gutter:stable both-edges}
 html:not(.page-phone) .main:not(.home):not(.newmode) .scroll{padding-left:clamp(14px,calc(50% - 360px),36px);padding-right:36px}
 /* a new session: your projects over the message box */
-html:not(.page-phone) .newmode:not(.home) .scroll{flex-direction:column;align-items:center;justify-content:flex-end;padding-left:14px;padding-right:14px}
 .tfoot{font-size:12px}
 .tfoot>ww-dots{margin-right:9px;vertical-align:-4px}
 .ai.plrd{margin:0 0 14px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}

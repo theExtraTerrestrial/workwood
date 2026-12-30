@@ -13,17 +13,18 @@ const SHARED = ['page', 'controls'], FREE = ['page', 'window'];
 const HOLDERS = new Set(['.app', '.side', '.list', '.main', '#main', '.split', '.conv', '.scroll', '.col', '#thread', '.composer', '.wall']);
 
 const names = s => s.replace(/\[[^\]]*\]/g, '').match(/[.#][a-zA-Z_][\w-]*/g) || [];
-/** The rules of a sheet, those in @media and @container too: [selector, body]. */
+/** The rules of a sheet, those in @media and @container too: [selector, body, what they stand in, which rule it is]. */
 function* rules(css) {
+  const inside = []; let nth = 0;
   css = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (let i = 0, from = 0; i < css.length; i++) {
     if (css[i] === '"' || css[i] === "'") { const q = css[i]; while (css[++i] !== q) if (css[i] === '\\') i++; continue; }
-    if (css[i] === ';' || css[i] === '}') { from = i + 1; continue; }
+    if (css[i] === ';' || css[i] === '}') { from = i + 1; if (css[i] === '}') inside.pop(); continue; }
     if (css[i] !== '{') continue;
     const head = css.slice(from, i).trim(); from = i + 1;
-    if (/^@(media|container|supports)/.test(head)) continue;
+    if (/^@(media|container|supports)/.test(head)) { inside.push(head); continue; }
     let d = 1, j = i; while (d) { j++; if (css[j] === '{') d++; else if (css[j] === '}') d--; }
-    if (head[0] !== '@') for (const sel of apart(head, /,/)) yield [sel, css.slice(i + 1, j)];
+    if (head[0] !== '@') { nth++; for (const sel of apart(head, /,/)) yield [sel, css.slice(i + 1, j), inside.join(' '), nth]; }
     i = j; from = j + 1;
   }
 }
@@ -55,6 +56,18 @@ function wrong(f, sel) {
   return null;
 }
 
+/** Lines that never apply, since a later rule of the sheet sets the same for the same things: a name used for a second
+ *  thing (the later one wins, and breaks the first), or what a redesign left behind. */
+function* overridden(css) {
+  const later = new Map(), all = Map.groupBy(rules(css), r => r[3]);   // read from the end: what is set after a rule is known when it is reached
+  for (const list of [...all.values()].reverse()) {
+    const lines = apart(list[0][1], /;/).map(l => ({ prop: l.slice(0, l.indexOf(':')).trim(), strong: /!\s*important/.test(l) })), at = r => r[2] + '|' + r[0].replace(/\s+/g, ' ');
+    const again = (r, l) => [l.prop, /^(margin|padding|background)-(?!clip)/.exec(l.prop)?.[1]].some(p => p && later.get(at(r))?.some(x => x.prop === p && (x.strong || !l.strong)));
+    for (const l of lines) if (list.every(r => again(r, l))) yield [list.map(r => r[0]).join(','), l.prop];
+    for (const r of list) later.set(at(r), [...later.get(at(r)) || [], ...lines]);
+  }
+}
+
 test('a component\'s styles stay its own: each name has one file, and only that file styles it', () => {
   const bad = [...twice], seen = new Set();
   for (const f of files) for (const [sel] of rules(text.get(f))) { names(sel).forEach(n => seen.add(n)); const w = wrong(f, sel); if (w) bad.push(`${f}.css: "${sel}" ${w}`); }
@@ -66,7 +79,15 @@ test('a component\'s styles stay its own: each name has one file, and only that 
   assert.deepEqual(bad, [], '\n' + bad.join('\n') + '\nui/css/README.md says how the styles are kept apart.');
 });
 
+test('a name means one thing in its file: no line there is overridden by a later rule for the same name', () => {
+  const bad = files.flatMap(f => [...overridden(text.get(f))].map(([sel, prop]) => `${f}.css: "${sel}" sets ${prop}, and again further down`));
+  assert.deepEqual(bad, [], '\n' + bad.join('\n') + '\nTwo things by one name: give one its own. One thing: keep the line that counts, and take the other out.');
+});
+
 test('the check itself sees each kind of clash', () => {
+  const over = css => [...overridden(css)].map(x => x.join(' '));
+  assert.deepEqual(over('.a{display:flex;margin-right:12px;gap:6px}.b{gap:1px}.a{display:block;margin:0}'), ['.a display', '.a margin-right']);
+  for (const ok of ['.a,.b{gap:1px}.a{gap:2px}', '.a{gap:1px}@media (width<9px){.a{gap:2px}}', '@media (width<9px){.a{gap:1px}}.a{gap:2px}', '.a{gap:1px!important}.a{gap:2px}', '.a{margin:0}.a{margin-top:1px}', '.a{height:1vh;height:1dvh}']) assert.deepEqual(over(ok), [], ok);
   assert.match(wrong('strip', '.t'), /no name of its own/);
   assert.match(wrong('strip', '.hstrip .prow'), /profile-menu\.css's/);
   assert.match(wrong('strip', '.ib:hover'), /controls\.css's/);

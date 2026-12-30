@@ -1,11 +1,10 @@
 /* owns: main head where hd #title htt plc #where hpr nonames nopv #bPreview #bMore htile hpins hcnt hmenu mute
          #tools doneb ghmore prm lcard lmenu #pvN ptag pl1 ptools #hbar dropat below phback #phBack #phMore */
 /* main */
-.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg);margin-top:10px;border-radius:13px 0 0 0;box-shadow:var(--edge);overflow:hidden}
-.head{height:50px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 20px;border-bottom:1px solid var(--line)}
-.head h1{margin:0;font-size:14px;font-weight:600;white-space:nowrap}
-.where{display:flex;align-items:center;gap:7px;margin-left:12px;color:var(--dim);font-size:13px;flex:1;min-width:0;white-space:nowrap}
-.where svg{width:13px;height:13px;color:var(--faint);margin-left:4px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.head{flex:none;display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.head h1{margin:0;font-weight:600;white-space:nowrap}
+.where{display:flex;align-items:center;white-space:nowrap}
 /* the header's actions (see app.js): muted when there is nothing to act on, so none comes and goes and nothing moves */
 #tools .ib.mute{color:var(--faint);opacity:.45;cursor:default}#tools .ib.mute:hover{background:none}
 #tools .hcnt span:empty{display:none}.hpins{display:flex;gap:4px}.hpins:not(:has(>:not(.np))){display:none}.hpins .np{display:none!important}
@@ -19,19 +18,17 @@
 
 /* compact: a strip of small project tiles, one per session */
 /* stage */
-.main{margin-top:0;border-radius:0;box-shadow:none}
-.head{height:58px;gap:4px;padding:0 12px 0 20px}
-.hd{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
-.head h1{font-size:15px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
-.where{margin:0;gap:12px;font-size:12px;flex:none;color:var(--faint);overflow:hidden}
-.where span{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.hd{flex:1;min-width:0;display:flex;}
+.head h1{line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.where{margin:0;overflow:hidden}
+.where span{align-items:center;gap:5px;min-width:0}
 .where svg{margin:0;width:12px;height:12px;color:var(--faint)}
-.where .pl1{color:var(--text)}.where .pl1 b{font-weight:600}.where .pl1 svg{color:var(--accent)}
+.where .pl1{color:var(--text)}.where .pl1 b{font-weight:600}
 .where .pl1 small{font-size:11px;font-weight:600;color:var(--faint);background:rgba(128,128,128,.16);padding:0 5px;border-radius:4px;margin-left:2px}
 .doneb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;margin-left:6px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;font-weight:600;white-space:nowrap}
 .doneb:hover{background:var(--surface)}.doneb svg{width:14px;height:14px}
 .where .pl1 svg{color:var(--dim)}
-.prm svg.st{width:12px;height:12px;flex:none;stroke-width:2.2;color:var(--gs)}
+.prm svg.st{width:12px;height:12px;flex:none;stroke-width:2.2}
 .prm .st.open{--gs:hsl(140 55% 52%)}
 .prm .st.merged{--gs:hsl(265 70% 70%)}
 .prm .st.closed{--gs:hsl(0 70% 64%)}

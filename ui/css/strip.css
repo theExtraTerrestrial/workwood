@@ -10,7 +10,7 @@
 .hef button{flex:1;padding:3px 0;border-radius:6px;font-size:12px;color:var(--dim)}.hef button.on{background:var(--pop);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .hpick .cap2{border-top:1px solid var(--line);padding:6px 8px 2px;margin-top:2px}
 /* the offer above the message box: a suggestion, not a warning */
-.hstrip{display:flex;align-items:center;gap:10px;max-width:min(676px,calc(100% - 24px));margin:0 auto -16px;padding:5px 6px 21px 12px;position:relative;border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--accent) 9%,var(--surface));font-size:12px;animation:hsin .35s ease-out both}
+.hstrip{display:flex;align-items:center;gap:10px;margin:0 auto -16px;position:relative;border:1px solid var(--line2);border-bottom:0;background:color-mix(in srgb,var(--accent) 9%,var(--surface));font-size:12px;animation:hsin .35s ease-out both}
 .queue:not([hidden])+.hdeck+.hstrip{border-radius:0}
 .queue:not([hidden])+.hdeck{display:none}
 .hstrip[hidden]{display:none}
@@ -23,11 +23,9 @@
   .hstrip .t span,.hstrip .by{display:none}
 }
 /* the cache line: quiet while it counts down, amber once the cache has likely expired */
-.hstrip.cache{background:var(--surface);overflow:hidden}
+.hstrip.cache{overflow:hidden}
 .hstrip.cache .t{display:flex;align-items:center;gap:7px}.hstrip.cache .t>span{overflow:hidden;text-overflow:ellipsis}
 .hstrip .ci{width:13px;height:13px;flex:none;color:var(--faint)}
-.hstrip.cache:not(.expired) .t b{color:var(--dim)}
-.hstrip.expired{background:color-mix(in srgb,var(--warn) 10%,var(--surface));border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
 .hstrip.expired .ci,.hstrip.expired .t b{color:var(--warn)}
 .hstrip .drain{position:absolute;left:0;top:0;height:2px;width:var(--left);background:var(--warn);opacity:.7;transition:width 20s linear}
 @keyframes hsin{from{opacity:0;transform:translateY(4px)}}
@@ -37,7 +35,7 @@
 .hstrip .hc2.u:hover{color:var(--text)}
 
 /* ---------- strips that stack: the others wait behind the front one as lips; a tab on its top edge counts them and opens them all ---------- */
-.hdeck{position:relative;max-width:min(676px,calc(100% - 24px));margin:0 auto}
+.hdeck{position:relative;margin:0 auto}
 .hdeck[hidden]{display:none}
 .hdeck .lip{display:block;height:8px;margin:0 70px -1px 96px;border:1px solid var(--line2);border-bottom:0;border-radius:9px 9px 0 0;background:color-mix(in srgb,var(--text) 8%,var(--surface))}
 .hdeck .lip.low{height:7px;margin:0 84px -1px 110px;opacity:.6}

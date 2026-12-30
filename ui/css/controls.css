@@ -7,8 +7,7 @@
 .ib.wide{width:auto;padding:0 9px;gap:5px;font-size:12px;font-weight:500}
 
 /* project tile */
-.tile{width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;position:relative;font-size:11px;font-weight:700;letter-spacing:.03em;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 70% 60%),hsl(calc(var(--h) + 25) 72% 45%));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(0,0,0,.25)}
-.tile.s{width:20px;height:20px;border-radius:6px;font-size:8.5px}
+.tile{flex:none;display:flex;align-items:center;justify-content:center;position:relative;font-size:11px;}
 
 .pill{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;background:rgba(128,128,128,.2);color:var(--dim)}
 .pill.sug{background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;gap:3px}
@@ -30,7 +29,7 @@
 .act svg{width:13px;height:13px}
 .chip{display:inline-flex;gap:5px;align-items:center;height:21px;padding:0 7px;border-radius:6px;background:rgba(128,128,128,.2);font-size:12px;font-weight:500;white-space:nowrap;vertical-align:1px;margin-right:7px}
 .chip svg{width:12px;height:12px}
-.fmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.fmenu hr{border-top:1px solid var(--line)}
 select.sval{border:0;color:var(--text);font:inherit;font-size:12px;outline:0;cursor:pointer;max-width:180px}select.sval option{background:var(--pop);color:var(--text)}
 button.sval:hover,select.sval:hover{background:rgba(128,128,128,.24)}
 a.sval{color:var(--text);text-decoration:none}a.sval:hover{background:rgba(128,128,128,.24)}
@@ -52,7 +51,7 @@ button.sval.danger,button.sval.danger:hover{background:var(--hot);color:#fff}but
 .play{border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
 .play svg{fill:#fff;stroke:none}
 .thumb .play{width:30px;height:30px}.thumb .play svg{width:12px;height:12px;margin-left:2px}
-.mini{width:92px}.mini i{display:block;height:7px;border-radius:3px;margin:6px 0;background:#d9dce2}.mini i.a{width:44%;background:#1a9a7a}
+.mini i{display:block;height:7px;border-radius:3px;margin:6px 0;background:#d9dce2}.mini i.a{width:44%;background:#1a9a7a}
 .d .mini i{background:#2a2e35}.d .mini i.a{background:#1a9a7a}
 .card .cap{padding:8px 10px}.card .cap b{display:block;font-weight:500;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .cap span{font-size:11px;color:var(--faint)}
@@ -69,7 +68,7 @@ button.sval.danger,button.sval.danger:hover{background:var(--hot);color:#fff}but
 .rw2 .open{padding:4px 12px;border-radius:8px;font-size:13px;box-shadow:0 0 0 1px var(--line2);background:var(--bg)}
 .ht{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
 .ht.l{background:#f5f6f8}.ht.d{background:#14161a}.ht.v{background:#060607}
-.ht .play{width:30px;height:30px}.ht .play svg{width:12px;height:12px;margin-left:2px}
+.ht .play svg{width:12px;height:12px;margin-left:2px}
 .menu button.cur{color:var(--accent)}
 .opt{padding:6px 13px;border-radius:8px;background:var(--bg);border:1px solid var(--line2);font-size:13px;transition:border-color .12s}
 .opt:hover{border-color:var(--warn)}
@@ -135,7 +134,7 @@ button.sval.danger,button.sval.danger:hover{background:var(--hot);color:#fff}but
 .use.out .bar2 i{width:0!important}
 .spin{width:13px;height:13px;border-radius:50%;border:1.75px solid var(--line2);border-top-color:var(--go);animation:spin .8s linear infinite;flex:none;display:inline-block}
 .el{color:var(--faint);font-variant-numeric:tabular-nums;font-size:12px}
-.ring{width:15px;height:15px;border-radius:50%;background:conic-gradient(currentColor calc(var(--p)*1%),rgba(128,128,128,.28) 0);-webkit-mask:radial-gradient(circle,transparent 4.5px,#000 5px);mask:radial-gradient(circle,transparent 4.5px,#000 5px);flex:none}
+.ring{border-radius:50%;background:conic-gradient(currentColor calc(var(--p)*1%),rgba(128,128,128,.28) 0);flex:none}
 .pop.sm{width:290px}
 .pop.r{left:auto;right:0}
 .cap2{font-size:12px;color:var(--faint);padding:2px 10px 8px;line-height:1.45}
@@ -166,15 +165,12 @@ input.sin{border:0;outline:0;color:var(--text);width:200px;margin-right:6px;font
 /* most open at once: nothing flashes */
 .pop{max-height:60vh;overflow:auto}
 .pop .item[disabled]{opacity:.45;cursor:default}
-.tile{background:hsl(var(--h) 55% var(--tl)/var(--ta));color:hsl(var(--h) 55% var(--tc));box-shadow:none;width:28px;height:28px;border-radius:8px}
-.tile.s{width:20px;height:20px;border-radius:6px;font-size:8.5px}
 .tile u{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--side)}
-.tile u.go{background:var(--go)}.tile u.warn{background:var(--warn)}.tile u.new{background:var(--accent)}
+.tile u.warn{background:var(--warn)}.tile u.new{background:var(--accent)}
 /* working spins, so it never reads as the finished-unread dot (accent is green too at the default hue) */
 .tile u.go{width:10px;height:10px;right:-4px;bottom:-4px;box-sizing:border-box;background:var(--side);border:2px solid color-mix(in srgb,var(--go) 22%,transparent);border-top-color:var(--go);border-right-color:var(--go);animation:spin .8s linear infinite}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;display:inline-block}
 
-.none.inbox0{padding:28px 16px;text-align:center;line-height:1.6}
 .ring{width:14px;height:14px;-webkit-mask:radial-gradient(circle,transparent 4px,#000 4.5px);mask:radial-gradient(circle,transparent 4px,#000 4.5px)}
 .item.on{background:var(--sel)}
 /* the rail shows on the menu's own colour too: a tint of the text, not a surface that matches the menu */
@@ -238,7 +234,7 @@ a.mini{text-decoration:none}
 /* warm: how much of its cache's hour is left, draining; the last ten minutes are said in words instead */
 .wb{display:block;flex:none;width:4px;height:14px;margin-left:-1px;border-radius:2px;background:linear-gradient(to top,var(--warm) var(--w),rgb(var(--ln)/.16) var(--w))}.wb.no{background:none}
 .none.inbox0{padding:28px 16px;text-align:center;line-height:1.6;color:var(--faint)}
-.hbt{display:inline-flex;align-items:center;gap:8px;flex:none;height:32px;padding:0 12px;border:0;border-radius:var(--r1);box-shadow:none;font-size:13px;font-weight:500;color:var(--dim);background:none}
+.hbt{display:inline-flex;align-items:center;gap:8px;flex:none;height:32px;padding:0 12px;border:0;border-radius:var(--r1);box-shadow:none;font-size:13px;font-weight:500;}
 .hbt svg{width:17px;height:17px}
 .hbt{color:var(--text);background:rgb(var(--ln)/.09)}.hbt:hover{background:rgb(var(--ln)/.15)}.hbt.on{background:var(--sel)}.hbt i{display:flex}
 .hbt small{margin-left:4px;font-size:12px;font-weight:400;color:var(--dim)}

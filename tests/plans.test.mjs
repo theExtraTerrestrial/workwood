@@ -227,14 +227,15 @@ ui('window: a session with a script running in the background still works, not f
 ui('window: the list moving under a resting pointer opens no card, and does not take a pressed project heading away', async () => {
   const id = await newSession('rest on this one'); await idle(id); const row = `.sess[data-id="${id}"]`; await page.waitForSelector(row);
   await page.click('#newSess'); const card = () => page.locator('#scard').isVisible();
-  const box = await page.locator(row).last().boundingBox(), y = box.y + box.height / 2;
+  const at = q => until(() => q.boundingBox(), 'its place');   // a row being drawn anew has none for a moment
+  const box = await at(page.locator(row).last()), y = box.y + box.height / 2;
   await page.mouse.move(700, 300); await page.evaluate(() => { $('list').style.visibility = 'hidden'; }); await page.mouse.move(box.x + 60, y);
   await page.evaluate(() => { $('list').style.visibility = ''; }); await page.waitForTimeout(800); assert.equal(await card(), false);   // it came to the pointer
   await page.mouse.move(box.x + 64, y); await page.waitForSelector('#scard:visible');                                                   // the pointer came to it
   await page.mouse.move(700, 300); await page.waitForSelector('#scard', { state: 'hidden' });
   await page.mouse.move(box.x + 60, y); await page.evaluate(() => { const l = $('list'); l.innerHTML = l.innerHTML; });                 // drawn anew as it got there
   await page.waitForSelector('#scard:visible'); await page.mouse.move(700, 300); await page.waitForSelector('#scard', { state: 'hidden' });
-  const head = await page.locator('#list .grp[data-grp]').first().boundingBox(); await page.mouse.move(head.x + 60, head.y + 12); await page.mouse.down();
+  const head = await at(page.locator('#list .grp[data-grp]').first()); await page.mouse.move(head.x + 60, head.y + 12); await page.mouse.down();
   assert.equal(await page.evaluate(() => { const l = $('list'), was = l.innerHTML; A.sessions.forEach(s => { s.unread = !s.unread; }); renderList(); return was === l.innerHTML; }), true);
   await page.mouse.move(700, 300); await page.mouse.up(); await page.waitForFunction(() => !V.holdP && fins().every(s => document.querySelector(`#list .sess:not(.quiet)[data-id="${s.id}"]`)));
 });

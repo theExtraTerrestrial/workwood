@@ -3,13 +3,13 @@
 .qfoot [data-act=stop]{color:var(--dim)}
 
 /* waiting-for-you card (takes the place of the message box) */
-.qcard{max-width:700px;margin:0 auto;background:var(--surface);border:1px solid var(--warn-line);border-radius:18px;padding:13px 14px 12px;display:flex;flex-direction:column;max-height:min(60vh,calc(100vh - 150px));min-height:0}
+.qcard{max-width:700px;margin:0 auto;display:flex;flex-direction:column;max-height:min(60vh,calc(100vh - 150px));min-height:0}
 .qcard>*{flex:none}
 /* the long part of a card scrolls; its heading, buttons and answer box stay in reach */
 .qcard>.qbody{flex:0 1 auto;min-height:48px;overflow:auto;overscroll-behavior:contain;margin:0 -14px;padding:1px 14px}
 .qbody>:last-child{margin-bottom:0}
 .qbody+.qrow,.qbody+.qtype{margin-top:10px}
-.qbtn kbd{font:inherit;font-size:11px;font-weight:600;opacity:.55;margin-left:5px}
+.qbtn kbd{font:inherit;font-size:11px;margin-left:5px}
 .qhd{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .qhd.off{background:rgba(128,128,128,.16);color:var(--dim)}
 .qq{font-weight:600;font-size:14px;margin:7px 0 9px}
@@ -52,8 +52,7 @@
 .qtype{display:flex;align-items:center;gap:8px;margin-top:8px;padding:4px 4px 4px 11px;border-radius:10px;background:var(--bg);box-shadow:0 0 0 1px var(--line);color:var(--faint)}
 .qtype span{flex:1}
 .qfoot{display:flex;align-items:center;gap:8px;margin-top:10px}
-.qbtn{padding:6px 14px;border-radius:9px;font-size:13px;font-weight:600;box-shadow:0 0 0 1px var(--line2);background:var(--bg)}
-.qbtn.pri{background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.qbtn.pri{box-shadow:none}
 .qbtn code{font-family:var(--mono);font-size:12px;font-weight:500;opacity:.85}
 .qrow{display:flex;gap:8px;flex-wrap:wrap;position:relative}.qrow .gap{flex:1}
 .qmore{display:inline-flex;align-items:center;gap:5px;background:none;box-shadow:none;color:var(--dim);padding:6px 9px}.qmore:hover,.qmore:has(+.qpop:not([hidden])){background:rgba(128,128,128,.16)}.qmore svg{width:12px;height:12px}
@@ -90,8 +89,7 @@ code.fl.miss{background:rgba(128,128,128,.10)}
 .qtype input::placeholder{color:var(--faint)}
 .qtype{transition:box-shadow .12s}.qtype.rec{box-shadow:0 0 0 1px var(--hot),0 0 0 3px color-mix(in srgb,var(--hot) 16%,transparent)}
 .qopt{font:inherit;color:inherit;border:0;cursor:pointer;width:100%}
-.qbtn{font:inherit;font-size:13px;font-weight:600;border:0;cursor:pointer;color:var(--text)}
-.qbtn.pri{color:var(--btn-ink)}
+.qbtn{font:inherit;font-size:13px;border:0;cursor:pointer;color:var(--text)}
 .ask .qrow{justify-content:flex-end;margin:0}
 .qbtn.danger{background:var(--hot);border-color:transparent;color:#fff}
 .qtype input{font-size:14px;font-weight:500}

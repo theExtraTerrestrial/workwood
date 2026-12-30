@@ -4,6 +4,9 @@ One file per component. `tests/styles.test.mjs` holds the files to these rules (
 
 - **A name has one owner.** A file's first line, `/* owns: ... */`, lists its names: classes as they are, ids with `#`.
   Only that file styles them. When a name is taken the check says by whom: pick another, readable one.
+- **A name means one thing in its file too.** No line may be overridden by a later rule for the same name: that is a
+  second thing by the same name, which gets its own, or what a redesign left behind, which goes. Restyling something
+  means changing its rule, not adding one below it.
 - **Every selector goes through a name its file owns.** Short words for parts and states (`.t`, `.on`, `.hot`) belong to
   nobody and are only used under or on an owned name: `.hstrip .t`, never `.t`.
 - **How it looks elsewhere is its own business.** `.main.home .composer` stands in `composer.css`: the last named thing

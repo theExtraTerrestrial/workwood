@@ -1,5 +1,5 @@
 /* owns: ask rdlg rppics rpadd rprows rprow rpok rperr */
-.ask{border:1px solid var(--warn-line);background:var(--warn-soft);border-radius:12px;padding:14px 16px;margin-bottom:22px}
+.ask{margin-bottom:22px}
 .ask .opts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 
 /* session actions */

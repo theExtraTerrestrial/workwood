@@ -54,7 +54,7 @@
 .radrop .row3>span.hl .gh{border:0;background:color-mix(in srgb,var(--accent) 35%,transparent)}
 /* settings: where the player shows, as three pictures */
 .srow.rplace{display:block}
-.rlcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 4px}
+.rlcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .rlc{display:block;width:100%;border-radius:12px;padding:8px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--surface);text-align:left;position:relative}
 .rlc:hover{box-shadow:inset 0 0 0 1px var(--faint)}
 .rlc.on{box-shadow:inset 0 0 0 1.5px var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
@@ -62,16 +62,16 @@
 .rlc .ok svg{width:10px;height:10px;stroke-width:3}
 .rlc b{display:block;font-size:12px;font-weight:650;margin:8px 2px 0}
 .rlc small{display:block;font-size:11px;color:var(--faint);margin:1px 2px 0;line-height:1.35}
-.rsk{display:block;height:84px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);position:relative;overflow:hidden;padding:10px 12px 0}
+.rsk{display:block;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);position:relative;overflow:hidden}
 .rsk i{display:block}
 .rsk .ln{height:4px;border-radius:2px;background:color-mix(in srgb,var(--text) 14%,transparent);margin:0 0 5px}
 .rsk .bm{height:9px;width:38%;border-radius:5px;background:color-mix(in srgb,var(--text) 10%,transparent);margin:0 0 7px auto}
-.rsk .bx{position:absolute;left:10px;right:10px;bottom:8px;height:16px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--surface)}
+.rsk .bx{position:absolute;left:10px;right:10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--surface)}
 .rsk .hi{background:var(--accent)}
 .rlc:not(.on) .rsk .hi{background:var(--dim);opacity:.7}
-.rsk .sst{position:absolute;left:18px;right:18px;bottom:21px;height:9px;border-radius:4px 4px 0 0}
-.rsk .ft{height:7px;width:62%;border-radius:4px;margin:2px 0 6px}
-.rsk .rfl{position:absolute;right:12px;top:8px;width:34px;height:12px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.rsk .sst{position:absolute;left:18px;right:18px;border-radius:4px 4px 0 0}
+.rsk .ft{height:7px;width:62%;border-radius:4px}
+.rsk .rfl{position:absolute;right:12px;width:34px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* reading a previewed page: the header's speaker lights while it reads; full width, the player takes its place */
 #bRead.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .phra{display:flex;align-items:center;min-width:0;flex:0 1 620px;height:30px;padding:0 3px 0 4px;margin-right:4px;border-radius:15px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}

@@ -16,30 +16,25 @@
 #vCancel{width:24px;height:24px;margin-right:-4px}#vCancel svg{width:13px;height:13px}
 #mic.live:hover,.qmic.live:hover{background:var(--hot);color:#fff;filter:brightness(1.12)}
 #mic{margin-right:4px}#mic.wait{opacity:.5;pointer-events:none}
-.wave i{animation:none;transition:transform .08s}
+.wave i{transition:transform .08s}
 #skl .skr .src{margin-left:6px}
 
 /* composer */
-.composer{padding:8px 24px 10px;flex:none}
-.support{max-width:700px;margin:7px auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:0 4px}
-.support .pick{height:24px;font-size:12px;color:var(--dim);margin-left:-6px;margin-right:8px}
-.support .ctx{height:24px;font-size:12px;color:var(--faint);margin-right:-7px}
+.composer{flex:none}
+.support{max-width:700px;margin:7px auto 0;display:flex;align-items:center;}
 .support .bar3{flex:0 0 100%;height:3px;border-radius:2px;background:rgba(128,128,128,.22);overflow:hidden;margin-top:3px}
 .support .bar3 i{display:block;height:100%;background:var(--dim);border-radius:2px}
 .support .pick svg{width:13px;height:13px}
-.support .pick:hover,.support .pick.open,.support .ctx:hover,.support .ctx.open{color:var(--text)}
-.box{max-width:700px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 10px 8px 14px;transition:border-color .12s,box-shadow .12s;position:relative}
-.box:focus-within{border-color:var(--acc)}
+.box{max-width:700px;margin:0 auto;border:1px solid var(--line);transition:border-color .12s,box-shadow .12s}
 .box.rec{border-color:var(--hot);box-shadow:0 0 0 3px color-mix(in srgb,var(--hot) 16%,transparent)}
-.box textarea{display:block;width:100%;background:none;border:0;outline:0;resize:none;color:var(--text);font:inherit;height:40px;padding:0}
-.box textarea::placeholder{color:var(--faint)}
-.box .row{display:flex;align-items:center;gap:4px;margin-left:-6px}
+.box textarea{display:block;width:100%;background:none;border:0;outline:0;resize:none;color:var(--text);font:inherit;padding:0}
+.box .row{display:flex;align-items:center;}
 .slot{position:relative}
 .pick{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:8px;color:var(--dim);font-size:13px}
 .pick:hover,.pick.open{background:var(--surface2);color:var(--text)}
 .pick svg{width:14px;height:14px}.pick .cv{width:12px;height:12px;opacity:.6}
 .pick small{color:var(--faint);font-size:11px}
-.send{width:30px;height:30px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;margin-left:2px}
+.send{border-radius:50%;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;margin-left:2px}
 .send svg{stroke-width:2.3}
 .send.queued{animation:pulse 1.2s ease-in-out infinite}
 #mic.live{background:var(--hot);color:#fff}
@@ -61,11 +56,11 @@
 .crow{display:flex;gap:8px;align-items:center;padding:3px 10px;font-size:13px;color:var(--dim)}
 .crow i{width:8px;height:8px;border-radius:2px;flex:none}
 .crow span{margin-left:auto;font-variant-numeric:tabular-nums}
-#mCtx .big{padding:6px 10px 2px;font-size:20px;font-weight:600}#mCtx .big small{font-size:13px;font-weight:500;color:var(--faint);margin-left:8px}
+#mCtx .big{font-weight:600}#mCtx .big small{font-weight:500;color:var(--faint)}
 
 .box.off{opacity:.5;pointer-events:none}
 .atts{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 10px;align-items:center}
-.box textarea{height:auto;min-height:40px;max-height:220px;overflow:auto;line-height:1.5}
+.box textarea{height:auto;max-height:220px;overflow:auto}
 .qtype .voice{margin-right:0;gap:8px}.qtype .wave{height:16px}
 .qmic{width:28px;height:28px;flex:none}.qmic.live{background:var(--hot);color:#fff}.qmic.wait{opacity:.5;pointer-events:none}
 .oops{max-width:700px;margin:8px auto 0;padding:0 6px;font-size:12px;color:var(--hot)}
@@ -76,28 +71,24 @@
 
 /* a warm cache: a small grey clock, emptying as it cools (in the list it stays when the row shows its actions) */
 /* in the list it leads the row, in the indent under the project's tile, where hovering the row moves nothing */
-.cwarm{display:inline-flex;align-items:center;height:28px;padding:0 6px}.cwarm[hidden]{display:none}
+.cwarm{display:inline-flex;align-items:center;}.cwarm[hidden]{display:none}
 /* beside the composer's icons it takes their size and line weight, so the row reads as one set */
 .cwarm .wdial{width:12px;height:12px;box-shadow:inset 0 0 0 1.25px color-mix(in srgb,var(--faint) 55%,transparent)}
 /* composer: the box is for your message; what it runs under sits in the line below */
-.composer{padding:8px 24px 12px}
-.box{border-color:var(--line2);border-radius:16px;padding:14px 10px 9px 16px;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.box{padding:14px 10px 9px 16px}
 [data-theme=light] .box{box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .box:focus-within{border-color:var(--acc)}
-.box textarea{font-size:14px;font-weight:500;line-height:1.5;letter-spacing:-.003em;min-height:44px}
-.box textarea::placeholder{color:var(--dim);opacity:.7;font-weight:500}
+.box textarea{font-size:14px;line-height:1.5;min-height:44px}
 .box .row{margin-left:-8px;gap:2px}.box .row .ib{width:32px;height:32px}.box .row .ib svg{width:17px;height:17px}
 .box .row .pick{color:var(--text);font-weight:500}
 .send{width:32px;height:32px}
-.support{margin-top:8px;gap:4px 10px;padding:0 6px;flex-wrap:nowrap;font-size:12px;font-weight:500;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
-.support .pick{height:22px;padding:0 6px;margin:0 -6px;font-size:12px;font-weight:600;color:var(--dim);gap:3px}
+.support{flex-wrap:nowrap;font-size:12px;font-weight:500;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
 .support .pick i{font-style:normal;color:var(--faint);font-weight:500}
-.support .pick:hover,.support .pick.open{background:var(--surface);color:var(--text)}
-.support .pick .cv{width:11px;height:11px}
-.lim{display:inline-flex;align-items:center;gap:12px;flex:none;margin-left:4px}
+.support .pick:hover,.support .pick.open{color:var(--text)}
+.lim{display:inline-flex;align-items:center;flex:none}
 .support>.slot{flex:none}
-.lm{display:inline-flex;align-items:center;gap:6px}
-.lm .bar{width:38px;height:3px;border-radius:2px;background:rgba(128,128,128,.25);overflow:hidden;flex:none}.lm .bar i{display:block;height:100%;background:var(--faint);border-radius:2px}
+.lm{display:inline-flex;align-items:center}
+.lm .bar{overflow:hidden;flex:none}.lm .bar i{display:block;}
 .lm u{text-decoration:none;color:var(--dim)}
 .lm.fresh{color:var(--text)}.lm.fresh .bar i{background:var(--text)}
 .lm.mid{color:var(--warn)}.lm.mid .bar i{background:var(--warn)}
@@ -116,8 +107,8 @@
 .f8 #pProfile .nm>span{display:none}.f8 #pProfile .nm::before{display:inline}.f8 #lim .lm:not(.mid):not(.hot) .wn{display:none}
 /* the profile's initial, the limit as "67%" */
 .limnote{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.limnote.mid{color:var(--warn)}.limnote.hot{color:var(--hot)}
-.support .ctx{height:22px;padding:0 6px;margin:0 -6px;gap:6px;font-size:12px;color:var(--faint);cursor:pointer}
-.support .ctx:hover,.support .ctx.open{background:var(--surface);color:var(--text)}
+.support .ctx{cursor:pointer}
+.support .ctx:hover,.support .ctx.open{color:var(--text)}
 .support .ctx.mid{color:var(--warn)}
 small.def{font-size:11px;font-weight:600;color:var(--faint);background:rgba(128,128,128,.16);padding:1px 6px;border-radius:5px}
 .inl .skr .d{font-weight:400}
@@ -142,10 +133,7 @@ small.def{font-size:11px;font-weight:600;color:var(--faint);background:rgba(128,
 .queue:not([hidden])+.box{border-top-left-radius:12px;border-top-right-radius:12px}
 
 /* permission mode: Plan and Bypass tint its pick and the message box */
-.support .pick.mode{margin-right:14px}
-.support .pick.k-plan{color:#9d8cff}.support .pick.k-bypassPermissions{color:var(--hot)}
 [data-theme=light] .support .pick.k-plan{color:#6a55e0}
-.box.m-plan{border-color:color-mix(in srgb,#9d8cff 55%,transparent)}
 .box.m-bypass{border-color:color-mix(in srgb,var(--hot) 55%,transparent)}
 .home .composer{padding-bottom:12px}
 .main.bgpage .composer::before{left:50%;right:auto;width:min(100%,804px);transform:translateX(-50%)}

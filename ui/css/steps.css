@@ -1,15 +1,12 @@
 /* owns: w1 w2 shim sth sic stk1 i-run i-next i-bad i-wait i-stop i-no pts std stf step s-bad stt stepn stepn0 stl
          stx s-run sta cbk cbo clip stm evs bgn monitor agent tk tkl prt sknote chb ch cht chend nochev chs chl
          steps hpc morework */
-.sknote{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--faint);margin-top:10px}
+.sknote{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--faint)}
 .sknote svg{width:13px;height:13px}.sknote b{font-weight:500;color:var(--dim)}
-.hero+.morework{margin:-12px 0 22px}
-.morework{display:block;color:var(--faint);font-size:12px;padding:2px 4px;border-radius:6px}
-.morework:hover{color:var(--text)}
-.sknote.wk{margin:0 0 18px}.hero+.sknote.wk,.morework+.sknote.wk{margin-top:-12px}
+.sknote.wk{margin:0 0 18px}
 .sknote.wk button{color:var(--text);border-radius:5px;padding:0 2px}.sknote.wk button:hover{text-decoration:underline}
 .shim{background:linear-gradient(90deg,var(--dim) 30%,var(--text) 50%,var(--dim) 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 2s linear infinite}
-.w1{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.w1{display:flex;align-items:center;gap:10px}
 .w1.stuck{color:var(--warn)}.w1.stuck>svg{width:14px;height:14px;flex:none}.w1.stuck .mini{margin-left:4px}
 .w1>.shim{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w1>.el{flex:none}.w1>.el{font-variant-numeric:tabular-nums}
 /* a long step shortens; the clock stays in view */
@@ -52,7 +49,7 @@
 /* running: what it does may take two lines, with its time beside it; Background, Stop and its limit stand under it */
 .step.s-run>.sth:has(+.sta) .std{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 .sta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:5px 0 7px}.sta .stx{height:24px;padding:0 9px;font-size:12px;font-weight:500}.sta .stl{margin-left:2px;font-size:12px}
-.cbk{position:relative;margin:5px 0 3px;background:var(--surface);box-shadow:0 0 0 1px var(--line);border-radius:9px;overflow:hidden}
+.cbk{position:relative;margin:5px 0 3px;box-shadow:0 0 0 1px var(--line);border-radius:9px;overflow:hidden}
 .cbk pre,.cbo pre{margin:0;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .cbk pre{padding:8px 38px 8px 11px;font-size:12px;line-height:1.55;color:var(--text)}
 .cbk .p{color:var(--faint);user-select:none}
@@ -96,7 +93,7 @@ a.prt:hover{background:color-mix(in srgb,var(--k-sv) 22%,transparent)}
 .ai .prt{vertical-align:1px;line-height:1}
 .prt .ad{opacity:.7;font-weight:500}
 .w1.ask1{color:var(--need)}
-.chb{display:flex;align-items:center;gap:8px;min-height:32px;max-width:100%;font-size:13px;color:var(--faint);text-align:left}
+.chb{display:flex;align-items:center;gap:8px;max-width:100%;font-size:13px;text-align:left}
 .chb:hover{color:var(--text)}
 .chb svg{width:14px;height:14px;flex:none;transition:transform .12s}.ch.open>.chb svg{transform:rotate(90deg)}.acts.open .ch:not(.open)>.chb svg{transform:none}
 .chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}

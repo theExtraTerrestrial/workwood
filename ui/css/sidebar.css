@@ -2,7 +2,6 @@
          ren smore nd nn snug flim rg2 brief #bSide ptile pdot shr quiet kid fam famf par fams tsep #bServers #bFind
          fromb newrow newb nsb navb hsw stale prog xb scard hh1 #newSess #bGear pcb pcpop phfind ncol l1 l2 cm upa */
 /* sidebar */
-.list{flex:1;overflow:auto;padding:0 8px 16px}
 
 /* round 16: session actions, outside sessions, attachments, settings */
 .xb{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:var(--surface2);color:var(--text);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(0,0,0,.22);z-index:1}
@@ -16,10 +15,8 @@
 .prog.on::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:var(--accent);border-radius:2px;animation:prog 1.3s ease-in-out infinite}
 @keyframes prog{from{left:-35%}to{left:100%}}
 
-.list{padding-top:2px}
 
 /* sidebar */
-.list{padding:0 8px 12px}
 #bGear.pip,#bGear.pipcc{position:relative}
 #bGear.pip::after,#bGear.pipcc::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--side,var(--bg))}
 .app:not(.compact) #bGear.pip:not(.pipcc)::after{display:none}
@@ -176,7 +173,7 @@ html.page-phone .grp.sec.two{height:44px}html.page-phone .grp.sec.two button.chv
 .hh1{margin:0 0 24px;font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.015em}
 .nightbg .hh1{color:#e9edf2}
 /* the phone keeps its own bar: the title and Find, and no limits at the foot (Home has them) */
-html.page-phone .side-head .st{display:block;flex:1;font-size:20px;font-weight:600;color:var(--text)}html.page-phone .side-foot{display:none}
+html.page-phone .side-head .st{flex:1;color:var(--text)}
 .wltop .hsw{margin-left:-4px}
 .page-pane .side{display:none!important}
 html.page-phone .app:has(.main.onpage) .side{display:none}

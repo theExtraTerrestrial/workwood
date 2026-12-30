@@ -26,7 +26,9 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   While a session is working in the app, a faint second line under its name says
   what it is doing, when Working is open.
 - The agent's browser: an agent can open a page it made, or a website, and click and type there, while you watch it
-  live in the side panel. Close the panel and a small picture stands above the message box while it browses. The first
+  live in the side panel. Close the panel and a small picture stands above the message box while it browses, and
+  leaves some 20 seconds after its last step there (Agent's browser in the ⋮ menu opens it again). A pointer shows where
+  the agent goes, with a ring where it clicks. The first
   time it goes to a site you are asked: allow it for the session, always in this project, or say no. Each address counts
   by itself, so a yes for a staging site is none for the live one. Settings, Computer use has the sites you allowed, and a
   switch to let it open any site without asking. Workwood does not ask again before a button that buys or deletes

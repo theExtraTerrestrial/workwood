@@ -254,3 +254,22 @@ ui('window: the agent browses: the card, its panel, taking it over, the small bo
   await page.click(`[data-brclr="${sb.projects.alpha}"]`); await page.click('#ask [data-brclear]'); await page.waitForSelector('#dim', { state: 'hidden' });
   await page.fill('#sfQ', 'trust website'); await page.waitForSelector('#spage .srow:has-text("Open any site without asking")'); await page.evaluate(() => closeSettings());
 });
+
+ui('window: the small box of the browser leaves once the agent is done with it, and a pointer shows where it clicks', async () => {
+  const id = await fresh(), mini = page.locator('#brMini'), said = await tool(id, 'browser_open', { url: at('localhost') }), ref = refOf(said, 'Press me');
+  await page.evaluate(id => { V.side = null; brSeen.add(id); return openSession(id); }, id); await page.waitForFunction(id => V.sel === id && !V.loading && V.br && !busy(), id);
+  try {
+    // a turn that does not browse shows no box, though the page is still there
+    await svc.call(`sessions/${id}/send`, { text: 'HOLD 60s' }); await page.waitForFunction(() => busy()); assert.equal(await page.evaluate(() => { renderBrowser(); return $('brMini').hidden; }), true);
+    await svc.call(`sessions/${id}/stop`, {}); await idle(id); await page.waitForFunction(() => !busy());
+    // it comes with a step: the pointer stands on the button, a ring marks the click, and after the step it no longer says Live
+    await page.evaluate(() => { brStay = 3000; window.rings = 0; new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.className === 'brtap') rings++; }).observe($('brMini'), { childList: true, subtree: true }); });
+    await start(id, 'browser_act', { action: 'click', ref, about: 'the button', thenWait: 60000 });
+    await page.waitForSelector('#brMini.gr .lv:has-text("Live")'); await page.waitForFunction(() => window.rings === 1);
+    await page.waitForSelector('#brMini.off'); assert.equal(await page.innerText('#brMini .lv'), ''); assert.doesNotMatch(await mini.innerText(), /Finished/);
+    const [tip, button] = await page.evaluate(() => { const c = document.querySelector('#brMini .brcur'); return [[parseFloat(c.style.left), parseFloat(c.style.top)], V.br.at.map((v, i) => v / [V.br.size.width, V.br.size.height][i] * 100)]; });
+    assert.ok(Math.abs(tip[0] - button[0]) < .1 && Math.abs(tip[1] - button[1]) < .1, `${tip} is not ${button}`);
+    // then it goes, while the agent works on
+    await mini.waitFor({ state: 'hidden' }); assert.equal(await page.evaluate(() => busy()), true);
+  } finally { await page.evaluate(() => { brStay = 20000; }); await svc.call(`sessions/${id}/stop`, {}); }
+});

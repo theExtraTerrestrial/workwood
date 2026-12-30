@@ -338,12 +338,13 @@ async function turn(prompt, said = prompt, uuid) {
     text('Chain done.'); return finish('ok');
   }
   if (/^TOOL /.test(prompt)) {   // calls one of Workwood's own tools for real, and answers with what it said: TOOL <name> <its input as JSON>
-    const [, name, args] = /^TOOL (\w+) ?([^]*)$/.exec(prompt), input = JSON.parse(args || '{}');
+    const [, name, args] = /^TOOL (\w+) ?([^]*)$/.exec(prompt), { thenWait = 0, ...input } = JSON.parse(args || '{}');   // thenWait: how long it works on after the tool, in ms
     record({ type: 'user', uuid: turnUuid || randomUUID(), message: { role: 'user', content: said } });
     say([{ type: 'tool_use', id: 'toolu_ww', name: 'mcp__workwood__' + name, input }]);
     await mcpCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake', version: '1' } });
     const r = await mcpCall('tools/call', { name, arguments: input });
     result('toolu_ww', r.result?.content || JSON.stringify(r)); text((r.result?.isError ? 'ERR ' : '') + (r.result?.content?.[0]?.text || JSON.stringify(r)));
+    if (thenWait) await new Promise(r => setTimeout(r, thenWait));
     return finish('ok');
   }
   if (/\bPLANS\b/.test(prompt)) {   // plans two sessions with Workwood's own tool, for real: the call goes to the service and back

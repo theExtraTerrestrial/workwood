@@ -910,7 +910,7 @@ async function openSession(id,sending){
   FD.open=null;V.thread=null;V.handing=null;V.rewound=null;V.rw=null;V.rp=null;V.cont=null;V.older=new Map();V.openE=new Set();V.recap=null;V.recapTab='last';V.hopen.clear();V.olOpen=new Set([id]);
   render();
   let got=null;
-  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;takeWaiting(d,id);V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.br=d.browser||null;V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
+  try{const d=await readSession(id);if(!d)return;if(V.sel!==id){held.delete(id);return}got=d;takeWaiting(d,id);V.thread=d.thread||null;V.handing=d.handing||null;V.rewound=d.rewound||null;V.cont=d.continued||null;V.items=d.items;V.costs=d.costs||{};V.br=d.browser||null;brKeep();V.run=d.run;V.context=d.context;V.cut=d.cut;V.work=d.work||[];V.place=d.place||null;V.prs=d.prs||[];ghOpened=true;V.used={model:d.model||'',effort:d.effort||'',mode:d.mode||''};V.def=defOf(d.defaults);freshDef()}
   catch(e){oops(e.message)}
   V.loading=false;render();toBottom(true);loadChanges();
   if(got)letGo(id,got.seq);
@@ -3200,24 +3200,37 @@ const savedRow=(l,sid)=>`<div class="brsv">${l.map(f=>`<a class="hbt sm" ${brSav
 const brSrc=(k,x='')=>`/api/browser/${k}?session=${encodeURIComponent(V.sel)}${x}&token=${TOKEN}`;
 const BRW={getting:['Getting the browser','gr'],ask:['Waiting','am'],work:['Live','gr'],you:['Yours','ac'],rest:['','']};
 function brSay(b){const p=V.run?.pending;
-  return b.state==='getting'?`Getting the browser, once${b.pct?` · ${b.pct}%`:'…'}`:b.state==='you'?b.mineSaved||'You have the browser. The agent sees nothing until you hand it back.':p?.kind==='site'?'Wants to open '+p.input.host:p?.kind==='hand'?p.input.why:b.state==='work'?b.now:b.now?'Finished':'Not used yet'}
+  return b.state==='getting'?`Getting the browser, once${b.pct?` · ${b.pct}%`:'…'}`:b.state==='you'?b.mineSaved||'You have the browser. The agent sees nothing until you hand it back.':p?.kind==='site'?'Wants to open '+p.input.host:p?.kind==='hand'?p.input.why:b.state==='work'||b.now&&busy()?b.now:b.now?'Finished':'Not used yet'}
 const brPlace=b=>`${svg(/^https:/.test(b.url)?'lock':'globe')}<b>${esc((()=>{try{const u=new URL(b.url);return u.host+(u.pathname==='/'?'':u.pathname)}catch{return 'No page yet'}})())}</b>`;
 const brImg=b=>b.state==='getting'||!b.open&&!b.steps.length?`<div class="brnone">${svg('globe')}</div>`:!b.open?`<img alt="" src="${brSrc('step','&n='+b.steps.at(-1).n)}">`:`<img alt="The agent’s browser, live" src="${brSrc('live')}">`;
-const brDot=b=>b.at&&(b.state==='work'||b.state==='ask')?`<i class="brcur" style="left:${b.at[0]/b.size.width*100}%;top:${b.at[1]/b.size.height*100}%">${svg('point')}</i>`:'';
+// The agent's pointer: one element that glides from place to place, and a ring where it clicks (yours too, while you have the browser).
+function brRing(el,x,y){const r=document.createElement('i');r.className='brtap';r.style.left=x+'%';r.style.top=y+'%';r.onanimationend=()=>r.remove();el.append(r)}
+function brPoint(el,b){let c=el.querySelector('.brcur');const on=b.at&&b.open&&busy()&&b.state!=='you'&&b.state!=='getting';
+  if(!on)c?.remove();
+  else{const x=b.at[0]/b.size.width*100,y=b.at[1]/b.size.height*100;
+    if(!c){c=document.createElement('i');c.className='brcur';c.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 3v15.5l4.2-4 2.6 6 2.6-1.1-2.6-5.9H18Z"/></svg>';el.append(c)}
+    c.style.left=x+'%';c.style.top=y+'%';if(el._taps!=null&&b.taps>el._taps)brRing(el,x,y)}
+  el._taps=b.taps}
 // The picture stays the same element while it streams: made anew, it would start again and flash.
 function brPic(el,b,past){const h=past!=null?`<img alt="" src="${brSrc('step','&n='+past)}">`:brImg(b),k=V.sel+h;
   el.style.aspectRatio=b.size.width+'/'+b.size.height;el.style.setProperty('--ar',b.size.width/b.size.height);
-  if(el._k!==k){el._k=k;el.innerHTML=h+'<span></span>'}
-  el.lastChild.innerHTML=past!=null?`<span class="brpast">An earlier step<button class="qbtn" data-brlive>Back to ${b.state==='work'?'live':'now'}</button></span>`:brDot(b)}
+  if(el._k!==k){el._k=k;el.innerHTML=h+'<span class="brlay"></span>'}
+  const l=el.lastChild,was=l.querySelector('.brpast');
+  if(past==null){was?.remove();return brPoint(l,b)}
+  l.innerHTML=`<span class="brpast">An earlier step<button class="qbtn" data-brlive>Back to ${b.state==='work'?'live':'now'}</button></span>`}
+// The small box stays a while after the agent's last step in the browser, since it thinks between two; a new turn starts without it.
+let brStay=20000,brUntil=0,brT=null;
 const brDrop=el=>{if(el._k){el._k='';el.innerHTML=''}};   // the stream ends with its picture
 function renderBrowser(){
-  const b=V.isNew?null:V.br,on=brShown(),mini=$('brMini'),small=!!b&&!on&&(b.state!=='rest'||busy())&&!(b.state==='ask'&&!b.open&&!b.steps.length);   // before there is a page, the card says it all
+  if(!busy())brUntil=0;const left=brUntil-performance.now();
+  const b=V.isNew?null:V.br,on=brShown(),mini=$('brMini'),small=!!b&&!on&&(b.state!=='rest'||left>0)&&!(b.state==='ask'&&!b.open&&!b.steps.length);   // before there is a page, the card says it all
   $('brw').hidden=!on;$('bBrowser').classList.toggle('on',on);
+  clearTimeout(brT);if(small&&b.state==='rest')brT=setTimeout(renderBrowser,left>300?left-300:left+1);
   mini.hidden=!small;if(!small){if(mini._h){mini._h='';mini.innerHTML=''}}
-  else{const [w,c]=BRW[b.state==='rest'?'work':b.state];   // between two steps it is still at it
-    mini.className='brmini '+(c||'off');
+  else{const [w,c]=BRW[b.state];
+    mini.className='brmini '+(c||'off')+(b.state==='rest'&&left<=300?' bye':'');
     if(!mini._h){mini._h=1;mini.innerHTML='<span class="mb"><span class="lv"></span><span class="brurl"></span></span><span class="brfit"></span><span class="bract"></span>'}
-    mini.querySelector('.lv').innerHTML=`<i></i>${w||'Open'}`;mini.querySelector('.brurl').innerHTML=brPlace(b);brPic(mini.querySelector('.brfit'),b);mini.querySelector('.bract').textContent=brSay(b)}
+    mini.querySelector('.lv').innerHTML=w?`<i></i>${w}`:'';mini.querySelector('.brurl').innerHTML=brPlace(b);brPic(mini.querySelector('.brfit'),b);mini.querySelector('.bract').textContent=brSay(b)}
   if(!on){brDrop($('brFit'));brPast=null;$('brKeys').hidden=true;$('brMenu').hidden=true;return}
   const you=b.state==='you';if(brPast!=null&&(you||!b.steps.some(s=>s.n===brPast)))brPast=null;
   $('brUrl').innerHTML=brPlace(b);$('brFull').dataset.i=V.full?'min':'max';$('brFull').dataset.tip=V.full?'Show conversation':'Full width';hydrate($('brFull').parentNode);
@@ -3229,7 +3242,8 @@ function renderBrowser(){
   $('brStrip').hidden=!b.steps.length;if($('brStrip')._h!==V.sel+st){$('brStrip')._h=V.sel+st;$('brStrip').innerHTML=st;if(brPast==null)$('brStrip').scrollLeft=1e6}
 }
 function brOpen(){V.side='browser';V.pv=null;V.full=false;brSeen.add(V.sel);renderPanel()}
-function brNews(d){if(d.sessionId!==V.sel)return;const was=V.br;V.br=d.browser;
+const brKeep=()=>{brUntil=V.br?performance.now()+brStay-V.br.quiet:0};
+function brNews(d){if(d.sessionId!==V.sel)return;const was=V.br;V.br=d.browser;brKeep();
   if(d.browser?.state==='you'&&was)d.browser.mineSaved=d.browser.saved.length&&d.browser.saved.at(-1).path!==was.saved.at(-1)?.path?`Downloaded ${d.browser.saved.at(-1).name}. It is in the ⋮ menu.`:was.mineSaved;
   if(d.browser&&d.browser.state==='work'&&!was&&!brSeen.has(V.sel)&&!PHONE&&!PANE&&A.prefs?.browser?.open!==false&&!V.pv&&!V.side)return brOpen();
   if(brShown()&&$('panel').hidden||!V.br&&V.side==='browser')renderPanel();else renderBrowser()}
@@ -3254,13 +3268,14 @@ function brSend(ev){const l=brQ[brQ.length-1];if(ev.t==='move'&&l?.t==='move')br
   if(!brBusy)brFlush()}
 async function brFlush(){brBusy=true;try{while(brQ.length){const events=brQ.splice(0);await api('browser/input',{session:V.sel,events})}}catch(err){brQ=[];oops(err.message)}finally{brBusy=false}}
 const brAt=e=>{const r=$('brFit').getBoundingClientRect(),z=V.br.size;return{x:Math.round((e.clientX-r.left)/r.width*z.width),y:Math.round((e.clientY-r.top)/r.height*z.height)}};
+const brMark=p=>brRing($('brFit').lastChild,p.x/V.br.size.width*100,p.y/V.br.size.height*100);
 const brYou=()=>brShown()&&V.br.state==='you';
 $('brFit').addEventListener('click',e=>{if(e.target.closest('[data-brlive]')){brPast=null;renderBrowser()}});
 let brTouch=null;   // a finger: it taps, or it scrolls
 $('brFit').addEventListener('pointerdown',e=>{if(!brYou())return;e.preventDefault();$('brKeys').focus();$('brFit').setPointerCapture(e.pointerId);const p=brAt(e),now=performance.now();
   if(e.pointerType==='touch'){brTouch={...p,x0:p.x,y0:p.y,moved:false};return}
-  brPt={...p,c:brPt&&now-brPt.t<400&&Math.hypot(p.x-brPt.x,p.y-brPt.y)<8?brPt.c%3+1:1,t:now};brSend({t:'down',...p,b:e.button,c:brPt.c})});
-$('brFit').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){const t=brTouch;brTouch=null;if(t&&!t.moved&&brYou()){brSend({t:'down',x:t.x0,y:t.y0,b:0,c:1});brSend({t:'up',x:t.x0,y:t.y0,b:0,c:1})}return}
+  brPt={...p,c:brPt&&now-brPt.t<400&&Math.hypot(p.x-brPt.x,p.y-brPt.y)<8?brPt.c%3+1:1,t:now};brSend({t:'down',...p,b:e.button,c:brPt.c});brMark(p)});
+$('brFit').addEventListener('pointerup',e=>{if(e.pointerType==='touch'){const t=brTouch;brTouch=null;if(t&&!t.moved&&brYou()){brSend({t:'down',x:t.x0,y:t.y0,b:0,c:1});brSend({t:'up',x:t.x0,y:t.y0,b:0,c:1});brMark({x:t.x0,y:t.y0})}return}
   if(brYou())brSend({t:'up',...brAt(e),b:e.button,c:brPt?.c||1})});
 $('brFit').addEventListener('pointercancel',()=>{brTouch=null});
 $('brFit').addEventListener('pointermove',e=>{if(e.pointerType==='touch'){const t=brTouch,p=t&&brYou()&&brAt(e);if(!p)return;if(!t.moved&&Math.hypot(p.x-t.x0,p.y-t.y0)<8)return;t.moved=true;brSend({t:'wheel',x:t.x0,y:t.y0,dx:t.x-p.x,dy:t.y-p.y});t.x=p.x;t.y=p.y;return}

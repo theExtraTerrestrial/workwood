@@ -248,7 +248,7 @@ async function ask(tab, url, why) {
 /* ---------- a session's tab ---------- */
 function tabOf(session, project) {
   let t = tabs.get(session);
-  if (!t) tabs.set(session, t = { session, project, home: null, page: null, pages: [], url: '', errors: [], missed: [], notes: [], ids: new Map(), tn: 0, saved: [], names: new Set(), saving: new Set(), picking: false, steps: [], n: 0, asks: new Map(), asking: 0, busy: 0, mine: false, now: '', state: '', at: null, viewers: new Set(), last: null, used: 0, line: Promise.resolve() });
+  if (!t) tabs.set(session, t = { session, project, home: null, page: null, pages: [], url: '', errors: [], missed: [], notes: [], ids: new Map(), tn: 0, saved: [], names: new Set(), saving: new Set(), picking: false, steps: [], n: 0, asks: new Map(), asking: 0, busy: 0, mine: false, now: '', state: '', at: null, taps: 0, viewers: new Set(), last: null, used: 0, line: Promise.resolve() });
   return t;
 }
 async function pageOf(tab) {
@@ -270,7 +270,7 @@ async function newPage(tab) {
 export function view(session) {
   const t = tabs.get(session); if (!t || !t.n && !t.busy) return null;
   const url = t.page && !t.page.isClosed() ? t.page.url() : t.url;
-  return { url, site: siteOf(url), state: t.mine ? 'you' : t.state === 'getting' ? 'getting' : t.asking ? 'ask' : t.busy ? 'work' : 'rest', pct: t.pct || 0, now: t.now, at: t.at, size: t.page && !t.page.isClosed() && t.page.viewportSize() || SIZE, steps: t.steps.map(({ n, text }) => ({ n, text })), open: !!t.page,
+  return { url, site: siteOf(url), state: t.mine ? 'you' : t.state === 'getting' ? 'getting' : t.asking ? 'ask' : t.busy ? 'work' : 'rest', pct: t.pct || 0, now: t.now, at: t.at, taps: t.taps, quiet: Math.round(performance.now() - t.used), size: t.page && !t.page.isClosed() && t.page.viewportSize() || SIZE, steps: t.steps.map(({ n, text }) => ({ n, text })), open: !!t.page,
     tabs: t.pages.map(p => ({ n: t.ids.get(p), url: p.url(), on: p === t.page })), saved: t.saved.slice(-8) };
 }
 const tell = t => host.emit('browser', { sessionId: t.session, browser: view(t.session) });
@@ -416,7 +416,7 @@ function use(run, project, text, why, signal, f) {
       const log = /Timeout/.test(m) ? String(e.message) : '', over = /(<[^\n]{1,200}) intercepts pointer events/.exec(log) || /element is not (?<not>visible|enabled|stable|editable)/.exec(log) || /waiting for (?:element|locator)/.exec(log);   // why it waited in vain
       if (over) notes.push(over[0].startsWith('<') ? `Something else is on top of it: ${over[1]}. Close or scroll past that first.` : over.groups?.not ? `The element is there, but not ${over.groups.not}.` : 'The element is not on the page any more. Read the page again.');
       return say([...notes, ...(notes.length && /ERR_ABORTED|interrupted/.test(m) ? [] : [m])].join('\n') || 'It did not work.', true);
-    } finally { tab.busy--; tab.at = null; tab.used = performance.now(); tell(tab); }
+    } finally { tab.busy--; tab.used = performance.now(); tell(tab); }
   });
   tab.line = job; return job;
 }
@@ -433,7 +433,11 @@ const target = (p, ref) => { if (!ref) throw new Error('Say which element with `
 const seen = (p, x, y) => { const z = p.viewportSize() || SIZE; if (!(x >= 0 && y >= 0 && x < z.width && y < z.height)) throw new Error(`That point is outside the picture, which is ${z.width} by ${z.height}.`); return [x, y]; };
 /** Where an element is, in the picture. */
 async function middle(p, ref) { const el = target(p, ref); await el.scrollIntoViewIfNeeded({ timeout: 8000 }); const b = await el.boundingBox({ timeout: 5000 }); if (!b) throw new Error('That element is not visible.'); return [b.x + b.width / 2, b.y + b.height / 2]; }
-async function point(tab, el) { const b = await el.boundingBox({ timeout: 5000 }).catch(() => null); if (b) { tab.at = [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]; tell(tab); } }
+async function point(tab, el) { await el.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {}); const b = await el.boundingBox({ timeout: 5000 }).catch(() => null); if (b) { tab.at = [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]; tell(tab); } }
+
+// The pointer the user sees: it glides to where the agent acts, and only then a ring marks the click. Nobody looking, nothing waits.
+const GLIDE = 400;
+const arrive = async (tab, tap) => { if (tab.viewers.size) await sleep(GLIDE); if (tap) { tab.taps++; tell(tab); } };
 
 /** `folders`: where files for a website may come from. */
 export function browserTools(run, project, folders = () => []) {
@@ -482,6 +486,7 @@ export function browserTools(run, project, folders = () => []) {
         const xy = !a.ref && a.x != null && a.y != null ? seen(p, a.x, a.y) : null;
         const el = a.ref || !xy && ['click', 'double_click', 'drag', 'select', 'upload', 'hover'].includes(a.action) ? target(p, a.ref) : null;
         if (el) await point(tab, el); else if (xy) { tab.at = xy.map(Math.round); tell(tab); }
+        if (el || xy) await arrive(tab, ['click', 'double_click', 'drag', 'type', 'select', 'upload'].includes(a.action));
         // what waits on a card must not run out of time: the action's own clock covers finding the element, not the answer
         const go = f => settle(tab, f, 20000);
         if (n === 2 || a.action === 'click') await go(xy ? p.mouse.click(...xy, { clickCount: n }) : n === 2 ? el.dblclick({ ...T, noWaitAfter: true }) : el.click({ ...T, noWaitAfter: true }));
@@ -492,6 +497,7 @@ export function browserTools(run, project, folders = () => []) {
           const from = xy || await middle(p, a.ref), end = a.to ? await target(p, a.to).boundingBox({ timeout: 5000 }).then(b => b && [b.x + b.width / 2, b.y + b.height / 2]) : [a.to_x, a.to_y];
           if (!end) throw new Error('The place to drop it is not visible.'); seen(p, ...from); seen(p, ...end);
           await p.mouse.move(...from); await p.mouse.down();
+          tab.at = end.map(Math.round); tell(tab);
           try { await go(p.mouse.move(...end, { steps: 12 })); } finally { await go(p.mouse.up()); }
         } else if (a.action === 'upload') {
           if (!a.files?.length) throw new Error('Say which files with `files`.');

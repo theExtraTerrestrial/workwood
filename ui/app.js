@@ -115,7 +115,8 @@ if(PANE&&parent.workwood)window.workwood={pickFolder:parent.workwood.pickFolder,
    sidebar), and what is empty in that row moves the window. `nobar` on the page turns that on; a browser has none of it.
    The system draws the buttons in one colour, so it is told when they lie on something dark. */
 const BAR=!PHONE&&!PANE&&window.workwood?.bar||null;let barWas=null;
-if(BAR)document.documentElement.classList.add('nobar',BAR.on==='darwin'?'mac':'pc');
+// only a Mac needs a name of its own: a short one for the others (`pc`) was also the profile menu's, whose styles then reached the whole page
+if(BAR){document.documentElement.classList.add('nobar');if(BAR.on==='darwin')document.documentElement.classList.add('mac')}
 function barDark(){if(!BAR)return;
   const th=document.documentElement.dataset.theme!=='light',d=!$('lbx').hidden||inWall()&&!!WL.over||(isHome()&&!V.page?nightLook(inWall()?wallKind():lookOf().kind,th):th);
   if(d!==barWas){barWas=d;BAR.dark(d)}}

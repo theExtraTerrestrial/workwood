@@ -508,6 +508,17 @@ ui('window: model and effort menus apply to the next message', async () => {
   assert.ok(readLog(sb).slice(before).some(l => l.includes('model=claude-sonnet-5-5 effort=max')), readLog(sb).slice(before).join('|'));
 });
 
+ui('window: the pickers under the message box are one line, and stay with the compact sidebar', async () => {
+  const picks = ['#pProfile', '#pMode', '#pModel', '#pCtx'];
+  const look = () => page.evaluate(l => l.map(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), s = e.closest('.slot').getBoundingClientRect(); return [q, r.width > 0, s.height - r.height < 8]; }), picks);
+  const right = picks.map(q => [q, true, true]);
+  try {
+    await page.evaluate(() => setSide('full')); await page.waitForSelector('.app:not(.compact)'); assert.deepEqual(await look(), right);
+    await page.evaluate(() => setSide('compact')); await page.waitForSelector('.app.compact'); assert.deepEqual(await look(), right);
+    await page.click('#pModel'); await page.waitForSelector('#mModel [data-v="claude-sonnet-5-5"]'); await page.keyboard.press('Escape');
+  } finally { await page.evaluate(() => setSide('auto')); }
+});
+
 ui('window: the mode picker starts a session in a mode, Shift+Tab switches it mid-turn, and Bypass waits for the setting', async () => {
   await page.click('#newSess');
   await page.click('#pProject'); await page.click('#mProject .item:has-text("alpha")');

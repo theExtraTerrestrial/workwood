@@ -596,6 +596,30 @@ ui('window: a page in a thumbnail that brings something of its own into view doe
   } finally { await page.setViewportSize(size); }
 });
 
+ui('window: a preview that hides the conversation and gives it back at another width leaves you where you were: at the end, or at what you were reading', async () => {
+  await startNew(Array.from({ length: 700 }, (_, i) => 'word' + i).join(' ')); const id = await page.locator('.sess.sel').first().getAttribute('data-id'); await idle(id);
+  await send('please build a MOCKUP'); await page.waitForSelector('.hero.n3'); await idle(id);
+  const width = () => page.evaluate(() => document.getElementById('scroll').clientWidth);
+  const settled = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  const gap = () => page.evaluate(() => { const s = document.getElementById('scroll'); return s.scrollHeight - s.scrollTop - s.clientHeight; });
+  const card = '.hero .hc:has-text("light.html")', wide = await width();
+  await page.evaluate(() => { landing = null; const s = document.getElementById('scroll'); s.scrollTop = s.scrollHeight; }); await settled();
+  await page.click(card); assert.equal(await width(), 0);                                       // full width: the conversation is hidden
+  await page.click('#bFull'); await settled(); assert.ok(await width() > 0 && await width() < wide - 100); assert.ok(await gap() < 4, `beside the preview: ${await gap()}`);
+  await page.click('#bFull'); await page.click('#bClose'); await settled(); assert.equal(await width(), wide); assert.ok(await gap() < 4, `closed: ${await gap()}`);
+  // reading further up: the mockups' own message stays where it stood
+  const y = () => page.evaluate(() => { const s = document.getElementById('scroll'); return [...document.querySelectorAll('#thread .me')].at(-1).getBoundingClientRect().top - s.getBoundingClientRect().top; });
+  const size = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: size.width, height: 420 }); await settled();
+    await page.evaluate(() => { landing = null; const s = document.getElementById('scroll'), m = [...document.querySelectorAll('#thread .me')].at(-1); s.scrollTop += m.getBoundingClientRect().top - s.getBoundingClientRect().top - 60; }); await settled();
+    assert.ok(await gap() > 200); const at = await y();
+    await page.evaluate(c => { [...document.querySelectorAll('#thread .hc')].find(x => x.innerText.includes(c)).click(); }, 'light.html'); assert.equal(await width(), 0);
+    await page.click('#bFull'); await settled(); assert.ok(Math.abs(await y() - at) < 60, `beside the preview: ${at} -> ${await y()}`);
+    await page.click('#bFull'); await page.click('#bClose'); await settled(); assert.ok(Math.abs(await y() - at) < 60, `closed: ${at} -> ${await y()}`);
+  } finally { await page.setViewportSize(size); }
+});
+
 ui('window: an earlier session of a thread shows its files from where it may: a picture it made outside the project loads, and opens', async () => {
   await startNew('MOCKUP OUTSIDE');
   await page.waitForSelector('.ai:has-text("Both directions are ready")');

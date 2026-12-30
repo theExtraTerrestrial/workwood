@@ -2434,9 +2434,29 @@ function land(){
 $('jump').onclick=()=>{const s=$('scroll'),line=J.unseen.size&&$('thread').querySelector('[data-k="newline"]');
   landing={n:line&&line.offsetTop-16>s.scrollTop+4?J.at:null,until:performance.now()+4000,smooth:true};land()};
 new ResizeObserver(land).observe($('thread'));
+// Where you are in the thread, for when its room changes: how far from the end, and what stands at the top of the view.
+// The preview beside it wraps its text anew, and at full width hides it; the browser then keeps only a number of pixels,
+// which is another place once the text has wrapped. Read only while the size is the one it was last seen at, since the
+// browser may move the view for a new size before this hears of it. What you were reading stays the place until the view
+// moves again (`top`): in a narrower room it may happen to come near the end, which is not the same as being there.
+const spot={w:0,h:0,gap:0,el:null,y:0,top:null};
+function noteSpot(){const s=$('scroll');if(!s.clientHeight||s.clientWidth!==spot.w||s.clientHeight!==spot.h)return;
+  if(spot.top!=null&&spot.el?.isConnected&&Math.abs(s.scrollTop-spot.top)<2)return;spot.top=null;
+  spot.gap=s.scrollHeight-s.scrollTop-s.clientHeight;spot.el=null;if(spot.gap<FOLLOW)return;
+  const r=s.getBoundingClientRect(),t=$('thread'),b=t.getBoundingClientRect();
+  for(const y of [70,95,120,160]){const el=document.elementFromPoint(b.left+b.width/2,r.top+y);   // below the name of an earlier session, which stays at the top
+    if(el&&el!==t&&t.contains(el)&&!el.closest('.psh')&&(!spot.el||spot.el.contains(el))){spot.el=el;spot.y=el.getBoundingClientRect().top-r.top}}}
+function keepSpot(){const s=$('scroll'),still=parked&&Math.abs(s.scrollTop-parked.top)<4;
+  if(spot.gap<FOLLOW)s.scrollTop=s.scrollHeight-s.clientHeight-spot.gap;
+  else if(spot.el?.isConnected)s.scrollTop+=spot.el.getBoundingClientRect().top-s.getBoundingClientRect().top-spot.y;
+  spot.top=spot.el?s.scrollTop:null;
+  if(still)parked.top=s.scrollTop;paintJump()}
+$('scroll').addEventListener('scroll',noteSpot,{passive:true});new ResizeObserver(noteSpot).observe($('thread'));
 // The message box growing (or a card over it) takes its room from the thread: near the end, the end stays as near.
-{const s=$('scroll');let was=s.clientHeight;new ResizeObserver(()=>{const h=s.clientHeight,lost=was-h,near=s.scrollHeight-s.scrollTop-was<FOLLOW;was=h;
-  if(landing)land();else if(h&&lost>0&&near&&!V.isNew&&!V.loading){s.scrollTop+=lost;paintJump()}}).observe(s)}
+{const s=$('scroll');let hid=false;new ResizeObserver(()=>{const h=s.clientHeight,w=s.clientWidth;if(!h){hid=true;return}
+  const lost=spot.h-h,near=s.scrollHeight-s.scrollTop-spot.h<FOLLOW,anew=spot.h&&(hid||w!==spot.w);hid=false;spot.w=w;spot.h=h;
+  if(landing)land();else if(V.isNew||V.loading);else if(anew)keepSpot();else if(lost>0&&near){s.scrollTop+=lost;paintJump()}
+  noteSpot()}).observe(s)}
 for(const ev of ['wheel','touchstart','pointerdown','keydown'])$('scroll').addEventListener(ev,()=>{landing=null;parked=null},{passive:true});
 
 /* ---------- changes: the project's working tree against its last commit, read only ---------- */

@@ -40,6 +40,20 @@ test('plans: the agent\'s tools write, read and sort plans, and none starts one'
   P.started(a.id, 's9'); assert.match(await call('change_plan', { id: a.id, title: 'x' }), /^ERR/);
 });
 
+test('plans: with your yes an agent queues any plan, and puts it before another in Up next', async () => {
+  let free = true; const P = makePlans([], () => {}), tools = planTools(P, { me: () => ({ id: 's2', title: 'Now' }), here: () => null, find: () => null, mayStart: () => free, upNext: () => 'UP', queue: (p, before) => { P.enqueue(p.id, { by: 'agent', before }); return 'Queued'; } });
+  const q = async (id, o = {}) => { const r = await tools.find(t => t.name === 'queue_planned').handler({ id, ...o }, {}); return (r.isError ? 'ERR ' : '') + r.content[0].text; };
+  const add = (title, o = {}) => P.add([{ title, msg: 'do ' + title, cwd: '/a', project: 'alpha', of: 's2', ...o }])[0], order = () => P.queue().map(p => p.title).join('');
+  const a = add('A'), b = add('B', { of: 's9', from: 'Other' }), c = add('C', { of: null });
+  assert.equal(await q(a.id), 'Queued');
+  assert.match(await q(b.id), /^ERR Another session planned B[^]*do B/); assert.match(await q(c.id), /^ERR The user wrote C/); assert.equal(order(), 'A');
+  assert.match(await q(b.id, { asked: true, before: 'plan-none' }), /^ERR .*nothing was changed/); assert.equal(order(), 'A');
+  assert.equal(await q(b.id, { asked: true, before: a.id }), 'Queued'); assert.equal(await q(c.id, { asked: true }), 'Queued'); assert.equal(order(), 'BAC');
+  assert.match(await q(c.id, { before: b.id }), /^Moved: C/); assert.equal(order(), 'CBA'); assert.match(await q(c.id, { before: c.id }), /^ERR/); assert.match(await q(c.id), /^It is already in Up next/);
+  free = false; assert.match(await q(a.id, { before: c.id }), /^ERR .*started by an agent and the user has not written in it/); assert.equal(order(), 'CBA');
+  P.started(a.id, 's7'); assert.equal(P.byAgent('s7'), true); P.heard(['s8']); assert.equal(P.byAgent('s7'), true); P.heard(['s6', 's7']); assert.equal(P.byAgent('s7'), false);
+});
+
 test('plans: an agent removes what its thread planned, and with your yes any other; never one started, starting or in Up next', async () => {
   let free = true; const P = makePlans([], () => {}), going = new Set(), tools = planTools(P, { me: () => ({ id: 's2', title: 'Now' }), family: () => ['s1', 's2'], here: () => null, find: () => null, starting: id => going.has(id), mayStart: () => free });
   const rm = async (id, o = {}) => { const r = await tools.find(t => t.name === 'remove_planned').handler({ id, ...o }, {}); return (r.isError ? 'ERR ' : '') + r.content[0].text; };

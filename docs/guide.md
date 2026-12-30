@@ -68,9 +68,10 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   lets the next go first. Up next also pauses at the 5-hour and the 7-day usage you set there; after a reset it goes on
   by itself or when you press Go on. Hold keeps all of it from starting, and Not now takes one out. Starting by hand
   always works; at the number it says so first, for an ordinary new session too, and offers Up next instead.
-- An agent may put a plan it made in Up next only when you say so, in your own words, in any message: "yes, queue the first
-  two" is enough. A yes is for the sessions it was about, once each. Workwood does not check the words; the agent is told
-  the rule and judges your answer. A queued plan is locked for agents, and a session an agent started cannot start others.
+- An agent may put a plan in Up next, or move one there, only when you say so, in your own words, in any message:
+  "yes, queue the first two" is enough. A yes is for the sessions it was about, once each. Workwood does not check the
+  words; the agent is told the rule and judges your answer. What a queued plan says is locked for agents. A session an
+  agent started cannot queue, move or write to others until you have written in it yourself.
   With `up_next` an agent sees the order, how many work, your number, and why its plan has not started.
 - Agents can also see your other sessions (`sessions`), read one (`read_session`; in another project only when you say
   so) and, with your yes, write to one (`message_session`). Such a message says which session it came from. Agents cannot

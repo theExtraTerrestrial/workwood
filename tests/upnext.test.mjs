@@ -48,16 +48,19 @@ test('up next: one that cannot start leaves the queue and says why; the next goe
   assert.match((await planned(a.id)).err, /worktree nope could not be made/); assert.ok(!(await planned(a.id)).q); await clear();
 });
 
-test('up next: an agent queues its own plan with its tool, is told why it waits, and cannot queue another\'s or change one queued', async () => {
+test('up next: an agent queues a plan with your yes and is told why it waits; one an agent started can once you write in it', async () => {
   await quiet(); await next({ cap: base + 1 }); const from = await newSession('PLANS to queue'), ids = (await idle(from)).items.find(i => i.kind === 'plans').ids, [, banner] = ids;
-  await svc.call('plans/' + banner, { after: null });
+  await svc.call('plans/' + banner, { after: null, msg: 'TOOL queue_planned ' + JSON.stringify({ id: ids[0], asked: true }) });   // the plan has its session queue another by itself
   const said = await tool(from, 'queue_planned', { id: banner });   // it takes the only place itself, while its turn runs
   assert.match(said, /has not started yet[^]*The number set by the user: \d[^]*\(this session\)[^]*You count as working yourself[^]*That alone would make room/);
-  const sid = await started(banner); await idle(sid); await quiet();
-  assert.match(await tool(sid, 'queue_planned', { id: ids[0] }), /^ERR .*itself started by an agent/);
-  assert.match(await tool(sid, 'message_session', { id: from, message: 'hi' }), /^ERR .*itself started by an agent/);
-  const mine = await plan({ title: 'Yours' }); assert.match(await tool(from, 'queue_planned', { id: mine.id }), /^ERR Another session or the user planned/);
-  await hold(true); await tool(from, 'queue_planned', { id: ids[0] }); assert.match(await tool(from, 'change_plan', { id: ids[0], message: 'x' }), /^ERR .*locked/);
+  const sid = await started(banner); assert.match(lastText(await idle(sid)), /^ERR .*started by an agent and the user has not written in it/); await quiet();
+  const mine = await plan({ title: 'Yours' }); assert.match(await tool(from, 'queue_planned', { id: mine.id }), /^ERR The user wrote Yours/);
+  await hold(true); assert.match(await tool(sid, 'queue_planned', { id: mine.id }), /^ERR The user wrote Yours/);   // you write in it: now it is only asked for your yes
+  await svc.call('plans/' + mine.id, { set: { mode: 'plan' } }); assert.match(await tool(sid, 'queue_planned', { id: mine.id, asked: true }), /Yours is in Up next/); assert.equal((await planned(mine.id)).set.mode, 'plan');   // no freer than you set it
+  assert.match(await tool(sid, 'queue_planned', { id: ids[0], asked: true, before: mine.id }), /is in Up next/); assert.deepEqual(await inQueue(), ['Gift wrapping', 'Yours']);
+  assert.match(await tool(sid, 'queue_planned', { id: mine.id, before: ids[0] }), /^Moved: Yours/); assert.deepEqual(await inQueue(), ['Yours', 'Gift wrapping']);
+  for (const id of [mine.id, ids[0]]) await svc.call(`plans/${id}/unqueue`, {}); await svc.call(`plans/${mine.id}/remove`, {});
+  await tool(from, 'queue_planned', { id: ids[0], again: true }); assert.match(await tool(from, 'change_plan', { id: ids[0], message: 'x' }), /^ERR .*locked/);
   assert.match(await tool(from, 'up_next'), /Gift wrapping[^]*on hold/);
   await svc.call(`plans/${ids[0]}/unqueue`, {}); assert.match(await tool(from, 'queue_planned', { id: ids[0] }), /^ERR The user took Gift wrapping out/);
   assert.match(await tool(from, 'queue_planned', { id: ids[0], again: true }), /is in Up next/); await svc.call(`plans/${ids[0]}/unqueue`, {});

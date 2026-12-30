@@ -106,6 +106,7 @@ const keep = () => src.writeKept({ colors: Object.fromEntries(colors), done: Obj
 /** Whether a newer session of a thread goes on from this one (the thread's newest then counts what it left running). */
 const continued = id => { for (const [c, p] of prevOf) if (p === id && !deleted.has(c)) return true; return false; };
 /** The sessions of a thread, oldest first, ending with `id`. */
+const heard = id => plans.heard(chainOf(id));   // you wrote in this session yourself, so what it asks for others can have your yes
 function chainOf(id) { const out = [id], seen = new Set(out); for (let p = prevOf.get(id); p && !seen.has(p); p = prevOf.get(p)) { seen.add(p); out.unshift(p); } return out; }
 /** The newest session of the thread `id` is in: the one the lists show. */
 function newestOf(id) { const seen = new Set([id]); for (let on = true; on;) { on = false; for (const [c, p] of prevOf) if (p === id && !deleted.has(c) && !seen.has(c)) { seen.add(c); id = c; on = true; break; } } return id; }
@@ -138,7 +139,7 @@ const projOf = async cwd => { const pl = await src.placeOf(cwd); return { cwd: p
 planWith((run, cwd) => {
   let here = { cwd, name: path.basename(cwd) }; projOf(cwd).then(p => { here = p; }).catch(() => {});
   return planTools(plans, {
-    family: () => chainOf(run.sessionId), mayStart: () => !chainOf(run.sessionId).some(plans.byAgent), starting: id => startingPlan.has(id), queue: p => queueFor(run, p), upNext: () => upNextText(run), others: othersFor(run),
+    family: () => chainOf(run.sessionId), mayStart: () => !chainOf(run.sessionId).some(plans.byAgent), starting: id => startingPlan.has(id), queue: (p, before) => queueFor(run, p, before), upNext: () => upNextText(run), others: othersFor(run),
     me: () => ({ id: run.sessionId, title: state.sessions.find(s => s.id === run.sessionId)?.title || run.title || '' }), here: () => here,
     find: t => { const q = String(t).trim().replace(/[\\/]+$/, ''), full = q.startsWith('~') ? src.HOME + q.slice(1) : q;
       const p = state.projects.find(p => p.cwd === full) || state.projects.find(p => p.name.toLowerCase() === q.toLowerCase()); return p ? { cwd: p.cwd, name: p.name } : null; } });
@@ -725,9 +726,10 @@ function upNextText(run) {
   return [q.length ? 'Up next, in order:\n' + q.map((x, i) => { const w = waitsOn(x); return `${i + 1}. ${x.id} · ${nameOf(x)} · ${x.project}${w ? ` · waits for ${nameOf(w)}` : ''}`; }).join('\n') : '',
     `Working: ${n.working}. The number set by the user: ${n.cap}.` + (work.length ? '\n' + work.map(s => `- ${s.title}${s.id === run.sessionId ? ' (this session)' : ''}${s.status === 'idle' ? ' (a background script)' : ''}`).join('\n') : ''), why].filter(Boolean).join('\n\n');
 }
-async function queueFor(run, p) {
-  const mode = run.mode === 'bypassPermissions' ? null : modeOf(run.mode) || null;   // never freer than the session that asked for it
-  plans.enqueue(p.id, { by: 'agent', set: { ...p.set, mode } });
+async function queueFor(run, p, before = null) {
+  const mine = run.mode === 'bypassPermissions' ? null : modeOf(run.mode) || null, own = p.set?.mode;
+  const mode = own && looseness(own) < looseness(mine) ? own : mine;   // never freer than the session that asked for it, nor than the plan was set to
+  plans.enqueue(p.id, { by: 'agent', set: { ...p.set, mode }, before });
   await pump(); if (p.q && !standing().why) await pump();
   if (p.sid) return `Started: ${nameOf(p)}, session ${p.sid}.`;
   if (!p.q) return `${nameOf(p)} could not start: ${p.err || 'it was taken out of Up next.'}`;
@@ -1305,7 +1307,7 @@ async function api(req, res, url, who = null) {
     const going = runs.get(s.id);
     if (going?.q && going.status === 'working') {          // the agent is mid-turn: the message waits for the end of its step
       let more; try { more = await src.takeAttachments(b.text, b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
-      const id = addToTurn(s.id, { text: b.text || '', content: more, attachments: b.attachments || [] }); touch(s.id);
+      heard(s.id); const id = addToTurn(s.id, { text: b.text || '', content: more, attachments: b.attachments || [] }); touch(s.id);
       return send(res, 200, { ok: true, queued: id });
     }
     if (going?.q && going.status === 'waiting') return send(res, 409, { error: 'The agent is waiting for your answer first.' });
@@ -1319,7 +1321,7 @@ async function api(req, res, url, who = null) {
       if (goingOn.has(s.id)) return send(res, 409, { error: 'The new session is starting.' });
       goingOn.add(s.id);   // two messages at once must not start two sessions
       try {
-        const { use = {}, ...h } = next, first = b.text || 'Attached files'; h.first = first;
+        const { use = {}, ...h } = next, first = b.text || 'Attached files'; h.first = first; heard(s.id);
         const id = await startTurn({ cwd: at, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model || use.model || run?.model || undefined, effort: b.effort || use.effort || run?.effort || undefined,
           mode: modeOf(b.mode || use.mode) || undefined, claude: state.claude, emit, transcript: fileOf(at), thread: threadFor(null, h, s.id), note: await serveNote(at) });
         await wentOn(s, id, h, at, profile); await ho.dropWaiting(s.id);
@@ -1327,7 +1329,7 @@ async function api(req, res, url, who = null) {
         return send(res, 200, { ok: true, sessionId: id });
       } finally { goingOn.delete(s.id); }
     }
-    touch(s.id); unread.delete(s.id); keep(); rw.forget(s.id);   // the session goes on: a rewind before stays
+    touch(s.id); unread.delete(s.id); keep(); rw.forget(s.id); heard(s.id);   // the session goes on: a rewind before stays
     await startTurn({ sessionId: s.id, cwd: at, profile, env, text: b.text || '', content, readable: [src.ATTACH_ROOT], model: b.model, effort: b.effort, mode: modeOf(b.mode), claude: state.claude, emit, transcript: fileOf(s.cwd), thread: threadFor(s.id), note: await serveNote(at) });
     pushState();
     return send(res, 200, { ok: true });
@@ -1376,7 +1378,7 @@ async function api(req, res, url, who = null) {
     rewound(s);
     return send(res, 200, info);
   }
-  if (parts[0] === 'sessions' && parts[2] === 'answer') { answer(parts[1], b); pushState(); return send(res, 200, { ok: true }); }
+  if (parts[0] === 'sessions' && parts[2] === 'answer') { answer(parts[1], b); if (b.action === 'answer' || b.text?.trim()) heard(parts[1]); pushState(); return send(res, 200, { ok: true }); }
   if (parts[0] === 'sessions' && parts[2] === 'unqueue') return send(res, 200, { items: unqueue(parts[1], b.ids) });
   if (parts[0] === 'sessions' && parts[2] === 'now') { try { await sendNow(parts[1], b.id); } catch (e) { return send(res, 409, { error: e.message }); } return send(res, 200, { ok: true }); }
   if (parts[0] === 'sessions' && parts[2] === 'bg-step') { try { await backgroundStep(parts[1], b.id); } catch (e) { return send(res, 409, { error: e.message }); } return send(res, 200, { ok: true }); }

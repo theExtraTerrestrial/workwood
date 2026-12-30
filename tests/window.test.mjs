@@ -607,6 +607,7 @@ ui('window: a preview that hides the conversation and gives it back at another w
   await page.click(card); assert.equal(await width(), 0);                                       // full width: the conversation is hidden
   await page.click('#bFull'); await settled(); assert.ok(await width() > 0 && await width() < wide - 100); assert.ok(await gap() < 4, `beside the preview: ${await gap()}`);
   await page.click('#bFull'); await page.click('#bClose'); await settled(); assert.equal(await width(), wide); assert.ok(await gap() < 4, `closed: ${await gap()}`);
+  await page.click(card); await settled(); assert.equal(await width(), 0); await page.click('#bClose'); await settled(); assert.ok(await gap() < 4, `closed from full width: ${await gap()}`);
   // reading further up: the mockups' own message stays where it stood
   const y = () => page.evaluate(() => { const s = document.getElementById('scroll'); return [...document.querySelectorAll('#thread .me')].at(-1).getBoundingClientRect().top - s.getBoundingClientRect().top; });
   const size = page.viewportSize();
@@ -614,7 +615,8 @@ ui('window: a preview that hides the conversation and gives it back at another w
     await page.setViewportSize({ width: size.width, height: 420 }); await settled();
     await page.evaluate(() => { landing = null; const s = document.getElementById('scroll'), m = [...document.querySelectorAll('#thread .me')].at(-1); s.scrollTop += m.getBoundingClientRect().top - s.getBoundingClientRect().top - 60; }); await settled();
     assert.ok(await gap() > 200); const at = await y();
-    await page.evaluate(c => { [...document.querySelectorAll('#thread .hc')].find(x => x.innerText.includes(c)).click(); }, 'light.html'); assert.equal(await width(), 0);
+    const show = () => page.evaluate(() => [...document.querySelectorAll('#thread .hc')].find(x => x.innerText.includes('light.html')).click());
+    await show(); assert.equal(await width(), 0);
     await page.click('#bFull'); await settled(); assert.ok(Math.abs(await y() - at) < 60, `beside the preview: ${at} -> ${await y()}`);
     await page.click('#bFull'); await page.click('#bClose'); await settled(); assert.ok(Math.abs(await y() - at) < 60, `closed: ${at} -> ${await y()}`);
   } finally { await page.setViewportSize(size); }

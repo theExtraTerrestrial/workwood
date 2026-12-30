@@ -2438,9 +2438,11 @@ new ResizeObserver(land).observe($('thread'));
 // The preview beside it wraps its text anew, and at full width hides it; the browser then keeps only a number of pixels,
 // which is another place once the text has wrapped. Read only while the size is the one it was last seen at, since the
 // browser may move the view for a new size before this hears of it. What you were reading stays the place until the view
-// moves again (`top`): in a narrower room it may happen to come near the end, which is not the same as being there.
-const spot={w:0,h:0,gap:0,el:null,y:0,top:null};
-function noteSpot(){const s=$('scroll');if(!s.clientHeight||s.clientWidth!==spot.w||s.clientHeight!==spot.h)return;
+// moves again (`top`), and nothing is read from when it is hidden until it is back in place (`hid`): it may come back at
+// the very size it had, with the browser's place. In a narrower room it may happen to come near the end, which is not the
+// same as being there.
+const spot={w:0,h:0,gap:0,el:null,y:0,top:null,hid:false};
+function noteSpot(){const s=$('scroll');if(spot.hid||!s.clientHeight||s.clientWidth!==spot.w||s.clientHeight!==spot.h)return;
   if(spot.top!=null&&spot.el?.isConnected&&Math.abs(s.scrollTop-spot.top)<2)return;spot.top=null;
   spot.gap=s.scrollHeight-s.scrollTop-s.clientHeight;spot.el=null;if(spot.gap<FOLLOW)return;
   const r=s.getBoundingClientRect(),t=$('thread'),b=t.getBoundingClientRect();
@@ -2453,8 +2455,8 @@ function keepSpot(){const s=$('scroll'),still=parked&&Math.abs(s.scrollTop-parke
   if(still)parked.top=s.scrollTop;paintJump()}
 $('scroll').addEventListener('scroll',noteSpot,{passive:true});new ResizeObserver(noteSpot).observe($('thread'));
 // The message box growing (or a card over it) takes its room from the thread: near the end, the end stays as near.
-{const s=$('scroll');let hid=false;new ResizeObserver(()=>{const h=s.clientHeight,w=s.clientWidth;if(!h){hid=true;return}
-  const lost=spot.h-h,near=s.scrollHeight-s.scrollTop-spot.h<FOLLOW,anew=spot.h&&(hid||w!==spot.w);hid=false;spot.w=w;spot.h=h;
+{const s=$('scroll');new ResizeObserver(()=>{const h=s.clientHeight,w=s.clientWidth;if(!h){spot.hid=true;return}
+  const lost=spot.h-h,near=s.scrollHeight-s.scrollTop-spot.h<FOLLOW,anew=spot.h&&(spot.hid||w!==spot.w);spot.hid=false;spot.w=w;spot.h=h;
   if(landing)land();else if(V.isNew||V.loading);else if(anew)keepSpot();else if(lost>0&&near){s.scrollTop+=lost;paintJump()}
   noteSpot()}).observe(s)}
 for(const ev of ['wheel','touchstart','pointerdown','keydown'])$('scroll').addEventListener(ev,()=>{landing=null;parked=null},{passive:true});

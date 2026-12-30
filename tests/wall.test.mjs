@@ -571,3 +571,23 @@ ui('window: notifications on this PC show only what is not in front of you, glow
   assert.equal(await page.locator('#spage [data-dktest]').count(), 0);
   await page.evaluate(() => closeSettings());
 });
+
+// The window widens for the preview, and on closing it the conversation is back at the very size it had, after a moment at
+// the wide one, for which the browser had moved it.
+ui('window: on the Wall, a preview opened from its thumbnail and closed leaves the conversation where it was', () => wide(async () => {
+  const id = await newSession(Array.from({ length: 700 }, (_, i) => 'word' + i).join(' ')); await idle(id);
+  await svc.call(`sessions/${id}/send`, { text: 'please build a MOCKUP' }); await until(async () => (await session(id)).items.some(i => i.kind === 'work'), 'the mockups'); await idle(id);
+  await toWall();
+  try {
+    await page.evaluate(id => wallShow(id), id); const f = await pane(id); await f.waitForSelector('.hero.n3');
+    const at = () => f.evaluate(() => { const s = document.getElementById('scroll'); return { w: s.clientWidth, y: Math.round(s.scrollTop), end: Math.round(s.scrollHeight - s.clientHeight) }; });
+    const settled = () => f.evaluate(async () => { for (let i = 0; i < 6; i++) await new Promise(r => requestAnimationFrame(r)); });
+    for (const up of [0, 260]) {   // at the end, and a little above it, as when the thumbnail had to be scrolled to
+      await f.evaluate(up => { landing = null; const s = document.getElementById('scroll'); s.scrollTop = s.scrollHeight - s.clientHeight - up; }, up); await settled();
+      const was = await at(); assert.ok(was.end > 600 && was.end - was.y === up, JSON.stringify(was));
+      await f.evaluate(() => [...document.querySelectorAll('#thread .hc')].find(x => x.innerText.includes('light.html')).click()); await settled(); assert.equal((await at()).w, 0);
+      await f.click('#bClose'); await settled(); const now = await at();
+      assert.equal(now.w, was.w); assert.ok(Math.abs(now.y - was.y) < 4, `${up} above the end: ${JSON.stringify([was, now])}`);
+    }
+  } finally { await offWall(); }
+}));

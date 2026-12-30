@@ -383,7 +383,7 @@ test('on the phone: tabs, a session full screen with the line under its box and 
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`);
-    await page.waitForSelector('html.ph[data-pt=home]');
+    await page.waitForSelector('html.page-phone[data-pt=home]');
     await page.click('#phAdd [data-padd-no]');   // Add to Home Screen: its own test below
     // Servers, on Home, opens the page over it; a tab leaves it
     await page.click('#dash [data-phg=servers]');
@@ -409,7 +409,7 @@ test('on the phone: tabs, a session full screen with the line under its box and 
     await page.click('.phback'); await page.waitForSelector('#ptabs:visible'); await page.click('#ptabs [data-pt=home]');
     // a visit again: at the bare address, since one that names a session reopens it when Workwood's state comes in,
     // which can be after a tap on a tab (and hide the tabs under it)
-    const fresh = async () => { await page.goto(page.url().split('#')[0]); await page.waitForSelector('html.ph[data-pt=home]'); };
+    const fresh = async () => { await page.goto(page.url().split('#')[0]); await page.waitForSelector('html.page-phone[data-pt=home]'); };
     assert.deepEqual(await page.locator('#ptabs button span').allTextContents(), ['Home', 'New', 'Sessions']);
     assert.equal(await page.locator('.composer').isVisible(), false, 'Home has no message box');
     await page.waitForSelector('#dash .s-lim');
@@ -543,7 +543,7 @@ test('on the phone: tabs, a session full screen with the line under its box and 
     // the desktop is untouched
     const desk = await browser.newPage(); await desk.goto(svc.address);
     await desk.waitForSelector('#list .sess');
-    assert.equal(await desk.evaluate(() => document.documentElement.classList.contains('ph')), false);
+    assert.equal(await desk.evaluate(() => document.documentElement.classList.contains('page-phone')), false);
     assert.equal(await desk.locator('#ptabs').count(), 0);
   } finally { await browser.close(); }
 });
@@ -673,7 +673,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, ...opts });
       if (init) await ctx.addInitScript(init);
       const page = await ctx.newPage(); page.setDefaultTimeout(20000);
-      await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`); await page.waitForSelector('html.ph[data-pt=home]');
+      await page.goto(`https://127.0.0.1:${INNER}/?pair=${code}`); await page.waitForSelector('html.page-phone[data-pt=home]');
       return page;
     };
     // Android before Chrome offers to install: the sheet says where Chrome's menu has it
@@ -689,7 +689,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
     // turned down: no sheet, a strip on Home instead, which stays across a reload in this tab
     await page.waitForSelector('#phAdd[hidden]', { state: 'attached' });
     await page.waitForSelector('#phStrip:not([hidden])');
-    await page.reload(); await page.waitForSelector('html.ph[data-pt=home]'); await page.waitForSelector('#phStrip:not([hidden])');
+    await page.reload(); await page.waitForSelector('html.page-phone[data-pt=home]'); await page.waitForSelector('#phStrip:not([hidden])');
     assert.equal(await page.locator('#phAdd').isHidden(), true, 'asked once per visit, not on every reload');
     await page.click('#ptabs [data-pt=sessions]'); assert.equal(await page.locator('#phStrip').isVisible(), false, 'the strip is on Home only');
     await page.click('#ptabs [data-pt=home]');
@@ -701,7 +701,7 @@ test('on the phone in a browser: add to Home Screen where it lands, a strip on H
     // × puts it off for a week
     await page.click('#phStrip [data-padd-later]');
     await page.waitForSelector('#phStrip[hidden]', { state: 'attached' });
-    await page.reload(); await page.waitForSelector('html.ph[data-pt=home]'); await page.waitForTimeout(200);
+    await page.reload(); await page.waitForSelector('html.page-phone[data-pt=home]'); await page.waitForTimeout(200);
     assert.equal(await page.locator('#phStrip').isHidden(), true);
     assert.ok(Number(await page.evaluate(() => localStorage.getItem('ww.addLater'))) > Date.now() + 6 * 864e5);
     // added: the tab says where Workwood went, and can be kept

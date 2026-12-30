@@ -1,0 +1,46 @@
+/* owns: pback pfls pfr pfn plim padd pav pfd pfh pb pba */
+/* ---------- Settings › Profiles: the list, or the profile opened from it (design/round92.html) ---------- */
+.pback{display:inline-flex;align-items:center;gap:3px;height:26px;margin:-4px 0 -4px -7px;padding:0 9px 0 4px;border-radius:8px;color:var(--faint);font-weight:500}
+.pback:hover{background:rgba(128,128,128,.14);color:var(--text)}.pback svg{width:14px;height:14px}
+.pfls{display:flex;flex-direction:column;gap:1px}
+.pfr{text-align:left;display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:11px;min-width:0;width:100%}
+.pfr:hover{background:rgba(128,128,128,.10)}.pfr>svg{width:14px;height:14px;color:var(--faint)}
+.pfn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4}
+.pfn>span{display:flex;align-items:center;gap:7px;min-width:0}
+.pfn b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfn small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfn small.bad{color:var(--hot)}.pfn small.warn{color:var(--warn)}
+.plim .bar{display:block;height:4px;border-radius:2px;background:rgba(128,128,128,.2);overflow:hidden}
+.plim .bar i{display:block;height:100%;border-radius:2px;background:var(--dim)}
+.plim .bar.mid i{background:var(--warn)}
+.plim .bar.hot i{background:var(--hot)}
+.padd{color:var(--dim);font-size:13px}.padd:hover{color:var(--text)}
+.padd .pav{background:none;border:1px dashed var(--line2);color:inherit}.padd .pav svg{width:14px;height:14px}
+.pav{--h:210;width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:hsl(var(--h) 45% 48%)}
+.pav.big{width:40px;height:40px;font-size:16px}
+.pfd{flex:1 0 auto;min-width:0;display:flex;flex-direction:column;gap:10px}
+.pfh{display:flex;align-items:center;gap:12px;padding:2px 8px}
+.pfh>div{flex:1;min-width:0}.pfh b{font-size:15px;font-weight:600}
+.pfh small{display:block;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfh .pren{width:190px;font-size:13px;font-weight:600;height:26px}
+.pfh .rf svg{width:14px;height:14px}
+.pb{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;border-radius:12px;padding:9px 12px;background:rgba(128,128,128,.08);font-size:12px;line-height:1.45;color:var(--dim)}
+.pb.bad{background:color-mix(in srgb,var(--hot) 11%,transparent)}.pb.warn{background:color-mix(in srgb,var(--warn) 11%,transparent)}
+.pb>div:first-child{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.pb b{display:block;color:var(--text);font-size:13px;font-weight:600}
+.pba{display:flex;gap:6px;flex-wrap:wrap}
+.plim{min-width:0;background:rgba(128,128,128,.08);border-radius:12px;padding:8px 13px 12px}
+.plim>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;margin-bottom:5px;font-size:12px;color:var(--faint);white-space:nowrap}
+.plim b{font-size:20px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}.plim.hot b{color:var(--hot)}.plim .pr{margin-left:auto}
+@media (max-width:640px){
+  .plim .pr{display:none}
+}
+#spage .pfls{flex:none;background:var(--card);border-radius:var(--r2);box-shadow:var(--sh1),0 0 0 1px rgb(var(--ln)/.05)}
+/* Profiles */
+#spage .pback{height:32px;margin:0 0 0 -8px;font-size:20px;font-weight:600;color:var(--text)}#spage .pback svg{width:18px;height:18px;color:var(--dim)}
+#spage .pfls{gap:0}#spage .pfr{padding:12px 16px;border-radius:0}#spage .pfr+.pfr{border-top:1px solid var(--line)}#spage .pfr:first-child{border-radius:var(--r2) var(--r2) 0 0}#spage .pfr:last-child{border-radius:0 0 var(--r2) var(--r2)}#spage .pfr:only-child{border-radius:var(--r2)}
+#spage .pfr:hover{background:var(--hov)}#spage .pfn b{font-size:14px;font-weight:500}#spage .pfn small{font-size:13px;color:var(--dim)}#spage .pfn small.bad{color:var(--hot)}#spage .pfn small.warn{color:var(--warn)}
+#spage .padd{align-self:flex-start;margin-top:12px;color:var(--text)}#spage .padd svg{width:14px;height:14px}
+#spage .pfd{gap:12px}#spage .pfh{padding:0 0 4px}
+#spage .pfh b{font-size:16px}#spage .pfh small{font-size:13px;color:var(--dim)}
+#spage .pb{border-radius:var(--r2);padding:12px 16px;font-size:13px}#spage .pb b{font-size:14px;font-weight:500}
+#spage .plim{display:block;margin:0;border:0;padding:12px 16px 16px;border-radius:var(--r2);background:var(--card);box-shadow:var(--sh1),0 0 0 1px rgb(var(--ln)/.05);color:var(--dim)}#spage .plim>div{font-size:13px;margin-bottom:8px;color:var(--dim)}#spage .plim span{flex:none}#spage .plim .bar{height:5px}

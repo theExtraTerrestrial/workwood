@@ -112,11 +112,10 @@ const PANE=!PHONE&&parent!==window&&new URLSearchParams(location.search).get('pa
 if(PANE&&parent.workwood)window.workwood={pickFolder:parent.workwood.pickFolder,pathFor:parent.workwood.pathFor};
 /* ---------- the window's own buttons (design/round130.html, shell/title-bar.cjs) ----------
    The app's window has no title bar: Minimise, Maximise and Close lie over the end of the top row (on a Mac, over the
-   sidebar), and what is empty in that row moves the window. `nobar` on the page turns that on; a browser has none of it.
+   sidebar), and what is empty in that row moves the window. `page-bar` on the page turns that on; a browser has none of it.
    The system draws the buttons in one colour, so it is told when they lie on something dark. */
 const BAR=!PHONE&&!PANE&&window.workwood?.bar||null;let barWas=null;
-// only a Mac needs a name of its own: a short one for the others (`pc`) was also the profile menu's, whose styles then reached the whole page
-if(BAR){document.documentElement.classList.add('nobar');if(BAR.on==='darwin')document.documentElement.classList.add('mac')}
+if(BAR){document.documentElement.classList.add('page-bar');if(BAR.on==='darwin')document.documentElement.classList.add('page-mac')}
 function barDark(){if(!BAR)return;
   const th=document.documentElement.dataset.theme!=='light',d=!$('lbx').hidden||inWall()&&!!WL.over||(isHome()&&!V.page?nightLook(inWall()?wallKind():lookOf().kind,th):th);
   if(d!==barWas){barWas=d;BAR.dark(d)}}
@@ -1861,7 +1860,7 @@ function renderStrip(){
   dk.hidden=!rest.length;
   if(rest.length){dk.className='hdeck'+(open?' open':'');
     fill(dk,(open?rest.slice().reverse().map(s=>`<div class="hstrip up ${s.cls}" data-k="${s.k}" style="${s.style||''}">${s.html}</div>`).join('')
-      :(rest.length>1?'<i class="lip l2"></i>':'')+'<i class="lip"></i>')
+      :(rest.length>1?'<i class="lip low"></i>':'')+'<i class="lip"></i>')
       +(open?`<span class="htab open"><button data-hall-x>Close all</button><button class="fold" data-hall-fold data-tip="Fold them back">${svg('chev-d')}</button></span>`
       :`<button class="htab" data-hall data-tip="Show all">${svg('layers')}${L.length}</button>`))}
   raLift();
@@ -1952,7 +1951,7 @@ function raBar(){const N=RA.sents.length,f=raFrac();
   if(N<=12)return RA.sents.map((x,i)=>`<i class="${i<RA.i?'d':i===RA.i?'n':''}"${i===RA.i?` style="--f:${f*100}%"`:''}></i>`).join('');
   return `<span class="cont"><b style="width:${(RA.i+f)/N*100}%"></b>${RA.sents.map((x,i)=>i&&x.first?`<u style="left:${i/N*100}%"></u>`:'').join('')}</span>`}
 function raHtml(where){
-  const tr=`<button class="tb" data-ra-back data-tip="Back a sentence" data-tip-k="←">${svg('rback')}</button><button class="pb ${RA.wait?'wait':''}" data-ra-pp data-tip="${RA.playing?'Pause':'Play'}" data-tip-k="Space">${svg(RA.playing?'rpause':'rplay')}</button><button class="tb" data-ra-fwd data-tip="Forward a sentence" data-tip-k="→">${svg('rfwd')}</button>`,
+  const tr=`<button class="tb" data-ra-back data-tip="Back a sentence" data-tip-k="←">${svg('rback')}</button><button class="rapp ${RA.wait?'wait':''}" data-ra-pp data-tip="${RA.playing?'Pause':'Play'}" data-tip-k="Space">${svg(RA.playing?'rpause':'rplay')}</button><button class="tb" data-ra-fwd data-tip="Forward a sentence" data-tip-k="→">${svg('rfwd')}</button>`,
     bar=`<span class="sc ${RA.sents.length>12?'long':''}" data-ra-bar>${raBar()}</span>`,tm=`<span class="tm" data-ra-tm>${raTime()}</span>`,
     spd=`<button class="spd" data-ra-spd data-tip="Speed">${spdName(raSpeed())}</button>`,cx=`<button class="cx" data-ra-x data-tip="Stop" data-tip-k="Esc">${svg('x')}</button>`,
     cnt=`<span data-ra-cnt>${RA.i+1} of ${RA.sents.length}</span>`,sec=RA.pv?`<span data-ra-sec>${esc(RA.sents[RA.i]?.sec||'')}</span> · `:'';
@@ -2245,7 +2244,7 @@ function readRows(pf){if(!A.tts)return readGet();const v=pf.readVoice||'af_bella
   const card=(k,t,d,sk)=>`<button class="rlc ${pl===k?'on':''}" data-rplace="${k}">${pl===k?`<span class="ok">${svg('check')}</span>`:''}<span class="rsk">${sk}</span><b>${t}</b><small>${d}</small></button>`;
   return `<div class="lgrp">Read aloud</div><div class="srow"><span>Voice and speed<small>Kokoro, on this computer. The player's speed button changes it too.</small></span><button class="sib" data-set="hearvoice" data-tip="Hear it">${svg('rplay')}</button><select class="sval" id="sVoice">${[['af_bella','Bella'],['af_heart','Heart'],['af_nicole','Nicole']].map(([k,n])=>`<option value="${k}" ${v===k?'selected':''}>${n}</option>`).join('')}</select><div class="lseg">${RSPEEDS.map(x=>`<button data-rspd="${x}" class="${x===sp?'on':''}">${spdName(x)}</button>`).join('')}</div></div>
     <div class="srow rplace"><span>Player<small>Where the controls show while it reads.</small></span><div class="rlcards">
-      ${card('strip','Strip','Above the message box',`${base}<i class="sst hi"></i><i class="bx"></i>`)}${card('answer','Under the answer','In its foot line',`${base}<i class="ft hi"></i><i class="bx"></i>`)}${card('mini','Mini player','A card you can drag',`<i class="fl hi"></i>${ln(55)}<i class="bm"></i>${ln(85)}<i class="bx"></i>`)}</div></div>
+      ${card('strip','Strip','Above the message box',`${base}<i class="sst hi"></i><i class="bx"></i>`)}${card('answer','Under the answer','In its foot line',`${base}<i class="ft hi"></i><i class="bx"></i>`)}${card('mini','Mini player','A card you can drag',`<i class="rfl hi"></i>${ln(55)}<i class="bm"></i>${ln(85)}<i class="bx"></i>`)}</div></div>
     <div class="srow"><span>Read answers when a turn ends<small>Only in the session you're looking at.</small></span><i class="stog ${pf.readAuto?'on':''}" data-set="readauto"></i></div>`}
 
 /* ---------- charts and tables in an answer ----------
@@ -2523,7 +2522,7 @@ function renderChanges(){
     :!d||d.path!==V.chFile?''
     :d.binary?'<div class="note">This file is not text, so there is nothing to show.</div>'
     :!d.lines.length?'<div class="note">No lines changed.</div>'
-    :d.lines.map(l=>`<div class="${l.t}">${esc(l.s)||' '}</div>`).join('')+(d.cut?'<div class="note">The rest of this change is too long to show here.</div>':'');
+    :d.lines.map(l=>`<div class="${l.t==='hd'?'dfh':l.t}">${esc(l.s)||' '}</div>`).join('')+(d.cut?'<div class="note">The rest of this change is too long to show here.</div>':'');
 }
 async function loadChanges(){
   if(V.isNew||!V.sel)return;const id=V.sel;let c;
@@ -2615,7 +2614,7 @@ function renderAtt(){
   const pt=V.att.filter(a=>a.pt),im=V.att.filter(a=>a.pic&&!a.pt),fl=V.att.filter(a=>!a.pic&&!a.pt);
   $('atts').hidden=!V.att.length;
   // On the phone the message box comes up under the preview once something in it is pointed at.
-  if(PHONE)document.documentElement.classList.toggle('phpt',pt.length>0);
+  if(PHONE)document.documentElement.classList.toggle('page-point',pt.length>0);
   $('atts').innerHTML=pt.map(a=>`<div class="ptr"><button data-ptgo="${esc(JSON.stringify(a.pt))}"><b class="ptn">${a.pt.n}</b><span>${esc(ptWords(a.pt))} in ${esc(baseName(a.pt.file))}</span></button><button class="ib" data-rm="${a.id}" aria-label="Remove" data-tip="Remove">${svg('x')}</button></div>`).join('')
     +im.map(a=>`<span class="ath" data-tip="${esc(a.path||a.name)}" style="background-image:url(${a.url})"><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('')
     +fl.map(a=>`<span class="fch"${a.path?` data-tip="${esc(a.path)}"`:''}>${svg('file')}<span class="fn">${esc(a.name)}</span><button data-rm="${a.id}" data-tip="Remove">${svg('x')}</button></span>`).join('');
@@ -2918,7 +2917,7 @@ function renderFind(pg){
   for(const i of SORDER){if(i<0)continue;const d=document.createElement('div');sfFill(i,d);let g='',shown=null,list=null;
     for(const r of [...d.children]){
       if(r.matches('.lgrp')){g=r.textContent.trim();continue}
-      const pf=r.matches('.pfr');if(!pf&&!r.matches('.srow:not(.off,.phs)'))continue;
+      const pf=r.matches('.pfr');if(!pf&&!r.matches('.srow:not(.off,.phst)'))continue;
       const name=sfName(r),more=pf?'account sign in out login limits usage model effort permissions rename remove':SFMORE[name]||(r.querySelector('[data-fdel],.mono:first-child')?SFMORE['Add a folder']:'');
       // a skill goes by its name: what it is for has words of every kind
       const has=sfSplit(i===2?`${name} skills commands`:[STABS[i],g,name,more,...[...r.querySelectorAll('small,option,button,b,.sstate')].map(e=>e.textContent)].join(' '));
@@ -3047,7 +3046,7 @@ function renderPhonePage(pg){
   phonePoll();
   const p=PH,head='<div class="pgh">Phone</div>';
   if(!p){pg.innerHTML=head+'<div class="cap2">Loading…</div>';return}
-  const step=(t,d,wait,bad)=>`<div class="srow phs"><span>${t}<small>${d}</small>${bad?`<small class="bad">${esc(bad)}</small>`:wait?`<small class="phw"><i></i>${wait}</small>`:''}</span></div>`;
+  const step=(t,d,wait,bad)=>`<div class="srow phst"><span>${t}<small>${d}</small>${bad?`<small class="bad">${esc(bad)}</small>`:wait?`<small class="phw"><i></i>${wait}</small>`:''}</span></div>`;
   let body='';
   if(p.on){
     if(p.error)body+=step('The phone port could not be opened','Workwood listens on port '+p.port+'.',null,p.error);
@@ -3549,8 +3548,8 @@ addEventListener('resize',fitSide);
    one for previews and one for the outline, Changes, compare and tasks; never under 340 px nor leaving the conversation
    under 480; pulled over the conversation, a preview or compare goes full width. Double-click an edge for its default. */
 function dragEdge(el,move,done){
-  el.addEventListener('pointerdown',e=>{if(e.button!==0||PHONE)return;e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');document.body.classList.add('rsz-on');hideTip();
-    const mv=ev=>move(ev.clientX),up=()=>{el.classList.remove('on');document.body.classList.remove('rsz-on');rzTag();
+  el.addEventListener('pointerdown',e=>{if(e.button!==0||PHONE)return;e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');document.body.classList.add('page-rsz');hideTip();
+    const mv=ev=>move(ev.clientX),up=()=>{el.classList.remove('on');document.body.classList.remove('page-rsz');rzTag();
       el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);done()};
     el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
 function rzTag(x,text,snap,left){const t=$('rzTag');t.hidden=x==null;if(t.hidden)return;t.textContent=text;t.style.left=x+'px';t.classList.toggle('snap',!!snap);t.classList.toggle('l',!!left)}
@@ -3869,7 +3868,7 @@ function renderComposer(){
   const tc=!nw&&!working&&turnCost(V.items.length-1),b=tc&&cur&&tc.profile===cur.name&&cur.r5&&Math.abs(tc.r5-cur.r5)<600?tc:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='';   // the emptier window, which a tight row lets go
   // What the last turn took of the 5 hours: the tip of the bar, and the number beside the bars. A whole percent, as Claude tells it.
   const took=b?.h5||0;
-  const meter=(k,v,tip)=>v==null?'':`<span class="m ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="mtk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
+  const meter=(k,v,tip)=>v==null?'':`<span class="lm ${lvl(v)} ${cool(k)?'cool':''}" data-tip="${k==='5h'?'5-hour':'7-day'} limit · ${v}% used" data-tip-d="${esc(((k==='5h'?cur.r5:cur.r7)?`${v>=100?'Clears':'Resets'} in ${until(k==='5h'?cur.r5:cur.r7)}. `:'')+(tip?`The last turn took ${tip}%.`:''))}"><span class="wn">${k}</span><span class="bar"><i style="width:${Math.min(100,v)}%"></i>${tip&&v<=100?`<i class="mtk" style="left:${v-tip}%;width:${tip}%"></i>`:''}</span><b>${v}%</b></span>`;
   // Both limits always, unless you turned that off (in the profile menu or Settings): then only one that is near.
   const lims=v=>A.prefs?.showLimits||v>=80;
   fill($('lim'),cur?(lims(cur.h5)?meter('5h',cur.h5,took):'')+(lims(cur.d7)?meter('7d',cur.d7):''):'');
@@ -3907,7 +3906,7 @@ function renderProfiles(){
   const now=Date.now()/1000,busy=A.profiles.some(p=>p.reading);
   const newest=Math.max(0,...A.profiles.map(p=>p.at||0));
   const cell=(p,k)=>{const v=p[k],r=p[WIN[k][1]],run=r?Math.min(100,Math.max(0,(1-(r-now)/WIN[k][0])*100)):null;
-    return `<span class="pc ${lvl(v??0)}" data-k="${k}" ${r?`data-tip="${k==='h5'?'5-hour':'7-day'} limit ${v>=100?'clears':'resets'} in ${until(r)} · ${fullAt(r)}"`:''}><span class="t"><span class="v">${v??'–'}%</span><small class="rs">${r?until(r):''}</small></span><span class="bar"><i style="width:${Math.min(100,v||0)}%"></i>${run!=null&&v<100?`<b style="left:${run}%"></b>`:''}</span></span>`};
+    return `<span class="pc ${lvl(v??0)}" data-k="${k}" ${r?`data-tip="${k==='h5'?'5-hour':'7-day'} limit ${v>=100?'clears':'resets'} in ${until(r)} · ${fullAt(r)}"`:''}><span class="t"><span class="v">${v??'–'}%</span><small class="pcr">${r?until(r):''}</small></span><span class="bar"><i style="width:${Math.min(100,v||0)}%"></i>${run!=null&&v<100?`<b style="left:${run}%"></b>`:''}</span></span>`};
   $('mProfile').innerHTML=`<div class="phd"><span data-tip="${V.isNew?'Start this session on':'Continue this conversation on'}"${V.isNew?'':' data-tip-d="From your next message."'}>Profile</span><span>5 hours</span><span>7 days</span><span></span></div>`
     +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100,cur=p.name===curProfile();
       return `<button class="prow ${p.reading?'reading':''} ${full?'full':''} ${cur?'cur':''}" data-prof="${esc(p.name)}">
@@ -4815,7 +4814,7 @@ function timeView(){
   }else if(!rows.length)body=`<div class="hwait">Nothing ${TV.scale==='day'?'on this day':TV.scale==='week'?'in these 7 days':'in the last 30 days'}.</div>`;
   else if(TV.scale==='30'){
     const ds=rows.map(p=>({...p,days:perDay(p.t,30)})),mx=Math.max(1,...ds.flatMap(p=>p.days)),lv=n=>n?Math.max(1,Math.ceil(n/mx*4)):0;
-    body=`<div class="heat">${ds.map(p=>name(p)+p.days.map((n,i)=>`<i class="c l${lv(n)}" data-tday="${29-i}" data-tip="${esc(p.name)} · ${dayName(dayStart(29-i))} · ${n?plural(n,'message'):'nothing'}"></i>`).join('')).join('')}
+    body=`<div class="heat">${ds.map(p=>name(p)+p.days.map((n,i)=>`<i class="c v${lv(n)}" data-tday="${29-i}" data-tip="${esc(p.name)} · ${dayName(dayStart(29-i))} · ${n?plural(n,'message'):'nothing'}"></i>`).join('')).join('')}
       <span></span><span class="hax">30 days ago</span><span class="hax r">Today</span></div>`;
   }else{
     const pos=t=>((t-r.s)/span*100).toFixed(2)+'%';
@@ -4825,7 +4824,7 @@ function timeView(){
         return `<b style="left:${pos(s0)};width:max(3px,${((s1-s0)/span*100).toFixed(2)}%)" ${TV.scale==='week'?`data-tday="${daysBack(s0)}"`:''} data-tip="${esc(p.name)} · ${esc(new Date(s0*1000).toLocaleDateString([],{weekday:'short'}))} ${clock(s0*1000)}–${clock(s1*1000)}${b[2]?' · '+plural(b[2],'message'):''}"></b>`}).join('')}${now>r.s&&now<r.e?`<s style="left:${pos(now)}"></s>`:''}</span></div>`).join('')}
       <div class="lane days"><span></span><span class="ltrk">${ticks.map(t=>`<em style="left:${TV.scale==='day'?pos(t[0]):`calc(${pos(t[0])} + ${(50/7).toFixed(2)}%)`}" ${t[2]!=null?`data-tday="${t[2]}" class="z"`:''}>${t[1]}</em>`).join('')}</span></div></div>`;
   }
-  const leg=TV.scale==='30'&&a&&rows.length?`<span class="hleg">Less${[0,1,2,3,4].map(i=>`<i class="c l${i}"></i>`).join('')}More</span>`:'';
+  const leg=TV.scale==='30'&&a&&rows.length?`<span class="hleg">Less${[0,1,2,3,4].map(i=>`<i class="c v${i}"></i>`).join('')}More</span>`:'';
   return [['tbar',`<section class="hs">${bar}</section>`],['tstats',`<section class="hs"><div class="hstats">${stats.join('')}</div></section>`],hsec('tbody',TV.scale==='30'?'Messages per day':'Stretches of work',leg,body)];
 }
 // What is new that is about no session here (design/round123.html): an update, a profile that is signed out, a session
@@ -5052,9 +5051,9 @@ const starPic=o=>{const P=o.p,m=[0,1].map(i=>(Math.min(...P.map(p=>p[i]))+Math.m
 const ZSIGN=['M0 9C0-2-2-9-6-9C-9-9-9-4-6-4M0 9C0-2 2-9 6-9C9-9 9-4 6-4','M5.2 3A5.2 5.2 0 1 1 5.2 2.99M-7-9C-5-3-3-2 0-2C3-2 5-3 7-9','M-7-9C-3-7 3-7 7-9M-7 9C-3 7 3 7 7 9M-3-7.6L-3 7.6M3-7.6L3 7.6','M-2.4-2A2.6 2.6 0 1 1-2.4-2.01M-7.6-3C-5-8 4-8 8-5M7.6 2A2.6 2.6 0 1 1 7.6 1.99M7.6 3C5 8-4 8-8 5','M-1 1A3 3 0 1 1-1 .99M-2-1.5C-6-9 5-11 4-4C3 1 1 4 2 7C3 10 6 9 7 7','M-9-7C-7-8-6-6-6-4L-6 6M-6-4C-5-8-2-8-2-4L-2 6M-2-4C-1-8 2-8 2-4L2 5C2 8 4 9 6 10M2-3C5-7 8-4 7 0C6 4 2 7-1 9','M-8 7L8 7M-8 2L-3 2C-7-2-4-8 0-8C4-8 7-2 3 2L8 2','M-9-7C-7-8-6-6-6-4L-6 6M-6-4C-5-8-2-8-2-4L-2 6M-2-4C-1-8 2-8 2-4L2 5C2 8 5 8 8 5M5.5 4.5L8.4 4.6L8.2 7.6','M-8 8L8-8M2-8L8-8L8-2M-5 0L1 6','M-8-7C-5-8-4-5-4-1L-4 4M-4-1C-3-7 1-8 1-3L1 5C1 9-2 10-4 9M1 3C2-1 7-1 7 3C7 7 2 7 1 3','M-8-2L-5-5L-2-2L1-5L4-2L8-5M-8 4L-5 1L-2 4L1 1L4 4L8 1','M-6-9C-2-4-2 4-6 9M6-9C2-4 2 4 6 9M-7 0L7 0'];
 function achSky(){
   Stars.read();const {REAL,own,inv,SIGNS}=Stars,n=Stars.total(),cell=o=>`<li><button data-star="${o.k}" aria-label="${esc(o.n)}">${starPic(o)}</button></li>`;
-  return `<div class="hd"><h3>Your sky</h3><span>${own.length} of ${REAL.length}</span></div><ul class="g">${own.map(k=>cell(Stars.of(k))).join('')}${(Stars.all()?Stars.SECRET:[]).map(cell).join('')}${'<li class="no" aria-hidden="true"><i></i></li>'.repeat(REAL.length-own.length)}</ul><div class="nm" data-nm="own" aria-live="polite">${own.length?'':'What you find is kept here.'}</div>
-<div class="hd"><h3>Invented</h3><span>${inv.length} found</span><button class="wlb" data-gplay="sky" data-what="invented">Play one</button></div>${inv.length?`<ul class="g">${inv.map(k=>cell(Stars.of(k))).join('')}</ul>`:''}<div class="nm" data-nm="inv" aria-live="polite"></div>
-<div class="hd"><h3>The zodiac</h3><span>Every five you find turn a sign gold</span></div><ul class="zd">${SIGNS.map((s,i)=>{const g=Math.max(0,Math.min(5,n-i*5));return `<li class="${g===5?'au':''}" data-tip="${s}"><svg viewBox="-11 -12 22 24" role="img" aria-label="${s}${g===5?', gold':g?`, ${g} of 5`:''}"><path d="${ZSIGN[i]}"/></svg><u>${g&&g<5?[0,1,2,3,4].map(j=>`<i class="${j<g?'y':''}"></i>`).join(''):''}</u></li>`}).join('')}</ul>`}
+  return `<div class="gmh"><h3>Your sky</h3><span>${own.length} of ${REAL.length}</span></div><ul class="g">${own.map(k=>cell(Stars.of(k))).join('')}${(Stars.all()?Stars.SECRET:[]).map(cell).join('')}${'<li class="no" aria-hidden="true"><i></i></li>'.repeat(REAL.length-own.length)}</ul><div class="nm" data-nm="own" aria-live="polite">${own.length?'':'What you find is kept here.'}</div>
+<div class="gmh"><h3>Invented</h3><span>${inv.length} found</span><button class="wlb" data-gplay="sky" data-what="invented">Play one</button></div>${inv.length?`<ul class="g">${inv.map(k=>cell(Stars.of(k))).join('')}</ul>`:''}<div class="nm" data-nm="inv" aria-live="polite"></div>
+<div class="gmh"><h3>The zodiac</h3><span>Every five you find turn a sign gold</span></div><ul class="zd">${SIGNS.map((s,i)=>{const g=Math.max(0,Math.min(5,n-i*5));return `<li class="${g===5?'au':''}" data-tip="${s}"><svg viewBox="-11 -12 22 24" role="img" aria-label="${s}${g===5?', gold':g?`, ${g} of 5`:''}"><path d="${ZSIGN[i]}"/></svg><u>${g&&g<5?[0,1,2,3,4].map(j=>`<i class="${j<g?'y':''}"></i>`).join(''):''}</u></li>`}).join('')}</ul>`}
 function achPond(){
   const o=readKept('ww.pondDeeds')||{},got=Array.isArray(o.got)?o.got:[],best=+localStorage.getItem('ww.pond')||0;
   return `<div class="nums"><div><b>${best.toLocaleString()}</b>Best score</div><div><b>${o.big?o.big+'×':'–'}</b>Largest you grew</div><div><b>${(o.ate||0).toLocaleString()}</b>Fish eaten</div></div><ul class="ac">${[['twice','Growing up','Reach twice your size'],['colour','Colour sense','Eat one project in a row until it counts five times'],['hunter','Big fish','Eat a profile that was hunting you'],['breath','Deep breath','Carry three bubbles at once'],['whole','Untouched','Win without losing a bubble'],['win','The pond is yours','Outgrow every profile']]
@@ -5108,7 +5107,7 @@ function nowTrack(){
 function renderWall(){
   nowTrack();
   const wait=A.sessions.filter(s=>s.status==='wait'&&!s.done).length,tt=document.querySelector('title'),want=wait?`(${wait}) Workwood`:'Workwood';if(tt.textContent!==want)tt.textContent=want;   // the window's title counts what waits
-  const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('onwall',on);drawNotices();
+  const on=inWall();$('wall').hidden=!on;document.querySelector('.app').classList.toggle('behind',on);document.body.classList.toggle('page-wall',on);drawNotices();
   if(!on){if(WL.on)wallLeave();return barDark()}
   if(WL.drag){if(wallSess(WL.drag.id)&&!A.sessions.some(s=>s.id===WL.drag.id&&!s.done))return wallLand(false);wallAim()}
   if(!WL.on){WL.on=true;
@@ -5188,11 +5187,11 @@ function wallLift(id,x,y){
   const D=WL.drag={id,at:null,rep:null,x,y,big:WL.big},p=wallPane(id),s=A.sessions.find(x=>x.id===id);WL.big=null;WL.all=WL.look=WL.plan=false;wallOver();wallPanes();
   if(p){p.el.style.setProperty('--l',p.el.offsetLeft+'px');p.el.style.setProperty('--w',p.el.offsetWidth+'px')}   // out of the way it keeps its size, and its place: its header still has the pointer
   const g=document.createElement('div');g.id='wlGhost';g.className='wlcard';g.innerHTML=`<span class="a">${s?tile(s.project)+"</span>":svg("plus")}<b>${esc(s?.title||(A.plans||[]).find(p=>p.id===id)?.name||'New session')}</b></span>${s?`<span class="l">${esc(s.line||s.project)}</span>`:''}`;document.body.append(g);
-  document.body.classList.add('wldrag');wallCarry(x,y,true);return true}
+  document.body.classList.add('page-drag');wallCarry(x,y,true);return true}
 function wallCarry(x,y,first){
   const D=WL.drag,g=$('wlGhost');if(!D)return;const k=D.at+'|'+D.rep;D.x=x;D.y=y;
   g.style.left=Math.min(innerWidth-218,x+10)+'px';g.style.top=Math.min(innerHeight-70,y+10)+'px';wallAim();if(first||k!==D.at+'|'+D.rep){wallDock();wallPanes()}}
-const wallUnheld=()=>{WL.down=null;$('wlGhost')?.remove();document.body.classList.remove('wldrag','wlhold')};
+const wallUnheld=()=>{WL.down=null;$('wlGhost')?.remove();document.body.classList.remove('page-drag','page-hold')};
 function wallLand(ok){
   const D=WL.drag;wallUnheld();if(!D)return;if(ok)wallAim();WL.drag=null;
   if(!ok||D.at==null&&D.rep==null){WL.big=D.big&&wallPane(D.big)?D.big:null;return renderWall()}
@@ -5200,7 +5199,7 @@ function wallLand(ok){
   WL.panes=WL.panes.filter(x=>x!==p);WL.panes.splice(D.at,0,p);wallKeep();renderWall()}
 $('wall').addEventListener('pointerdown',e=>{
   const c=e.target.closest('.wlcard[data-id]');if(e.button||!e.isPrimary||!c||e.target.closest('.wlb')||e.pointerType==='touch'&&c.closest('.wlall'))return;   // a finger scrolls the list of the rest
-  WL.down={id:c.dataset.id,x:e.clientX,y:e.clientY};document.body.classList.add('wlhold')});
+  WL.down={id:c.dataset.id,x:e.clientX,y:e.clientY};document.body.classList.add('page-hold')});
 addEventListener('pointermove',e=>{
   const d=WL.down;if(!d)return;if(!e.buttons)return wallLand(false);
   if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;if(!wallLift(d.id,e.clientX,e.clientY))return wallUnheld();d.on=true;try{$('wlDock').setPointerCapture(e.pointerId)}catch{}}   // the row itself: its cards are drawn anew as they move
@@ -5284,7 +5283,7 @@ function wallOver(){
   else if(WL.all&&WL.rest?.length)h=`<div class="wlall">${WL.rest.map(wallCard).join('')}</div>`;
   else if(WL.look&&Sc){const {kind}=lookOf();h=`<div class="wllk"><h2 data-knock>Theme</h2><div class="wlr"><span>Light or dark</span>${thSeg()}</div>${lookGroups().map(([n,l])=>`<h3>${n}</h3><div class="wlths">${l.map(k=>`<button data-look="${k}" class="${k===kind?'on':''}" aria-pressed="${k===kind}"><i data-lkth="${k}"></i>${LOOKN[k]}</button>`).join('')}</div>`).join('')}${beltCtl()}<div class="wlr"><span>Motion</span><i class="stog ${lookMoves()?'on':''}" data-wmotion role="switch" aria-checked="${lookMoves()}" tabindex="0"></i></div>${kind==='none'?'':'<div class="wlr"><span>Something looks off?</span><button class="wlb" data-redraw>Redraw</button></div>'}</div>`}
   else if(WL.game&&Sc?.kind==='pond'&&free&&!Sc.sc.playing()){const l=Sc.GAME.last,best=Sc.GAME.best,P=Sc.projects,np=Sc.profiles.length;
-    h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="pts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
+    h=`<div class="wlgame" role="dialog" aria-label="Pond game">${l?`<h2>${l.why==='win'?'The pond is yours':l.why==='stop'?'Good swim':P[l.why]?`Eaten by a ${esc(l.why)} fish`:'Eaten by '+esc(l.why)}</h2><p class="wlpts">${l.sc.toLocaleString()}</p><p>${l.n} fish eaten, ${l.big} times your size${l.rec&&l.sc?'. <b>Your best yet</b>':best?'. Best '+best.toLocaleString():''}</p>`
       :`<h2>Eat, grow, take the pond</h2><ul><li>${wlFish('#fffdf8','<circle cx="30" cy="11" r="3.2" fill="#d8352a"/>')}<span><b>You.</b> Move to swim, click to dash. Eat what is smaller.</span></li><li>${wlFish(`hsl(${Object.values(P)[0]?.[1]??200} 50% 58%)`)}<span><b>Projects</b> are the shoals. The same colour in a row is worth more.</span></li><li>${wlFish('#3a5557')}<span><b>Profiles</b> hunt you. The more of a limit is used, the bigger the fish. Outgrow ${np>1?'all '+np:'it'}.</span></li><li>${wlFish('#e08c14')}<span><b>Your koi</b> help: hunters avoid working ones, finished ones carry a bubble, answering one starts a frenzy.</span></li></ul>`}<div class="ro"><button class="wlb p" data-wbegin>${l?'Again':'Play'}</button><button class="wlb" data-wgx>Close</button></div></div>`}
   if(O.dataset.h===h&&O.innerHTML)return;const top=O.querySelector('.wlplan')?.scrollTop;O.dataset.h=h;O.innerHTML=h;if(top&&WL.plan)O.firstChild.scrollTop=top;
   if(WL.look&&Sc){beltSync();lookPics(O,'lkth')}}
@@ -5367,13 +5366,13 @@ const FEED={};
 let PST=null;   // how this window stands on the Wall, when it is one of its panes: kept open, large
 window.WW={up:PANEUP};
 if(PANE){
-  document.body.classList.add('pane');
+  document.body.classList.add('page-pane');
   const me=window,o={pin:false,canPin:false,big:false,canBig:false,over:false};
   const bar=()=>{$('ptools').hidden=false;$('ptools').innerHTML=(o.canBig?`<button class="ib ${o.big?'on':''}" data-pb data-tip="${o.big?'Back to side by side':'Make it large'}" data-tip-d="Or double-click the header.">${svg(o.big?'min':'max')}</button>`:'')+`<button class="ib" data-px data-tip="Close" data-tip-d="The session goes on.">${svg('x')}</button>`;PST=o};
   $('ptools').onclick=e=>{hideTip();if(e.target.closest('[data-pb]'))UP.big(me);else if(e.target.closest('[data-px]'))UP.close(me)};
   document.querySelector('.head').addEventListener('dblclick',e=>{if(o.canBig&&!e.target.closest('button,a,input,.pop,.menu')){getSelection()?.removeAllRanges();UP.big(me)}});
   const shut=()=>{V.pv=null;V.side=null;V.full=false;V.page=null;renderPanel();renderServers()};
-  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):id.startsWith('plan-')?openPlan(id):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('pover',o.over);bar();renderHead();applyPins();if(!$('hmenu').hidden)hMenuPaint()},theme:()=>setTheme(themePref()),
+  Object.assign(window.WW,{feed:(t,d)=>FEED[t]?.({data:d}),go:id=>id==='new'?newSession(null,true):id.startsWith('plan-')?openPlan(id):openSession(id),chrome(n){Object.assign(o,n);document.body.classList.toggle('page-over',o.over);bar();renderHead();applyPins();if(!$('hmenu').hidden)hMenuPaint()},theme:()=>setTheme(themePref()),
     type(){if(!V.isNew&&(V.run?.pending||!$('qcard').hidden))return;$('input').focus()},shut,bye(){if(R&&!R.done)stopVoice(false);keepDraft();clearTimeout(dT);saveDrafts()}});
   bar();addEventListener('pagehide',()=>window.WW.bye());
   for(const t of ['pointerdown','focusin'])addEventListener(t,()=>UP.focus(me),true);
@@ -5663,7 +5662,7 @@ const phStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigat
 const phIos=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
 const phScreen=()=>PT==='sessions'||PT==='settings'?PT:V.isNew?(PT==='new'?'new':'home'):'session';
 function phInit(){
-  document.documentElement.classList.add('ph');
+  document.documentElement.classList.add('page-phone');
   {const m=/^#s=([^&]+)(?:&do=(\w+))?/.exec(location.hash);if(m){phAfter={s:decodeURIComponent(m[1]),act:m[2]||null};PT='session';history.replaceState(null,'','#'+phAfter.s)}}
   const nav=document.createElement('nav');nav.className='ptabs';nav.id='ptabs';
   nav.innerHTML=[['home','home','Home'],['new','plus','New'],['sessions','chat','Sessions']].map(([k,i,n])=>`<button data-pt="${k}"${k==='new'?' aria-label="New session"':''}>${svg(i)}<span>${n}</span><u></u></button>`).join('');
@@ -5934,7 +5933,7 @@ function phLost(es){if(phOff.t)return;const at=phOff.at||Date.now();
   phOff.t=setTimeout(look,document.hidden?4000:1500)}
 function phAlive(){clearTimeout(phOff.t);phOff.t=0;phOff.at=Date.now();if(phOff.on){phOff.on=false;phOffShow()}
   if(Date.now()-phOff.snap>5000){phOff.snap=Date.now();try{localStorage.setItem('ww.phSnap',JSON.stringify({at:Date.now(),l:A.sessions.filter(s=>!s.done).sort((a,b)=>b.mts-a.mts).slice(0,8).map(s=>({t:s.title,p:s.project,h:hueOf(s.project),s:s.status==='work'?'Was working':s.status==='wait'?s.line:s.say||''}))}))}catch{}}}
-function phOffShow(){$('phOffBar').hidden=!phOff.on;document.documentElement.classList.toggle('phoff',phOff.on);renderHome()}
+function phOffShow(){$('phOffBar').hidden=!phOff.on;document.documentElement.classList.toggle('page-off',phOff.on);renderHome()}
 
 /* Not on the Home Screen yet: in a browser tab, each visit asks right where the phone lands (Chrome's own install box
    once it offers one, until then where its menu has it), then a strip on Home stays until it is added or put off for a

@@ -1,0 +1,29 @@
+/* owns: ol olw olk olm olrow olfind olwho #olF snip */
+.ol .note{color:var(--faint);font-size:12px;padding:8px}
+/* outline */
+.ol{flex:1;overflow:auto;padding:6px}
+.olrow{display:flex;width:100%;gap:10px;padding:8px 10px;border-radius:9px;align-items:baseline;text-align:left}
+.olrow:hover{background:var(--surface)}
+.olrow.cur{background:var(--accent-soft)}
+.olrow time{font-size:12px;color:var(--faint);width:38px;flex:none;font-variant-numeric:tabular-nums}
+.olrow .tx2{flex:1;min-width:0}
+.olrow b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.olrow .mt{font-size:12px;color:var(--faint)}
+.olrow .mt em{font-style:normal;color:var(--warn)}
+.olfind{display:flex;align-items:center;gap:8px;margin:8px 10px 2px;padding:6px 10px;border-radius:9px;background:var(--surface);color:var(--faint)}
+.olfind svg{width:14px;height:14px}
+.olrow time{width:auto;min-width:38px;white-space:nowrap}
+.olrow mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 1px}
+/* the outline: ⋮ on the row you point at */
+.olw{position:relative}
+.olw .olrow{padding-right:38px}
+.olk{position:absolute;right:6px;top:7px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--dim);opacity:0}
+.olk svg{width:15px;height:15px}
+.olw:hover .olk,.olk.on,.olk:focus-visible{opacity:1}.olk:hover,.olk.on{background:var(--surface2);color:var(--text)}
+.fmenu.olm{width:170px}
+.olm button .cv{margin-left:auto;width:12px;height:12px}
+.olm button.on{background:rgba(128,128,128,.16)}
+.olrow .snip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.olwho{display:flex;flex:none;gap:2px;transition:opacity .15s}.olwho.idle{opacity:.55}
+.olwho button{height:24px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--dim)}.olwho button:hover{color:var(--text)}.olwho button.on{background:var(--surface2);color:var(--text)}
+#olF[hidden]{display:none}

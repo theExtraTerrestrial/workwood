@@ -1,0 +1,10 @@
+/* owns: fg lg2 ctip xpt */
+.fg{margin:8px 0 26px;padding:16px;background:var(--card);border-radius:var(--r2);box-shadow:var(--sh1);line-height:1.45}.fg header{display:flex;align-items:flex-start;gap:4px;margin-bottom:10px}.fg header>div{flex:1;min-width:0}.fg header b{font-size:15px;font-weight:600}.fg header small{display:block;font-size:12px;color:var(--dim)}.fg .ib{width:28px;height:28px}.fg .ib.on{background:var(--sel);color:var(--acc)}
+.lg2{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--dim);margin-bottom:6px}.lg2 i,.ctip i{display:inline-block;width:14px;height:2px;border-radius:1px;vertical-align:4px;margin-right:7px}.lg2.sq i{height:8px;border-radius:2px;vertical-align:0}
+.fg i.xc0{background:var(--c0)}.fg i.xc1{background:var(--c1)}.fg i.xc2{background:var(--c2)}.fg i.xc3{background:var(--c3)}.fg i.xc4{background:var(--c4)}
+.xpt{position:relative;border-radius:var(--r1)}.xpt svg{display:block;width:100%;height:auto;overflow:visible}.xpt text{font-size:12px;fill:var(--dim);stroke:none}.xpt text.xv{font-weight:600;fill:var(--text)}.xpt .xnm{font-weight:400;fill:var(--dim)}
+.xpt .xgd{stroke:var(--line)}.xpt .xrf{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}.xpt .xhr{stroke:var(--line2);opacity:0}.xpt .xln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.xpt .xdash{stroke-dasharray:5 5}
+.xpt .xln.xc1{stroke:var(--c1)}.xpt .xln.xc2{stroke:var(--c2)}.xpt .xln.xc3{stroke:var(--c3)}.xpt .xln.xc4{stroke:var(--c4)}.xpt circle.xc1{fill:var(--c1)}.xpt circle.xc2{fill:var(--c2)}.xpt circle.xc3{fill:var(--c3)}.xpt circle.xc4{fill:var(--c4)}.xpt .xend{stroke:var(--card);stroke-width:2}
+.ctip{position:absolute;top:6px;z-index:2;pointer-events:none;padding:8px 12px;background:var(--menu);border-radius:var(--r1);box-shadow:0 0 0 1px var(--line),var(--sh2);font-size:12px;white-space:nowrap;color:var(--dim)}.ctip b{color:var(--text);font-size:13px;margin-right:6px}
+.ai .fg .tw{margin:0}.ai .fg tr:last-child td{border-bottom:0;padding-bottom:0}
+html.page-phone .fg{padding:14px}html.page-phone .fg .ib{width:36px;height:36px}

@@ -1,0 +1,281 @@
+/* owns: composer box inl skl skr #skl atts #vCancel #mic qmic wave support pick ctx send voice queue qm qnow slot
+         bar3 #vtime #voice sendmore #mSend smo upwarn oops lim lcost limnote mfrom #lim cwarm #pProfile #pModel
+         #pMode f1 f2 f3 f4 f5 f6 f7 f8 def #mMode #mModel nock mmore mp1 mp2 st2 mbk edl mstar msrc mrw mdef reop
+         orig phline phlb phuse #bSkills #bAttach ptr mpts #pProject #sProject #mFrom #sWhen k-plan
+         k-bypassPermissions k-acceptEdits k-auto m-plan m-bypass #mCtx clg crow lm */
+.inl{margin:-6px -4px 8px -8px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.skl{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);padding:5px 8px 3px}
+.skr{display:flex;width:100%;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;font-size:13px;white-space:nowrap;text-align:left}
+.skr:hover,.skr.on{background:rgba(128,128,128,.16)}
+.skr b{font-weight:500}.skr b u{text-decoration:none;color:var(--accent)}
+.skr .d{color:var(--faint);font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.skr .src{font-size:11px;color:var(--faint)}
+.skr.none{color:var(--faint);padding:2px 8px 6px 26px;font-size:12px}
+#skl .skr{padding:6px 9px}
+.box.drop{border-color:var(--accent)}
+#vCancel{width:24px;height:24px;margin-right:-4px}#vCancel svg{width:13px;height:13px}
+#mic.live:hover,.qmic.live:hover{background:var(--hot);color:#fff;filter:brightness(1.12)}
+#mic{margin-right:4px}#mic.wait{opacity:.5;pointer-events:none}
+.wave i{animation:none;transition:transform .08s}
+#skl .skr .src{margin-left:6px}
+
+/* composer */
+.composer{padding:8px 24px 10px;flex:none}
+.support{max-width:700px;margin:7px auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:0 4px}
+.support .pick{height:24px;font-size:12px;color:var(--dim);margin-left:-6px;margin-right:8px}
+.support .ctx{height:24px;font-size:12px;color:var(--faint);margin-right:-7px}
+.support .bar3{flex:0 0 100%;height:3px;border-radius:2px;background:rgba(128,128,128,.22);overflow:hidden;margin-top:3px}
+.support .bar3 i{display:block;height:100%;background:var(--dim);border-radius:2px}
+.support .pick svg{width:13px;height:13px}
+.support .pick:hover,.support .pick.open,.support .ctx:hover,.support .ctx.open{color:var(--text)}
+.box{max-width:700px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 10px 8px 14px;transition:border-color .12s,box-shadow .12s;position:relative}
+.box:focus-within{border-color:var(--acc)}
+.box.rec{border-color:var(--hot);box-shadow:0 0 0 3px color-mix(in srgb,var(--hot) 16%,transparent)}
+.box textarea{display:block;width:100%;background:none;border:0;outline:0;resize:none;color:var(--text);font:inherit;height:40px;padding:0}
+.box textarea::placeholder{color:var(--faint)}
+.box .row{display:flex;align-items:center;gap:4px;margin-left:-6px}
+.slot{position:relative}
+.pick{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:8px;color:var(--dim);font-size:13px}
+.pick:hover,.pick.open{background:var(--surface2);color:var(--text)}
+.pick svg{width:14px;height:14px}.pick .cv{width:12px;height:12px;opacity:.6}
+.pick small{color:var(--faint);font-size:11px}
+.send{width:30px;height:30px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;justify-content:center;margin-left:2px}
+.send svg{stroke-width:2.3}
+.send.queued{animation:pulse 1.2s ease-in-out infinite}
+#mic.live{background:var(--hot);color:#fff}
+.voice{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12px;margin-right:6px}
+.wave{display:flex;align-items:center;gap:2.5px;height:20px;overflow:hidden}
+.wave i{flex:none;width:2.5px;height:100%;border-radius:2px;background:var(--hot);transform:scaleY(.2);animation:wv .9s ease-in-out infinite}
+.wave i:nth-child(3n){animation-delay:-.2s}.wave i:nth-child(3n+1){animation-delay:-.5s}.wave i:nth-child(4n){animation-delay:-.7s}.wave i:nth-child(5n){animation-duration:.6s}
+@keyframes wv{50%{transform:scaleY(1)}}
+/* the profile menu: a small table, 5h and 7d labelled once; narrow, just the numbers */
+.composer{container-type:inline-size}
+.newmode .composer{padding-bottom:24vh}
+
+/* changes */
+.inl{max-height:264px;overflow:auto}
+.inl .note{color:var(--faint);font-size:12px;padding:8px}
+/* model, effort, context */
+.ctx{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 7px;border-radius:8px;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctx:hover,.ctx.open{background:var(--surface2);color:var(--text)}
+.crow{display:flex;gap:8px;align-items:center;padding:3px 10px;font-size:13px;color:var(--dim)}
+.crow i{width:8px;height:8px;border-radius:2px;flex:none}
+.crow span{margin-left:auto;font-variant-numeric:tabular-nums}
+#mCtx .big{padding:6px 10px 2px;font-size:20px;font-weight:600}#mCtx .big small{font-size:13px;font-weight:500;color:var(--faint);margin-left:8px}
+
+.box.off{opacity:.5;pointer-events:none}
+.atts{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 10px;align-items:center}
+.box textarea{height:auto;min-height:40px;max-height:220px;overflow:auto;line-height:1.5}
+.qtype .voice{margin-right:0;gap:8px}.qtype .wave{height:16px}
+.qmic{width:28px;height:28px;flex:none}.qmic.live{background:var(--hot);color:#fff}.qmic.wait{opacity:.5;pointer-events:none}
+.oops{max-width:700px;margin:8px auto 0;padding:0 6px;font-size:12px;color:var(--hot)}
+.oops.keep{display:flex;align-items:center;justify-content:space-between;gap:8px}.oops.keep[hidden]{display:none}.oops.keep .ib{width:22px;height:22px;flex:none}.oops.keep .ib svg{width:12px;height:12px}
+.ctx{cursor:default}.ctx:hover{background:none;color:var(--faint)}
+/* new replies while you are scrolled up: a quiet arrow over the foot of the thread, a solid pill with the count once a reply lands */
+.composer{position:relative}
+
+/* a warm cache: a small grey clock, emptying as it cools (in the list it stays when the row shows its actions) */
+/* in the list it leads the row, in the indent under the project's tile, where hovering the row moves nothing */
+.cwarm{display:inline-flex;align-items:center;height:28px;padding:0 6px}.cwarm[hidden]{display:none}
+/* beside the composer's icons it takes their size and line weight, so the row reads as one set */
+.cwarm .wdial{width:12px;height:12px;box-shadow:inset 0 0 0 1.25px color-mix(in srgb,var(--faint) 55%,transparent)}
+/* composer: the box is for your message; what it runs under sits in the line below */
+.composer{padding:8px 24px 12px}
+.box{border-color:var(--line2);border-radius:16px;padding:14px 10px 9px 16px;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+[data-theme=light] .box{box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.box:focus-within{border-color:var(--acc)}
+.box textarea{font-size:14px;font-weight:500;line-height:1.5;letter-spacing:-.003em;min-height:44px}
+.box textarea::placeholder{color:var(--dim);opacity:.7;font-weight:500}
+.box .row{margin-left:-8px;gap:2px}.box .row .ib{width:32px;height:32px}.box .row .ib svg{width:17px;height:17px}
+.box .row .pick{color:var(--text);font-weight:500}
+.send{width:32px;height:32px}
+.support{margin-top:8px;gap:4px 10px;padding:0 6px;flex-wrap:nowrap;font-size:12px;font-weight:500;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.support .pick{height:22px;padding:0 6px;margin:0 -6px;font-size:12px;font-weight:600;color:var(--dim);gap:3px}
+.support .pick i{font-style:normal;color:var(--faint);font-weight:500}
+.support .pick:hover,.support .pick.open{background:var(--surface);color:var(--text)}
+.support .pick .cv{width:11px;height:11px}
+.lim{display:inline-flex;align-items:center;gap:12px;flex:none;margin-left:4px}
+.support>.slot{flex:none}
+.lm{display:inline-flex;align-items:center;gap:6px}
+.lm .bar{width:38px;height:3px;border-radius:2px;background:rgba(128,128,128,.25);overflow:hidden;flex:none}.lm .bar i{display:block;height:100%;background:var(--faint);border-radius:2px}
+.lm u{text-decoration:none;color:var(--dim)}
+.lm.fresh{color:var(--text)}.lm.fresh .bar i{background:var(--text)}
+.lm.mid{color:var(--warn)}.lm.mid .bar i{background:var(--warn)}
+.lm.hot{color:var(--hot)}.lm.hot .bar i{background:var(--hot)}
+/* A line too narrow for all it holds lets things go in this order, as fitShelf() finds it needs (f1 to f8), never wrapping or clipping; whatever is amber or red stays. */
+.support .nm::before{content:attr(data-i);display:none}#pProfile .nm{max-width:12em;overflow:hidden;text-overflow:ellipsis}
+.f1 .lm .bar{width:30px}.f2 #lim .bar{display:none}
+.f3 .mfrom>span,.f3 .pick .cv,.f3 .pick:not(.mode) svg{display:none}.f3 .cwarm span{display:none}
+.f4 #pModel .eff{display:none}
+/* "· Medium"; still in the menu */
+.f5 .mfrom,.f5 .lcost,.f5 .limnote:not(.mid):not(.hot){display:none}
+.f6 #lim .lm.cool,.f6 #lim u{display:none}
+/* only the fuller of 5h and 7d */
+.f7 #pMode .lbl,.f7 .ctx:not(.mid) .pct{display:none}
+/* mode as its icon, context as its ring */
+.f8 #pProfile .nm>span{display:none}.f8 #pProfile .nm::before{display:inline}.f8 #lim .lm:not(.mid):not(.hot) .wn{display:none}
+/* the profile's initial, the limit as "67%" */
+.limnote{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.limnote.mid{color:var(--warn)}.limnote.hot{color:var(--hot)}
+.support .ctx{height:22px;padding:0 6px;margin:0 -6px;gap:6px;font-size:12px;color:var(--faint);cursor:pointer}
+.support .ctx:hover,.support .ctx.open{background:var(--surface);color:var(--text)}
+.support .ctx.mid{color:var(--warn)}
+small.def{font-size:11px;font-weight:600;color:var(--faint);background:rgba(128,128,128,.16);padding:1px 6px;border-radius:5px}
+.inl .skr .d{font-weight:400}
+.support .pop{color:var(--text);font-weight:400;font-size:13px;white-space:normal;font-variant-numeric:normal}
+.support .pop .item .nm span{white-space:nowrap}
+
+/* the queue: what you wrote while the agent works, sitting on top of the box until the agent takes it */
+.queue{max-width:676px;margin:0 auto;border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;background:var(--surface);padding:6px 6px 5px 12px;font-size:13px}
+.queue .qh{display:flex;align-items:center;gap:6px;color:var(--faint);font-size:12px;font-weight:500;padding:0 4px 3px 0}
+.queue .hint kbd{font:inherit;font-size:11px;font-weight:600;border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-right:3px}
+.qm{display:flex;align-items:center;gap:6px;min-height:28px;color:var(--dim)}
+.qm+.qm{border-top:1px solid var(--line)}
+.qm .qt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);font-weight:500}
+.qm .qf{display:inline-flex;align-items:center;gap:3px;color:var(--faint);font-size:12px}
+.qm .qf svg{width:12px;height:12px}
+.qm .ib{width:26px;height:26px}
+.qm .ib svg{width:14px;height:14px}
+.qnow{font:inherit;font-size:12px;font-weight:600;color:var(--dim);background:none;border:1px solid var(--line2);border-radius:7px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.qnow:hover{color:var(--text);border-color:var(--faint)}
+.qm.going{opacity:.55}
+.qm.going .qnow{pointer-events:none}
+.queue:not([hidden])+.box{border-top-left-radius:12px;border-top-right-radius:12px}
+
+/* permission mode: Plan and Bypass tint its pick and the message box */
+.support .pick.mode{margin-right:14px}
+.support .pick.k-plan{color:#9d8cff}.support .pick.k-bypassPermissions{color:var(--hot)}
+[data-theme=light] .support .pick.k-plan{color:#6a55e0}
+.box.m-plan{border-color:color-mix(in srgb,#9d8cff 55%,transparent)}
+.box.m-bypass{border-color:color-mix(in srgb,var(--hot) 55%,transparent)}
+.home .composer{padding-bottom:12px}
+.main.bgpage .composer::before{left:50%;right:auto;width:min(100%,804px);transform:translateX(-50%)}
+
+/* ---------- threads and handoffs (round 42) ---------- */
+/* the context menu: one big figure, a bar, a legend in a line, two actions */
+#mCtx{width:318px;padding:10px 8px 6px}
+#mCtx .big{display:flex;align-items:baseline;gap:6px;padding:0 6px 2px;font-size:20px}
+#mCtx .big b{font-weight:700;letter-spacing:-.01em}#mCtx .big small{margin:0;font-size:12px}
+#mCtx .big em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;color:var(--faint)}
+#mCtx .cbar{margin:8px 6px 7px;gap:2px;background:none}#mCtx .cbar i{border-radius:3px}
+#mCtx .cbar::after{content:"";flex:1;border-radius:3px;background:var(--surface2)}
+.clg{display:flex;flex-wrap:wrap;gap:2px 12px;padding:0 6px 6px}
+.clg .crow{padding:0;gap:5px;font-size:11px;color:var(--faint)}.clg .crow i{width:6px;height:6px}.clg .crow span{margin-left:2px}
+/* it runs on under the message box, so the box's rounded corners sit on it with no gap */
+.hstrip:not([hidden])+.box{z-index:1}
+.item.mrw .nm{display:flex;align-items:baseline;gap:6px}
+.mdef{font-size:12px;color:var(--faint)}
+.mstar{width:24px;height:24px;margin:0 -4px;border-radius:6px;display:grid;place-items:center;color:var(--faint);opacity:0;transition:opacity .12s}
+.mstar svg{width:14px;height:14px}
+.item.mrw:hover .mstar{opacity:1}.mstar:hover{color:var(--accent);background:var(--accent-soft)}
+.msrc{display:flex;align-items:center;gap:8px;margin:2px 2px 6px;padding:6px 6px 6px 10px;border-radius:9px;background:color-mix(in srgb,var(--text) 6%,transparent);font-size:12px;color:var(--faint)}
+.msrc b{color:var(--text);font-weight:650}.msrc .gap{flex:1}
+.msrc button{height:22px;padding:0 9px;border-radius:7px;background:var(--pop);box-shadow:0 0 0 1px var(--line2);font-size:11px;font-weight:650;color:var(--dim)}
+.msrc button:hover{color:var(--text)}
+/* a new session on the last session's model: a dot on the pill, and a chip back to your default */
+.support .pick .mgl.s{margin-right:3px}
+.support .pick .lst{width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:3px}
+.mfrom{flex:none;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 3px 0 9px;margin-right:12px;border-radius:999px;font-size:11px;color:var(--faint);box-shadow:inset 0 0 0 1px var(--line2);white-space:nowrap;min-width:0}
+.mfrom>span{overflow:hidden;text-overflow:ellipsis}
+.mfrom button{flex:none;height:16px;padding:0 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:11px}
+@media (max-width:640px){
+  .mfrom>span{display:none}
+}
+
+/* ---------- the sidebar in two parts, and the session view's tidying (design/round93.html) ---------- */
+/* who waits for you: the whole name on up to two lines, then what it wants and where */
+/* its actions lie over the row's corner, so the name does not wrap anew under the pointer */
+/* compact: the bell, and a tile per project */
+/* History's rows: put one back in the sidebar */
+.reop{display:none;flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--accent);padding:0 6px;border-radius:5px}.reop:hover{background:var(--accent-soft)}
+.frow2:hover .reop,.frow2.on .reop{display:inline}
+
+.box.plain #pProject{width:0;padding:0;margin:0;visibility:hidden;overflow:hidden}
+/* the pickers under the message box, one build (design/round134.html): rows, a tick at the right, a foot that is always there */
+#mMode,#mModel{width:min(304px,calc(100cqw - 4px))}#mModel{width:min(336px,calc(100cqw - 4px))}
+.support :is(#mProfile,#mMode,#mModel){border:0;border-radius:14px;box-shadow:0 0 0 1px var(--line),var(--sh2);font-size:14px;line-height:1.45}
+:is(#mMode,#mModel) .lab{display:flex;justify-content:space-between;align-items:center;height:30px;padding:0 10px;font-size:12px}
+:is(#mMode,#mModel) .item{min-height:38px;padding:0 10px;border-radius:var(--r1)}:is(#mMode,#mModel) .item:hover{background:var(--hov)}:is(#mMode,#mModel) .item.on{background:var(--sel)}
+#mMode .item{padding:7px 10px}#mMode .item .nm{line-height:1.35}#mMode .item .nm span{font-size:12px}#mModel .item .mv{font-size:14px;color:var(--faint)}
+#mModel .nock{width:16px;flex:none}#mModel .item.mmore{min-height:34px;font-size:13px;color:var(--dim)}#mModel .mmore small{font-size:12px;color:var(--faint)}#mModel .mmore svg{width:14px;height:14px;margin-right:1px}
+#mModel{display:flex;flex-direction:column;padding:0;overflow:hidden}.mp1,.mp2{padding:6px;overflow:auto;scrollbar-width:thin}.mp1{flex:0 1 auto;min-height:0}
+.mp1{transition:transform .22s cubic-bezier(.3,.7,.2,1),visibility 0s}.mp2{position:absolute;inset:0;transform:translateX(100%);visibility:hidden;transition:transform .22s cubic-bezier(.3,.7,.2,1),visibility 0s .22s}
+.st2>.mp1{transform:translateX(-30%);visibility:hidden;transition-delay:0s,.22s}.st2>.mp2{transform:none;visibility:visible;transition-delay:0s}
+@media (prefers-reduced-motion:reduce){
+  .mp1,.mp2{transition:none}
+}
+.mp2{background:var(--menu)}.mbk{display:flex;align-items:center;gap:8px;width:100%;height:36px;margin-bottom:4px;padding:0 10px;border-radius:var(--r1);font-weight:500}.mbk:hover{background:var(--hov)}.mbk svg{color:var(--dim)}
+#mModel .eseg{gap:2px;margin:0 4px;padding:2px;border-radius:9px;background:rgb(var(--ln)/.07);box-shadow:none}#mModel .eseg button{flex:1 1 0;height:30px;font-size:13px}#mModel .eseg button:hover{background:var(--hov)}#mModel .eseg .on{background:var(--sel);font-weight:500;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.edl{display:flex;gap:10px;min-height:30px;padding:8px 10px 4px;font-size:12px;color:var(--dim)}.edl span{flex:1}.edl small{font-size:12px;color:var(--faint)}
+.orig{display:flex;justify-content:flex-end;margin:0 0 6px;font-size:12px;color:var(--dim)}
+.planmode .scroll>.box,html.page-phone .planmode .scroll>.box{display:block;max-width:700px;margin:0 auto 28px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.planmode .box textarea{font-size:15px!important;line-height:1.65!important;max-height:none!important;overflow:hidden;width:calc(100% + 32px)!important;margin:-12px -16px 8px!important;padding:12px 16px!important;border-radius:var(--r2);background:rgb(var(--ln)/.05);box-shadow:inset 0 0 0 1px var(--line2)}.planmode .box:is(:focus-within,.drop) textarea{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent)}
+.planmode .box .row{display:flex!important;margin-left:-8px}.planmode #sProject{display:none!important}.planmode .box .row>.gap,.planmode .box .send{display:none!important}.main.planmode:not(.pledit) .box :is(textarea,.row,.inl,[data-rm]){display:none!important}
+.planmode #mFrom{display:none!important}html:not(.page-phone) .planmode .support{margin:0 auto;padding:7px;border-radius:var(--r3);background:var(--menu);box-shadow:var(--sh1),inset 0 0 0 1px var(--line)}.planmode .upwarn{max-width:700px;margin:0 auto 8px;padding:0 4px;border:0}
+html.page-phone .planmode .box textarea{font-size:16px!important}
+.upwarn{display:flex;align-items:center;gap:6px;margin:-4px 0 10px;padding:0 0 8px 2px;border-bottom:1px solid var(--line);font-size:13px;color:var(--need)}.upwarn[hidden]{display:none}html.page-phone .upwarn{margin:0 0 4px;padding:8px 6px 8px 14px}.upwarn span{flex:1;min-width:0}
+.mfrom{display:block;margin:0 0 6px;font-size:12px;color:var(--dim)}
+.send:not([data-l=""])[data-l]{background:var(--acc);color:var(--on)}html:not(.page-phone) .send:not([data-l=""])[data-l]{width:auto;padding:0 14px 0 10px;gap:6px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;display:flex;align-items:center}html:not(.page-phone) .send[data-l]::after{content:attr(data-l)}html:not(.page-phone) .send[data-l=""]::after{content:none}
+.sendmore{display:grid;place-items:center;width:24px;height:32px;margin-left:2px;border-radius:8px;color:var(--dim)}.sendmore svg{width:15px;height:15px}.sendmore:hover{background:var(--hov);color:var(--text)}
+html:not(.page-phone) #mSend{left:auto;right:0;width:268px}#mSend .item{min-height:46px;padding:5px 10px;border-radius:var(--r1)}#mSend .item:hover{background:var(--hov)}#mSend .item svg{flex:none;width:17px;height:17px;color:var(--dim)}#mSend .item .nm span{font-size:12px;white-space:normal}
+#mSend .item .ck{color:var(--acc)}
+#sWhen{flex:none;margin-right:6px}.box .send,.box .smo,.box .row .ib{flex:none}html:not(.page-phone) .box .row:has(#sWhen:not([hidden])) #sProject{min-width:0;flex:0 1 auto}html:not(.page-phone) .box .row:has(#sWhen:not([hidden])) #pProject{max-width:100%;min-width:0;overflow:hidden}#sWhen[hidden]{display:none}html.page-phone .box #sWhen{order:7;margin:0 8px 8px auto}html.page-phone .box:has(#sWhen:not([hidden])){flex-wrap:wrap}html.page-phone .box:has(#sWhen:not([hidden])) textarea{min-width:120px}
+/* dictating in a narrow window: the waveform gives way first, then the project's name; the time and the buttons stay */
+html:not(.page-phone) .box .voice{flex:0 1000 auto;min-width:112px}.box .voice #vCancel{flex:none}html:not(.page-phone) .box .wave{flex:0 1000 auto;min-width:0}#vtime{white-space:nowrap}html:not(.page-phone) .box #vtime{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html:not(.page-phone) .box .row:has(#voice:not([hidden])) #sProject{min-width:0;flex:0 1 auto}html:not(.page-phone) .box .row:has(#voice:not([hidden])) #pProject{max-width:100%;min-width:0;overflow:hidden}.box #pProject>*{flex:none}.box #pProject>span:last-of-type{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:460px){
+  html:not(.page-phone) .box .row:has(#voice:not([hidden])) #sWhen{display:none}
+}
+@container (max-width:430px){
+  html:not(.page-phone) .box .row:has(#voice:not([hidden])) #pProject>:not(.tile){display:none}
+}
+html.page-phone .box .smo{order:6;align-self:flex-end}html.page-phone .sendmore{width:34px;height:44px;margin:0 2px 0 -4px}html.page-phone .sendmore svg{width:18px;height:18px}
+html:not(.page-phone) .main.home .composer{display:none}
+html:not(.page-phone) .newmode:not(.home) .composer{flex:none;padding:0 32px}
+html:not(.page-phone) .newmode:not(.home) .composer>*{max-width:720px}
+.composer .pop.down{bottom:auto;top:calc(100% + 8px)}
+/* the message box, and the shelf it rests on: who it runs as, the limits, how it thinks, how warm and how full */
+.composer{padding:8px 24px 12px}.composer::before{content:"";position:absolute;left:0;right:0;top:-28px;height:28px;background:linear-gradient(transparent,var(--page));pointer-events:none}.newmode .composer::before,.main.home .composer::before{display:none}
+.box{z-index:1;position:relative;background:var(--menu);border-radius:var(--r3)}
+.box{border-color:var(--line2);box-shadow:var(--sh1)}
+.box textarea{font-weight:400;letter-spacing:0}.box textarea::placeholder{font-weight:400;color:var(--faint);opacity:1}
+.support,html:not(.page-phone) .newmode:not(.home) .composer>.support{gap:2px;margin-top:-16px;padding:21px 8px 5px;border-radius:0 0 var(--r3) var(--r3);background:color-mix(in srgb,var(--acc) 9%,var(--page));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 16%,transparent)}
+.support .pick,.support .ctx{height:32px;margin:0;padding:0 8px;border-radius:var(--r1);font-size:13px;font-weight:400;gap:6px;color:var(--text)}.support .pick.mode{margin:0}.support .pick svg:not(.cv){width:15px;height:15px;color:var(--dim)}.support .pick .cv{width:13px;height:13px;opacity:.7}
+.support .pick:hover,.support .pick.open,.support .ctx:hover,.support .ctx.open{background:var(--hov)}
+.support .pick.k-plan,.support .pick.k-plan svg:not(.cv){color:var(--acc)!important}.support .pick.k-bypassPermissions,.support .pick.k-bypassPermissions svg:not(.cv){color:var(--bad)!important}
+.box.m-plan{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.lim{gap:0;margin:0}.lm{gap:7px;padding:0 9px;font-size:12px;color:var(--dim)}.lm b{font-size:13px;font-weight:600;color:var(--text)}.lm.mid b{color:var(--need)}.lm.hot b{color:var(--bad)}
+.lm .bar{position:relative;width:54px;height:6px;border-radius:3px;background:rgb(var(--ln)/.14)}.lm .bar i{position:absolute;inset:0 auto 0 0;height:auto;border-radius:0;background:rgb(var(--ln)/.55)}.lm .bar .mtk{background:var(--acc);box-shadow:-1.5px 0 0 var(--page)}
+.lcost{padding:0 6px;font-size:12px;font-weight:600;color:var(--acc)}
+.cwarm{gap:6px;height:32px;padding:0 6px;font-size:12px;color:var(--dim)}.cwarm.cool{color:var(--cool)}.cwarm .wb{height:13px;margin:0}.cwarm svg{width:14px;height:14px}
+.support .ctx{color:var(--dim);font-size:12px;padding:0 6px}.support .ring{width:16px;height:16px;-webkit-mask:radial-gradient(circle,transparent 5.5px,#000 6px);mask:radial-gradient(circle,transparent 5.5px,#000 6px)}
+.f1 .lm{padding:0 6px}.f3 .pick,.f3 .ctx,.f3 .cwarm{padding:0 5px!important}.f3 .pick.mode svg:not(.cv){display:block}.f7 .ctx{gap:0!important}
+.send[data-i=stop]{background:var(--text);color:var(--page)}
+.tray~.box{position:relative;z-index:1}
+.ptr{display:flex;align-items:center;flex:1 0 100%;min-width:0}.ptr>button:first-child,.mpts button{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:28px;font-size:13px;text-align:left;color:var(--dim)}.ptr span,.mpts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptr>button:first-child:hover,.mpts button:hover{color:var(--text)}
+.mpts{display:grid;gap:2px;margin-top:8px}.mpts:first-child{margin-top:0}.mpts button{width:100%}
+@media (max-width:760px){
+  .page-pane .composer{padding:8px 10px 10px}
+  html:not(.page-phone) .page-pane .newmode:not(.home) .composer{padding:0 14px}
+}
+.phline{display:none}
+html.page-phone .support,html.page-phone #bSkills,html.page-phone .composer::before{display:none!important}
+/* the message box: one row, and the line under it */
+html.page-phone .composer{padding:0 10px calc(8px + env(safe-area-inset-bottom));position:relative}html.page-phone[data-pt=home] .composer,html.page-phone[data-pt=settings] .composer{display:none}
+html.page-phone .box{display:flex;flex-wrap:wrap;align-items:flex-end;padding:2px;border-radius:24px;z-index:1}html.page-phone .box .row{display:contents}html.page-phone .box[hidden]{display:none}
+html.page-phone .box :is(.inl,.atts){order:0;flex:1 1 100%;margin:0}html.page-phone .box .atts:not([hidden]){padding:8px 8px 2px 12px}html.page-phone .box .atts{min-width:0;max-width:100%}html.page-phone .box .ptr{font-size:14px;min-width:0;width:100%;max-width:100%}html.page-phone .box .ptr>button:first-child{flex:1;min-width:0}
+html.page-phone .box #bAttach{order:1}html.page-phone .box textarea{order:2;flex:1 1 0;width:0;min-width:0;min-height:44px;margin:0;padding:11px 0 9px;font-size:16px;line-height:1.5}html.page-phone .box .row>.gap{display:none}html.page-phone .box .voice{order:3}html.page-phone .box #mic{order:4}html.page-phone .box .send{order:5}
+html.page-phone .box .ib{width:44px;height:44px;flex:none}html.page-phone .box .ib svg{width:22px;height:22px}html.page-phone .box .atts .ib{width:32px;height:32px}html.page-phone .box .atts .ib svg{width:16px;height:16px}html.page-phone .box .send{width:36px;height:36px;margin:4px;flex:none}html.page-phone #mic.live{border-radius:50%}
+html.page-phone .box.rec #bAttach{display:none}html.page-phone .box.rec textarea{flex-basis:100%;padding:11px 14px 0}html.page-phone .box.rec .voice{flex:1;min-width:0}html.page-phone .box.rec .wave{flex:1;min-width:0;justify-content:center;overflow:hidden}html.page-phone .box.rec #vtime{font-size:13px;flex:none}
+html.page-phone .phline{position:relative;display:flex;align-items:stretch;height:58px;margin-top:-20px;padding-top:20px;border-radius:0 0 22px 22px;background:color-mix(in srgb,var(--acc) 9%,var(--page));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 16%,transparent)}
+.phlb{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0 14px;font-size:13px;color:var(--dim);white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}.phlb b{font-weight:600;color:var(--text)}.phlb svg{width:14px;height:14px;flex:none}
+.phlb .pn1{display:flex;align-items:center;gap:5px;min-width:0;flex:0 1 auto;color:var(--text)}.phlb .pn1 b{font-weight:500;overflow:hidden;text-overflow:ellipsis}.phlb .pw,.phlb .pm1,.phlb .pc1{flex:none}.phlb em{margin-left:3px;font-style:normal;font-weight:600;color:var(--acc)}.phlb .gap{flex:1}
+.phlb .pw.mid,.phlb .pw.mid b{color:var(--need)}.phlb .pw.hot{font-weight:600;color:var(--bad)}.phlb .pw small{font-size:13px;font-weight:400}
+.phlb .pm1{display:flex;align-items:center;gap:5px;color:var(--text);font-weight:500}.phlb .pm1.k-plan svg{color:var(--c3)}.phlb .pm1.k-acceptEdits svg,.phlb .pm1.k-auto svg{color:var(--acc)}.phlb .pm1.k-bypassPermissions svg{color:var(--bad)}
+.phlb .pc1{display:flex;align-items:center;gap:4px}.phlb .pc1.mid{color:var(--need);font-weight:600}.phlb .ring{width:18px;height:18px;flex:none;-webkit-mask:radial-gradient(circle,transparent 6px,#000 6.5px);mask:radial-gradient(circle,transparent 6px,#000 6.5px)}
+.phuse:not([hidden]){display:flex;align-items:center;gap:2px;flex:none;padding:0 14px 0 4px;font-size:14px;font-weight:600;color:var(--acc)}.phuse svg{width:14px;height:14px}.phline:has(.phuse:not([hidden])) .phlb{padding-right:6px;gap:8px}.phline:has(.phuse:not([hidden])) .pm1>span{display:none}
+html.page-phone .tray+.queue:not([hidden]){border-radius:0}
+html.page-phone .queue{margin:0 0 -20px;border-radius:18px 18px 0 0;padding:8px 6px 26px 14px;font-size:14px}html.page-phone .queue .hint{display:none}html.page-phone .queue .qh{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.page-phone .qm{min-height:40px}html.page-phone .qm .ib{width:36px;height:36px}html.page-phone .qnow{font-size:13px;padding:6px 12px;border-radius:10px}
+html.page-phone[data-pt=new] .box{border-radius:20px}html.page-phone[data-pt=new] .box textarea{order:0;flex-basis:100%;min-height:72px;padding:12px 14px 0}html.page-phone[data-pt=new] .box .row>.gap{display:block;order:3;flex:1}html.page-phone[data-pt=new] .box #sProject{order:2;align-self:center;display:block}html.page-phone[data-pt=new] .box.rec #sProject{display:none}html.page-phone .box #sProject{display:none}
+html.page-phone .box .pick{height:36px;font-size:14px}
+/* said in passing, over the buttons at the bottom */
+html.page-phone #vCancel{width:36px;height:36px;margin:0 0 0 4px}html.page-phone #vCancel svg{width:18px;height:18px}

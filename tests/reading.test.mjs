@@ -709,7 +709,7 @@ ui('window: Home says what is going on: the day by project, what happened since 
 ui('window: Settings, Reports shows when you worked, by day, week or 30 days, per project or profile', async () => {
   await page.click('#bGear'); await page.click('#stabs button:has-text("Reports")'); await page.waitForSelector('#spage .hstat');
   await page.click('#spage [data-tscale="week"]'); await page.waitForSelector('#spage .lane .ltrk b');
-  await page.click('#spage [data-tscale="30"]'); await page.waitForSelector('#spage .heat .c.l1, #spage .heat .c.l2, #spage .heat .c.l3, #spage .heat .c.l4');
+  await page.click('#spage [data-tscale="30"]'); await page.waitForSelector('#spage .heat .c.v1, #spage .heat .c.v2, #spage .heat .c.v3, #spage .heat .c.v4');
   assert.equal(await page.locator('#spage .heat > i.c').count() % 30, 0);            // 30 days a row
   await page.click('#spage [data-tby="profiles"]'); await page.waitForSelector('#spage [data-tby="profiles"].on');
   await page.waitForSelector('#spage .heat .hpn');

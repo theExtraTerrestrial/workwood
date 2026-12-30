@@ -1,0 +1,33 @@
+/* owns: pfind cfind fh #fdim finder flist frow2 fcnt */
+/* find */
+#fdim{place-items:start center;padding-top:14vh}
+.finder{width:560px;max-width:92vw;background:var(--pop);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;max-height:64vh}
+.finder .find{padding:9px 10px;font-size:15px}.finder .find input{font-size:15px;font-weight:500}.finder .find i{display:flex}
+.flist{overflow:auto;min-height:0}
+.frow2{display:flex;width:100%;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;text-align:left;white-space:nowrap}
+.frow2:hover,.frow2.on{background:var(--sel)}
+.frow2 b{font-weight:500;flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.frow2 span:not(.askl){flex:1;min-width:0;color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.frow2 time{font-size:11px;color:var(--faint)}
+.frow2 .fbr{font-style:normal;margin-left:8px}.frow2 .fbr svg{display:inline-block;width:11px;height:11px;margin-right:3px;vertical-align:-1px}
+
+/* find in a previewed page: a bar over the page's top right corner, under the header */
+.pfind{position:absolute;top:calc(100% + 8px);right:12px;z-index:8;display:flex;align-items:center;gap:2px;height:38px;padding:0 4px 0 10px;
+  background:var(--pop);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);width:min(340px,calc(100% - 24px))}
+.pfind[hidden]{display:none}
+.pfind>i{display:inline-flex;color:var(--faint);flex:none}.pfind>i svg{width:14px;height:14px}
+.pfind input{flex:1;min-width:0;height:30px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;outline:none;padding:0 6px}
+.pfind .fcnt{flex:none;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap}
+.pfind.none .fcnt{color:#e5484d}
+.pfind .ib{width:26px;height:26px}.pfind .ib svg{width:14px;height:14px}
+/* find in the conversation: the same bar over the conversation's top right, beside the rail of turns */
+.cfind{top:10px;right:46px;width:min(460px,calc(100% - 70px))}
+.cfind .fcnt{display:block;white-space:nowrap}
+/* not the column of .pfn elsewhere */
+.cfind .fcnt u{text-decoration:none;color:var(--accent);cursor:pointer}.cfind .fcnt u:hover{text-decoration:underline}
+.cfind .cft{flex:none;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:600;color:var(--faint)}
+.cfind .cft:hover{background:var(--surface);color:var(--dim)}.cfind .cft.on{color:var(--accent);background:var(--accent-soft)}
+.cfind .cfs{width:1px;height:18px;background:var(--line);margin:0 3px;flex:none}
+.rail .fh i{width:15px;background:var(--find-cur);opacity:.7}
+html.page-phone .rail .fh i{width:9px}
+html.page-phone #pvw>.phead>.pfind:not([hidden]){display:flex}

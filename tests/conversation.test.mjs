@@ -144,7 +144,7 @@ ui('window: the line under the message box lets things go as it narrows, and nev
   const at = w => page.evaluate(async w => {
     const c = document.querySelector('.composer'); c.style.width = w + 'px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const sup = c.querySelector('.support'), shown = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
-    return { over: sup.scrollWidth - sup.clientWidth, bars: shown('#lim .bar'), eff: shown('#pModel .eff'), d7: [...document.querySelectorAll('#lim .m')].filter(m => m.getClientRects().length).length,
+    return { over: sup.scrollWidth - sup.clientWidth, bars: shown('#lim .bar'), eff: shown('#pModel .eff'), d7: [...document.querySelectorAll('#lim .lm')].filter(m => m.getClientRects().length).length,
       mode: shown('#pMode .lbl'), pct: shown('#pCtx .pct'), name: shown('#pProfile .nm>span'), initial: getComputedStyle(document.querySelector('#pProfile .nm'), '::before').display !== 'none', text: sup.innerText.replace(/\s+/g, ' ') };
   }, w);
   // the widths depend on the words in it, so what counts is the order they go in, and that nothing ever overflows

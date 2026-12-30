@@ -1,0 +1,27 @@
+/* owns: #slot ncard nrow #ntc under nx */
+/* notices (design/round146.html): one card, one height, two lines. #slot holds what waits, and the list makes room for it;
+   #ntc is the brief one, in the same spot, or in its own on the Wall, the phone and beside the compact sidebar */
+#slot{position:relative;flex:none;height:54px;margin-top:6px}
+/* by its id: .slot is the composer's, around each picker */
+.ncard{border-radius:12px;background:var(--menu);box-shadow:var(--sh2),0 0 0 1px var(--line2);font-size:13px;line-height:1.4;animation:ntIn .2s ease-out}
+#slot .ncard{position:absolute;left:0;right:0;bottom:0;z-index:2}#slot.under .ncard{visibility:hidden}
+@keyframes ntIn{from{opacity:0}}
+#ntc{position:fixed;z-index:40;left:8px;bottom:60px;width:calc(var(--sw,296px) - 16px)}
+#ntc.over::before{content:"";position:absolute;z-index:-1;left:8px;right:8px;top:-5px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--menu) 70%,var(--side));box-shadow:0 0 0 1px var(--line2)}
+#ntc .nrow{position:relative;border-radius:12px;background:var(--menu)}
+.nrow{display:flex;align-items:center;gap:2px;height:54px;padding:0 6px 0 12px}.nrow+.nrow{border-top:1px solid var(--line)}
+.nrow p{flex:1;min-width:0;margin:0 6px 0 0}.nrow :is(b,small){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.nrow b{font-weight:600}
+.nrow small{font-size:12px;color:var(--faint)}.nrow small.warn{color:var(--need)}.nrow small.bad{color:var(--bad)}.nrow .spin{margin-right:8px}
+.nrow.long{height:auto;min-height:44px;padding:8px 6px 8px 14px}.nrow.long b{white-space:normal;font-weight:500;overflow-wrap:anywhere;max-height:8.4em;overflow:auto}
+.ib.nx{width:26px;height:28px;border-radius:7px;color:var(--faint)}.nx svg{width:13px;height:13px}
+/* the notice says it already */
+.app.compact #slot{display:none}
+/* where a notice stands when it is not in the sidebar */
+body:has(.app.compact) #ntc{left:72px;bottom:calc(var(--cph,0px) + 16px);width:280px}body:has(.app.compact):has(.newmode) #ntc{bottom:16px}
+body.page-wall #ntc{left:50%;bottom:122px;transform:translateX(-50%);width:max-content;min-width:min(280px,calc(100vw - 32px));max-width:min(420px,calc(100vw - 32px))}
+html.page-phone #slot{margin:6px 8px}html.page-phone #ntc{left:8px;right:8px;width:auto;bottom:calc(64px + env(safe-area-inset-bottom))}
+html.page-phone .ncard{font-size:14px}
+html.page-phone .ib.nx{width:36px;height:40px}
+@media(prefers-reduced-motion:reduce){
+  .ncard{animation:none}
+}

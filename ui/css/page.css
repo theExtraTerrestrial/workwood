@@ -1,0 +1,159 @@
+/* owns: app grab dim mono env full rsz #rzTag boot behind compact warm tip2 lbx lbxn gap xt page-phone page-bar
+         page-mac page-point page-pane page-wall page-drag page-hold page-rsz */
+/* Text sizes: 11 small print, 12 secondary, 13 the interface, 14 what you read and write (and the phone's lists),
+   15 titles, 20 and 26 big numbers and headings. 16 is the phone's fields (iOS zooms into smaller ones). Letters
+   drawn in a mark (.tile, .mgl, .pav) are pictures and keep their own. A test holds the file to this. */
+/* The look (design/round104.html): Mist greys in four levels (sidebar, page, card, menu), Iris for what is chosen or
+   yours to press. Amber means it needs you, red a problem, green work under way; no other meaning, nowhere else. */
+:root{
+    --side:#0b0e12; --page:#191e25; --card:#232a33; --menu:#2e3641; --well:#141920; --ln:200 220 245;
+    --text:#e9edf2; --dim:#bac3cf; --faint:#98a3b1; --acc:#aaa2ff; --on:#17142f;
+    --need:#f0b45a; --need-s:#43341c; --bad:#f28b84; --ok:#62cb99; --warm:#e08a52; --cool:#8ccbf0;
+    --add:#62cb99; --add-bg:rgba(98,203,153,.12); --del:#f28b84; --del-bg:rgba(242,139,132,.12);
+    --term:#0c0f13; --term-text:#d5dae1; --sh1:0 0 transparent; --sh2:0 2px 6px rgb(0 0 0/.3),0 18px 50px rgb(0 0 0/.5); --tl:.48; --tc:.09;
+  }
+[data-theme=light]{
+    --side:#d3dbe5; --page:#ebeff4; --card:#f7f9fb; --menu:#fdfeff; --well:#e3e8ee; --ln:28 40 56;
+    --text:#1c232c; --dim:#47515e; --faint:#5b6572; --acc:#5449c4; --on:#fff;
+    --need:#744800; --need-s:#f3e3c3; --bad:#b3362f; --ok:#10623d; --warm:#c2571b; --cool:#164f74;
+    --add:#10623d; --add-bg:rgba(16,98,61,.10); --del:#b3362f; --del-bg:rgba(179,54,47,.09);
+    --term:#15191f; --term-text:#dce1e8; --sh1:0 1px 2px rgb(20 28 40/.07),0 2px 8px rgb(20 28 40/.04); --sh2:0 2px 6px rgb(20 28 40/.08),0 16px 48px rgb(20 28 40/.2); --tl:.52; --tc:.11;
+  }
+:root,[data-theme=light]{
+    --r1:8px; --r2:12px; --r3:16px; --f:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"Geist Mono",var(--mono);
+    --line:rgb(var(--ln)/.12); --line2:rgb(var(--ln)/.24); --hov:rgb(var(--ln)/.07); --sel:color-mix(in srgb,var(--acc) 14%,transparent);
+    /* the names the rest of the sheet knows these by */
+    --bg:var(--page); --surface:var(--card); --surface2:color-mix(in srgb,rgb(var(--ln)) 13%,var(--page)); --pop:var(--menu); --stage:var(--well);
+    --accent:var(--acc); --accent-soft:color-mix(in srgb,var(--acc) 13%,transparent); --btn:var(--acc); --btn-ink:var(--on);
+    --warn:var(--need); --warn-soft:color-mix(in srgb,var(--need) 9%,transparent); --warn-line:color-mix(in srgb,var(--need) 34%,transparent); --go:var(--ok); --hot:var(--bad);
+    --shadow:var(--sh2); --selbg:color-mix(in srgb,var(--acc) 18%,var(--menu)); --selsh:none; --edge:0 0 0 1px var(--line);
+  }
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--side);color:var(--text);font:13px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0}
+button{cursor:pointer}
+.mono{font-family:var(--mono)}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+[hidden]{display:none!important}
+.app{height:100%;display:flex}
+
+/* what it is doing, while it works */
+/* a message you wrote here and did not send */
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes ang{to{--ang:360deg}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lbx{z-index:70;background:rgba(0,0,0,.72);cursor:zoom-out}
+.lbx img{max-width:92vw;max-height:86vh;border-radius:10px;box-shadow:var(--shadow);background:repeating-conic-gradient(rgba(128,128,128,.14) 0 25%,#fff 0 50%) 0 0/16px 16px}
+.lbxn{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:10px}
+
+/* compact sidebar: a strip of project tiles */
+/* hover notes (design/round39.html): fit their text, centred on what they explain; a name, a dim line, keys */
+.tip2{position:fixed;z-index:60;width:max-content;max-width:min(280px,calc(100vw - 16px));box-sizing:border-box;background:var(--pop);border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow);padding:5px 9px;font-size:12px;line-height:1.45;color:var(--text);pointer-events:none;overflow-wrap:anywhere;max-height:60vh;overflow:hidden;opacity:0;transform:translateY(-2px);transition:opacity .08s,transform .08s}
+.tip2.up{transform:translateY(2px)}.tip2.on{opacity:1;transform:none}
+.tip2 .tipn{display:flex;align-items:baseline;gap:10px}
+.tip2 .tipk{display:inline-flex;gap:3px;margin-left:auto;flex:none}
+.tip2 kbd{font-family:inherit;font-size:11px;font-weight:600;line-height:16px;color:var(--dim);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;min-width:18px;text-align:center}
+.tip2.note{padding:8px 11px 9px}.tip2.note .tipn{font-weight:600}
+.tip2 .tipd{display:block;color:var(--dim);margin-top:2px}
+.tip2.path .tipp{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.tip2.path .tiph{font-family:var(--f);font-size:12px;color:var(--faint);flex:none}.tip2.path .nf{font-family:var(--f);color:var(--warn);font-weight:650}
+.tip2 .tthm{display:block;width:180px;height:112px;border-radius:6px;margin:3px 0 6px;background:var(--stage);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}.tip2 .tthm img{width:100%;height:100%;object-fit:contain;display:block}
+.tip2.path{max-width:min(460px,calc(100vw - 16px));font-family:var(--mono);font-size:12px}.tip2.path .dir{color:var(--faint)}
+.tip2[hidden]{display:none}
+.gap{flex:1}
+.env{display:flex;background:var(--surface);border-radius:9px;padding:2px;margin-bottom:6px}
+.env button{flex:1;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:13px}
+.env button.on{background:var(--pop);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+.env svg{width:14px;height:14px}
+@keyframes shim{to{background-position:-200% 0}}
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:40}
+.dim[hidden]{display:none}
+@keyframes late{from{opacity:0}}
+
+/* quiet scrollbars */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(128,128,128,.28);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.5);border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-button{display:none}
+.xt{flex:1;min-width:0;min-height:0}
+
+/* ================= round 21: one calm surface, an inbox by project, a composer with room to write ================= */
+body{background:var(--side)}
+
+kbd{font:inherit;font-size:11px;color:var(--faint)}
+
+/* background work: one colour per kind */
+:root{--k-sh:hsl(215 80% 72%);--k-mo:hsl(38 90% 66%);--k-ag:hsl(268 70% 76%)}
+[data-theme=light]{--k-sh:hsl(218 60% 42%);--k-mo:hsl(32 85% 36%);--k-ag:hsl(268 45% 46%)}
+/* servers: a green of their own, their ports one click from the page */
+:root{--k-sv:hsl(152 55% 58%)}[data-theme=light]{--k-sv:hsl(152 60% 30%)}
+
+/* dark mode, picked in design/round33.html: macOS draws light-on-dark text at full weight (antialiased thins it), and reading text gets a touch more body */
+:root:not([data-theme=light]) body{-webkit-font-smoothing:auto}
+@keyframes shim{from{background-position:100vw 0}to{background-position:-100vw 0}}
+/* seams between the sessions of a thread */
+/* while the handoff is written: light flows along both lines without a seam or a restart */
+@keyframes hsweep{to{background-position:180px 0}}
+
+/* ---------- read aloud: the player, one set of parts in three places ---------- */
+::highlight(ra-now){background-color:color-mix(in srgb,var(--accent) 24%,transparent)}
+::highlight(ra-done){color:var(--dim)}
+::highlight(ww-find){background-color:var(--find-hit)}
+::highlight(ww-find-cur){background-color:var(--find-cur);color:var(--find-cur-text)}
+:root{--find-hit:rgba(255,200,70,.30);--find-cur:#f0b429;--find-cur-text:#17181b}
+[data-theme=light]{--find-hit:rgba(255,190,40,.38);--find-cur:#f0a500;--find-cur-text:#1a1c20}
+/* widths you set by dragging an edge (design/round85.html): the border lights after a beat; a label rides along while you drag */
+.rsz{position:absolute;top:0;bottom:0;width:9px;cursor:col-resize;z-index:6;touch-action:none}
+.rsz::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent;transition:background .12s,width .12s,left .12s}
+.rsz:hover::after{background:var(--accent);width:2px;left:3.5px;transition-delay:.15s}
+.rsz.on::after{background:var(--accent);width:2px;left:3.5px;transition-delay:0s}
+/* full width: its edge would sit on the sidebar's; Show conversation brings it back */
+body.page-rsz{cursor:col-resize;user-select:none}body.page-rsz iframe,body.page-rsz webview{pointer-events:none}
+#rzTag{position:fixed;top:58px;z-index:90;padding:2px 8px;border-radius:6px;background:var(--pop);box-shadow:0 0 0 1px var(--line2),0 4px 14px rgba(0,0,0,.3);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+#rzTag.l{transform:translateX(-100%)}#rzTag.snap{color:var(--accent)}
+html.page-phone .rsz{display:none}
+.app{background:var(--side)}
+ww-dots{display:inline-block;flex:none}
+.boot{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:var(--dim);background:var(--page);animation:late .3s .25s both}
+/* charts and tables in an answer (design/round106: four colours that stay apart for colour-blind eyes, checked on both cards) */
+:root{--c0:rgb(var(--ln)/.3);--c1:#8f86f5;--c2:#c9772f;--c3:#2bb3a6;--c4:#c2478f}:root[data-theme=light]{--c1:#5449c4;--c2:#c2571b;--c3:#0b8f86;--c4:#8f2f6b}
+
+/* ================= the Wall (design/round108.html to round111.html) ================= */
+.app.behind{visibility:hidden}
+.page-drag,.page-drag *{cursor:grabbing!important;user-select:none}
+[data-knock]{user-select:none}
+
+/* ================= the nebula and the star chart: what is written over the canvas (design/round138.html, design/round139.html) =================
+   Jost by Owen Earl, indestructible type; Almendra by Ana Sanfelippo; both under the SIL Open Font License (ui/fonts/OFL.txt) */
+@font-face{font-family:Jost;font-weight:200 500;font-display:swap;src:url(/fonts/jost-200-500-latin-ext.woff2) format("woff2");unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C4}
+@font-face{font-family:Jost;font-weight:200 500;font-display:swap;src:url(/fonts/jost-200-500-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Almendra;font-weight:400;font-display:swap;src:url(/fonts/almendra-400-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:Almendra;font-weight:400;font-display:swap;src:url(/fonts/almendra-400-latin.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:Almendra;font-weight:700;font-display:swap;src:url(/fonts/almendra-700-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:Almendra;font-weight:700;font-display:swap;src:url(/fonts/almendra-700-latin.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+body.page-pane{background:var(--page)}
+html.page-phone{--tabh:calc(58px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html.page-phone:not([data-pt=home]):not([data-pt=sessions]){--tabh:0px}
+html.page-phone body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--page)}
+html.page-phone .app{height:calc(100% - var(--tabh));flex-direction:column}
+html.page-phone .tip2,html.page-phone kbd,html.page-phone .rsz,html.page-phone .grab{display:none!important}
+
+/* ================= session colours (design/round119.html, round126.html) =================
+   A line is the project's colour, a fill is one you picked: six, none of them amber, red, green or Iris, which mean something.
+   The project's: a line under the header, an outline on your messages and on the card on the Wall. Yours: the header and your
+   messages filled, a band down the card's left side, and a small square in lists. The letter's tile is always the project's. */
+:root{--hl:.37;--hk:1.15;--bl:.31;--bk:.62;--ml:.62;--mk:1.75;--pl:.58;--pc:.09}[data-theme=light]{--hl:.885;--hk:.82;--bl:.935;--bk:.42;--ml:.62;--mk:1.7;--pl:.6;--pc:.1}
+[data-col=rose]{--hu:5;--ch:.085}[data-col=orchid]{--hu:325;--ch:.085}[data-col=blue]{--hu:260;--ch:.085}[data-col=sky]{--hu:218;--ch:.08}[data-col=teal]{--hu:175;--ch:.075}[data-col=olive]{--hu:118;--ch:.085}
+[data-col=project]{--pj:oklch(var(--pl) var(--pc) var(--h));--pj2:color-mix(in srgb,var(--pj) 65%,transparent)}
+[data-col]:not([data-col=project]){--sbar:oklch(var(--hl) calc(var(--ch)*var(--hk)) var(--hu));--smsg:oklch(var(--bl) calc(var(--ch)*var(--bk)) var(--hu));--smk:oklch(var(--ml) calc(var(--ch)*var(--mk)) var(--hu))}
+
+/* ================= the app's window, which has no title bar (design/round130.html, shell/title-bar.cjs) =================
+   `nobar` is set only there. --wb is the width of the system's buttons at the right, from the system itself; on a Mac
+   they are at the left, and the sidebar starts below them. #grab is first in the page, so everything that is pressed and
+   lies over it is taken out of what moves the window. */
+.grab{display:none}
+.page-bar{--wb:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)))}
+.page-bar .grab{display:block;position:fixed;z-index:-1;left:0;right:0;top:0;height:50px;pointer-events:none;-webkit-app-region:drag}

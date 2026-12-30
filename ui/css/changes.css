@@ -1,0 +1,14 @@
+/* owns: diff file ctitle cstat plus minus files dfh */
+.diff .note{color:var(--faint);padding:14px 16px;white-space:normal;font-family:inherit}
+.file i{font-style:normal;color:var(--faint);flex:none}
+.ctitle{font-weight:600;padding-left:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cstat{margin-left:10px;font-size:12px;flex:none;white-space:nowrap}
+.plus{color:var(--add)}.minus{color:var(--del)}
+.files{padding:6px;border-bottom:1px solid var(--line);flex:none;max-height:38%;overflow:auto}
+.file{display:flex;width:100%;gap:10px;padding:6px 10px;border-radius:7px;text-align:left;font-size:12px;color:var(--dim)}
+.file:hover{background:var(--surface)}.file.on{background:var(--surface);color:var(--text)}
+.file b{flex:1;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.diff{flex:1;overflow:auto;padding:10px 0;font-size:12px;line-height:1.7;min-height:0}
+.diff div{padding:0 16px;white-space:pre}
+.diff .dfh{color:var(--faint);padding-top:6px;padding-bottom:4px}
+.diff .p{background:var(--add-bg);color:var(--add)}.diff .m{background:var(--del-bg);color:var(--del)}
+.diff .c{color:var(--dim)}

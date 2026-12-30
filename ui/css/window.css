@@ -1,0 +1,2 @@
+.page-bar :is(button,a,input,textarea,select,summary,label,iframe,[role=button],[role=switch],[data-tip],[data-id],.rsz,.hsw,.wlpill,.pop,.fmenu,.cfly,.scard,.ncol,.dlg,.finder,.ask,.rdlg,.lbx,.wlpane,.wllk,.wlall,.wlplan,.wlgame,.ncard){-webkit-app-region:no-drag}
+.page-bar :is(.dlg,.rdlg){max-height:calc(100vh - 104px)}

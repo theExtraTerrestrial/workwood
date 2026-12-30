@@ -1,0 +1,40 @@
+/* owns: hero hc wmade video */
+.hero{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:10px;margin:0 0 22px;height:268px}
+.hc{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line);text-align:left;background:var(--bg);transition:box-shadow .12s,transform .12s}
+.hc:first-child{grid-row:1/3}
+.hc:hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--line2),0 6px 16px rgba(0,0,0,.14)}
+.hc.on{box-shadow:0 0 0 2px var(--accent)}
+.hc .mini{width:64px}.hc .mini i{height:5px;margin:5px 0}
+.hc:first-child .mini{width:170px}.hc:first-child .mini i{height:11px;margin:11px 0;border-radius:6px}
+.hc .cap{padding:8px 11px;border-top:1px solid var(--line)}
+.hc .cap b{display:block;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc .cap span{display:block;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.video{flex:1;border-radius:10px;background:#000;box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:380px;color:#fff}
+.video .scr{flex:1;display:flex;align-items:center;justify-content:center}
+.video .play{width:58px;height:58px}.video .play svg{width:22px;height:22px;margin-left:3px}
+.video .vb{display:flex;align-items:center;gap:10px;padding:12px 16px;font-size:12px;color:#bbb}
+.video .trk{flex:1;height:3px;border-radius:2px;background:#333}.video .trk i{display:block;width:32%;height:100%;border-radius:2px;background:#fff}
+
+/* real previews: the file itself, shown from the preview address */
+.hero.n1{grid-template-columns:1fr;grid-template-rows:1fr;height:240px}
+.hero.n2{grid-template-columns:1fr 1fr;grid-template-rows:1fr;height:190px}
+.hero.n1 .hc:first-child,.hero.n2 .hc:first-child{grid-row:auto}
+/* what it made: the main thing large, the rest beside it, wider than the words */
+.wmade{position:relative;left:50%;width:min(960px,100cqw - 56px);transform:translateX(-50%);margin:0 0 26px}
+.wmade:has(.hero.n1),.wmade:not(:has(.hero)){width:100%}
+/* with the theme behind the session, no wider than the page it lies on (804px) */
+.main.bgpage .wmade:has(.hero:not(.n1)){width:min(756px,100cqw - 56px)}
+.hero{gap:12px;margin:0;height:auto;grid-template-columns:3.3fr 1fr;grid-template-rows:repeat(3,1fr)}.hero.n1{height:auto;grid-template-columns:1fr;grid-template-rows:auto}.hero.n2{height:auto;grid-template-columns:3.3fr 1.6fr;grid-template-rows:auto;align-items:start}
+.hero .hc:first-child{grid-row:1/4}.hero.n2 .hc:first-child{grid-row:auto}
+.hc{position:relative;min-width:0;background:var(--card);border-radius:var(--r2);box-shadow:var(--sh1)}[data-theme=dark] .hc{box-shadow:0 0 0 1px var(--line)}.hc:hover{transform:none;box-shadow:0 0 0 1.5px var(--line2),var(--sh1)}.hc.on{box-shadow:0 0 0 2px var(--acc)}
+.hc .ht{flex:1;min-height:0;width:100%}.hc.lead .ht,.hero.n2 .ht{flex:none;aspect-ratio:16/10}
+.hc .cap{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:0;font-size:12px;color:var(--dim);flex:none}.hc .cap svg{width:14px;height:14px;color:var(--faint)}.hc .cap b{flex:1;min-width:0;font-size:12px;font-weight:500}.hc .cap span{flex:none;max-width:50%}
+.hc:not(.lead) .cap span{display:none}.hc.lead .cap{height:40px;padding:0 14px}.hc.lead .cap b{font-size:14px;color:var(--text)}
+@container read (max-width:640px){
+  .hero,.hero.n2{grid-template-columns:repeat(3,1fr);grid-template-rows:auto}.hero .hc:first-child,.hero.n2 .hc:first-child{grid-column:1/-1;grid-row:auto}.hc:not(.lead) .ht{flex:none;aspect-ratio:16/10}
+}
+/* what it made: the first one large, the rest in a row to push along */
+html.page-phone .wmade{position:static;transform:none;width:auto;margin-bottom:20px}
+html.page-phone .hero{display:flex!important;flex-wrap:nowrap;gap:10px;height:auto!important;margin:0 -26px 0 -16px;padding:2px 26px 2px 16px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}html.page-phone .hero::-webkit-scrollbar{display:none}
+html.page-phone .hero .hc{flex:none;width:138px;scroll-snap-align:start}html.page-phone .hero .hc .ht{flex:none;width:100%;aspect-ratio:16/10}html.page-phone .hero .cap{height:36px;font-size:13px}html.page-phone .hero .cap span{display:none}html.page-phone .hero .cap b{font-size:13px}
+html.page-phone .hero .hc.lead{width:calc(100vw - 42px)}html.page-phone .hero:not(.n1) .hc.lead{width:calc(100vw - 96px)}html.page-phone .hero .hc.lead .cap{height:40px}html.page-phone .hero .hc.lead .cap b{font-size:14px}

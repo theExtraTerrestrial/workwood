@@ -10,15 +10,6 @@ import { startService, readLog, setLive, assertContained, addSession, upstreamCo
 import { sb, svc, page, sleep, until, state, session, idle, pending, lastText, newSession, notes, fileOf, listed, type, PNG, chrome, ev, test, open } from './harness.mjs';
 
 /* ---------- the service ---------- */
-test('the interface keeps to its text sizes', () => {
-  const css = fs.readFileSync(new URL('../ui/app.css', import.meta.url), 'utf8'), odd = [];
-  for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (/\.wlclk|\.skc|\.ch-|\.wlgame \.pts|\.tile|\.mgl|\.pav|\.th\.txt/.test(sel)) continue;            // drawings and what is lettered on them, the Wall's clock and score, and letters in a mark
-    for (const [, px] of body.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) if (![11, 12, 13, 14, 15, 16, 18, 20, 24, 26].includes(+px)) odd.push(`${sel.trim()} ${px}px`);
-  }
-  assert.deepEqual(odd, []);
-});
-
 test('rejects requests without the token', async () => {
   const r = await fetch(new URL('/api/sessions/' + sb.sessions.alphaLive, svc.address));
   assert.equal(r.status, 403);

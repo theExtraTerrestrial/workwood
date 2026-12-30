@@ -39,6 +39,13 @@ would run npm through the shared `node_modules` link).
 - A MINOR or MAJOR release is tagged on the merged commit (`git tag -a v0.3.0 -m "<what is new>"`) and the tag is
   pushed with `main` (`git push origin main v0.3.0`). Patches are not tagged.
 
+## Styles
+
+`ui/css` has a file per component, and `ui/css/README.md` the few rules that keep them apart. In short: a name (class or
+id) belongs to one file, which lists it in its first line, and only that file styles it; every selector goes through a
+name its file owns. A new component gets a new file with a readable name of its own. `npm test -- styles` checks all of
+it in a second. A clash is fixed by giving things their own names, not by a test for that spot.
+
 ## Tests
 
 The tests are in files by area, which run side by side, each with its own home, service, ports and browser page
@@ -48,7 +55,7 @@ The tests are in files by area, which run side by side, each with its own home, 
   (`npm test`) once, before offering to merge, and again after a rebase that brought in other changes.
 - `service` is the service without a window; `conversation` a turn, its cards and new sessions; `reading` answers,
   attachments, dictation, reading aloud, find and rewind, Home and Reports; `window` the sidebar, the header, threads,
-  limits and Settings; `wall` the Wall and notifications; `themes` backgrounds and games; `servers`; `phone`.
+  limits and Settings; `wall` the Wall and notifications; `themes` backgrounds and games; `servers`; `phone`; `styles` reads the style files.
 - A new test goes in the file of its area and sets up what it needs itself: it cannot count on another file, and should
   not on the test above it. Ports come from `sb.ports` (a hundred that are this file's alone), never a fixed number.
 - Wait for the thing itself (`until`, `waitForSelector`), not for a time. To get past an animation use

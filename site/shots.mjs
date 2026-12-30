@@ -240,7 +240,7 @@ await shot('phone', async () => {
   const pp = await pctx.newPage(); pp.setDefaultTimeout(10000);
   try {
     await pp.goto(`https://127.0.0.1:${INNER}/?pair=${code}`);
-    await pp.waitForSelector('html.ph[data-pt=home]'); await sleep(1200);
+    await pp.waitForSelector('html.page-phone[data-pt=home]'); await sleep(1200);
     const later = pp.getByText('Not now', { exact: true }); if (await later.count()) { await later.click(); await sleep(600); }
     const strip = pp.locator('[data-padd-later]:visible'); if (await strip.count()) { await strip.first().click(); await sleep(400); }
     await both('phone', null, pp);

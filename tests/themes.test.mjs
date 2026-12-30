@@ -192,7 +192,7 @@ ui('window: the Wall\'s scenes: chosen in place, still when asked, the star char
     // the pond's game: played, ended with Esc, scored
     await page.click('[data-wlook]'); await page.click('#wlOver [data-look="pond"]'); await page.waitForFunction(() => window.Scenes && Scenes.kind === 'pond'); await page.keyboard.press('Escape');
     await page.click('[data-wgame]'); await page.click('[data-wbegin]'); await page.waitForFunction(() => window.Scenes && Scenes.sc.playing()); await page.waitForSelector('#wlScore');
-    await page.keyboard.press('Escape'); await page.waitForFunction(() => !Scenes.sc.playing()); await page.waitForSelector('.wlgame .pts');
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !Scenes.sc.playing()); await page.waitForSelector('.wlgame .wlpts');
     await page.keyboard.press('Escape'); await page.waitForSelector('.wlgame', { state: 'detached' });
     // Motion off: the picture stands still
     await page.click('[data-wlook]'); await page.click('[data-wmotion]'); await page.mouse.move(700, 500); await page.waitForTimeout(200);

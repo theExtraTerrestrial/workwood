@@ -70,8 +70,8 @@ function Pond(){
  const huntL=p=>54+102*Math.min(1,p.u);
  function begin(){wild.length=pops.length=food.length=0;g={me:{x:w/2,y:h*.45,a:0,v:0,L:24,p:0,b:1},t:0,sc:0,row:0,col:null,fr:0,next:0,left:PF.length||1,n:0,grace:2,big:24};if(M.x<0){M.x=w/2;M.y=h*.45}
   /* the smallest hunter comes first, the others when you have had time to grow */
-  [...PF].sort((a,b)=>a.u-b.u).forEach((p,i)=>wild.push({hunt:p,at:[7,20,36][i]??36+i*8,tir:0,L:huntL(p),x:R()<.5?-120:w+120,y:h*(.2+R()*.4),a:0,v:40,p:R()*9,b:R()*TAU,h:pHue(p)}));for(const f of fish)f.bub=f.s.st==='done';root.classList.add('play');host.game(false)}
- function end(why){const b=GAME.best,sc0=g.sc;DEEDS.ate+=g.n;DEEDS.big=Math.max(DEEDS.big,Math.round(g.big/24*10)/10);if(why==='win'){deed('win');if(!g.lost)deed('whole')}deedsKeep();GAME.best=Math.max(b,sc0);GAME.last={why,sc:sc0,n:g.n,rec:sc0>b,big:Math.round(g.big/24*10)/10};g=null;wild.length=0;root.classList.remove('play');try{localStorage.setItem('ww.pond',GAME.best)}catch{}host.game(true)}
+  [...PF].sort((a,b)=>a.u-b.u).forEach((p,i)=>wild.push({hunt:p,at:[7,20,36][i]??36+i*8,tir:0,L:huntL(p),x:R()<.5?-120:w+120,y:h*(.2+R()*.4),a:0,v:40,p:R()*9,b:R()*TAU,h:pHue(p)}));for(const f of fish)f.bub=f.s.st==='done';root.classList.add('playing');host.game(false)}
+ function end(why){const b=GAME.best,sc0=g.sc;DEEDS.ate+=g.n;DEEDS.big=Math.max(DEEDS.big,Math.round(g.big/24*10)/10);if(why==='win'){deed('win');if(!g.lost)deed('whole')}deedsKeep();GAME.best=Math.max(b,sc0);GAME.last={why,sc:sc0,n:g.n,rec:sc0>b,big:Math.round(g.big/24*10)/10};g=null;wild.length=0;root.classList.remove('playing');try{localStorage.setItem('ww.pond',GAME.best)}catch{}host.game(true)}
  function step(t,dt){const m=g.me,on=M.on;if(!on){g.off=1;return}if(g.off){g.off=0;g.grace=Math.max(g.grace,1.2)}
   g.t+=dt;g.grace-=dt;if(g.fr>0)g.fr-=dt;const dx=M.x-m.x,dy=Math.min(floor(),M.y)-m.y,d=Math.hypot(dx,dy);if(g.dash>0)g.dash-=dt;const top=(g.dash>.9?620:300);m.v+=(Math.min(top,d*5)-m.v)*Math.min(1,dt*9);if(d>3){m.a+=wrap(Math.atan2(dy,dx)-m.a)*Math.min(1,dt*11);const s=Math.min(d,m.v*dt);m.x+=dx/d*s;m.y+=dy/d*s}
   g.next-=dt;if(g.next<0&&wild.length<44){spawn();g.next=.34}const hid=under(m),mx=m.x+Math.cos(m.a)*m.L*.3,my=m.y+Math.sin(m.a)*m.L*.3;
@@ -390,7 +390,7 @@ const envNow=k=>SEASON[k]&&k!=='snow'?host.env(place,w,h):{};
 /* what the nebula and the chart keep for your return is let go once you have been with another theme for a while */
 let letgo=0;const forget=()=>{clearTimeout(letgo);letgo=setTimeout(()=>{if(kind!=='neb'||!on)window.Nebula?.forget();if(kind!=='sky'||!on)window.Chart?.forget()},120000)};
 const OPENED=new Set();let ageOf='';const goes=()=>moving&&!reduce.matches;
-function go(k){if(!known(k))k='neb';{const q=place+k;if(!goes()||place==='session')age=99;else if(!OPENED.has(q)){OPENED.add(q);ageOf=q;age=0}else if(ageOf!==q)age=99}forget();sc?.off?.();sc=null;root.classList.remove('play','near');day=light(k,place);kind=k;dark=!day;play=place==='wall';root.dataset.scn=k;if(!SEASON[k])kept.clear();size();const env=envNow(k);envWas=JSON.stringify(env);sc=make(k,env);sizeTop();frame(.016);wake()}
+function go(k){if(!known(k))k='neb';{const q=place+k;if(!goes()||place==='session')age=99;else if(!OPENED.has(q)){OPENED.add(q);ageOf=q;age=0}else if(ageOf!==q)age=99}forget();sc?.off?.();sc=null;root.classList.remove('playing','near');day=light(k,place);kind=k;dark=!day;play=place==='wall';root.dataset.scn=k;if(!SEASON[k])kept.clear();size();const env=envNow(k);envWas=JSON.stringify(env);sc=make(k,env);sizeTop();frame(.016);wake()}
 /* everything painted again from nothing, for when something looks old or out of place */
 function redraw(){sc?.off?.();sc=null;window.Nebula?.forget();window.Chart?.forget();for(const k in thumbs)delete thumbs[k];window.Painter?.anew();OPENED.delete(place+kind);if(on)go(kind)}
 /* a seasonal scene stands on what the window shows: when that moved, it is set up anew */

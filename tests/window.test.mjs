@@ -82,7 +82,7 @@ ui('window: sessions done one after another are one notice, and its Undo brings 
   // beside the compact sidebar it stands above the message box; a reload in that shape works too
   await page.evaluate(() => { setSide('compact'); }); await page.reload(); await page.waitForSelector('.app.compact .main');
   await page.waitForFunction(() => A.ready && !V.loading); await page.evaluate(() => notice({ key: 't', t: 'Done', d: 'x' })); await page.waitForSelector('#ntc:visible');
-  assert.ok(await page.evaluate(() => $('ntc').getBoundingClientRect().bottom <= document.querySelector('.composer').getBoundingClientRect().top), 'above the box');
+  await page.waitForFunction(() => $('ntc').getBoundingClientRect().bottom <= document.querySelector('.composer').getBoundingClientRect().top);   // above the box, once that has its height
   if (process.env.SHOT_COMPACT) await page.screenshot({ path: process.env.SHOT_COMPACT });
   await page.evaluate(() => { ntDrop('t'); setSide('full'); });
 });

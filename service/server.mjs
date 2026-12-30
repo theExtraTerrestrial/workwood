@@ -1947,7 +1947,11 @@ async function serveStatic(res, url) {
     const file = await fs.readFile(path.join(UI, url.pathname.slice(1))).catch(() => null); if (!file) return false;
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'max-age=86400' }); res.end(file); return true;
   }
-  if (url.pathname !== '/' + name || !['app.js', 'app.css', 'scenes.js', 'nebula.js', 'chart.js', 'painter.js', 'puzzles.js'].includes(name)) return false;
+  if (url.pathname === '/app.css') {   // a list of files, one per component, sent as one: thirty requests would double the time the page takes to open
+    const files = [...(await fs.readFile(path.join(UI, name), 'utf8')).matchAll(/^@import "(css\/[a-z-]+\.css)";$/gm)].map(m => m[1]), css = await Promise.all(files.map(f => fs.readFile(path.join(UI, f), 'utf8')));
+    res.writeHead(200, { 'content-type': TYPES['.css'], 'cache-control': 'no-store' }); res.end(css.map((c, i) => `/* ${files[i]} */\n${c}`).join('\n')); return true;
+  }
+  if (url.pathname !== '/' + name || !['app.js', 'scenes.js', 'nebula.js', 'chart.js', 'painter.js', 'puzzles.js'].includes(name)) return false;
   res.writeHead(200, { 'content-type': TYPES[path.extname(name)], 'cache-control': 'no-store' });
   res.end(await fs.readFile(path.join(UI, name))); return true;
 }

@@ -1,0 +1,276 @@
+/* owns: split conv scroll col me ai mpics mpic matt daysep newline tfoot rail jump macts dayline rwcut rwgone
+         #thread afoot sys bgleft peek planbody waitrow term tnote xterm-viewport thr brk sg sgh sgr rcl hoff hmeta
+         tstub acts ans apage apicks apk aown atxt steps2 psh esr pst ess wls rcc rcb rpic rwt wtg rsb jn sth2 brs
+         mfl #conv wkn wktot ath aq fch rs ep cdb */
+.split{flex:1;display:flex;min-height:0}
+.conv{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.scroll{flex:1;overflow:auto;padding:28px 24px 8px}
+.col{max-width:700px;margin:0 auto}
+.me{margin:0 0 22px auto;width:fit-content;max-width:82%;font-size:14px;line-height:1.7;background:var(--surface);border-radius:14px 14px 4px 14px;padding:10px 14px}
+.ai{margin-bottom:22px;font-size:14px;line-height:1.7}
+.ath{background-size:cover;background-position:center}
+/* pictures you sent: small cards in your message, opened large on a click */
+.mpics{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}.me .mpics.gap{margin-bottom:10px}
+.mpic{width:48px;height:48px;flex:none;border-radius:10px;overflow:hidden;padding:0;box-shadow:0 0 0 1px var(--line2);background:repeating-conic-gradient(rgba(128,128,128,.10) 0 25%,transparent 0 50%) 0 0/16px 16px;cursor:zoom-in;transition:box-shadow .12s}
+.mpic:hover{box-shadow:0 0 0 1.5px var(--faint)}
+.mpic img{width:100%;height:100%;object-fit:cover;display:block}
+.matt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.me .matt:not(:first-child){margin-top:8px}
+.matt .fch{padding-right:8px;white-space:nowrap}
+.ai.pre{margin-bottom:14px}
+
+/* new session */
+.newmode .scroll{display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px}
+
+/* terminal */
+.term{flex:1;min-width:0;background:var(--term);color:var(--term-text);padding:20px 24px;overflow:auto;font-size:13px;line-height:1.65;white-space:pre-wrap}
+.term .o{color:#f2b14a}.term .g{color:#4cd3a2}.term .d{color:#6b6f77}
+.full .conv,.full .term{display:none}
+.steps2{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.steps2 .cnt{margin-left:auto;font-size:12px;color:var(--faint)}
+.peek{font-family:var(--mono);font-size:12px;line-height:1.65;background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:10px;padding:7px 0;margin:0 0 10px;overflow:hidden}
+.peek div{padding:0 12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim)}
+.peek .p{background:var(--add-bg);color:var(--add)}.peek .m{display:block;background:var(--del-bg);color:var(--del)}
+.sys{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;margin:4px 0 20px}
+.sys::before,.sys::after{content:"";flex:1;height:1px;background:var(--line)}
+.bgleft{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--dim);font-size:12px;margin:-12px 0 20px}.bgleft:empty{display:none}
+.waitrow{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin-bottom:10px}
+.waitrow i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--text);animation:spin .8s linear infinite;flex:none}
+/* working indicator */
+.tfoot{font-size:12px;color:var(--faint);margin:-12px 0 20px}
+.scroll{padding-right:46px}
+.newmode .scroll{padding-right:24px}
+/* rail of turns */
+.rail{position:absolute;right:8px;top:24px;bottom:150px;width:26px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:0}
+.rail button{height:10px;width:26px;display:flex;align-items:center;justify-content:flex-end}
+.rail i{display:block;height:3px;width:10px;border-radius:2px;background:var(--line2);transition:width .1s,background .1s}
+.rail .w i{width:15px}
+.rail .cur i{width:22px;background:var(--accent)}
+.rail button:hover i{width:22px;background:var(--text)}
+.daysep{font-size:12px;color:var(--faint);margin:12px 10px 6px}
+.atts .fch{max-width:100%}.atts .fch .fn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ath{width:48px;height:48px;border-radius:10px;position:relative;flex:none;background:linear-gradient(135deg,hsl(168 40% 45%),hsl(230 40% 40%))}
+.ath.b{background:linear-gradient(135deg,hsl(30 60% 55%),hsl(340 45% 45%))}
+.ath button{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center}
+.ath button svg{width:9px;height:9px;stroke-width:3.5}
+.fch{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 4px 0 8px;border-radius:8px;background:rgba(128,128,128,.17);font-size:12px;white-space:nowrap;color:var(--text)}
+.fch>svg{width:13px;height:13px;color:var(--dim)}
+.fch button{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:var(--dim)}
+.fch button:hover{background:rgba(128,128,128,.22);color:var(--text)}.fch button svg{width:10px;height:10px}
+.ai p{margin:0 0 10px}.ai p:last-child{margin-bottom:0}
+.ai ul,.ai ol{margin:0 0 10px;padding-left:22px}.ai li{margin:2px 0}
+.ai li>ul,.ai li>ol{margin:2px 0 4px;padding-left:20px}.ai li>ul{list-style:circle}
+.ai h4{font-size:14px;font-weight:700;margin:14px 0 6px}
+.ai code{font-family:var(--mono);font-size:13px;background:rgba(128,128,128,.16);padding:1px 5px;border-radius:5px}
+.ai{overflow-wrap:break-word}.ai :not(pre)>code{overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ep.ok{cursor:pointer;transition:background .1s,color .1s}
+.ep.ok:hover{color:var(--accent);text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px}
+code.ep.ok:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ai pre{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--surface);overflow:auto;font-size:13px;line-height:1.55}
+.ai pre code{background:none;padding:0}
+.ai .cdb{position:relative;margin:0 0 10px}.ai .cdb pre{margin:0;padding-right:38px}
+.cdb .cpy{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--faint);background:var(--surface);border:0;cursor:pointer;opacity:0;transition:opacity .12s}
+.cdb:hover .cpy,.cdb .cpy.done,.cdb .cpy:focus-visible{opacity:1}.cdb .cpy:hover{color:var(--text)}.cdb .cpy.done{color:var(--go)}
+.cdb .cpy svg{width:13px;height:13px}
+@media (hover:none){
+  .cdb .cpy{opacity:1}
+}
+.ai table{border-collapse:collapse;margin:0 0 10px;font-size:13px}.ai th,.ai td{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left;vertical-align:top}.ai td code,.ai th code{overflow-wrap:anywhere}
+/* a table never widens the conversation: long code in a cell breaks, and anything still too wide scrolls inside its own box */
+.ai .tw{max-width:100%;overflow-x:auto;margin:0 0 10px}.ai .tw table{margin:0}
+.me{white-space:pre-wrap;overflow-wrap:anywhere}
+/* a question card you answered: the live card's shape, settled — grey names, full width, the other questions stacked behind */
+.ans{margin:0 0 22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px 12px;font-size:13px;line-height:1.5}
+.ans.stack{margin-bottom:34px;box-shadow:0 11px 0 -6px color-mix(in srgb,var(--text) 10%,var(--surface)),0 21px 0 -12px color-mix(in srgb,var(--text) 5%,var(--surface))}
+.ans .steps2{flex-wrap:wrap;margin-bottom:0}
+.ans .cnt{font-size:12px}
+/* a long question or a long answer scrolls inside the card, never the page */
+.apage{margin-top:7px}
+.ans .aq{color:var(--dim);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow:auto;overscroll-behavior:contain}
+.apicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.apk{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 7px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--accent-soft);font-weight:600;overflow-wrap:anywhere}
+.apk .mark{width:14px;height:14px;margin:0;background:var(--accent);box-shadow:none}.apk .mark svg{display:block;width:9px;height:9px}.apk .mark.sq{border-radius:4px}
+.aown{margin-top:8px;padding:6px 4px 6px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2)}
+.aown i{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-bottom:1px}
+.atxt{max-height:160px;overflow:auto;overscroll-behavior:contain;padding-right:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.acts{margin:-12px 0 16px}
+.acts .act{margin-top:0;cursor:pointer;background:none;border:0;font:inherit;font-size:12px}
+.acts .act:hover{color:var(--dim)}
+.acts .act svg{transition:transform .12s}.acts.open .act svg{transform:rotate(90deg)}
+.planbody{margin-bottom:10px;font-size:13px;line-height:1.55}
+.jump{position:absolute;left:calc(50% - 11px);top:-36px;transform:translateX(-50%);z-index:3;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:6px;
+    background:var(--pop);color:var(--dim);box-shadow:0 6px 22px rgba(0,0,0,.35),0 0 0 1px var(--line2);font-size:12px;font-weight:600;white-space:nowrap;animation:jumpin .15s ease-out}
+.jump[hidden]{display:none}
+.jump:hover{color:var(--text)}
+.jump svg{width:14px;height:14px;stroke-width:2.1}
+.jump.new{width:auto;padding:0 13px 0 10px;background:var(--text);color:var(--bg);box-shadow:0 6px 22px rgba(0,0,0,.35)}
+.jump.new:hover{color:var(--bg);filter:brightness(.93)}
+.jump .dot{position:absolute;top:-1px;right:-1px;width:6px;height:6px;border-radius:50%;background:var(--go);box-shadow:0 0 0 2px var(--bg);animation:jumpdot 1.4s ease-in-out infinite}
+@keyframes jumpin{from{opacity:0;transform:translate(-50%,6px)}}
+@keyframes jumpdot{50%{opacity:.25}}
+.newmode .jump{display:none}
+.newline{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:11px;font-weight:600;color:var(--accent)}
+.newline::before,.newline::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
+/* terminal view */
+.term{position:relative;display:flex;padding:14px 4px 10px 18px;overflow:hidden;white-space:normal;font-size:13px;line-height:normal}
+.term .xterm-viewport{background:transparent!important}
+.tnote{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--term);color:var(--dim);font-size:13px;text-align:center;padding:24px;font-family:var(--f)}
+.tnote p{margin:0;max-width:420px;line-height:1.5}
+
+/* steps under a reply: a rail of steps, each with its time; a command shows in its own code block */
+.acts .act .el{font-size:12px;margin-left:2px}.acts .act .el::before{content:"·";margin-right:6px;color:var(--faint)}
+.ai a.gh{vertical-align:1px;line-height:1}
+.ai a.wl{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px;overflow-wrap:anywhere}
+.ai a.wl:hover{text-decoration-color:currentColor}
+.ai a.wl>svg{display:inline;width:11px;height:11px;margin-left:2px;vertical-align:-1px;opacity:.55}
+.ai a.wl code{text-decoration:none}
+:root:not([data-theme=light]) .ai,:root:not([data-theme=light]) .me,:root:not([data-theme=light]) .ans .aq,:root:not([data-theme=light]) .atxt{font-weight:450}
+
+/* ---------- home: where you left off ---------- */
+.home .scroll{display:block;padding:22px 24px 12px}
+.main>.split{position:relative;z-index:1}
+/* text always has its own surface: in a session the page it is written on */
+.main.bgpage .conv::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:min(100%,804px);transform:translateX(-50%);background:var(--page);box-shadow:0 0 40px 20px var(--page);pointer-events:none}
+.main.bgpage .conv{z-index:0;overflow:hidden}
+
+/* the page above it stays readable */
+.home .conv,.home .scroll{background:transparent}
+.hoff{border:1px solid var(--line2);background:var(--surface);border-radius:12px;padding:10px 14px;margin:4px 0 14px;font-size:13px}
+.hoff .ai{font-size:13px}.hoff .ai h2{font-size:12px;margin:10px 0 4px;color:var(--faint);text-transform:none}
+.hoff details{margin-top:8px;color:var(--faint)}.hoff summary{cursor:pointer;font-size:12px}
+.hmeta{margin-top:8px;font-size:11px;color:var(--faint)}
+.tstub{display:flex;align-items:center;gap:10px;margin:4px 0 10px;padding:8px 8px 8px 12px;border-radius:11px;background:var(--surface);font-size:12px;color:var(--dim)}
+.tstub b{color:var(--text);font-weight:650}.tstub .gap{flex:1}
+.tstub button{padding:3px 10px;border-radius:7px;color:var(--accent);font-weight:600}.tstub button:hover{background:var(--accent-soft)}
+/* how a thread shows in the sidebar and the header */
+.thr{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--dim);flex:none}
+.thr i{width:5px;height:5px;border-radius:50%;background:var(--faint)}.thr i:last-child{background:var(--accent)}
+/* the rail: a dot where a session starts, and how many are not loaded */
+.rail .brk{height:14px;width:26px;display:flex;align-items:center;justify-content:flex-end}
+.rail .brk::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--faint);margin-right:2px}
+.rail .more{height:auto;font-size:11px;font-weight:700;color:var(--faint);margin-bottom:4px}.rail .more:hover{color:var(--text)}
+/* the outline of a thread: a group per session */
+.sg{margin:1px 0}
+.sgh{display:flex;width:100%;gap:6px;align-items:flex-start;padding:7px 10px 7px 6px;border-radius:9px;text-align:left}
+.sgh:hover{background:var(--surface)}
+.sgh .cv{width:16px;height:18px;flex:none;display:grid;place-items:center;color:var(--faint);transition:transform .15s}.sgh .cv svg{width:12px;height:12px}
+.sg.open .sgh .cv{transform:rotate(90deg)}
+.sgh .tx{flex:1;min-width:0}
+.sgh b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650}.sgh b time{margin-left:auto;font-weight:500;font-size:12px;color:var(--faint)}
+.sgh .nowdot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);order:2}
+.sgh small{display:block;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sgh small em{font-style:normal;color:var(--accent)}
+.sgr{margin:0 0 6px 13px;padding-left:4px;border-left:1px solid var(--line2)}
+/* a step that looked back: what it found, quoted */
+.rcl{margin:4px 0 2px 22px;border-left:2px solid var(--accent);padding:4px 0 4px 12px;font-size:12px;color:var(--dim);white-space:pre-wrap;max-height:9.5em;overflow:hidden;position:relative}
+.rcl.all{max-height:none}
+
+/* rewind: the arrow beside your message, the menu it opens, what would go, the list from Esc Esc, the outline's ⋮ */
+.me{position:relative}
+/* under your message, on hover: Rewind and Copy, right-aligned */
+#thread .me{margin-bottom:30px}
+.macts{position:absolute;right:0;top:100%;padding-top:2px;display:flex;gap:1px;opacity:0;transition:opacity .12s;white-space:normal}
+.macts button,.tfoot button{width:24px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--faint)}
+.macts svg{width:13px;height:13px}
+.macts time{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;align-self:center;margin-right:4px;white-space:nowrap;cursor:default}
+.dayline{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11px;font-weight:600;margin:18px 0 0}
+.dayline::before,.dayline::after{content:"";flex:1;height:1px;background:var(--line)}
+.me:hover .macts,.macts:focus-within{opacity:1}
+.macts button:hover,.tfoot button:hover{color:var(--text);background:var(--surface2)}
+.macts button.ok,.tfoot button.ok{color:var(--accent)}
+/* an answer's Copy: at the end of the turn's foot line, always there, faint */
+.tfoot{display:flex;align-items:center;gap:6px}
+.tfoot button{width:22px;height:20px;margin-left:2px}
+.ai .afoot{margin:2px 0 0 -2px}.ai .afoot time{margin:0 4px 0 2px;font-variant-numeric:tabular-nums;cursor:default}.ai .afoot button{margin-left:0}.tfoot button svg{width:12.5px;height:12.5px}
+.rwcut{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:12px;color:var(--faint)}
+.rwcut::before,.rwcut::after{content:"";flex:1;border-top:1px dashed var(--line2)}
+.rwcut b{color:var(--dim);font-weight:650}
+#thread .rwgone{opacity:.3;transition:opacity .15s}
+.jump{translate:0 calc(-1 * var(--ralift,0px))}
+/* in the answer's foot line */
+.tfoot.ply{margin:-6px 0 18px;padding:3px 4px;border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 0 0 1px var(--line);max-width:520px;font-size:12px}
+.ai .afoot.ply{margin:4px 0 0}
+.acts .act .fnd,.tstub .fnd{margin-left:6px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:650;color:var(--find-cur);background:var(--find-hit)}
+[data-theme=light] .acts .act .fnd,[data-theme=light] .tstub .fnd{color:#8a5a00}
+.rail .fc i{width:22px;background:var(--find-cur);opacity:1}
+/* the conversation and the message box share their left and right edges; the room at the right is for the rail */
+html:not(.page-phone) .scroll{scrollbar-gutter:stable both-edges}
+html:not(.page-phone) .main:not(.home):not(.newmode) .scroll{padding-left:clamp(14px,calc(50% - 360px),36px);padding-right:36px}
+/* a new session: your projects over the message box */
+html:not(.page-phone) .newmode:not(.home) .scroll{flex-direction:column;align-items:center;justify-content:flex-end;padding-left:14px;padding-right:14px}
+.tfoot{font-size:12px}
+.tfoot>ww-dots{margin-right:9px;vertical-align:-4px}
+.ai.plrd{margin:0 0 14px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+html.page-phone .planmode .scroll{padding-left:20px;padding-right:20px}
+html.page-phone .ai.plrd{font-size:16px}
+html:not(.page-phone) .main.home .scroll{padding:0;scrollbar-gutter:auto}
+html:not(.page-phone) .main.home .scroll{container:home/inline-size}
+
+/* ---------- New session: the message box in the middle, whatever is below it ---------- */
+html:not(.page-phone) .newmode:not(.home) .conv{overflow:auto;scrollbar-width:thin}
+html:not(.page-phone) .newmode:not(.home) .scroll{flex:0 0 max(88px,calc(50% - 77px));display:flex;flex-direction:row;align-items:flex-end;justify-content:center;overflow:hidden;padding:0 32px 24px;scrollbar-gutter:auto}
+@media (max-height:640px){
+  html:not(.page-phone) .newmode:not(.home) .scroll{flex-basis:80px}
+}
+
+.rail .more{display:inline-flex;align-items:center;gap:3px;flex:none;padding:0 8px;border-radius:var(--r1)}.rail .more svg{width:12px;height:12px}.rail .more:hover{background:var(--hov)}
+/* what you read and write: 14 px on a wide line; your message a card at the right */
+.col{max-width:700px}.scroll{container:read/inline-size}
+.me{margin:0 0 20px auto;max-width:84%;padding:10px 16px;background:var(--card);border-radius:var(--r3) var(--r3) 4px var(--r3);box-shadow:var(--sh1);text-wrap:pretty}
+#thread>.tfoot+.me,#thread>.ai+.me,#thread>.wmade+.me,#thread>.acts+.me,#thread>.sys+.me{margin-top:44px}
+.ai{margin-bottom:20px}.ai h2,.ai h3{letter-spacing:-.01em}
+/* finished work is one line; opened, a line per chapter and its steps. The lines are one card, and the steps of an
+   opened one lie in a well in it (design/round144.html) */
+.acts{margin:0 0 18px}.acts .act{display:flex;align-items:center;gap:8px;min-height:32px;max-width:100%;font-size:13px;color:var(--faint);text-align:left}
+.acts .act:hover{color:var(--text)}
+.acts .act svg{width:14px;height:14px;flex:none;transition:transform .12s}
+.wls{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wktot{flex:none;color:var(--faint);font-variant-numeric:tabular-nums}.wktot .el{margin:0;font-size:inherit;color:inherit}.wktot b{margin-right:8px;font-weight:500;color:var(--hot)}
+@media(max-width:600px){
+  .wkn{display:none}
+}
+.tfoot{margin:-6px 0 20px}.ai .afoot{margin:6px 0 0}.tfoot button{width:28px;height:28px;border-radius:var(--r1);display:inline-grid;place-items:center;color:var(--faint)}.tfoot button:hover{background:var(--hov);color:var(--text)}.tfoot button svg{width:14px;height:14px}.tfoot button.ok{color:var(--ok)}
+.tfoot .cost{color:var(--dim)}
+.ai .tw{margin:0 0 18px}.ai .tw table{width:100%;font-size:14px}.ai th{font-size:12px;font-weight:500;color:var(--dim)}.ai th,.ai td{padding:8px 18px 8px 0}.ai :is(th,td):last-child{padding-right:0}.ai :is(th,td).n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.brs .br2{width:50%;vertical-align:middle}.brs .br2 span{display:flex;flex-direction:column;gap:2px}.brs .br2 i{height:8px;min-width:0;border-radius:0 4px 4px 0}
+.mfl{display:flex;flex-direction:column;margin:2px 0 0}.mfl button{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:var(--r1);font-size:13px;color:var(--text);text-align:left}.mfl button:hover{background:var(--hov)}.mfl svg{width:14px;height:14px;color:var(--faint)}.mfl b{font-weight:500}.mfl span{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* threads (design/round107): earlier sessions on a sunken surface, the recap where the new one starts */
+.pst,.ess{background:var(--well);box-shadow:0 0 0 100vmax var(--well);clip-path:inset(0 -100vmax)}.pst{padding:0 0 28px;margin:0}
+#thread:has(>.pst:first-child),#thread:has(>.ess:first-child){padding-top:0}
+#conv>.rail{z-index:1}
+/* the turns' marks show over that surface */
+/* no padding above them: a sticky name stops below it, and the words scrolled past would show over the name */
+.scroll:has(>#thread>:is(.pst,.ess):first-child){padding-top:0;
+  background:linear-gradient(var(--well) var(--welly,0px),transparent 0)}
+/* the room kept for the scrollbar, which nothing in the conversation can reach: app.js says how far down */
+.psh{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;height:44px;margin-bottom:12px;border-bottom:1px solid var(--line);background:var(--well);box-shadow:0 0 0 100vmax var(--well);clip-path:inset(0 -100vmax);font-size:13px}.psh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psh small{font-size:12px;color:var(--dim);white-space:nowrap}.psh .gap{flex:1}
+.pst>.tfoot+.me,.pst>.ai+.me,.pst>.wmade+.me,.pst>.acts+.me,.pst>.sys+.me{margin-top:36px}
+.ess{padding:10px 0}.pst:has(+.pst),.pst:has(+.ess),.ess:has(+.pst){border-bottom:1px solid var(--line)}
+.esr{display:flex;align-items:center;gap:12px;width:calc(100% + 20px);min-height:48px;margin:0 -10px;padding:5px 10px;border-radius:var(--r1);text-align:left;font-size:14px;color:var(--text)}.esr:hover{background:var(--hov)}.esr:disabled{opacity:.7;pointer-events:none}
+.esr .x{flex:1;min-width:0}.esr .x b,.esr .x small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.esr .x b{font-weight:500}.esr small,.esr time{font-size:12px;color:var(--dim)}.esr time{white-space:nowrap}.esr>svg{width:15px;height:15px;color:var(--faint)}.esr .fnd{padding:0 6px;border-radius:5px;font-size:11px;font-weight:600;color:var(--text);background:var(--find-hit)}
+.sth2.ht{flex:none;width:60px;height:38px;min-height:0;border:0;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}.sth2.none{flex:none;padding:0;width:60px;height:38px;display:grid;place-items:center;border-radius:5px;background:rgb(var(--ln)/.07);color:var(--faint)}.sth2 svg{width:16px;height:16px}.sth2 .play{width:18px;height:18px}.sth2 .play svg{width:9px;height:9px}
+.jn{display:flex;align-items:center;gap:8px;width:100%;height:40px;margin:24px 0;padding:0 8px 0 12px;border-radius:var(--r2);background:var(--card);box-shadow:0 0 0 1px var(--line),var(--sh1);font-size:13px;text-align:left}.jn:hover{background:var(--menu)}.jn b{font-weight:600}.jn .gap{flex:1}.jn small{font-size:12px;color:var(--dim)}.jn svg{width:15px;height:15px;color:var(--faint)}.jn.plain{pointer-events:none}
+.rcc{margin:28px 0 24px;background:var(--card);border-radius:var(--r3);box-shadow:var(--sh1);font-size:14px;line-height:1.5;overflow:hidden}.rcc>header{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 10px 0 18px}.rcc>header b{flex:1;font-size:15px;font-weight:600}.rcc>header .ib{width:28px;height:28px}
+.rcb,.rs{overflow-wrap:anywhere}.rcb{display:grid;grid-template-columns:minmax(0,1fr) 208px;gap:20px;padding:4px 18px 16px}.rcb.one{grid-template-columns:minmax(0,1fr)}.rcb ul{margin:0;padding-left:18px}.rcb li{margin:0 0 6px}.rcb h4{margin:14px 0 6px;font-size:12px;font-weight:500;color:var(--dim)}.rcb h4:first-child{margin-top:0}.rcb p{margin:0}
+.rpic.ht{width:100%;height:130px;min-height:0;border:0;border-radius:var(--r1);box-shadow:0 0 0 1px var(--line)}.rpic.ht:hover{box-shadow:0 0 0 1.5px var(--line2)}
+.rwt{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;background:color-mix(in srgb,var(--need) 12%,var(--card))}.rwt span{flex:1}.rwt svg{width:16px;height:16px;flex:none;color:var(--need)}
+.rcc>footer{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 10px 0 18px;font-size:12px;color:var(--dim)}.rcc>footer .gap{flex:1}.rcc>footer button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:var(--r1);font-size:12px;font-weight:500;color:var(--dim)}.rcc>footer button:hover{background:var(--hov);color:var(--text)}.rcc>footer svg{width:14px;height:14px}
+.rcc .hoff{margin:0;padding:4px 18px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--dim)}
+.wtg{display:flex;align-items:center;gap:12px;margin:28px 0 24px;padding:14px 18px;border-radius:var(--r3);background:var(--card);box-shadow:var(--sh1);font-size:14px;line-height:1.45}.wtg small{display:block;font-size:12px;color:var(--dim)}.me.later{opacity:.75}
+@container read (max-width:640px){
+  .rcb{grid-template-columns:minmax(0,1fr)}.rpic.ht{display:none}.psh small{display:none}
+}
+.rs{padding:14px 12px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.5}.rs:last-child{border:0}.rs h3{display:flex;gap:8px;align-items:baseline;margin:0 0 6px;font-size:14px;font-weight:600}.rs h3 small{font-size:12px;font-weight:400;color:var(--dim)}.rs h4{margin:12px 0 4px;font-size:12px;font-weight:500;color:var(--dim)}.rs p{margin:0;color:var(--dim)}.rs p.need{color:var(--need)}.rs ul{margin:0;padding-left:18px;color:var(--dim)}.rs li{margin:0 0 4px}.rsb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px}
+@media (max-width:760px){
+  .page-pane .scroll{padding:20px 18px 8px}.page-pane .rail{display:none!important}
+}
+html.page-phone[data-pt=home] .split,html.page-phone[data-pt=home] .conv{background:none}
+html.page-phone[data-pt=home] .scroll{padding:calc(env(safe-area-inset-top) + 8px) 12px 24px;scrollbar-width:none}
+/* a session */
+html.page-phone .scroll{padding:16px 26px 20px 16px;overflow-x:hidden}html.page-phone .col{font-size:16px;line-height:1.55}html.page-phone .ai{font-size:16px;line-height:1.55}html.page-phone .me{max-width:88%;margin-bottom:14px;font-size:16px;line-height:1.5}
+html.page-phone .rail{right:3px;width:16px}html.page-phone .rail button,html.page-phone .rail .brk{width:16px}html.page-phone .rail i{width:6px}html.page-phone .rail .w i{width:9px}html.page-phone .rail .cur i,html.page-phone .rail .fc i{width:14px}
+html.page-phone .acts .act{min-height:44px;font-size:14px}
+html.page-phone .acts{margin-bottom:10px}html.page-phone .tfoot{font-size:13px}html.page-phone .tfoot .ib{width:40px;height:40px}html.page-phone .tfoot .ib svg{width:16px;height:16px}
+html.page-phone .ai .tw table{font-size:15px}
+html.page-phone[data-pt=new] .scroll:not(:has(#thread:not([hidden])>*)){display:none!important}
+html.page-phone.page-point:has(#pvw:not([hidden])) .jump{display:none}
+.main[data-col] .me{border:1px solid var(--pj2,transparent)}
+.main[data-col]:not([data-col=project]) .me{background:var(--smsg)}

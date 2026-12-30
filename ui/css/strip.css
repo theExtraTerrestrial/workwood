@@ -1,0 +1,63 @@
+/* owns: hstrip hdeck hpick hef */
+.hstrip u{color:var(--dim);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px;cursor:pointer;margin-left:4px}
+.hstrip u:hover{color:var(--accent);text-decoration-color:currentColor}
+.hstrip .cv{width:11px;height:11px;margin-left:2px;color:var(--faint)}
+/* who writes the handoff */
+.pop.hpick{width:232px;bottom:auto;z-index:12}
+.hpick .item{padding:6px 8px}.hpick .item b{font-weight:500}.hpick .item small{color:var(--faint);font-size:11px}
+.hpick .item.on b{color:var(--accent);font-weight:650}
+.hef{display:flex;gap:2px;margin:4px 6px 6px;padding:2px;border-radius:8px;background:var(--surface2)}
+.hef button{flex:1;padding:3px 0;border-radius:6px;font-size:12px;color:var(--dim)}.hef button.on{background:var(--pop);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.hpick .cap2{border-top:1px solid var(--line);padding:6px 8px 2px;margin-top:2px}
+/* the offer above the message box: a suggestion, not a warning */
+.hstrip{display:flex;align-items:center;gap:10px;max-width:min(676px,calc(100% - 24px));margin:0 auto -16px;padding:5px 6px 21px 12px;position:relative;border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--accent) 9%,var(--surface));font-size:12px;animation:hsin .35s ease-out both}
+.queue:not([hidden])+.hdeck+.hstrip{border-radius:0}
+.queue:not([hidden])+.hdeck{display:none}
+.hstrip[hidden]{display:none}
+.hstrip .t{flex:1;min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hstrip .t b{color:var(--text);font-weight:650}
+.hstrip .by{display:flex;align-items:center;color:var(--faint);font-size:12px;white-space:nowrap}
+.hstrip .hgo{padding:4px 11px;border-radius:8px;background:var(--accent);color:var(--btn-ink);font-weight:700}
+.hstrip .hc2{padding:4px 10px;border-radius:8px;background:var(--surface2);font-weight:600}
+.hstrip .hx{width:24px;height:24px}.hstrip .hx svg{width:13px;height:13px}
+@container (max-width:560px){
+  .hstrip .t span,.hstrip .by{display:none}
+}
+/* the cache line: quiet while it counts down, amber once the cache has likely expired */
+.hstrip.cache{background:var(--surface);overflow:hidden}
+.hstrip.cache .t{display:flex;align-items:center;gap:7px}.hstrip.cache .t>span{overflow:hidden;text-overflow:ellipsis}
+.hstrip .ci{width:13px;height:13px;flex:none;color:var(--faint)}
+.hstrip.cache:not(.expired) .t b{color:var(--dim)}
+.hstrip.expired{background:color-mix(in srgb,var(--warn) 10%,var(--surface));border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.hstrip.expired .ci,.hstrip.expired .t b{color:var(--warn)}
+.hstrip .drain{position:absolute;left:0;top:0;height:2px;width:var(--left);background:var(--warn);opacity:.7;transition:width 20s linear}
+@keyframes hsin{from{opacity:0;transform:translateY(4px)}}
+/* the strip after a rewind: the handoff strip, quiet */
+.hstrip.rw .ci{color:var(--accent)}
+.hstrip .hc2.u{background:none;color:var(--dim);display:inline-flex;align-items:center;gap:5px}.hstrip .hc2.u svg{width:12px;height:12px}
+.hstrip .hc2.u:hover{color:var(--text)}
+
+/* ---------- strips that stack: the others wait behind the front one as lips; a tab on its top edge counts them and opens them all ---------- */
+.hdeck{position:relative;max-width:min(676px,calc(100% - 24px));margin:0 auto}
+.hdeck[hidden]{display:none}
+.hdeck .lip{display:block;height:8px;margin:0 70px -1px 96px;border:1px solid var(--line2);border-bottom:0;border-radius:9px 9px 0 0;background:color-mix(in srgb,var(--text) 8%,var(--surface))}
+.hdeck .lip.low{height:7px;margin:0 84px -1px 110px;opacity:.6}
+.hdeck .htab{position:absolute;right:12px;bottom:-1px;z-index:2;height:22px;display:flex;align-items:center;gap:5px;padding:0 8px 0 7px;border:1px solid var(--line2);border-bottom:0;border-radius:8px 8px 0 0;background:var(--surface);font-size:11px;font-weight:650;color:var(--dim)}
+.hdeck .htab svg{width:12px;height:12px}
+.hdeck button.htab:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,var(--surface))}
+.hdeck.open .htab{bottom:calc(100% - 1px);padding:0 3px 0 9px}
+.hdeck .htab.open button{font-size:11px;font-weight:600;color:var(--dim)}.hdeck .htab.open button:hover{color:var(--text)}
+.hdeck .htab [data-hall-x]{padding-right:7px;margin-right:2px;border-right:1px solid var(--line2)}
+.hdeck .htab .fold{width:20px;height:18px;display:grid;place-items:center;border-radius:5px;color:var(--accent)!important}
+.hdeck .hstrip{max-width:none;margin:0;padding-bottom:5px;border-radius:0;animation:none}
+.hdeck .hstrip:first-child{border-radius:12px 12px 0 0}
+.hdeck .hstrip+.hstrip,.hstrip.dopen{border-top:1px solid var(--line)}
+.hstrip.dopen{border-radius:0;animation:none}
+/* in the strip */
+.hstrip.ply{padding:4px 6px 20px 6px}
+/* strips over the box: the cache's is cool, never amber */
+.hstrip{max-width:700px;padding:5px 8px 21px 14px;border-radius:var(--r3) var(--r3) 0 0}.hdeck{max-width:700px}
+.hstrip.cache,.hstrip.expired{background:color-mix(in srgb,var(--cool) 12%,var(--page));border-color:color-mix(in srgb,var(--cool) 34%,transparent)}
+.hstrip.cache .ci,.hstrip.expired .ci{width:14px;height:14px;color:var(--cool)}.hstrip.cache .t b,.hstrip.cache:not(.expired) .t b{color:var(--text);font-weight:600}
+.hstrip.cache .hgo{background:none;color:var(--text);font-weight:500}.hstrip.cache .hgo:hover{background:var(--hov)}
+html.page-phone .hstrip{max-width:none;margin:0 0 -22px;padding:6px 6px 28px 14px;border-radius:22px 22px 0 0;font-size:14px;min-height:0}html.page-phone .hstrip .ib{width:36px;height:36px}
+html.page-phone .tray+.hstrip:not([hidden]){border-radius:0}

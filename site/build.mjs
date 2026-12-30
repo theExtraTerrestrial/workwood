@@ -13,7 +13,7 @@ const VENDOR = { 'xterm.js': '@xterm/xterm/lib/xterm.js', 'xterm.css': '@xterm/x
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(app, 'vendor'), { recursive: true });
 for (const f of ['index.html', 'features.html', 'site.css']) if (fs.existsSync(path.join(root, 'site', f))) fs.copyFileSync(path.join(root, 'site', f), path.join(out, f));
 fs.copyFileSync(path.join(root, 'shell', 'icon.svg'), path.join(out, 'icon.svg'));
-for (const f of ['app.js', 'app.css']) fs.copyFileSync(path.join(root, 'ui', f), path.join(app, f));
+for (const f of ['app.js', 'app.css']) fs.copyFileSync(path.join(root, 'ui', f), path.join(app, f)); fs.cpSync(path.join(root, 'ui', 'css'), path.join(app, 'css'), { recursive: true });
 for (const [name, from] of Object.entries(VENDOR)) fs.copyFileSync(lib.resolve(from), path.join(app, 'vendor', name));
 fs.copyFileSync(path.join(root, 'site', 'demo.js'), path.join(app, 'demo.js'));
 const page = fs.readFileSync(path.join(root, 'ui', 'index.html'), 'utf8');

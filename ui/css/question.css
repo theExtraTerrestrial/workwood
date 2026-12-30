@@ -1,0 +1,116 @@
+/* owns: qbtn qrow qcard qbody qtype qhd qq qgrid qopt qlook qmore qpop qrule cmd why auto raw plan fl qlab tl qfoot
+         typebox */
+.qfoot [data-act=stop]{color:var(--dim)}
+
+/* waiting-for-you card (takes the place of the message box) */
+.qcard{max-width:700px;margin:0 auto;background:var(--surface);border:1px solid var(--warn-line);border-radius:18px;padding:13px 14px 12px;display:flex;flex-direction:column;max-height:min(60vh,calc(100vh - 150px));min-height:0}
+.qcard>*{flex:none}
+/* the long part of a card scrolls; its heading, buttons and answer box stay in reach */
+.qcard>.qbody{flex:0 1 auto;min-height:48px;overflow:auto;overscroll-behavior:contain;margin:0 -14px;padding:1px 14px}
+.qbody>:last-child{margin-bottom:0}
+.qbody+.qrow,.qbody+.qtype{margin-top:10px}
+.qbtn kbd{font:inherit;font-size:11px;font-weight:600;opacity:.55;margin-left:5px}
+.qhd{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:5px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.qhd.off{background:rgba(128,128,128,.16);color:var(--dim)}
+.qq{font-weight:600;font-size:14px;margin:7px 0 9px}
+.qq small{font-weight:500;color:var(--faint);font-size:12px;margin-left:6px}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qgrid.one{grid-template-columns:1fr}
+.qopt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:10px;box-shadow:0 0 0 1px var(--line2);background:var(--bg);text-align:left}
+.qopt.on{box-shadow:0 0 0 1.5px var(--accent);background:var(--accent-soft)}
+.qopt b{display:block;font-weight:600;font-size:13px}
+.qopt .d{display:block;font-size:12px;color:var(--dim);line-height:1.4;margin-top:1px}
+.qopt .eye{margin-left:auto;font-size:11px;color:var(--faint);font-weight:600;white-space:nowrap;align-self:center;padding:2px 6px;border-radius:6px}
+.qopt .eye:hover{color:var(--text);background:var(--surface2)}.qopt .eye.on{color:var(--accent)}
+/* an option that is a picture of what the agent made */
+.qbody{container-type:inline-size}
+.qgrid.pics{grid-template-columns:repeat(var(--n,2),1fr)}
+.qgrid+.qgrid{margin-top:8px}
+.qopt.pic{flex-direction:column;gap:0;padding:0;overflow:hidden;position:relative}
+.qopt.pic .th{display:block;width:100%;aspect-ratio:16/10;background:var(--surface2);border-bottom:1px solid var(--line);overflow:hidden;position:relative;color:var(--faint)}
+.qopt.pic .th.pg{background:#fff}
+.qopt.pic .th iframe{position:absolute;left:0;top:0;width:400%;height:400%;transform:scale(.25);transform-origin:0 0;border:0;pointer-events:none}
+.qopt.pic .th img,.qopt.pic .th video{width:100%;height:100%;object-fit:cover;display:block}
+.qopt.pic .th>svg{width:22px;height:22px;position:absolute;inset:0;margin:auto}
+.qopt.pic .th.txt{padding:8px 10px;font-size:11px;line-height:1.5;color:var(--dim);white-space:pre;text-align:left}
+.qopt.pic .cap{display:flex;gap:9px;align-items:flex-start;padding:8px 10px 9px;width:100%}
+.qopt.pic .cap>span:last-child{min-width:0}.qopt.pic b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qopt.pic .big{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--dim);box-shadow:0 0 0 1px var(--line2);opacity:0;transition:opacity .15s;backdrop-filter:blur(6px)}
+.qopt.pic:hover .big,.qopt.pic .big.on,.qopt.pic:focus-visible .big{opacity:1}.qopt.pic .big:hover{color:var(--text)}
+.qopt.pic .big.on{color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.qopt.pic .big svg{width:13px;height:13px}
+.qlook{font:inherit;color:var(--dim);background:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:4px 8px;border-radius:8px;font-size:12px;font-weight:600}
+.qlook:hover,.qlook.on{color:var(--accent);background:var(--accent-soft)}.qlook svg{width:14px;height:14px}
+@container (max-width:430px){
+/* a narrow card: back to rows, the picture kept small */
+  .qgrid.pics{grid-template-columns:1fr}
+  .qopt.pic{flex-direction:row;align-items:center}
+  .qopt.pic .th{width:74px;flex:none;border-bottom:0;border-right:1px solid var(--line)}
+  .qopt.pic .th iframe{width:800%;height:800%;transform:scale(.125)}
+  .qopt.pic .th.txt{font-size:5px;padding:4px}
+  .qopt.pic .big{position:static;opacity:1;margin-right:8px;flex:none;backdrop-filter:none}
+}
+.qtype{display:flex;align-items:center;gap:8px;margin-top:8px;padding:4px 4px 4px 11px;border-radius:10px;background:var(--bg);box-shadow:0 0 0 1px var(--line);color:var(--faint)}
+.qtype span{flex:1}
+.qfoot{display:flex;align-items:center;gap:8px;margin-top:10px}
+.qbtn{padding:6px 14px;border-radius:9px;font-size:13px;font-weight:600;box-shadow:0 0 0 1px var(--line2);background:var(--bg)}
+.qbtn.pri{background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.qbtn code{font-family:var(--mono);font-size:12px;font-weight:500;opacity:.85}
+.qrow{display:flex;gap:8px;flex-wrap:wrap;position:relative}.qrow .gap{flex:1}
+.qmore{display:inline-flex;align-items:center;gap:5px;background:none;box-shadow:none;color:var(--dim);padding:6px 9px}.qmore:hover,.qmore:has(+.qpop:not([hidden])){background:rgba(128,128,128,.16)}.qmore svg{width:12px;height:12px}
+.qpop{left:auto;right:0;width:300px;max-width:100%}.qpop .item{font-size:13px;font-weight:500;padding:8px 9px}.qpop .sep{height:1px;background:var(--line);margin:5px 8px}
+.qrule{padding:7px 9px 6px;font-size:12px;color:var(--faint);overflow-wrap:anywhere}.qrule code{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.cmd{font-family:var(--mono);font-size:13px;background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:10px;padding:10px 12px;margin:2px 0 9px;display:flex;gap:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd i{font-style:normal;color:var(--faint)}
+.why{font-size:13px;color:var(--dim);margin-bottom:10px;line-height:1.5}
+.auto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 8px 10px 12px;border-radius:10px;background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:13px;position:relative;overflow:hidden}
+.auto>span{flex:1;min-width:0}.auto .acd{font-variant-numeric:tabular-nums;font-weight:600}
+.auto i{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--line)}.auto i b{display:block;height:100%;width:100%;background:var(--accent);transition:width .25s linear}
+.raw{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:10px;padding:9px 12px;margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.plan{border-radius:14px;box-shadow:0 0 0 1px var(--line2);padding:16px 20px 14px;margin-bottom:18px}
+.plan .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.plan h4{margin:3px 0 10px;font-size:15px;font-weight:600}
+.plan ol{margin:0;padding-left:20px;line-height:1.75;font-size:13px}
+.plan code{font-family:var(--mono);font-size:12px;background:var(--surface);padding:1px 5px;border-radius:5px}
+.plan .fl{font-size:12px;color:var(--faint);margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.tl .mini.stop{height:20px}
+.qlab{font-size:12px;color:var(--faint);margin:12px 0 7px}
+.qbtn.off{opacity:.45}
+.qbtn small{font-weight:500;opacity:.7;margin-left:5px;font-size:12px}
+/* a path to something the preview can show: plain until you point at it */
+code.fl,a.fl{cursor:pointer;transition:background .1s,color .1s}
+code.fl:hover,a.fl:hover{color:var(--accent);text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px}
+code.fl:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+code.fl.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+a.fl.on{color:var(--accent)}
+code.fl.miss,a.fl.miss{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1px}
+code.fl.miss{background:rgba(128,128,128,.10)}
+.ans .qhd{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border:0;cursor:default;background:rgba(128,128,128,.2);color:var(--text)}
+.ans .qhd.off{background:rgba(128,128,128,.1);color:var(--faint);cursor:pointer}.ans .qhd.off:hover{color:var(--dim)}
+.qtype input{flex:1;min-width:0;height:28px;background:none;border:0;outline:0;color:var(--text);font:inherit}
+.qtype input::placeholder{color:var(--faint)}
+.qtype{transition:box-shadow .12s}.qtype.rec{box-shadow:0 0 0 1px var(--hot),0 0 0 3px color-mix(in srgb,var(--hot) 16%,transparent)}
+.qopt{font:inherit;color:inherit;border:0;cursor:pointer;width:100%}
+.qbtn{font:inherit;font-size:13px;font-weight:600;border:0;cursor:pointer;color:var(--text)}
+.qbtn.pri{color:var(--btn-ink)}
+.ask .qrow{justify-content:flex-end;margin:0}
+.qbtn.danger{background:var(--hot);border-color:transparent;color:#fff}
+.qtype input{font-size:14px;font-weight:500}
+.tl .st{height:22px;padding:0 8px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2);flex:none}
+.tl .st:hover{color:var(--text)}
+.tl .st svg{width:9px;height:9px;fill:currentColor;stroke:none;transform:none!important}
+.hca .qbtn{padding:4px 11px;font-size:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hca .qbtn:disabled{opacity:.5;cursor:default}
+.qcard{z-index:1;position:relative;background:var(--menu);border-radius:var(--r3)}
+/* what needs you: the one amber card */
+.qcard{border:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--need) 45%,transparent),var(--sh2);padding:16px}
+.qbtn{height:32px;padding:0 12px;border-radius:var(--r1);font-weight:500;box-shadow:none;background:rgb(var(--ln)/.09)}.qbtn:hover{background:rgb(var(--ln)/.15)}.qbtn.pri,.qbtn.pri:hover{background:var(--acc);color:var(--on)}.qbtn.pri:hover{filter:brightness(1.08)}
+.qbtn kbd{opacity:.75;font-weight:400}.qcard .cmd,.qcard .raw{background:var(--well);border:0;border-radius:var(--r1)}
+.qbtn kbd,.qbtn.pri kbd{color:inherit}
+.tl{display:flex;align-items:center;gap:4px;padding-right:8px;font-size:13px}.tl>[data-tray]{display:flex;align-items:center;gap:10px;flex:1;min-width:0;height:42px;padding:0 6px 0 12px;text-align:left}.tl b{font-weight:600;white-space:nowrap}
+.tl>[data-tray]>svg{width:15px;height:15px;flex:none;color:var(--dim)}
+.why.by button{font-weight:500;color:var(--acc)}.why.by button:hover{text-decoration:underline}
+html.page-phone .tray .tl{min-height:44px;font-size:14px}
+/* what needs you, in the box's place */
+html.page-phone .qcard{max-width:none;padding:16px 14px 14px;border-radius:22px;z-index:1;max-height:min(66vh,calc(100vh - 150px))}html.page-phone .qcard .qq{font-size:16px;font-weight:600;line-height:1.35}html.page-phone .qcard .why{font-size:14px}html.page-phone .qcard .cmd,html.page-phone .qcard .raw{font-size:13px;max-height:150px;overflow:auto;box-shadow:none}
+html.page-phone .qcard .qbtn{min-height:44px;font-size:15px;justify-content:center;text-align:center}html.page-phone .qrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}html.page-phone .qrow .gap{display:none}html.page-phone .qmore{grid-column:1/-1;width:100%;height:40px;background:none}html.page-phone .qpop{left:0;width:100%}html.page-phone .qpop .item{min-height:44px;font-size:15px}
+html.page-phone .qcard .qtype,html.page-phone .qcard .typebox{min-height:46px}html.page-phone .qcard :is(input,textarea){font-size:16px}html.page-phone .qfoot .qbtn{padding:0 16px}html.page-phone .qopt{min-height:52px;font-size:15px}html.page-phone .qopt .d{font-size:13px}
+html.page-phone .qcard .qgrid.pics{grid-template-columns:1fr 1fr;gap:10px}html.page-phone .qcard .qopt.pic{flex-direction:column;align-items:stretch}html.page-phone .qcard .qopt.pic .th{width:100%;border-right:0;border-bottom:1px solid var(--line)}html.page-phone .qcard .qopt.pic .big{position:absolute;right:6px;top:6px;margin:0;opacity:1}

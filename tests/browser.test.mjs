@@ -6,7 +6,7 @@ import path from 'node:path';
 import { before, after } from 'node:test';
 import { sb, svc, page, chrome, until, state, session, idle, newSession, listed, pending, lastText, sleep, test, ui } from './harness.mjs';
 import { startService } from './sandbox.mjs';
-import { siteRule, siteOf, covers, isLocal, wholeOf, mayUpload } from '../service/browser.mjs';
+import { bones, siteRule, siteOf, covers, isLocal, wholeOf, mayUpload } from '../service/browser.mjs';
 
 // One server is every site: what it shows goes by the name it is asked under. `hits` holds what reached each name.
 let web, port; const hits = [];
@@ -21,6 +21,8 @@ const PAGES = { '/': h => `<title>${h}</title><h1>Welcome to ${h}</h1><button on
   '/broken': () => `<h1>Broken</h1><div style="height:3000px"></div><p>The end</p><script>fetch('/api/fail');fetch('http://127.0.0.1:1/gone').catch(()=>{})</script>`,
   '/framed': () => `<h1>Framed</h1><iframe src="http://localhost:${port}/inframe"></iframe><iframe src="/tolocal"></iframe><img src="/tolocal"><iframe src="/okframe"></iframe>`,
   '/reach': () => `<h1>Reach</h1><script>new WebSocket('ws://localhost:${port}/ws-page');new Worker(URL.createObjectURL(new Blob(["new WebSocket('ws://localhost:${port}/ws-worker')"])))</script>`,
+  '/form': () => `<title>Form</title><h1>Form</h1>${[1, 2, 3, 4].map(i => `<input aria-label="Digit ${i}" size="1">`).join('')}<label>Size <select><option>Small<option>Large</select></label><label><input type="checkbox"> Agree</label>
+    <button onclick="o.textContent='Wrong code'">Send</button><button onclick="document.body.style.background='#fda'">Paint</button><p id="o"></p><div style="height:2000px"></div><label>Notes <textarea></textarea></label>`,
   '/covered': () => `<h1>Covered</h1><button>Under</button><div id="veil" style="position:fixed;inset:0;background:#0008">Cookies?</div>`,
   '/snoop': () => `<h1>Snoop</h1><p id="o">…</p><script>fetch('http://localhost:${port}/secret',{mode:'no-cors'}).then(()=>o.textContent='got in',()=>o.textContent='kept out')</script>` };
 before(async () => {
@@ -179,6 +181,34 @@ btest('browser: a point in the picture is clicked, double-clicked, dragged and t
   assert.match(await act({ action: 'type', text: 'hi' }), /Page: Canvashi/);
   assert.match(await act({ action: 'click', x: 5000, y: 60 }), /^ERR .*outside the picture/);
   assert.match(await act({ action: 'drag', ref: refOf(said, 'Card'), to: refOf(said, 'Bin') }), /Page: dropped card/);
+});
+
+test('browser: what a form holds is told apart from the page around it', () => {
+  const page = (a, b, c, more = '') => `- main [ref=e1]:\n  - textbox "Name" ${a}\n  - 'textbox "At: home" [ref=e3]': ${b}\n  - checkbox "Agree" ${c}[ref=e4]\n  - combobox [ref=e5]:\n    - option "Small"${c ? '' : ' [selected]'}\n  - paragraph [ref=e6]: Hello${more}`;
+  const empty = page('[ref=e2]:\n    - /placeholder: You', '', '');
+  assert.equal(bones(empty), bones(page('[active] [ref=e2]: Ann', '"1"', '[checked] ')));
+  assert.notEqual(bones(empty), bones(page('[ref=e2]', '', '', ' again')));
+});
+
+btest('browser: a picture is kept when there is something new to see, whatever was done', async () => {
+  const id = await fresh(), said = await tool(id, 'browser_open', { url: at('localhost', '/form') }), act = (action, words, more) => tool(id, 'browser_act', { action, ref: refOf(said, words), about: words, ...more });
+  const steps = async () => (await session(id)).browser.steps.map(s => s.text);
+  for (const i of [1, 2, 3, 4]) await act('type', 'Digit ' + i, { text: String(i) });
+  await act('click', 'Agree'); await act('select', 'Size', { text: 'Large' });
+  assert.deepEqual(await steps(), ['Open localhost', 'Choose Size']);
+  await tool(id, 'browser_look'); assert.equal((await steps()).length, 2);
+  await act('click', 'Send'); assert.deepEqual((await steps()).slice(2), ['Click Send']);          // a few words that are new
+  await act('click', 'Paint'); assert.deepEqual((await steps()).slice(3), ['Click Paint']);        // only to be seen, not read
+  await act('type', 'Digit 1', { text: '9' }); await act('type', 'Notes', { text: 'far down' });   // another part of the page
+  assert.deepEqual((await steps()).slice(4), ['Fill in Digit 1', 'Fill in Notes']);
+});
+
+btest('browser: fields of any kind are filled in with one call', async () => {
+  const id = await fresh(), said = await tool(id, 'browser_open', { url: at('localhost', '/form') }), f = (words, text) => ({ ref: refOf(said, words), text });
+  const r = await tool(id, 'browser_act', { action: 'type', fields: [f('Digit 1', '7'), f('Digit 2', '8'), f('Size', 'Large'), f('Agree', 'on')] });
+  assert.match(r, /"Digit 1"[^\n]*: "?7[^]*"Digit 2"[^\n]*: "?8[^]*"Large"[^\n]*\[selected\][^]*"Agree"[^\n]*\[checked\]/);
+  assert.deepEqual((await session(id)).browser.steps.map(s => s.text), ['Open localhost', 'Fill in 4 fields']);
+  assert.match(await tool(id, 'browser_act', { action: 'type', fields: [f('Digit 3', '1'), f('Agree', 'maybe')] }), /^ERR 1 of 2 fields are filled in[^]*"on" or "off"/);
 });
 
 btest('browser: a click that something covers says what is on top', async () => {

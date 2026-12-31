@@ -1,6 +1,6 @@
 /* owns: dlg #spage pgh #stabs #sNew sstate lgx lgbar pset pmr pmm pacts peff dseg lseg lgrp hbgs hbgt bgth bgsay
          setcd #sFolders lhead lbg lsw lsl mft mfa mfd phb phq phl phw pmini busy svt plims #smenu sconf mock phst
-         dtabs sfnd sfh sfgo sffl sk2 */
+         dtabs sfnd sfh sfgo sffl sk2 upmay upmall */
 .dlg .pg{display:flex;flex-direction:column}#spage{flex:1;min-height:0;display:flex;flex-direction:column}
 .sstate{font-size:12px;color:var(--faint);white-space:nowrap}.sstate.bad{color:var(--hot)}
 .lgx{flex:1;min-height:0;background:var(--term);border-radius:10px;padding:8px;margin:4px 0 8px;overflow:hidden}
@@ -130,3 +130,6 @@ button.svt{cursor:pointer}button.svt:hover{background:rgba(128,128,128,.12)}
 }
 #smenu .cols button{flex:none;padding:0;background:var(--smk)}
 #smenu .cols{gap:6px;padding:6px 8px}#smenu .cols button{width:22px;height:22px;border-radius:7px}
+
+/* which profiles Any profile may use: its menu scrolls, with Include all at its foot */
+#spage .upmay{position:relative}.upmay .sval[data-pmenu]{min-width:104px;justify-content:space-between}.upmay .item{min-height:38px}.upmall{position:sticky;bottom:-5px;margin-bottom:-5px;padding-bottom:5px;border-top:1px solid var(--line);border-radius:0;background:var(--pop);color:var(--dim);font-size:13px}.upmall:disabled{color:var(--faint);pointer-events:none}

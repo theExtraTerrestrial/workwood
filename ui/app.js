@@ -48,6 +48,7 @@ const P={
   palette:'<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
  'chev-d':'<path d="m6 9 6 6 6-6"/>',
   'chev-u':'<path d="m18 15-6-6-6 6"/>',
+  shuffle:'<path d="M3 7h4l10 10h4m-3-3 3 3-3 3M3 17h4l2.500-2.500M14.500 9.500 17 7h4m-3-3 3 3-3 3"/>',
   'arrow-r':'<path d="M5 12h13M13 6l6 6-6 6"/>',compress:'<path d="M8 3v5H3M16 21v-5h5M3 8l6-6M21 16l-6 6"/>',
   'chev-r':'<path d="m9 18 6-6-6-6"/>',
   star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
@@ -923,7 +924,7 @@ function newSession(project,plain=false,plan=null,toPlan=null){
   V.profile=startProfile()?.name; // every new session starts on your default profile (the global one unless you chose another); the project stays as last chosen
   if(project){V.project=project;V.profile=lastProfileIn(project)||V.profile} // the + on a project in the sidebar
   else V.project=V.project&&A.projects.some(p=>p.cwd===V.project)?V.project:A.projects[0]?.cwd||null;
-  {const x=plan&&(A.plans||[]).find(p=>p.id===plan)?.set;if(x){if(profile(x.profile))V.profile=x.profile;V.pick.new={};for(const k of ['model','effort','mode'])if(x[k])V.pick.new[k]=x[k]}}   // what was chosen for it
+  {const x=plan&&(A.plans||[]).find(p=>p.id===plan)?.set;if(x){if(profile(x.profile))V.profile=x.profile;V.pick.new={};for(const k of ['model','effort','mode'])if(x[k])V.pick.new[k]=x[k]}V.any=x?.any||(x?.profile?false:null)}   // what was chosen for it
   if(plain&&!PHONE)loadHome();   // for what is not committed, on the project tiles
   if(PANE){V.plain=true;UP.is(window,plan||'new')}cardOff();render();if(PHONE||!isHome())$('input').focus();loadDefaults();H.sig='';homeSoon();
 }
@@ -2833,8 +2834,10 @@ function renderSettings(){
   const pg=$('spage'),find=sfWords().length;$('sfX').hidden=!$('sfQ').value;if(!find)settingTabs();
   if(L&&stab===1&&!find)return;                              // the sign-in terminal is showing; leave it be
   if((find||[0,5,6].includes(stab))&&$('spage').contains(document.activeElement)&&document.activeElement.tagName==='SELECT')return; // a menu is open
+  const top=pg.querySelector('.upmay .pmm')?.scrollTop||0;
   if(find)renderFind(pg);else fillTab(stab,pg);
   rowCards(pg);
+  const m=pg.querySelector('.upmay .pmm');if(m){placePM();m.scrollTop=top}
 }
 // With a search, a tab says how many of its settings match; one with none fades.
 const settingTabs=n=>{$('stabs').innerHTML=SORDER.map(i=>i<0?'<i class="nsep"></i>':`<button data-st="${i}" class="${n?n[i]?'':'mut':i===stab?'on':''}">${svg(SETIC[i])}<span>${STABS[i]}</span>${n?.[i]?`<small>${n[i]}</small>`:''}</button>`).join('')};
@@ -2856,6 +2859,12 @@ async function upSave(){
 }
 // One step lands on a round number: from 72, up is 75 and down is 70.
 const upMove=(k,d)=>{const by=Math.abs(d),v=upVal(k);upPut(k,d>0?(Math.floor(v/by)+1)*by:(Math.ceil(v/by)-1)*by)};
+// Any profile, for the plans (design/round151.html): the switch, and which profiles it may use, in a menu that scrolls.
+function spreadRows(pf){
+  const out=new Set(pf.next?.out||[]),l=[...A.profiles].sort((a,b)=>a.name.localeCompare(b.name)),n=l.filter(p=>!out.has(p.name)).length||l.length;
+  const menu=PM?`<div class="pmm" role="menu" aria-label="Any profile may use">${l.map(p=>{const on=n===l.length||!out.has(p.name);return `<button class="item" role="menuitemcheckbox" aria-checked="${on}" data-upmay="${esc(p.name)}"><span class="nm"><b>${esc(p.name)}</b></span>${on?svg('check','ck'):''}</button>`}).join('')}<button class="item upmall" data-upmay="" ${n===l.length?'disabled':''}>Include all</button></div>`:'';
+  return `<div class="srow"><span>Spread new plans over profiles<small>They begin as Any profile. Room that resets soon is used first.</small></span><i class="stog ${pf.next?.spread?'on':''}" data-set="upspread"></i></div>
+    <div class="srow upmay"><span>Any profile may use<small>Leave one out to keep it for yourself.</small></span><button class="sval" data-pmenu aria-haspopup="menu" aria-expanded="${PM}">${n===l.length?`All ${n}`:`${n} of ${l.length}`}${svg('chev-d')}</button>${menu}</div>`}
 function fillTab(tab,pg){
   const pf=A.prefs||{};
   if(tab===0)pg.innerHTML=`<div class="pgh">General</div>${LOGIN?`<div class="srow"><span>Open at login<small>Start Workwood when you sign in to this computer.</small></span><i class="stog ${loginOn?'on':''}" data-set="login"></i></div>`:''}${ENV.list.length>1?`<div class="srow"><span>Where sessions run<small data-envsay>${esc(envSay())}</small></span><div class="seg2">${ENV.list.map(x=>`<button data-env="${esc(x.id)}" class="${x.id===ENV.cur?'on':''}" data-tip="${esc(x.detail||'')}">${esc(x.label)}</button>`).join('')}</div></div>`:''}
@@ -2868,7 +2877,7 @@ function fillTab(tab,pg){
     <div class="lgrp">Limits</div><div class="srow"><span>Always show limits<small>Under the message box. Otherwise one shows only from 80%.</small></span><i class="stog ${pf.showLimits?'on':''}" data-set="limits"></i></div>${A.profiles.length>1?`<div class="srow"><span>Continue on another profile at a limit<small>At a limit, it goes on with the profile that has the most room after 5 minutes. You can cancel.</small></span><i class="stog ${pf.autoContinue?'on':''}" data-set="auto"></i></div>`:''}
     <div class="srow"><span>Cache lasts<small>How long Claude keeps a conversation cached after a reply. A countdown shows in its last ten minutes.</small></span><select class="sval" id="sCache">${[[0,'No warning'],[5,'5 minutes'],[30,'30 minutes'],[60,'1 hour'],[120,'2 hours']].map(([v,n])=>`<option value="${v}" ${cacheMin()===v?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="lgrp">Up next</div><div class="srow"><span>Sessions at once<small>Up next waits while this many are working. Sessions you start yourself count too.</small></span>${upStep('cap')}</div>
-    <div class="srow"><span>Pause at 5-hour usage<small>From here nothing new starts. Sessions already working carry on.</small></span>${upStep('h5')}</div>
+    ${A.profiles.length>1?spreadRows(pf):''}<div class="srow"><span>Pause at 5-hour usage<small>From here nothing new starts on a profile. Sessions already working carry on.</small></span>${upStep('h5')}</div>
     <div class="srow"><span>Pause at 7-day usage<small>The same, for the weekly limit.</small></span>${upStep('d7')}</div>
     <div class="srow"><span>Continue after a limit resets<small>Otherwise Up next waits until you press Go on.</small></span><i class="stog ${pf.next?.reset?'on':''}" data-set="upreset"></i></div>
     <div class="lgrp">Handoff</div><div class="srow"><span>Offer a handoff at<small>A strip above the message box offers it from here, or at ¾ of a smaller window.</small></span><select class="sval" id="sHOffer">${[100000,200000,300000,400000,600000].map(v=>`<option value="${v}" ${(pf.handoff?.offer||400000)===v?'selected':''}>${v/1000}k tokens</option>`).join('')}</select></div>
@@ -2894,7 +2903,7 @@ function fillTab(tab,pg){
 /* ---------- find a setting (design/round120.html) ----------
    What it finds are the tabs' own rows, built as their tab builds them, so each works right there. Every word must begin a
    word of the row, its choices, its section, its tab, or the other names people have for it (SFMORE, by the row's title). */
-const SFMORE={'Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo',
+const SFMORE={'Spread new plans over profiles':'up next queue any profile alternate balance limits account','Any profile may use':'up next queue spread exclude keep account','Sessions at once':'up next queue planned parallel at once sessions number','Pause at 5-hour usage':'up next queue limit stop','Pause at 7-day usage':'up next queue limit stop weekly','Continue after a limit resets':'up next queue go on resume','Where sessions run':'windows wsl linux switch side environment','Open at login':'startup boot autostart launch','Add a folder':'project directory path repo workspace','Clear quiet sessions':'old archive done hide remove','Offer Bypass mode':'permissions dangerous skip approve yolo',
   'Always show limits':'usage quota','Continue on another profile at a limit':'usage quota account switch automatically','Cache lasts':'warm cold prompt','Offer a handoff at':'context full window compact','Handoff written by':'model summary',
   'Open any site without asking':'permission approve bypass free trust domain website url browser','Open the panel when the agent starts browsing':'preview live show browser','localhost':'allowed site permission','Every project':'cookies cache sign in history','Language':'voice microphone mic speech to text','Better dictation':'voice microphone mic whisper gpu model','Voice and speed':'sound audio tts speak','Player':'sound audio','Read answers when a turn ends':'voice sound audio speak automatically','Read answers aloud':'voice sound audio tts speak',
   'Send a test':'alert try','Open Workwood on your phone':'mobile remote pair qr wifi','Away':'presence push','While you’re at this PC':'presence push','Away after':'presence push idle',
@@ -3474,6 +3483,9 @@ $('spage').onclick=async e=>{
   {const pr=e.target.closest('[data-phrep]');if(pr){try{phRep=phRep?.id===pr.dataset.phrep?null:{...await api('phone/repair',{id:pr.dataset.phrep}),at:Date.now()};renderSettings()}catch(err){oops(err.message)}return}}
   {const pr=e.target.closest('[data-phrev]');if(pr){try{PH=await api('phone/revoke',{id:pr.dataset.phrev});renderSettings()}catch(err){oops(err.message)}return}}
   {const un=e.target.closest('[data-upd]');if(un){upMove(un.closest('[data-upk]').dataset.upk,+un.dataset.upd);return}}
+  const um=e.target.closest('[data-upmay]');if(um){const k=um.dataset.upmay,was=A.prefs?.next?.out||[],out=!k?[]:was.includes(k)?was.filter(x=>x!==k):[...was,k];
+    try{A.prefs=await api('settings',{next:{out}});renderSettings()}catch(err){oops(err.message)}return}
+  if(s?.dataset.set==='upspread'){try{A.prefs=await api('settings',{next:{spread:!A.prefs?.next?.spread}});renderSettings();renderComposer()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='upreset'){try{A.prefs=await api('settings',{next:{reset:!A.prefs?.next?.reset}});renderSettings()}catch(err){oops(err.message)}return}
   if(s?.dataset.set==='limits')return flipLimits();
   if(s?.dataset.set==='auto'){try{A.prefs=await api('settings',{autoContinue:!A.prefs?.autoContinue});renderSettings()}catch(err){oops(err.message)}}
@@ -3839,6 +3851,11 @@ function fitSend(){
   const t=sv?.[1]||{stop:stuck?'Force stop':'Stop',start:'Start now'}[k]||'Send',i=sv?.[0]||(k==='stop'?'stop':'up');
   if(b.dataset.k===k&&b.dataset.i===i&&b.dataset.tip===t)return;
   b.dataset.k=k;b.dataset.i=i;b.dataset.tip=t;b.dataset.l=k==='start'?'Start':'';b.dataset.tipK=k==='stop'?'Esc':k==='start'?'':'Enter';b.dataset.tipD=stop?'Shift Esc also stops what it left running in the background.':'';hydrate(b.parentNode)}
+// A plan may start on any profile, the one with the most room when its turn comes (design/round151.html). V.any: what you
+// chose for it, null while that is up to the setting. A session you start now always has a profile of its own.
+const anyPick=()=>A.profiles.length>1&&(V.any??!!A.prefs?.next?.spread),anyShown=()=>V.isNew&&!!(V.plan||V.toPlan)&&anyPick();
+const anySay=()=>'Picked when it starts. Now: '+(A.any?A.any.name:'none has room');
+const pickAny=()=>{V.any=true;planSet();render()};
 const curProfile=()=>V.isNew?V.profile:V.pick[V.sel]?.profile||V.run?.profile||selSession()?.profile;
 const lvl=v=>v>=100?'hot':v>=80?'mid':'';
 // The line under the box in the width it has: all of it, or without the least of it (f1 to f8 in app.css), until it fits.
@@ -3861,10 +3878,10 @@ function renderComposer(){
   const pr=A.projects.find(p=>p.cwd===V.project);
   $('pProject').innerHTML=pr?`${tile(pr.name,'s')}</span><span>${esc(pr.name)}</span>${svg('chev-d','cv')}`:`${svg('folder')}<span>Pick a project</span>${svg('chev-d','cv')}`;
   // Under the box: who this conversation runs as and how much of that profile's limits is used, then how it will think.
-  const cur=profile(curProfile());
+  const any=anyShown(),cur=any?null:profile(curProfile());
   const mine=cur?Math.max(cur.h5||0,cur.d7||0):0;   // the dot is about this profile only; the others show their state in the menu
-  $('pProfile').innerHTML=`${svg('user')}${mine>=80?`<i class="adot ${lvl(mine)}"></i>`:''}<span class="nm" data-i="${esc((cur?.name||'P').slice(0,1))}"><span>${esc(cur?.name||'Profile')}</span></span>${svg('chev-d','cv')}`;
-  $('pProfile').dataset.tip=(nw?'The profile this session starts on':'The profile this conversation runs on. Pick another to continue on it.')+(mine>=100?' It has reached a limit.':mine>=80?' It is close to a limit.':'');
+  $('pProfile').innerHTML=any?`${svg('shuffle')}<span class="nm" data-i="Any"><span>Any profile</span></span>${svg('chev-d','cv')}`:`${svg('user')}${mine>=80?`<i class="adot ${lvl(mine)}"></i>`:''}<span class="nm" data-i="${esc((cur?.name||'P').slice(0,1))}"><span>${esc(cur?.name||'Profile')}</span></span>${svg('chev-d','cv')}`;
+  $('pProfile').dataset.tip=any?anySay()+'.':(nw?'The profile this session starts on':'The profile this conversation runs on. Pick another to continue on it.')+(mine>=100?' It has reached a limit.':mine>=80?' It is close to a limit.':'');
   const tc=!nw&&!working&&turnCost(V.items.length-1),b=tc&&cur&&tc.profile===cur.name&&cur.r5&&Math.abs(tc.r5-cur.r5)<600?tc:null,cool=k=>cur&&cur.h5!=null&&cur.d7!=null&&(k==='7d'?cur.d7<=cur.h5:cur.h5<cur.d7)&&lvl(k==='7d'?cur.d7:cur.h5)==='';   // the emptier window, which a tight row lets go
   // What the last turn took of the 5 hours: the tip of the bar, and the number beside the bars. A whole percent, as Claude tells it.
   const took=b?.h5||0;
@@ -3907,12 +3924,13 @@ function renderProfiles(){
   const newest=Math.max(0,...A.profiles.map(p=>p.at||0));
   const cell=(p,k)=>{const v=p[k],r=p[WIN[k][1]],run=r?Math.min(100,Math.max(0,(1-(r-now)/WIN[k][0])*100)):null;
     return `<span class="pc ${lvl(v??0)}" data-k="${k}" ${r?`data-tip="${k==='h5'?'5-hour':'7-day'} limit ${v>=100?'clears':'resets'} in ${until(r)} · ${fullAt(r)}"`:''}><span class="t"><span class="v">${v??'–'}%</span><small class="pcr">${r?until(r):''}</small></span><span class="bar"><i style="width:${Math.min(100,v||0)}%"></i>${run!=null&&v<100?`<b style="left:${run}%"></b>`:''}</span></span>`};
-  $('mProfile').innerHTML=`<div class="phd"><span data-tip="${V.isNew?'Start this session on':'Continue this conversation on'}"${V.isNew?'':' data-tip-d="From your next message."'}>Profile</span><span>5 hours</span><span>7 days</span><span></span></div>`
-    +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100,cur=p.name===curProfile();
+  const plan=V.isNew&&!!(V.plan||V.toPlan)&&A.profiles.length>1,any=anyShown(),top=$('mProfile').querySelector('.prls')?.scrollTop||0;
+  $('mProfile').innerHTML=(plan?`<button class="prany ${any?'cur':''}" data-any>${svg('shuffle')}<span><b>Any profile</b><small>${esc(anySay())}</small></span>${any?svg('check','ck'):''}</button>`:'')+`<div class="phd"><span data-tip="${V.isNew?'Start this session on':'Continue this conversation on'}"${V.isNew?'':' data-tip-d="From your next message."'}>${plan?'Or always':'Profile'}</span><span>5 hours</span><span>7 days</span><span></span></div><div class="prls">`
+    +roomOrder(A.profiles).map(p=>{const old=p.at&&now-p.at>900,why=p.failed&&WHY[p.failed],full=Math.max(p.h5||0,p.d7||0)>=100,cur=!any&&p.name===curProfile();
       return `<button class="prow ${p.reading?'reading':''} ${full?'full':''} ${cur?'cur':''}" data-prof="${esc(p.name)}">
       <span class="pn"><b>${esc(p.name)}</b><small class="age">${p.reading?'<i class="spin"></i>':why?esc(why)+(p.at?' '+ago(p.at):''):old?ago(p.at)+' ago':''}</small></span>${cell(p,'h5')}${cell(p,'d7')}${cur?svg('check','ck'):'<span></span>'}</button>`}).join('')
-    +`<div class="lsw"><button class="lsl" data-showlim tabindex="-1" aria-hidden="true">Always show limits</button><button class="inf" data-liminfo aria-label="About this setting" data-tip="Always show limits" data-tip-d="On: both limits always stand under the message box. Off: a limit shows there only once 80% of it is used. On by default.">${svg('info')}</button><span class="gap"></span><button data-showlim role="switch" aria-label="Always show limits" aria-checked="${!!A.prefs?.showLimits}"><i class="stog ${A.prefs?.showLimits?'on':''}"></i></button></div>`
-    +`<div class="mft"><button class="mfa" data-manage data-tip="Settings for each profile, and what to do when one has a problem">Manage profiles</button><span class="gap"></span><span class="pread">${busy?'Reading…':newest?'Updated '+(ago(newest)==='now'?'just now':ago(newest)+' ago'):''}</span><button class="ib rf ${busy?'busy':''}" data-refresh aria-label="Read the limits again" data-tip="Read every profile's limits again, one after another. Nothing is sent to Claude.">${svg('refresh')}</button></div>`;
+    +`</div><div class="lsw"><button class="lsl" data-showlim tabindex="-1" aria-hidden="true">Always show limits</button><button class="inf" data-liminfo aria-label="About this setting" data-tip="Always show limits" data-tip-d="On: both limits always stand under the message box. Off: a limit shows there only once 80% of it is used. On by default.">${svg('info')}</button><span class="gap"></span><button data-showlim role="switch" aria-label="Always show limits" aria-checked="${!!A.prefs?.showLimits}"><i class="stog ${A.prefs?.showLimits?'on':''}"></i></button></div>`
+    +`<div class="mft"><button class="mfa" data-manage data-tip="Settings for each profile, and what to do when one has a problem">Manage profiles</button><span class="gap"></span><span class="pread">${busy?'Reading…':newest?'Updated '+(ago(newest)==='now'?'just now':ago(newest)+' ago'):''}</span><button class="ib rf ${busy?'busy':''}" data-refresh aria-label="Read the limits again" data-tip="Read every profile's limits again, one after another. Nothing is sent to Claude.">${svg('refresh')}</button></div>`;$('mProfile').querySelector('.prls').scrollTop=top;
 }
 // The foot of the Permissions and Model menus: always there, so a choice never changes the menu's height.
 const defFoot=(attr,what,who)=>`<div class="mft">${attr?`<button class="mfa" ${attr} data-tip="For new sessions on ${esc(who)}">${svg('star')}<span>Make ${esc(what)} the default</span></button>`:`<span class="mfd">${what}</span>`}</div>`;
@@ -3998,7 +4016,7 @@ const flipLimits=async()=>{try{A.prefs=await api('settings',{showLimits:!A.prefs
 // The information mark says its note on a press and from the keyboard too, not only under the pointer.
 const infTip=e=>{const b=e.target.closest('[data-liminfo]');if(b&&(e.type==='click'||b.matches(':focus-visible'))){hideTip();tipFor=b;showTip(b)}return !!b};
 $('mProfile').addEventListener('focusin',infTip);$('mProfile').addEventListener('focusout',e=>{if(e.target.closest('[data-liminfo]'))hideTip()});
-$('mProfile').onclick=e=>{e.stopPropagation();if(infTip(e))return;if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;planSet();render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
+$('mProfile').onclick=e=>{e.stopPropagation();if(infTip(e))return;if(e.target.closest('[data-showlim]'))return flipLimits();if(e.target.closest('[data-manage]')){openSettings(1,curProfile());return}if(e.target.closest('[data-refresh]')){api('limits/refresh',{}).catch(err=>oops(err.message));A.profiles.forEach(p=>p.reading=true);renderProfiles();return}if(e.target.closest('[data-any]')){closePops();return pickAny()}const t=e.target.closest('[data-prof]');if(!t)return;closePops();if(V.isNew){V.profile=t.dataset.prof;V.any=false;planSet();render();loadDefaults()}else{choose('profile',t.dataset.prof);renderComposer()}};
 // The model menu's second step. What had the focus is out of sight then, so it goes to the step that came in.
 const modelStep=on=>{const m=$('mModel');hideTip();m.offsetWidth;m.classList.toggle('st2',on);m.querySelector(on?'[data-mback]':'[data-mmore]')?.focus({preventScroll:true})};
 // Pointing at an effort says what it does before you choose it.
@@ -4068,7 +4086,7 @@ async function boxPlan(to){
   if(V.busy)return;if(!V.project)return oops('Pick a project first.');
   if(R?.target==='input'){await stopVoice();if(!hasDraft())return}
   V.busy=true;oops('');const pid=V.plan,dk=draftKey(),text=$('input').value.trim(),att=V.att,[msg,attachments]=boxOut(text,att);
-  const b={attachments,cwd:V.project,profile:V.profile,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined};
+  const b={attachments,cwd:V.project,...planProf(),model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined};
   try{
     if(pid){planLeft(pid);await api(`plans/${pid}/queue`,{...b,text:msg})}
     else{const p=await api('plans',{...b,msg,when:to==='next'?'soon':to,queue:to==='next'});
@@ -4531,7 +4549,7 @@ async function sendText(text,asProfile,attachments){
       if(!V.project){oops('Pick a project first.');return false}
       $('hello').textContent='Starting…';
       if(pid){planLeft(pid);planGoing.add(pid)}
-      const r=await api(pid?`plans/${pid}/start`:'sessions',{cwd:V.project,profile:V.profile,text,attachments,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined});
+      const r=await api(pid?`plans/${pid}/start`:'sessions',{cwd:V.project,...(pid?planProf():{profile:V.profile}),text,attachments,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode||undefined});
       if(pid)planAtt.delete(pid);
       if(V.pick.new){V.pick[r.sessionId]=V.pick.new;delete V.pick.new}
       await openSession(r.sessionId,true);
@@ -4569,7 +4587,8 @@ async function planPut(){clearTimeout(plT);const o=plOut;if(!o)return;plOut=null
 // What you change in an opened plan is kept as you go, and the line above says so.
 let plSaid={};
 function planSays(t){plSaid={id:V.plan,t};const e=document.querySelector('.plhd .svd');if(e)e.textContent=t}
-const planSet=()=>{const id=V.isNew&&V.plan;if(!id||planGoing.has(id))return;const set={profile:V.profile,model:curModel(),effort:curEffort(),mode:V.pick.new?.mode},p=A.plans.find(x=>x.id===id);if(p)p.set=set;api('plans/'+id,{set}).then(()=>{if(V.plan===id)planSays('Saved')},e=>oops(e.message))};
+const planProf=()=>anyPick()?{any:true}:{profile:V.profile};
+const planSet=()=>{const id=V.isNew&&V.plan;if(!id||planGoing.has(id))return;const set={...planProf(),model:curModel(),effort:curEffort(),mode:V.pick.new?.mode},p=A.plans.find(x=>x.id===id);if(p)p.set=set;api('plans/'+id,{set}).then(()=>{if(V.plan===id)planSays('Saved')},e=>oops(e.message))};
 const planLeft=id=>{if(plOut?.id===id){plOut=null;clearTimeout(plT)}};   // its last words go with Start
 addEventListener('pagehide',planPut);
 const planApi=(id,act)=>api(`plans/${id}/${act}`,{}).catch(e=>{V.page==='plans'||WL.plan?plSay(e.message):oops(e.message)});
@@ -4637,16 +4656,22 @@ const whenSeg=p=>`<span class="seg2 plwhen" role="group" aria-label="When">${[['
 // Above the box of a planned session: who planned it, when, and why.
 const planHead=p=>`<div class="plhd"><div class="plhr"><b>${p.q?'Up next':'Planned'}</b><span class="by">${p.from?originBtn(p,'by '):'<span>by you</span>'}<span>· ${esc(agoLong(p.at))}</span></span><span class="svd" role="status">${plSaid.id===p.id?plSaid.t:''}</span><span class="gap"></span>${p.q?'':whenSeg(p)+`<button class="hbt pled" data-pledit>${planEdits()?'Done':'Edit'}</button>`}<button class="hbt q" data-plrm="${p.id}">Remove</button></div>${p.err?`<p class="plbad">Could not start. ${esc(p.err)}</p>`:''}${p.q?`<p>${esc(upNow()[0]?.id===p.id||A.up?.id===p.id?upSay():`${upNow().findIndex(x=>x.id===p.id)} before it.`)} “Not now” lets you change it.</p>`:''}${planAfter(p)&&!p.q?`<p>Meant to start after <b>${esc(planAfter(p).name)}</b></p>`:''}${p.why?`<p class="plwy">${esc(p.why)}</p>`:''}</div>`;
 const startBtn=p=>`<button class="hbt plgo" data-plgo="${p.id}" ${planGoing.has(p.id)?'disabled':''}>${planGoing.has(p.id)?'Starting…':'Start'}</button>`;
+// When a limit clears: the time, with its day when that is more than a day away.
+const resetAt=t=>new Date(t*1000).toLocaleString([],{...(t*1000-Date.now()>864e5?{weekday:'short'}:{}),hour:'2-digit',minute:'2-digit'});
 // Why the next one has not started, or that it is about to.
 function upSay(){
-  const u=A.up||{},at=u.reset?` It resets ${new Date(u.reset*1000).toLocaleString([],{...(u.reset*1000-Date.now()>864e5?{weekday:'short'}:{}),hour:'2-digit',minute:'2-digit'})}.`:'';
-  return {empty:'Up next is empty.',hold:'On hold. '+(u.say||'Nothing in Up next starts.'),reset:'The limit has reset. Press Go on to start the next one.',auth:`${u.profile} has to be signed in again first.`,
+  const u=A.up||{},at=u.reset?` It resets ${resetAt(u.reset)}.`:'',to=u.any&&u.profile?` The next one starts on ${u.profile}${u.r7&&u.r7-Date.now()/1000<172800?`, whose 7-day limit resets in ${until(u.r7)}`:', which has the most room'}.`:'';
+  if(u.any&&u.why==='limit')return `Every profile it may use is at a limit.${u.reset?` ${u.profile} has room first, ${/^\d/.test(resetAt(u.reset))?'at ':''}${resetAt(u.reset)}.`:''}`;
+  if(u.any&&u.why==='auth')return 'Every profile it may use has to be signed in again first.';
+  return ({empty:'Up next is empty.',hold:'On hold. '+(u.say||'Nothing in Up next starts.'),reset:'The limit has reset. Press Go on to start the next one.',auth:`${u.profile} has to be signed in again first.`,
     limit:u.pct==null?`${u.profile} ran into its limit.`:`${u.profile} is at ${u.pct}% of its ${u.of} limit. Up next pauses at ${u.stop}%.${at}`,
-    after:`The next one starts after ${u.on}.`,full:u.working>u.cap?`Waiting: ${u.working} sessions are working, and you allow ${u.cap} at once.`:u.cap===1?'Waiting for the working session to finish.':`Waiting for one of the ${u.cap} working sessions to finish.`}[u.why]||'The next one is about to start.'}
+    after:`The next one starts after ${u.on}.`,full:u.working>u.cap?`Waiting: ${u.working} sessions are working, and you allow ${u.cap} at once.`:u.cap===1?'Waiting for the working session to finish.':`Waiting for one of the ${u.cap} working sessions to finish.`}[u.why]||(to?'':'The next one is about to start.'))+(u.why==='full'||!u.why?to:'').replace(/^ /,u.why?' ':'')}
+// The profile a row of Up next starts on: any, or its own, and from when if that is full.
+const runChip=p=>{const r=p.run;return !r?'':`<span class="plwho ${r.full?'wn':''}">${svg(r.any?'shuffle':'user')}<span>${r.any?'Any profile':esc(r.profile)+(r.full?r.reset?' · from '+esc(resetAt(r.reset)):' · at its limit':'')}</span></span>`};
 const plBtns=(p,page)=>{
   const q=`<button class="hbt q" data-plq="${p.id}">Up next</button>`,go=t=>`<button class="hbt plgo" data-plany="${p.id}">${t}</button>`;
   if(plWarn===p.id&&upFull())return `<span class="plwhy wn">${upBusy()}</span>${p.q?'':q}${go('Start anyway')}`;
-  if(p.q)return `${page?'':`<span class="plwhy">${A.up?.why==='hold'?'On hold':planAfter(p)?'After '+esc(planAfter(p).name):'Up next'}</span>`}<button class="hbt q" data-plunq="${p.id}">Not now</button>${page?startBtn(p):''}`;
+  if(p.q)return `${page?runChip(p):`<span class="plwhy">${A.up?.why==='hold'?'On hold':planAfter(p)?'After '+esc(planAfter(p).name):'Up next'}</span>`}<button class="hbt q" data-plunq="${p.id}">Not now</button>${page?startBtn(p):''}`;
   return (page?q:'')+startBtn(p)};
 function planLine(p,page){
   const s=p.sid&&A.sessions.find(x=>x.id===p.sid);
@@ -5757,13 +5782,13 @@ function phPick(){const el=$('phPick'),on=phScreen()==='new'&&!V.pend&&!planNow(
   const h=`<h1>${helloSay()}</h1>`+'<div class="ntl">'+npTiles(4)+'</div>';if(el._h!==h){el._h=h;el.innerHTML=h}}
 // Both limits and what the last turn took, always; one that is full says when it clears, and offers the profile with most room.
 function phPill(){
-  const c=!V.isNew&&V.context,cp=c?Math.min(100,Math.round(c.used/c.window*100)):0,cur=profile(curProfile()),h5=cur?.h5,d7=cur?.d7;
+  const c=!V.isNew&&V.context,cp=c?Math.min(100,Math.round(c.used/c.window*100)):0,any=anyShown(),cur=any?null:profile(curProfile()),h5=cur?.h5,d7=cur?.d7;
   const tc=!V.isNew&&!isWorking()&&turnCost(V.items.length-1),took=tc&&cur&&tc.profile===cur.name&&cur.r5&&Math.abs(tc.r5-cur.r5)<600?tc.h5||0:0;
   const w=(k,v,r)=>v==null?'':`<span class="pw ${lvl(v)}">${v>=100?`${k} full${r?`<small> until ${k==='7d'?new Date(r*1000).toLocaleDateString([],{weekday:'short'})+' ':''}${clock(r*1000)}</small>`:''}`:`${k} <b>${Math.round(v)}%</b>${k==='5h'&&took?`<em>+${took}%</em>`:''}`}</span>`;
   const full=Math.max(h5||0,d7||0)>=100,m=shownModel()?modelName(shownModel()).split(' ')[0]:'Default';
-  $('phLine').innerHTML=`<span class="pn1">${svg('user')}<b>${esc(cur?.name||'Profile')}</b></span>`+(full?(d7>=100?w('7d',d7,cur?.r7):w('5h',h5,cur?.r5)):w('5h',h5,cur?.r5)+w('7d',d7,cur?.r7))
+  $('phLine').innerHTML=`<span class="pn1">${svg(any?'shuffle':'user')}<b>${esc(any?'Any profile':cur?.name||'Profile')}</b></span>`+(full?(d7>=100?w('7d',d7,cur?.r7):w('5h',h5,cur?.r5)):w('5h',h5,cur?.r5)+w('7d',d7,cur?.r7))
     +`<span class="gap"></span><span class="pm1 k-${shownMode()}">${svg('shield')}<span>${esc(m)}</span></span>${c?`<span class="pc1 ${cp>=80?'mid':''}"><i class="ring" style="--p:${cp}"></i>${cp>=80?cp+'%':''}</span>`:''}`;
-  $('phLine').setAttribute('aria-label',`Profile ${cur?.name||''}, ${h5==null?'':h5+'% of 5 hours, '}${d7==null?'':d7+'% of 7 days, '}${m}, ${modeName(shownMode())}${c?`, context ${cp}% full`:''}`);
+  $('phLine').setAttribute('aria-label',`Profile ${any?'any':cur?.name||''}, ${h5==null?'':h5+'% of 5 hours, '}${d7==null?'':d7+'% of 7 days, '}${m}, ${modeName(shownMode())}${c?`, context ${cp}% full`:''}`);
   const alt=full?roomOrder(A.profiles).find(p=>p.name!==cur?.name&&Math.max(p.h5||0,p.d7||0)<100):null,u=$('phUse');
   u.hidden=!alt;if(alt){u.dataset.to=alt.name;u.innerHTML=`Use ${esc(alt.name)}${svg('chev-r')}`}
 }
@@ -5861,15 +5886,16 @@ function phDrawer(){
   if(phDr==='name'&&s){dr.innerHTML=head('Name and colour')+`<label class="phfld"><input id="phNew" maxlength="120" value="${esc(s.title)}" autocomplete="off" aria-label="Session name"></label>${swatches(s)}<button class="pwide pri" data-act2="save">Save</button>`;return}
   if(phDr==='more'&&s){dr.innerHTML=head(esc(s.title))+`<div class="plst">${item('search','search','Search this thread')}${V.thread?item('recap','history','Recap'):''}${item('hand','arrow-r','Hand off to a new session','',`data-dho ${off?'disabled':''}`)}${item('rename','pencil','Name and colour')}${item('pin','pin',pinned(s)?'Unpin':'Pin')}${item('done',s.done?'refresh':'check',s.done?'Reopen':'Mark done','','data-ddone')}</div>`;return}
   const seg=(k,list,cur)=>`<div class="pseg">${list.map(([v,n])=>`<button class="${v===cur?'on':''}" data-${k}="${esc(v)}" aria-pressed="${v===cur}">${esc(n)}</button>`).join('')}</div>`;
-  const dm=V.def.model,de=V.def.effort,cur=curProfile();
+  const dm=V.def.model,de=V.def.effort,any=anyShown(),cur=any?null:curProfile();
   const models=MODELS.filter(x=>x[0]||!dm).map(([v,n])=>[v,n.split(' ')[0]]),effs=EFFORTS.filter(x=>x[0]||!de).map(([v,n])=>[v,n==='Medium'?'Med':n]);
-  dr.innerHTML=head('Profile and model')+`<div class="plst">${roomOrder(A.profiles).map(p=>phProf(p,cur)).join('')}</div>`
+  dr.innerHTML=head('Profile and model')+`<div class="plst">${V.isNew&&(V.plan||V.toPlan)&&A.profiles.length>1?`<button class="pmi" data-dany aria-pressed="${any}">${svg('shuffle')}<span><b>Any profile</b><small>${esc(anySay())}</small></span>${any?svg('check'):''}</button>`:''}${roomOrder(A.profiles).map(p=>phProf(p,cur)).join('')}</div>`
     +`<div class="pdl">Model</div>${seg('dm',models,shownModel())}<div class="pdl">Effort</div>${seg('de',effs,shownEffort())}<div class="pdl">Before edits and commands</div>${seg('dmode',modeList().map(([v])=>[v,MODE_SHORT[v]||v]),shownMode())}<div class="cap2">The agent ${esc(MODE_SAY[shownMode()]||modeName(shownMode()))}.</div>`
     +(c?`<div class="pdl">Context</div><div class="plst"><button class="pmi" data-dctx><i class="ring" style="--p:${Math.min(100,Math.round(c.used/c.window*100))}"></i><span><b>${Math.min(100,Math.round(c.used/c.window*100))}% full</b><small>${kTok(c.used)} of ${kTok(c.window)} tokens</small></span>${svg('chev-r')}</button>
       <button class="pmi" data-dcompact ${off?'disabled':''}>${svg('compress')}<span><b>Summarise to make room</b><small>Earlier detail fades</small></span></button></div>`:'');
 }
 async function phDrawerClick(e){
   const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
+  if('dany' in d){pickAny();return phDrawer()}
   if('dback' in d){phDr='main';return phDrawer()}
   if('setcol' in d){const s=selSession(),n=$('phNew').value;if(s){setCol(s,d.setcol);phDrawer();$('phNew').value=n}return}
   if(d.act2){const s=selSession(),k=d.act2;
@@ -5884,7 +5910,7 @@ async function phDrawerClick(e){
     else if(k==='pin'&&s)setPin(s,!pinned(s));
     else if(k==='done'&&s){const on=!s.done;await setDone(s,on);if(on)phGo(phFrom)}
     return}
-  if(d.dprof){if(V.isNew){V.profile=d.dprof;planSet();await loadDefaults()}else{choose('profile',d.dprof)}render()}
+  if(d.dprof){if(V.isNew){V.profile=d.dprof;V.any=false;planSet();await loadDefaults()}else{choose('profile',d.dprof)}render()}
   else if('dm' in d){choose('model',d.dm);renderComposer()}
   else if('de' in d){choose('effort',d.de);renderComposer()}
   else if(d.dmode){await pickMode(d.dmode)}

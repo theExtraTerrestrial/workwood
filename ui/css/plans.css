@@ -1,5 +1,5 @@
 /* owns: plhd plhr plwy plrd pllock planmode pledit plact plr pln plb plo plbt plwhy plbar plft nxt plno plpg secn
-         plbad */
+         plbad plwho */
 .plhd{font-size:14px;color:var(--dim)}.plhr{display:flex;align-items:center;gap:8px}.plhr b,.plhd p b{font-weight:600;color:var(--text)}.plhr .by{display:flex;gap:4px;min-width:0;white-space:nowrap}.plhr .by>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.plhr .by>:last-child{flex:none}.plhr .gap{flex:1}.plhd p{line-height:1.5}
 /* a saved plan is a page to read; its text opens for changes in the same place (design/round150.html) */
 .plhd p{margin:8px 0 0}.plhd .plwy{margin:16px 0 0;font-size:16px;font-weight:500;line-height:1.45;color:var(--text);text-wrap:pretty}.plhr .pled{width:58px;padding:0;justify-content:center}
@@ -13,6 +13,7 @@ html.page-phone .plact:not([hidden]){position:relative;z-index:1;gap:8px;margin:
 .plr .sub{display:flex;margin:0;align-items:center;gap:6px;flex:0 1 auto;max-width:46%;min-width:0;font-size:12px;color:var(--dim);white-space:nowrap}.plr .sub i{font-style:normal}.plr .sub>:is(i,.ago){flex:none}.plr .sub .aft{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .plr .sub .br{display:inline-flex;align-items:center;gap:4px;min-width:0}.plr .sub .br svg{flex:none;width:12px;height:12px}.plr .sub .br i{overflow:hidden;text-overflow:ellipsis}
 .plbt{display:flex;align-items:center;gap:4px;flex:none}.plwhy{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px;font-size:12px;color:var(--dim)}.plwhy.wn{color:var(--need)}.plr .x .plbad,.plhd .plbad{color:var(--bad)}
+.plwho{display:flex;align-items:center;gap:6px;min-width:0;margin-right:8px;font-size:13px;color:var(--dim);white-space:nowrap}.plwho.wn{color:var(--need)}.plwho svg{flex:none;width:14px;height:14px}.plwho span{min-width:0;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .plbar{display:flex;align-items:center;gap:12px;min-height:32px;margin:-8px 0 20px;font-size:14px;color:var(--dim)}.plbar span{flex:1;min-width:0}
 .plr .grip{flex:none;width:28px;height:36px;margin-right:-14px;padding:0;border:0;border-radius:6px;padding:10px 10px 11px;background:radial-gradient(circle,var(--faint) 1.2px,transparent 1.4px) 0 0/4px 5px content-box content-box;cursor:grab;touch-action:none}.plr.lift{background:var(--menu);box-shadow:var(--sh2);cursor:grabbing}.plr.lift .grip{cursor:grabbing}
 .plft{display:flex;justify-content:space-between;gap:6px;margin-top:4px;padding:6px 4px 2px;border-top:1px solid var(--line)}.plft .hbt:disabled{opacity:.45;pointer-events:none}
@@ -34,5 +35,5 @@ html.page-phone .secn{padding-left:14px}
   .plr.pln .sub{display:none}
 }
 @container svpg (max-width:520px){
-  .plr.pln{flex-wrap:wrap}.plr.pln .plo{flex:1 1 60%}.plr.pln .plbt{flex:1 1 100%;justify-content:flex-end;margin:-4px 0 4px}
+  .plwho{margin:0 auto 0 48px}.plr.pln:has(.grip) .plwho{margin-left:72px}.plr.pln{flex-wrap:wrap}.plr.pln .plo{flex:1 1 60%}.plr.pln .plbt{flex:1 1 100%;justify-content:flex-end;margin:-4px 0 4px}
 }

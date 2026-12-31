@@ -1,7 +1,9 @@
-// Up next: planned sessions that start by themselves, and what an agent may do with other sessions (design/round143.html).
+// Up next: planned sessions that start by themselves, and what an agent may do with other sessions (design/round143.html),
+// on a profile of its own or on any (design/round151.html).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { sb, svc, page, until, state, session, idle, newSession, listed, lastText, send, test, ui } from './harness.mjs';
+import { rank } from '../service/spread.mjs';
 
 const plan = async (o = {}) => { const r = await svc.call('plans', { cwd: sb.projects.alpha, msg: 'Do the thing', ...o }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
 const planned = async id => (await state()).plans.find(p => p.id === id);
@@ -67,6 +69,41 @@ test('up next: an agent queues a plan with your yes and is told why it waits; on
   await hold(false); await next({ cap: base + 3 }); await clear();
 });
 
+test('any profile: the most room goes first, sooner when it resets soon, less as its 5 hours fill or sessions work there', () => {
+  const now = 1_000_000, h = 3600, P = (name, h5, r5, d7, r7) => ({ name, h5, r5: r5 && now + r5 * h, d7, r7: r7 && now + r7 * h });
+  const first = (l, busy = {}) => rank(l, { h5: 70, d7: 80, busy: n => busy[n] || 0, now })[0].name;
+  const work = P('work', 52, 1.2, 61, 96), personal = P('personal', 30, 3.4, 44, 20), spare = P('spare', 0, null, 12, 140);
+  assert.equal(first([work, spare]), 'spare'); assert.equal(first([work, spare, personal]), 'personal');   // its week is over in 20 hours
+  assert.equal(first([work, spare, { ...personal, h5: 65 }]), 'spare'); assert.equal(first([spare, personal], { personal: 4 }), 'spare');
+  assert.equal(first([P('a', 40, 3, 20, 100), P('b', 10, 3, 20, 100)]), 'b'); assert.equal(first([P('a', 0, null, 20, 100), P('b', 0, null, 20, 100)], { a: 1 }), 'b');
+  assert.equal(first([{ name: 'unread', h5: null, d7: null }, work]), 'work');
+});
+
+test('up next: any profile takes one with room, skips those left out, and a plan whose own profile is full lets others go first', async () => {
+  await quiet(); await next({ cap: base + 3, h5: 30, reset: true }); await hold(true);   // live is at 34%, other at 12%, full at 100%
+  const own = await plan({ title: 'On live' }), any = await plan({ title: 'On any' });
+  await svc.call(`plans/${own.id}/queue`, { profile: 'live' }); await svc.call(`plans/${any.id}/queue`, { any: true });
+  assert.equal((await planned(own.id)).run.full, true); assert.deepEqual((await planned(any.id)).run, { any: true }); assert.equal((await planned(any.id)).set.profile, null);
+  await hold(false); const id = await started(any.id); await idle(id); assert.equal((await listed(id)).profile, 'other');
+  assert.ok(!(await planned(own.id)).sid); assert.equal((await up()).why, 'limit'); await next({ h5: 70 }); await started(own.id); await quiet();
+  // other left out: live is the one that is left, and at least one stays in
+  assert.equal((await next({ out: ['live', 'other', 'full'] })).status, 400); await next({ out: ['other'] }); assert.equal((await state()).any.name, 'live');
+  const b = await plan({ title: 'Without other' }); await svc.call(`plans/${b.id}/queue`, { any: true }); const on = await started(b.id); await idle(on); assert.equal((await listed(on)).profile, 'live');
+  // nothing has room: it says so, and by hand it starts all the same
+  await next({ h5: 30 }); const c = await plan({ title: 'Nowhere' }); await svc.call(`plans/${c.id}/queue`, { any: true });
+  const u = await until(async () => { const x = await up(); return x.why === 'limit' && x; }, 'the stop'); assert.equal(u.any, true); assert.equal((await state()).any, null);
+  assert.equal((await svc.call(`plans/${c.id}/start`, {})).status, 200); await quiet();
+  await next({ h5: 70, out: [], reset: false }); await clear();
+});
+
+test('up next: spread on, a plan with no profile starts on any; one that has its own keeps it', async () => {
+  await quiet(); await hold(true); const a = await plan({ title: 'Free' }), b = await plan({ title: 'Mine', profile: 'live' }); for (const p of [a, b]) await queue(p.id);
+  assert.equal((await planned(a.id)).run.profile, 'live'); await next({ spread: true });   // the project's last profile until then
+  assert.deepEqual((await planned(a.id)).run, { any: true }); assert.equal((await planned(b.id)).run.profile, 'live');
+  await hold(false); assert.equal((await listed(await started(a.id))).profile, 'other'); assert.equal((await listed(await started(b.id))).profile, 'live');
+  await quiet(); await next({ spread: false }); await clear();
+});
+
 test('sessions: an agent lists and reads others, and writes to one as itself, never into one that may do more', async () => {
   await quiet(); const a = await newSession('Say something useful'); await idle(a); const b = await newSession('hello'); await idle(b);
   assert.match(await tool(b, 'sessions'), new RegExp(`${a} · .* · alpha · finished`)); assert.match(await tool(b, 'read_session', { id: a }), /Echo: Say something useful/);
@@ -112,4 +149,19 @@ ui('window: Settings steps the numbers of Up next, by the buttons, the arrow key
   await at('h5').locator('input').fill('63'); await at('h5').locator('input').press('Enter'); await kept('h5', 63); await at('h5').locator('input').press('ArrowUp'); await kept('h5', 65);
   await at('cap').locator('input').fill('99'); await at('cap').locator('input').press('Tab'); await kept('cap', 20); await at('cap').locator('input').fill('x'); await at('cap').locator('input').press('Tab'); assert.equal(await val('cap'), '20');
   await page.evaluate(() => closeSettings()); await next({ cap: base + 3, h5: 70, d7: 80 });
+});
+
+ui('window: a plan is set to any profile in the profile menu, its row says so, and Settings spreads new ones and leaves one out', async () => {
+  await quiet(); await hold(true); await page.evaluate(() => newSession(null, true)); await page.click('#pProfile'); await page.waitForSelector('#mProfile .prow'); assert.equal(await page.locator('#mProfile [data-any]').count(), 0);   // one you start now has its own
+  await page.keyboard.press('Escape'); await page.evaluate(() => newSession(null, true, null, 'next'));
+  await page.click('#pProfile'); await page.locator('#mProfile [data-any]:has-text("Now: other")').click(); await page.waitForSelector('#pProfile:has-text("Any profile")');
+  await send('spread me'); await page.waitForSelector('#plpg .plr:has-text("spread me") .plwho:has-text("Any profile")');
+  const p = (await state()).plans.find(x => x.msg === 'spread me' && !x.sid); assert.equal(p.set.any, true);
+  await page.evaluate(id => openPlan(id), p.id); await page.waitForSelector('#pProfile:has-text("Any profile")'); await svc.call(`plans/${p.id}/unqueue`, {}); await page.waitForFunction(id => !A.plans.find(x => x.id === id).q, p.id);
+  await page.click('#pProfile'); await page.click('#mProfile [data-prof="live"]'); await until(async () => (await planned(p.id)).set.profile === 'live' && !(await planned(p.id)).set.any, 'its own profile');
+  await page.evaluate(() => openSettings(STABS.indexOf('Sessions'))); await page.click('[data-set="upspread"]'); await until(async () => (await state()).prefs.next.spread, 'the switch');
+  await page.click('.upmay [data-pmenu]:has-text("All 3")'); await page.click('[data-upmay="other"]'); await page.waitForSelector('.upmay [data-pmenu]:has-text("2 of 3")'); assert.deepEqual((await state()).prefs.next.out, ['other']);
+  await page.click('.upmay .upmall'); await page.waitForSelector('.upmay [data-pmenu]:has-text("All 3")'); await page.evaluate(() => closeSettings());
+  await page.evaluate(() => newSession(null, true, null, 'soon')); await page.waitForSelector('#pProfile:has-text("Any profile")');   // now they begin that way
+  await next({ spread: false }); await clear(); await hold(false); await page.evaluate(() => newSession());
 });

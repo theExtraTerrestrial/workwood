@@ -1872,7 +1872,7 @@ test('read aloud: on a computer without Kokoro it is got from Settings, then rea
 
 test('settings: default profile and dictation language are kept; sign-in again runs Claudius in a terminal', async () => {
   const handoff = { model: 'auto', effort: 'medium', offer: 400000 }, deskKinds = { needs: true, turn: true, stopped: true, cleared: true, near: false, cool: false, context: false };
-  const { projectOrder } = (await state()).prefs, next = { cap: 20, h5: 70, d7: 80, reset: false, hold: false };
+  const { projectOrder } = (await state()).prefs, next = { cap: 20, h5: 70, d7: 80, reset: false, hold: false, spread: false, out: [] };
   assert.deepEqual((await svc.call('settings', { defaultProfile: 'other', language: 'latvian' })).body, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, browser: { free: false, open: true, sites: {} }, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, next, handoff });
   assert.deepEqual((await state()).prefs, { defaultProfile: 'other', language: 'latvian', folders: [], doneDays: 7, browser: { free: false, open: true, sites: {} }, bypass: false, autoContinue: false, speech: 'small', readVoice: 'af_bella', readPlace: 'strip', readSpeed: 1, readAuto: false, cacheMinutes: 60, showLimits: true, pinned: [], projectOrder, pcHold: 'wait', awayMin: 5, deskKinds, next, handoff });
   const kept = JSON.parse(fs.readFileSync(path.join(sb.home, '.config', 'workwood', 'state.json'), 'utf8'));

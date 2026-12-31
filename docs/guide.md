@@ -65,9 +65,14 @@ Everything Workwood does, one feature at a time. The [README](../README.md) has 
   starts when fewer sessions are working than "Sessions at once" in Settings, Sessions (3 to begin with). Every working session
   counts, yours too, and one with a background script still running; a server left running does not, nor does a
   session that waits for you. One starts at a time, nothing that runs is stopped, and one that has to wait for another
-  lets the next go first. Up next also pauses at the 5-hour and the 7-day usage you set there; after a reset it goes on
-  by itself or when you press Go on. Hold keeps all of it from starting, and Not now takes one out. Starting by hand
+  or for its profile lets the next go first. A profile starts nothing new from the 5-hour and the 7-day usage you set
+  there, and Up next pauses when no plan in it has one with room; after a reset it goes on by itself or when you press Go on. Hold keeps all of it from starting, and Not now takes one out. Starting by hand
   always works; at the number it says so first, for an ordinary new session too, and offers Up next instead.
+- Any profile: with two or more, a plan can be set to it in the profile menu, instead of to one of them. Its profile is
+  picked when it starts: the one with the most room, where a 7-day limit that resets soon is used first and one whose
+  5 hours fill up, or where sessions work already, comes later. "Spread new plans over profiles" in Settings, Sessions (off
+  to begin with) has new plans begin that way, and "Any profile may use" keeps a profile out of it. A session stays on the
+  profile it started on, and the model is the plan's own.
 - An agent may put a plan in Up next, or move one there, only when you say so, in your own words, in any message:
   "yes, queue the first two" is enough. A yes is for the sessions it was about, once each. Workwood does not check the
   words; the agent is told the rule and judges your answer. What a queued plan says is locked for agents. A session an

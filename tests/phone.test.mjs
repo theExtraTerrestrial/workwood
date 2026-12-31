@@ -398,7 +398,9 @@ test('on the phone: tabs, a session full screen with the line under its box and 
     // read first; the buttons are where the message box is otherwise, and the line under them opens the sheet
     assert.equal(await page.locator('.plrd').innerText(), 'Add gift wrapping'); assert.equal(await page.locator('#input').isVisible(), false);
     assert.ok(await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = r('#plAct'), l = r('#phLine'); return a.right <= innerWidth && r('[data-plstart]').height >= 44 && l.bottom > a.bottom && l.bottom <= innerHeight; }));
-    await page.click('#phLine'); await page.waitForSelector('#phDr:has-text("Profile and model")'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan-sheet.png' }); await page.evaluate(() => phClose()); await page.waitForSelector('#phDr', { state: 'hidden' });
+    await page.click('#phLine'); await page.waitForSelector('#phDr:has-text("Profile and model")'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan-sheet.png' }); await page.click('#phDr [data-dany]'); await page.waitForSelector('#phDr [data-dany][aria-pressed="true"]'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-any.png' });
+    assert.match(await page.locator('#phLine').textContent(), /^Any profile/); await page.click('#phDr [data-dprof="live"]'); await page.waitForFunction(() => /^live/.test(document.querySelector('#phLine').textContent));
+    await page.evaluate(() => { if (!$('phDr').hidden) phClose(); }); await page.waitForSelector('#phDr', { state: 'hidden' });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan.png' });
     await page.click('[data-pledit]'); await page.fill('#input', 'Add gift wrapping\nand a card'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-plan-edit.png' }); await page.click('[data-pledit]'); await page.waitForSelector('.plrd:has-text("and a card")');
     assert.equal(await page.locator('#phPick').isHidden(), true); await page.click('.plhd [data-plrm]'); await page.waitForSelector('.plhd', { state: 'hidden' });

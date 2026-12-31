@@ -1,4 +1,4 @@
-/* owns: #mProfile phd prow pc reading pcr */
+/* owns: #mProfile phd prow pc reading pcr prany prls */
 #mProfile{width:min(400px,calc(100cqw - 4px))}
 .phd,.prow{display:grid;grid-template-columns:minmax(0,1fr) 104px 104px 16px;align-items:center;gap:14px;padding:0 10px}
 .phd{height:26px;font-size:12px;color:var(--faint);white-space:nowrap}
@@ -23,3 +23,9 @@
   .phd span:nth-child(n+2),.pc .t{justify-content:flex-end;text-align:right}
   .pc .bar,.pc .pcr{display:none}
 }
+
+/* a plan may start on any profile; the list under that scrolls, and a row cut in half says so (design/round151.html) */
+.prls{max-height:225px;overflow-y:auto}
+.prany{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin-bottom:4px;padding:0 10px;border-radius:var(--r1);text-align:left}
+.prany:hover{background:var(--hov)}.prany.cur{background:var(--sel)}.prany>svg{flex:none;width:16px;height:16px;color:var(--dim)}.prany .ck{color:var(--acc)}
+.prany>span{flex:1;min-width:0}.prany b,.prany small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prany b{font-size:14px;font-weight:500}.prany small{font-size:12px;color:var(--dim)}

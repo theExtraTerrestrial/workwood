@@ -30,6 +30,7 @@ import * as phone from './phone.mjs';
 import * as pc from './presence.mjs';
 import * as sv from './servers.mjs';
 import { makePlans, planTools, makeTree, nameOf } from './plans.mjs';
+import { rank } from './spread.mjs';
 import * as links from './links.mjs';
 import { costOf, setCost, costsFor } from './costs.mjs';
 import { createRequire } from 'node:module';
@@ -85,7 +86,9 @@ const prefs = { defaultProfile: kept.defaultProfile || null, language: kept.lang
   deskKinds: Object.fromEntries(Object.entries(phone.KINDS).map(([k, d]) => [k, typeof kept.deskKinds?.[k] === 'boolean' ? kept.deskKinds[k] : d])),
   // Up next: it starts one when fewer than `cap` sessions work, stops at these parts of the limits, and goes on after a
   // reset by itself or waits for you
-  next: { cap: whole(kept.next?.cap, 1, 20, +process.env.WORKWOOD_NEXT_CAP || 3), h5: whole(kept.next?.h5, 10, 100, 70), d7: whole(kept.next?.d7, 10, 100, 80), reset: kept.next?.reset === true, hold: kept.next?.hold === true },
+  next: { cap: whole(kept.next?.cap, 1, 20, +process.env.WORKWOOD_NEXT_CAP || 3), h5: whole(kept.next?.h5, 10, 100, 70), d7: whole(kept.next?.d7, 10, 100, 80), reset: kept.next?.reset === true, hold: kept.next?.hold === true,
+    // whether a plan with no profile of its own starts on any, the one with the most room; and the profiles kept out of that
+    spread: kept.next?.spread === true, out: Array.isArray(kept.next?.out) ? kept.next.out.filter(x => typeof x === 'string') : [] },
   // the agent's browser: whether it may open any site without asking, whether its panel opens by itself, and the sites
   // always allowed, by project ('*': in every one)
   browser: { free: kept.browser?.free === true, open: kept.browser?.open !== false,
@@ -490,9 +493,9 @@ function numberWaits(list) {
   return list.map(s => waitNo.has(s.id) ? { ...s, waitNo: waitNo.get(s.id) } : s);
 }
 const snapshot = (list = state.sessions.map(decorate)) => ({
-  up: standing(list),
+  up: standing(list), any: anyNow(list),
   profiles: state.profiles.filter(p => !adding.has(p.name)).map(({ account, orgId, ...p }) => ({ ...p, reading: reading.has(p.name), failed: failed.get(p.name) || null, stop: stops.get(p.name) || null })), next: state.next, projects: state.projects,
-  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, ...originNow(p), name: nameOf(p) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
+  sessions: numberWaits(list), plans: plans.all().map(p => ({ ...p, ...originNow(p), name: nameOf(p), ...(p.q && !p.sid ? { run: runsOn(p) } : {}) })), ready: state.ready, fresh: state.fresh, prefs, tts: speech.available(), chromium: br.status(), plain: src.PLAIN, folders: folders(), home: src.HOME, preview: previewBase, servers: srvState, update: update.status(), claudeCode: cc.status(), pc: pcState(),
 });
 let lastSent = '';
 function pushState() { placeProjects(); const s = JSON.stringify(snapshot()); if (s !== lastSent) { lastSent = s; emit('state', JSON.parse(s)); } pumpSoon(); owedNews(); }
@@ -600,21 +603,21 @@ async function homeNow() {
 
 // Planned sessions, as you make, change, queue, remove and start them.
 const oops = (status, error, own = false) => Object.assign(new Error(error), { status, own });   // own: the plan's own fault, not that nothing can start now
-const setOf = b => ({ profile: state.profiles.some(p => p.name === b.profile) ? b.profile : null, model: typeof b.model === 'string' ? b.model : null, effort: typeof b.effort === 'string' ? b.effort : null, mode: modeOf(b.mode) || null });
+const setOf = b => ({ ...(b.any === true ? { any: true } : {}), profile: b.any !== true && state.profiles.some(p => p.name === b.profile) ? b.profile : null, model: typeof b.model === 'string' ? b.model : null, effort: typeof b.effort === 'string' ? b.effort : null, mode: modeOf(b.mode) || null });
 async function planApi(res, [, id, act], b) {
-  if (id === 'hold') { prefs.next.hold = b.on === true; limited = false; heldWhy = ''; keep(); pushState(); return send(res, 200, { ok: true }); }
+  if (id === 'hold') { prefs.next.hold = b.on === true; limited.clear(); heldWhy = ''; keep(); pushState(); return send(res, 200, { ok: true }); }
   if (id === 'order') { plans.order(Array.isArray(b.ids) ? b.ids : []); return send(res, 200, { ok: true }); }
   const proj = b.cwd ? state.projects.find(p => p.cwd === b.cwd) : null;
   if (b.cwd && !proj) return send(res, 400, { error: 'Pick a project first.' });
   let files; if (Array.isArray(b.attachments) && act !== 'start') try { files = await src.saveAttachments(b.attachments); } catch (e) { return send(res, 400, { error: e.message }); }
-  const enqueue = p => { if (!p.msg.trim() && !p.files?.length) throw oops(400, 'Say what it should do first.'); plans.enqueue(p.id, { set: setOf({ ...p.set, ...b }) }); pump(); };
+  const enqueue = p => { if (!p.msg.trim() && !p.files?.length) throw oops(400, 'Say what it should do first.'); plans.enqueue(p.id, { set: setOf({ ...p.set, ...(b.profile ? { any: false } : {}), ...b }) }); pump(); };
   if (!id) {
     if (!proj) return send(res, 400, { error: 'Pick a project first.' });
-    if ((b.queue || b.profile) && !b.msg?.trim() && !files?.length) return send(res, 400, { error: 'Type a message first.' });
+    if ((b.queue || b.profile || b.any) && !b.msg?.trim() && !files?.length) return send(res, 400, { error: 'Type a message first.' });
     try {
       const p = plans.add([{ title: b.title, msg: b.msg, cwd: proj.cwd, project: proj.name, when: b.when }])[0];
       if (files?.length) plans.change(p.id, { files });
-      if (b.queue) enqueue(p); else if (b.profile) plans.change(p.id, { set: setOf(b) });
+      if (b.queue) enqueue(p); else if (b.profile || b.any) plans.change(p.id, { set: setOf(b) });
       return send(res, 200, p);
     } catch (e) { return send(res, e.status || 409, { error: e.message }); }
   }
@@ -633,6 +636,30 @@ function profileOf(p, pick, root = p.cwd) {
   const recent = state.sessions.filter(s => (s.root || s.cwd) === root && s.profile).sort((x, y) => y.mts - x.mts)[0]?.profile;
   return [pick, p.set?.profile, recent, prefs.defaultProfile].find(n => n && state.profiles.some(x => x.name === n)) || state.profiles.find(x => x.global)?.name;
 }
+/** Whether a plan starts on any profile: it was set to, or it has none of its own and you spread those. */
+const isAny = p => state.profiles.length > 1 && (p.set?.any === true || !p.set?.profile && prefs.next.spread);
+const signedOut = p => p.lapsed || stops.get(p.name)?.reason === 'auth' || ['expired', 'signin'].includes(failed.get(p.name));
+/** The profiles any may use, signed in, best first. `stop`: where each counts as full. */
+function anyOf(list, stop = prefs.next) {
+  const all = state.profiles.filter(p => !adding.has(p.name)), mine = all.filter(p => !prefs.next.out.includes(p.name)), on = [...startOn.values()];
+  const busy = name => list.filter(s => s.status === 'work' && s.profile === name).length + on.filter(x => x === name).length;
+  return rank((mine.length ? mine : all).filter(p => !signedOut(p)).map(withReadout), { h5: stop.h5, d7: stop.d7, busy, now: nowS() });
+}
+const startOn = new Map();   // plan being started -> its profile
+/** Where one set to any would start now, for the window: { name, r7 }, or null when none has room. */
+function anyNow(list) { const p = state.profiles.length > 1 && anyOf(list).find(p => !limitAt(p.name)); return p ? { name: p.name, r7: p.r7 || null } : null; }
+/** Started by hand, one set to any goes where there is room under the pause limits, else where there is any left. */
+function anyByHand(p) {
+  const list = state.sessions.map(decorate), l = anyOf(list, { h5: 100, d7: 100 });
+  return (anyOf(list).find(x => !limitAt(x.name)) || l.find(x => (x.h5 ?? 0) < 100 && (x.d7 ?? 0) < 100) || l[0])?.name || profileOf(p);
+}
+/** What a row of Up next says about its profile: any, or its own and until when that is full. */
+function runsOn(p) {
+  if (state.profiles.length < 2) return null;
+  if (isAny(p)) return { any: true };
+  const name = profileOf(p), l = limitAt(name);
+  return { profile: name, ...(l ? { full: true, reset: l.reset } : {}) };
+}
 /** Starts a plan: a session of its own, with what the plan says and what you changed about it (`b`). Resolves with its id. */
 async function launch(p, b = {}, cwdPicked = null) {
   if (startingPlan.has(p.id)) throw oops(409, 'It is starting.');
@@ -641,7 +668,9 @@ async function launch(p, b = {}, cwdPicked = null) {
     const text = b.text ?? p.msg, files = b.attachments ?? p.files, set = p.set || {}, root = cwdPicked || p.cwd;
     if (!text.trim() && !files?.length) throw oops(400, 'Say what it should do first.', true);
     if (!fss.existsSync(root)) throw oops(409, `The project's folder is gone: ${root}`, true);
-    const last = await lastRanIn(root), profile = profileOf(p, b.profile, root), env = await src.envForProfile(profile, state.profiles);
+    const last = await lastRanIn(root), profile = (b.any === true || !b.profile && isAny(p)) && state.profiles.length > 1 ? anyByHand(p) : profileOf(p, b.profile, root);
+    startOn.set(p.id, profile);
+    const env = await src.envForProfile(profile, state.profiles);
     let content; try { content = await src.takeAttachments(text, files); } catch (e) { throw oops(400, e.message, true); }
     let cwd = root;
     if (p.tree) try { cwd = await makeTree(root, p.tree); } catch (e) { throw oops(409, `Its worktree ${p.tree} could not be made: ${String(e.stderr || e.message).trim().split('\n').pop()}`, true); }
@@ -651,14 +680,16 @@ async function launch(p, b = {}, cwdPicked = null) {
     plans.started(p.id, sid);
     await listNew(sid, cwd, nameOf(p), profile);
     return sid;
-  } finally { startingPlan.delete(p.id); }
+  } finally { startingPlan.delete(p.id); startOn.delete(p.id); }
 }
 
 /* ---------- Up next: planned sessions that start by themselves, one at a time (design/round143.html) ---------- */
 // The next one starts when fewer sessions than the number you set are working, whoever started them, and its profile is
-// under both stops. One that has to wait for another session lets the one after it go first. Nothing that runs is stopped.
+// under both stops. One that has to wait, for another session or for its profile, lets the one after it go first.
+// Nothing that runs is stopped.
 const NEXT_MS = +process.env.WORKWOOD_NEXT_MS || 1500, BOOT = performance.now();
-let pumping = null, pumpT = null, limited = false, heldWhy = '';   // limited: a stop was reached since you last pressed Go on
+let pumping = null, pumpT = null, heldWhy = '';
+const limited = new Set();   // the profiles whose stop kept all of Up next waiting since you last pressed Go on
 const newOnes = new Set(), fromQueue = new Set(), cool = new Map();   // sessions being started by hand; those Up next started; profile -> until when a limit it ran into counts
 const isWorking = s => !s.done && (s.status === 'work' || s.status === 'idle' && s.busy > 0);
 const waitsOn = p => { const a = p.after && plans.get(p.after); if (!a) return null; if (!a.sid) return a; const s = state.sessions.find(x => x.id === a.sid), d = s && decorate(s); return d && (d.status !== 'idle' || d.busy) ? a : null; };
@@ -668,33 +699,46 @@ function limitAt(name) {
   if (p.h5 != null && p.h5 >= n.h5) return { profile: name, of: '5-hour', pct: Math.round(p.h5), stop: n.h5, reset: p.r5 || null };
   return cool.get(name) > performance.now() ? { profile: name, of: '', pct: null, reset: null } : null;
 }
+/** The profile a plan in Up next would start on now, or `why` it cannot: limit, reset (it waits for Go on) or auth. `full`: the profiles at a stop. */
+function canRun(p, list) {
+  const n = prefs.next, waits = name => !n.reset && limited.has(name);
+  if (!isAny(p)) {
+    const name = profileOf(p), l = limitAt(name);
+    return l ? { why: 'limit', ...l, full: [name] } : { why: waits(name) ? 'reset' : stops.get(name)?.reason === 'auth' ? 'auth' : '', profile: name };
+  }
+  const l = anyOf(list), free = l.filter(x => !limitAt(x.name)), to = free.find(x => !waits(x.name));
+  if (to) return { why: '', any: true, profile: to.name, r7: to.r7 || null };
+  if (free.length) return { why: 'reset', any: true };
+  if (!l.length) return { why: 'auth', any: true };
+  return { why: 'limit', any: true, ...l.map(x => limitAt(x.name)).sort(sooner)[0], full: l.map(x => x.name) };
+}
+const sooner = (a, b) => (a.reset || Infinity) - (b.reset || Infinity) || 0;
 /** How Up next stands: `why` the next one has not started ('' when it can), and what that is about. */
 function standing(list = state.sessions.map(decorate)) {
   const n = prefs.next, q = plans.queue(), work = list.filter(isWorking), working = work.length + startingPlan.size + newOnes.size, base = { cap: n.cap, working, hold: n.hold };
-  const to = (why, x = {}) => ({ ...base, why, ...x });
+  const to = (why, x = {}) => ({ ...base, ...x, why });
   if (!q.length) return to('empty');
   if (n.hold) return to('hold', heldWhy ? { say: heldWhy } : {});
-  const p = q.find(x => !startingPlan.has(x.id) && !waitsOn(x)), on = !p && waitsOn(q[0]);
-  if (p) {
-    const name = profileOf(p), l = limitAt(name);
-    if (l) return to('limit', { id: p.id, ...l });
-    if (limited && !n.reset) return to('reset', { id: p.id });
-    if (stops.get(name)?.reason === 'auth') return to('auth', { id: p.id, profile: name });
+  const open = q.filter(x => !startingPlan.has(x.id) && !waitsOn(x)), no = []; let p = null, run = null;
+  for (const x of open) { const c = { id: x.id, ...canRun(x, list) }; if (!c.why) { p = x; run = c; break; } no.push(c); }
+  if (!p && no.length) {   // what you can do something about first, then the one that has room first
+    const lims = no.filter(c => c.why === 'limit').sort(sooner), c = no.find(c => c.why === 'reset') || lims[0] || no[0];
+    return to(c.why, { ...c, ...(lims.length ? { full: [...new Set(lims.flatMap(c => c.full))] } : {}) });
   }
-  if (working >= n.cap) return to('full', { id: (p || q[0]).id });
-  if (!p) return on ? to('after', { id: q[0].id, on: nameOf(on) }) : to('starting');
-  const name = profileOf(p);
-  if (!state.fresh || !readout.has(name) && !failed.has(name) && performance.now() - BOOT < 60_000) return to('starting', { id: p.id });   // Workwood itself has just started
-  return to('', { id: p.id });
+  if (working >= n.cap) return to('full', run || { id: q[0].id });
+  if (!p) { const on = waitsOn(q[0]); return on ? to('after', { id: q[0].id, on: nameOf(on) }) : to('starting'); }
+  const unread = name => !readout.has(name) && !failed.has(name);
+  if (!state.fresh || (run.any ? anyOf(list).some(x => unread(x.name)) : unread(run.profile)) && performance.now() - BOOT < 60_000) return to('starting', { id: p.id });   // Workwood itself has just started
+  return to('', run);
 }
 function pump() {
   return pumping ||= (async () => {
     for (;;) {
       const n = standing();
-      if (n.why === 'limit') limited = true; else if (prefs.next.reset || !plans.queue().length) limited = false;
+      if (n.why === 'limit') for (const x of n.full) limited.add(x); else if (prefs.next.reset || !plans.queue().length) limited.clear();
       if (n.why) return;
       const p = plans.get(n.id);
-      try { fromQueue.add(await launch(p)); act.record('started from Up next: ' + nameOf(p)); }
+      try { fromQueue.add(await launch(p, { profile: n.profile })); act.record('started from Up next: ' + nameOf(p)); }
       catch (e) {
         if (e.own) { plans.dequeue(p.id, { err: e.message }); pcNotify('stopped', { title: nameOf(p), body: 'Could not start. ' + e.message, tag: 'p' + p.id }); }
         else holdNext(`${nameOf(p)} could not start: ${String(e.message).split('\n')[0]}`);
@@ -708,7 +752,7 @@ function holdNext(why) { prefs.next.hold = true; heldWhy = why; keep(); pushStat
 // One that Up next started and that stopped at once must not be followed by all the others doing the same.
 function nextStopped(id, run) {
   if (!fromQueue.delete(id) || !run?.stopped || run.interrupted) return;   // its first turn only: after that it is yours
-  if (run.stopped.reason === 'limit') { limited = true; cool.set(run.profile, performance.now() + 10 * 60_000); }
+  if (run.stopped.reason === 'limit') cool.set(run.profile, performance.now() + 10 * 60_000);
   else if (plans.queue().length) holdNext(`${titleOf(id)} stopped: ${run.stopped.reason === 'auth' ? `${run.profile} needs its sign-in` : 'something went wrong'}.`);
 }
 // The same, in words for an agent: what is in the way, itself included, and what would help.
@@ -719,8 +763,8 @@ function upNextText(run) {
     empty: 'Nothing is in Up next.', starting: 'The next one is about to start.', '': 'The next one is about to start.',
     hold: `Up next is on hold, so nothing in it starts.${n.say ? ' ' + n.say : ''} The user can press Go on, on the Planned page.`,
     reset: 'A usage stop was reached earlier, and the user set Up next not to go on by itself after a reset. They can press Go on, on the Planned page.',
-    limit: `${name} would run on the profile ${n.profile}, which ${n.pct == null ? 'has just run into its limit' : `is at ${n.pct}% of its ${n.of} limit; the user set Up next to stop at ${n.stop}%`}.${reset}`,
-    auth: `The profile ${n.profile} has to be signed in again by the user.`,
+    limit: `${n.any ? `${name} may run on any profile, but all of them are at a limit. The first to have room is ${n.profile}, which` : `${name} would run on the profile ${n.profile}, which`} ${n.pct == null ? 'has just run into its limit' : `is at ${n.pct}% of its ${n.of} limit; the user set Up next to stop at ${n.stop}%`}.${reset}`,
+    auth: `${n.any ? 'Every profile it may run on' : `The profile ${n.profile}`} has to be signed in again by the user.`,
     after: `${name} waits for ${n.on} to finish.`,
     full: `${n.working} ${n.working === 1 ? 'session is' : 'sessions are'} working and the number is ${n.cap}: the next one starts when ${n.cap === 1 ? 'none is working' : `fewer than ${n.cap} are working`}.`
       + (me ? ` You count as working yourself, until your turn and your background scripts end.${n.working - 1 < n.cap ? ' That alone would make room.' : ''}` : '') + ' The user can raise the number in Settings, or start one by hand.' }[n.why];
@@ -1205,6 +1249,12 @@ async function api(req, res, url, who = null) {
     if (b.next && typeof b.next === 'object') {
       const n = prefs.next, x = b.next; n.cap = whole(x.cap, 1, 20, n.cap); n.h5 = whole(x.h5, 10, 100, n.h5); n.d7 = whole(x.d7, 10, 100, n.d7);
       if ('reset' in x) n.reset = x.reset === true;
+      if ('spread' in x) n.spread = x.spread === true;
+      if (Array.isArray(x.out)) {
+        const out = [...new Set(x.out)].filter(name => state.profiles.some(p => p.name === name));
+        if (state.profiles.every(p => out.includes(p.name))) return send(res, 400, { error: 'At least one profile has to stay in.' });
+        n.out = out;
+      }
       setTimeout(pumpSoon, 0);
     }
     if (b.handoff && typeof b.handoff === 'object') {
@@ -1286,7 +1336,7 @@ async function api(req, res, url, who = null) {
     if (inUse(p.name)) return send(res, 409, { error: `${p.name} is in use: a session is working on it, or it is open in a terminal or a sign-in. Try again when it is idle.` });
     try {
       if (parts[2] === 'remove') {
-        await prof.remove(p.name); stops.delete(p.name);
+        await prof.remove(p.name); stops.delete(p.name); prefs.next.out = prefs.next.out.filter(x => x !== p.name);
         if (prefs.defaultProfile === p.name) prefs.defaultProfile = null;
       } else {
         const to = prof.cleanName(b.to);
@@ -1294,6 +1344,8 @@ async function api(req, res, url, who = null) {
         if (to !== p.name) {
           await prof.rename(p.name, to);
           if (prefs.defaultProfile === p.name) prefs.defaultProfile = to;
+          prefs.next.out = prefs.next.out.map(x => x === p.name ? to : x);
+          for (const x of plans.waiting()) if (x.set?.profile === p.name) plans.change(x.id, { set: { ...x.set, profile: to } });
           for (const run of runs.values()) if (run.profile === p.name) run.profile = to;
           for (const m of [readout, failed, stops]) if (m.has(p.name)) { m.set(to, m.get(p.name)); m.delete(p.name); }
         }

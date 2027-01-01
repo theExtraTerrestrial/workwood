@@ -96,11 +96,13 @@ a.prt:hover{background:color-mix(in srgb,var(--k-sv) 22%,transparent)}
 .chb{display:flex;align-items:center;gap:8px;max-width:100%;font-size:13px;text-align:left}
 .chb:hover{color:var(--text)}
 .chb svg{width:14px;height:14px;flex:none;transition:transform .12s}.ch.open>.chb svg{transform:rotate(90deg)}.acts.open .ch:not(.open)>.chb svg{transform:none}
-.chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb small{flex:none;font-size:12px;color:var(--faint)}
+.chb{width:100%;color:var(--dim)}.chb .cht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chb b{flex:none;font-size:12px;font-weight:500;color:var(--hot)}.chb small{flex:none;font-size:12px;color:var(--faint)}
 .chb .cht{flex:1}.chb .el{flex:none;min-width:52px;text-align:right;color:var(--dim)}.ch.long>.chb .el{color:var(--text);font-weight:600}
 .chend{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin:-6px 0 10px;padding:0 30px 0 12px;border-radius:8px;font-size:12px;color:var(--faint);text-align:left}.chend:hover{color:var(--text);background:rgb(var(--ln)/.06)}.chend svg{width:14px;height:14px;flex:none}.chend .el{margin-left:auto;color:var(--text);font-weight:600}
 .w1{min-height:32px}.w1>.act{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:32px;margin:0;font-size:13px;color:var(--dim)}.w1.ask1>.act{color:inherit}.nochev{flex:none;width:14px}
-.w1>.stx{height:24px;padding:0 9px;font-size:12px;font-weight:500}
+/* only icons here, quiet until pointed at (design/round153.html) */
+.w1>.stx{justify-content:center;width:28px;height:28px;padding:0;border-radius:var(--r1);box-shadow:none;color:var(--faint)}.w1>.stx:hover{background:var(--hov);color:var(--text)}
+.w1>.stx svg{width:15px;height:15px}.w1>.stx+.stx{margin-left:-8px}
 .acts.live>.chs{margin:2px 0 8px 22px}
 @media(max-width:600px){
   .w1>.stx{display:none}

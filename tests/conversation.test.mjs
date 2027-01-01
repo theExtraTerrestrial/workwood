@@ -409,7 +409,8 @@ ui('window: a turn is one line, the same while it works and when it is done: not
   await page.waitForSelector(row); await page.click(row);
   await page.waitForSelector('.acts.live .w1:has-text("Open every page")'); await shot('now');
   assert.deepEqual(await page.evaluate(() => ['.w1', '.step', '.ai', '.w1 ww-dots[st=work]', '.w1 [data-stopstep]'].map(q => document.querySelectorAll('#thread ' + q).length)), [1, 0, 0, 1, 1]);
-  assert.match((await page.locator('.w1 .wktot').innerText()).replace(/\s+/g, ' '), /^1 failed ?\d+s · 13 steps$/);
+  assert.match((await page.locator('.w1 .wktot').innerText()).replace(/\s+/g, ' '), /^\d+s · 13 steps$/);   // a failure is told inside, where it happened
+  assert.deepEqual(await page.locator('.w1 > .stx').evaluateAll(l => l.map(b => [b.innerText, b.getAttribute('aria-label')])), [['', 'Run in the background'], ['', 'Stop this command']]);
   await page.click('.w1 [data-stopstep]');
   await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id); await page.waitForSelector('.act:has-text("Worked")');
   const at = await page.evaluate(() => { window.__lineOb.disconnect(); return window.__line; });
@@ -429,6 +430,7 @@ ui('window: a turn is one line, the same while it works and when it is done: not
   const id2 = await newSession('MANYSTEPS'), row2 = `.sess[data-id="${id2}"]`; await page.waitForSelector(row2); await page.click(row2);
   await page.waitForSelector('.acts.live .w1:has-text("Open every page")'); await page.click('.acts.live .act');
   await page.waitForSelector('.ch.open [data-step="toolu_long"].s-run'); assert.equal(await page.locator('.ch.open').count(), 1); await shot('open');
+  assert.deepEqual(await page.locator('.chb b').allInnerTexts(), ['1 failed']);
   await page.click('.ch [data-stopstep]'); await page.waitForSelector('.ai:has-text("Every view is checked.")'); await idle(id2);
   assert.equal(await page.locator('.acts.open:not(.live) .ch.open .step').count(), 12);
 });

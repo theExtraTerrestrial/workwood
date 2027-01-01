@@ -79,7 +79,7 @@ const P={
   copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
   stopo:'<rect x="5" y="5" width="14" height="14" rx="2"/>',
-  bgdown:'<path d="M12 4v10m-4-4 4 4 4-4M5 19h14"/>',
+  tuck:'<path d="M21 10V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="6" rx="1.5" fill="currentColor"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   panel:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
   spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="currentColor"/>',
@@ -1186,11 +1186,12 @@ function workLine(g,hold,on){
   const wait=V.run?.status==='waiting'&&!answered(),a=V.run?.activity||'Working',open=!!g&&(V.openTools.has(g.n)||FD.open?.n===g.n);
   const say=wait?'Needs your answer':answered()?'Working':hold&&/^(Writing|Thinking|Working)$/.test(a)?plainMd(hold.text).replace(/\s+/g,' '):/^(A|\d+) helpers? (is )?working$/.test(a)?(a[0]==='A'?'Waiting for a helper':'Waiting for the helpers'):a;
   // one command to stop or to leave running: with more of them, each has its own buttons inside
-  const can=on.filter(x=>x.task&&!x.bg&&x.state!=='bg'&&x.group!=='agent'),bad=g?g.tools.filter(x=>x.state==='bad').length:0;
+  const can=on.filter(x=>x.task&&!x.bg&&x.state!=='bg'&&x.group!=='agent');
   const head=`${g?svg('chev-r'):'<i class="nochev"></i>'}${dots(wait?'wait':'work',V.sel,18)}<span class="${wait?'wls':'wls shim'}">${esc(say)}</span>`;
-  return `<div class="w1 ${wait?'ask1':''}">${g?`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" aria-expanded="${open}">${head}</button>`:`<span class="act">${head}</span>`}${can.length===1&&!wait?stepActs(can[0]):''}<span class="wktot">${bad?`<b>${bad} failed</b>`:''}<span class="el" id="elapsed"></span>${g?`<span class="wkn">${stepCount(g.tools)}</span>`:''}</span></div>`}
-const stepActs=x=>(x.bg?'':`<button class="stx" data-bgstep="${esc(x.id)}" data-tip="Keep it running in the background" data-tip-d="The agent carries on.">${svg('bgdown')}Background</button>`)
-  +`<button class="stx" data-stopstep="${esc(x.id)}" data-tip="Stop this command" data-tip-d="The agent carries on.">${svg('stop')}Stop</button>`;
+  return `<div class="w1 ${wait?'ask1':''}">${g?`<button class="act" data-tools="${g.n}" data-on="${open?1:''}" aria-expanded="${open}">${head}</button>`:`<span class="act">${head}</span>`}${can.length===1&&!wait?stepActs(can[0],true):''}<span class="wktot"><span class="el" id="elapsed"></span>${g?`<span class="wkn">${stepCount(g.tools)}</span>`:''}</span></div>`}
+// `bare`: only the icons, on the line of a turn in progress (design/round153.html); a step has room for the words.
+const stepActs=(x,bare)=>{const b=(k,i,word,tip)=>`<button class="stx" data-${k}="${esc(x.id)}" aria-label="${tip}" data-tip="${tip}" data-tip-d="The agent carries on.">${svg(i)}${bare?'':word}</button>`;
+  return (x.bg?'':b('bgstep','tuck','Background','Run in the background'))+b('stopstep','stop','Stop','Stop this command')};
 // Still going: not answered yet, or in the background and not over.
 const stepOn=x=>x.group==='agent'?helperOn(x):!x.state||x.state==='bg'&&!x.end&&bgList().some(t=>t.tool===x.id);
 // How long a stretch took, from its first words to the next one's: the thinking counts too.
@@ -1198,8 +1199,8 @@ const chapTime=c=>c.ms>0?`<span class="el">${sdur(c.ms)}</span>`:'';
 // A long list ends with its time again, and a way to fold it from there.
 const chapEnd=(key,n,ms)=>n>10?`<button class="chend" data-tools="${key}" data-on="1" data-chend>${svg('chev-u')}<span>Fold ${plural(n,'step')}</span>${ms>0?`<span class="el">${sdur(ms)}</span>`:''}</button>`:'';
 function chapHtml(g,c,live){
-  const on=chapOpen(g,c),n=c.tools.length;
-  return `<div class="ch ${on?'open':''} ${c===g.long?'long':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span><small>${stepCount(c.tools).slice(3)}</small>${chapTime(c)}</button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live)+chapEnd(c.key,n,c.ms):''}</div>`}
+  const on=chapOpen(g,c),n=c.tools.length,bad=c.tools.filter(x=>x.state==='bad').length;
+  return `<div class="ch ${on?'open':''} ${c===g.long?'long':''}"${c.say?` data-say="${c.say.n}"`:''}><button class="chb" data-tools="${c.key}" data-on="${on?1:''}">${svg('chev-r')}<span class="cht">${esc(c.say?plainMd(c.say.text).replace(/\s+/g,' '):toolSummary(c.tools))}</span>${bad?`<b>${bad} failed</b>`:''}<small>${stepCount(c.tools).slice(3)}</small>${chapTime(c)}</button>${on?(c.say&&c.say.text.length>60?`<div class="chs">${md(c.say.text)}</div>`:'')+stepsHtml(c.tools,live)+chapEnd(c.key,n,c.ms):''}</div>`}
 // `now`: the newest stretch of the turn in progress, with what its line says; `live`: its turn still runs
 function groupHtml(g,now,ms,live){
   const timed=g.chapters.filter(c=>c.ms>0);

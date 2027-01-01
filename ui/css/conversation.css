@@ -220,7 +220,7 @@ html:not(.page-phone) .newmode:not(.home) .scroll{flex:0 0 max(88px,calc(50% - 7
 .acts .act:hover{color:var(--text)}
 .acts .act svg{width:14px;height:14px;flex:none;transition:transform .12s}
 .wls{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wktot{flex:none;color:var(--faint);font-variant-numeric:tabular-nums}.wktot .el{margin:0;font-size:inherit;color:inherit}.wktot b{margin-right:8px;font-weight:500;color:var(--hot)}
+.wktot{flex:none;color:var(--faint);font-variant-numeric:tabular-nums}.wktot .el{margin:0;font-size:inherit;color:inherit}
 @media(max-width:600px){
   .wkn{display:none}
 }

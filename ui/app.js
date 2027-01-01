@@ -617,11 +617,15 @@ function drawList(){
   if(V.compact){drawStrip(need,groups);return}
   if(PHONE&&phQ){fill($('list'),phFound());return}
   const folded=!PHONE&&V.fold.proj,cur=folded&&!V.isNew&&!V.page&&selSession(),inbox=inboxPart();   // folded, the projects still show the session you have open
-  fill($('list'),((need.length?needsYouPart(need):'')+inbox+(PHONE||!groups.length?'':(need.length||inbox?'<hr class="shr">':'')+secHead('proj','Projects',svg('folder'),groups.length,!folded))
-    +(folded?cur&&cur.status!=='wait'&&!fins().includes(cur)&&!(V.fold.work===false&&worksOn(cur))?sessRow(cur):'':'')+(folded?[]:groups).map(([k,g])=>{
+  const needs=need.length?needsYouPart(need):'';   // before the projects: a name being changed has its box where the session shows first
+  const rows=(folded?[]:groups).map(([k,g])=>{
     const shut=!!V.shut[k],mk=groupMark(k,g);
     return `<div class="grp ${shut?'shut':''}" data-grp="${esc(k)}" draggable="${!PHONE}" data-tip-path="${esc(short(k))}">${tile(g.name,'s')}</span><b>${esc(g.name)}</b>${shut?`<small>${g.list.length}</small><span class="sm">${mk}</span>`:''}<span class="fold">${svg(shut?'chev-r':'chev-d')}</span><span class="gnew" data-gnew data-tip="New session in ${esc(g.name)}">${svg('plus')}</span></div>`+(shut?'':PHONE?`<div class="phlst">${groupRows(k,g.list)}</div>`:groupRows(k,g.list));
-  }).join(''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
+  }).join('');
+  // a panel sets itself apart: only two flat neighbours need the line between them
+  const line=folded&&(needs||inbox)&&!inbox.endsWith(SECEND)?'<hr class="shr">':'';
+  fill($('list'),(needs+inbox+(PHONE||!groups.length?rows:line+secPart(secHead('proj','Projects',svg('folder'),groups.length,!folded),rows,!folded))
+    +(folded?cur&&cur.status!=='wait'&&!fins().includes(cur)&&!(V.fold.work===false&&worksOn(cur))?sessRow(cur):'':''))||`<div class="none inbox0">Nothing here.<br>Find has the sessions that are done.</div>`);
   breathe($('list'));listUp();
   if(V.fly)flyOff();
   if(phSw.id)phSwOpen(phSw.id);
@@ -635,6 +639,8 @@ const planNow=()=>V.isNew&&V.plan?(A.plans||[]).find(p=>p.id===V.plan)||null:nul
 // The one you opened from Finished stays there while you look at it, so the list does not move under the pointer.
 const fins=()=>A.sessions.filter(s=>s.status==='idle'&&!s.busy&&!s.done&&(s.unread||V.finSel===s.id&&!V.isNew&&V.sel===s.id)).sort((a,b)=>b.mts-a.mts);
 const secHead=(k,t,ic,n,open)=>`<button class="grp sec" data-sec="${k}" aria-expanded="${!!open}"><span class="sm">${ic}</span><b>${t}</b><small>${n}</small><span class="chv">${svg('chev-r')}</span></button>`;
+// An open section is a panel around its heading and rows, a closed one a flat line (design/round152.html). The phone has its own cards.
+const SECEND='</section>',secPart=(head,rows,open)=>open&&!PHONE?`<section class="opensec">${head}${rows}${SECEND}`:head+(open?rows:'');
 // Planned: its name opens the page, its arrow the list under it.
 const planSec=(n,open)=>`<div class="grp sec two ${V.page==='plans'?'on':''}"><button class="secn" data-plans><span class="sm">${svg('planned')}</span><b>Planned</b><small>${n}</small></button><button class="chv" data-sec="plan" aria-expanded="${!!open}" aria-label="${open?'Fold':'List'} what is planned">${svg('chev-r')}</button></div>`;
 const planRow=(p,o={})=>`<button class="sess idle ${o.kid?'quiet kid'+(o.last?' last':''):''} ${V.plan===p.id&&V.isNew&&!V.page?'sel':''}" data-plan="${p.id}"><span class="sm">${o.kid?svg('planned'):tile(p.project)+'</span>'}</span><span class="txt"><span class="l1"><b>${esc(p.name)}</b>${p.from&&!o.kid?`<i class="lw" data-tip="From ${esc(p.from)}">${svg('from')}</i>`:''}<time>${p.q?'Up next':o.kid?'Planned':ago(p.at)}</time></span></span></button>`;
@@ -643,8 +649,8 @@ function planPart(fly){const l=plansNow();return l.slice(0,PLANROWS).map(planRow
 function inboxPart(){
   const f=PHONE?[]:fins(),p=plansNow(),w=PHONE?[]:A.sessions.filter(s=>worksOn(s)&&!s.done).sort((a,b)=>b.mts-a.mts),o=k=>V.fold[k]===false;
   return (f.length?`<div class="grp sec fin"><span class="sm">${calm('done','fin')}</span><b>Finished</b><small>${f.length}</small></div>`+f.map(s=>sessRow(s,{inbox:true})).join(''):'')
-    +(p.length?planSec(p.length,o('plan'))+(o('plan')?PHONE?`<div class="phlst">${planPart()}</div>`:planPart():''):'')
-    +(w.length?secHead('work','Working',calm('work','sec'),w.length,o('work'))+(o('work')?w.map(s=>sessRow(s,{inbox:true})).join(''):''):'')}
+    +(p.length?secPart(planSec(p.length,o('plan')),PHONE?`<div class="phlst">${planPart()}</div>`:planPart(),o('plan')):'')
+    +(w.length?secPart(secHead('work','Working',calm('work','sec'),w.length,o('work')),o('work')?w.map(s=>sessRow(s,{inbox:true})).join(''):'',o('work')):'')}
 function foldSec(k){V.fold[k]=k==='proj'?!V.fold.proj:V.fold[k]===false;localStorage.setItem('ww.fold',JSON.stringify(V.fold));renderList()}
 // Compact: a bell for what needs you and a tile per project, each with its count; a click lists the sessions beside it.
 function drawStrip(need,groups){
@@ -684,7 +690,7 @@ const listClick=e=>{
 $('list').onclick=$('cfly').onclick=listClick;
 // Dragging a project's heading moves the project: above the one you drop it on when it goes up, below it when it goes down.
 {const L=$('list'),heads=()=>[...L.querySelectorAll('.grp[data-grp]')];
-  const over=e=>{let el=e.target.closest?.('#list>*');while(el&&!el.dataset.grp)el=el.previousElementSibling;return el};
+  const over=e=>{let el=e.target.closest?.('#list .opensec>*');while(el&&!el.dataset.grp)el=el.previousElementSibling;return el};
   const clear=()=>L.querySelectorAll('.dropa,.dropb').forEach(x=>x.classList.remove('dropa','dropb'));
   L.addEventListener('pointerdown',e=>{if(e.button===0&&e.pointerType!=='touch'&&e.target.closest?.('.grp[data-grp]'))V.holdP=true});
   addEventListener('pointerup',()=>{if(V.holdP){V.holdP=false;setTimeout(renderList)}},true);addEventListener('pointercancel',()=>{V.holdP=false},true);addEventListener('blur',()=>{V.holdP=false});

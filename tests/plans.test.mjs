@@ -224,6 +224,19 @@ ui('window: a session with a script running in the background still works, not f
   await page.click('[data-sec="proj"]'); await page.waitForSelector('#list [data-grp]');
 });
 
+ui('window: an open section is a panel around its rows, a closed one a flat line, also when pointed at', async () => {
+  const id = await newSession('start BACKGROUND work'); await until(async () => (await listed(id))?.busy, 'the background work'); await plan({ title: 'In a panel' });
+  const fold = (work, plan, proj) => page.evaluate(([work, plan, proj]) => { Object.assign(V.fold, { work: !work, plan: !plan, proj: !proj }); renderList(); }, [work, plan, proj]);
+  const look = () => page.evaluate(() => ({ open: [...document.querySelectorAll('#list .opensec')].map(e => e.querySelector('[data-sec]').dataset.sec), line: !!document.querySelector('#list .shr') }));
+  await page.waitForSelector('#list [data-sec=work]'); await page.waitForSelector('#list [data-sec=plan]');
+  await fold(true, true, true); assert.deepEqual(await look(), { open: ['plan', 'work', 'proj'], line: false });
+  assert.ok(await page.locator(`.opensec:has([data-sec=work]) .sess[data-id="${id}"]`).count()); assert.ok(await page.locator('.opensec:has([data-sec=proj]) [data-grp]').count());
+  await fold(true, false, false); assert.deepEqual(await look(), { open: ['work'], line: false });
+  await fold(false, false, false); assert.deepEqual(await look(), { open: [], line: true });
+  await page.hover('#list [data-sec=proj]'); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#list [data-sec=proj]')).backgroundColor), 'rgba(0, 0, 0, 0)');
+  await fold(false, false, true); await clear();
+});
+
 ui('window: the list moving under a resting pointer opens no card, and does not take a pressed project heading away', async () => {
   const id = await newSession('rest on this one'); await idle(id); const row = `.sess[data-id="${id}"]`; await page.waitForSelector(row);
   await page.click('#newSess'); const card = () => page.locator('#scard').isVisible();

@@ -1,4 +1,4 @@
-/* owns: side side-head side-foot list sess grp shut gnew dragging dropa dropb mopen unread isdone lw bgc sact cfly
+/* owns: side side-head side-foot list opensec sess grp shut gnew dragging dropa dropb mopen unread isdone lw bgc sact cfly
          ren smore nd nn snug flim rg2 brief #bSide ptile pdot shr quiet kid fam famf par fams tsep #bServers #bFind
          fromb newrow newb nsb navb hsw stale prog xb scard hh1 #newSess #bGear pcb pcpop phfind ncol l1 l2 cm upa */
 /* sidebar */
@@ -110,7 +110,7 @@ html:not(.page-phone) .list .grp.needs{position:sticky;top:0;z-index:3;width:100
 html:not(.page-phone) .list .grp.needs::before{content:"";position:absolute;z-index:-2;left:0;right:0;top:-4px;height:16px;background:var(--page)}html:not(.page-phone) .list .grp.needs::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:inherit}
 .list .needs .upa{width:15px;height:15px;opacity:0;transition:opacity .15s}.list.up .needs .upa{opacity:1}
 html:not(.page-phone) .list.up .grp.needs{border-radius:9px;box-shadow:0 6px 12px -4px rgb(0 0 0/.35);cursor:pointer}html:not(.page-phone) .list.up .grp.needs:hover{background:color-mix(in srgb,var(--need-s) 75%,var(--card))}
-html:not(.page-phone) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 0 9px 9px}html:not(.page-phone) .list section.nd+.grp{margin-top:10px}
+html:not(.page-phone) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 0 9px 9px}html:not(.page-phone) .list section.nd+:is(.grp,.opensec){margin-top:10px}
 /* the foot: this profile's 5 hours, the phone's mark and Settings */
 .side-foot{position:relative;flex:none;display:flex;align-items:center;gap:2px;margin:0 2px;padding-top:8px}
 /* every button of the foot is as tall as the profile's */
@@ -143,12 +143,18 @@ html:not(.page-phone) .list section.nd{margin:0;padding:0 0 4px;border-radius:0 
 .cfly .grp{margin:0;cursor:default}.cfly .gnew{opacity:1}
 /* the inbox under "Needs you" (design/round143.html): Finished asks a little, Planned, Working and Projects are a line each */
 .side-head .ib{flex:none}
-.grp.sec{width:100%;height:34px;margin-top:4px;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;text-align:left}button.grp.sec:hover{background:var(--hov);color:var(--text)}.grp.sec b{flex:1;font-weight:500}.grp.sec .sm svg{width:16px;height:16px}.grp.sec small{font-variant-numeric:tabular-nums}
+.grp.sec{width:100%;height:34px;margin-top:4px;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;text-align:left}button.grp.sec:hover,button.grp.sec:hover .chv{color:var(--text)}.grp.sec b{flex:1;font-weight:500}.grp.sec .sm svg{width:16px;height:16px}.grp.sec small{font-variant-numeric:tabular-nums}
 .grp.sec .chv{display:flex;color:var(--faint)}.grp.sec .chv svg{width:14px;height:14px;transition:transform .15s}.grp.sec[aria-expanded=true] .chv svg{transform:rotate(90deg)}
 .grp.sec.fin{cursor:default;color:var(--ok)}.grp.sec.fin b{font-weight:600}.grp.sec.fin small{color:var(--ok)}
 .shr{height:1px;margin:8px 6px 4px;border:0;background:var(--line)}html:not(.page-phone) .list .grp.sec+.grp[data-grp]{margin-top:2px}html:not(.page-phone) .list .grp.sec{padding-right:8px}
 html:not(.page-phone) .sess.quiet .l1 b{font-weight:400}html:not(.page-phone) .sess.quiet:not(.sel,.isdone):not(.idle) .l1 b{color:var(--dim)}html:not(.page-phone) .sess.quiet.unread:not(.sel) .l1 b{color:var(--dim)}
 html:not(.page-phone) .list .sess.kid{padding-left:26px}.sess.kid::before{content:"";position:absolute;left:14px;top:-1px;height:18px;width:9px;border:solid rgb(var(--ln)/.28);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:6px}.sess.kid:not(.last)::after{content:"";position:absolute;left:14px;top:10px;bottom:0;border-left:1.5px solid rgb(var(--ln)/.28)}
+/* an open section is a panel around its heading and rows, a closed one a flat line (design/round152.html). Pointed at, a
+   closed one only brightens: a box would look like an open one. */
+.opensec{margin:6px 0;padding:0 4px 4px;border-radius:9px;background:var(--card)}.opensec:first-child{margin-top:0}.opensec:last-child{margin-bottom:0}
+.list .opensec>.grp.sec{width:calc(100% + 8px);margin:0 -4px;color:var(--text)}.opensec>.grp.sec b{font-weight:600}
+html:not(.page-phone) .list .opensec :is(.sess,.grp[data-grp]){padding-left:2px}html:not(.page-phone) .list .opensec .sess.kid{padding-left:22px}html:not(.page-phone) .list .opensec .smore{padding-left:30px}
+.opensec .sess.kid::before,.opensec .sess.kid::after{left:10px}.opensec .famf{left:-4px}
 /* a session and those it planned (design/round149.html): pointed at, its lines light up and the parent's mark is its fold */
 .fam:hover .sess.kid::before,.fam:hover .sess.kid::after{border-color:var(--acc)}
 .famf{position:absolute;left:0;top:0;width:32px;height:32px;display:none;place-items:center;color:var(--dim)}.famf svg{width:14px;height:14px}.famf:hover{color:var(--text)}.sess.par:hover .famf{display:grid}.sess.par:hover>.sm>*{visibility:hidden}
@@ -162,7 +168,7 @@ html:not(.page-phone) .list .sess.kid{padding-left:26px}.sess.kid::before{conten
 /* a planned session, and the ones an answer planned */
 .fromb{display:inline-flex;align-items:center;gap:5px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}.fromb svg{flex:none;width:12px;height:12px}.fromb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}button.fromb:hover{color:var(--text)}
 .plr .sub .fromb{max-width:220px}
-.grp.sec.two{padding:0!important;gap:0}.grp.sec.two:is(:hover,.on){background:var(--hov);color:var(--text)}
+.grp.sec.two{padding:0!important;gap:0}.grp.sec.two:is(:hover,.on){color:var(--text)}.grp.sec.two.on{background:var(--hov)}
 .grp.sec.two button.chv{align-items:center;justify-content:center;width:30px;height:100%;border-radius:var(--r1)}.grp.sec.two button.chv svg{box-sizing:content-box;padding:4px;border-radius:6px}.grp.sec.two button.chv:hover{color:var(--text)}.grp.sec.two button.chv:hover svg{background:rgb(var(--ln)/.14)}.grp.sec.two .chv[aria-expanded=true] svg{transform:rotate(90deg)}
 html.page-phone .grp.sec.two{height:44px}html.page-phone .grp.sec.two button.chv{width:44px}
 /* the card beside a session: what it said or wants, and where it works */
